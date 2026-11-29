@@ -492,7 +492,7 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | `--type EVENT_TYPE` | Count only these event types; comma-separated, repeatable (default: every type). |
 | `--base TYPE=LEVEL` | Try a base level on an event type; comma-separated, repeatable (default: the code's). |
 | `--state HASH` | A calibration page's URL hash; the other flags override what it sets. |
-| `--view VIEW` | Print these views of the narrator package instead of the readout (period, tiers, events, distribution); comma-separated, repeatable. |
+| `--view VIEW` | Print these views of the narrator package instead of the readout (period, tiers, must-tell, events, distribution); comma-separated, repeatable. |
 | `--period year\|half\|quarter` | The periods of a view, as narrate tells them (default: from each campaign's span, as narrate). |
 | `--periods KEY` | Print only these periods of a view, such as 2031 or 2031-H1; comma-separated, repeatable (default: all). |
 | `--include-non-standard` | Keep the samples whose profile is marked non-standard in the distribution view (default: left out). |
@@ -503,7 +503,7 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | Code | When |
 | --- | --- |
 | 0 | The readout or the views were printed. |
-| 2 | Usage error, a sample that does not match samples.json, an unknown scaling, campaign or type, a share that is not a positive number or a drop share at or above its rise share, a scaling on another measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown period key, --period or --periods without --view, a table at another schema version (run with --rebuild), or a failed extraction (status.js says failed; the old table stays). |
+| 2 | Usage error, a sample that does not match samples.json, an unknown scaling, campaign or type, a share that is not a positive number or a drop share at or above its rise share, a scaling on another measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown period key, --period or --periods without --view, a table at another schema version (run with --rebuild), an invalid must-tell list (the entry named), or a failed extraction (status.js says failed; the old table stays). |
 | 4 | --samples is not a directory or its samples.json cannot be read. |
 | 9 | --out cannot be written. |
 <!-- end generated -->
@@ -542,6 +542,7 @@ counted. `--type` counts only the named types.
 | --- | --- |
 | `period` | Per campaign, the top-level count, then per period a headline and a level by tier grid. |
 | `tiers` | Per event type, over the enabled campaigns and the printed periods, the top-level count and a level by tier grid. JSON adds each type's grid per campaign and period. |
+| `must-tell` | Per campaign with a [must-tell list](../../benchmarks/README.md#must-tell-lists), each entry's verdict, candidates, fragmentation and crowd: see [The must-tell view](#the-must-tell-view). |
 | `events` | The top-level events behind a count, per campaign and period, filtered by `--campaign`, `--type` and `--periods`. |
 | `distribution` | Per scaling, how each kind's shares are spread, per campaign: see [The distribution view](#the-distribution-view). |
 
@@ -622,6 +623,70 @@ top; `--include-non-standard` keeps it. The flag belongs to this view alone.
 ```sh
 tinarrative benchmark calibrate report --view distribution --type war.arc,federation.lifecycle
 ```
+
+### The must-tell view
+
+`--view must-tell` matches each campaign's [must-tell list](../../benchmarks/README.md#must-tell-lists) against the
+narrator package at the replayed state. It reads the lists afresh on every run, and `--campaign` picks the campaigns;
+`--type`, `--period` and `--periods` do not apply, as an entry carries its own period and types. A campaign without a
+list says so and prints no verdicts. Nothing fails: every line is a finding to read.
+
+An entry's **candidates** are the narrative events within its period, widened by the span margin on each side, of
+its types or theme if it names one, and **concerning every one of its concerns**: a concern counts when it is the
+event's actor, or a target of an event with no more targets than the few-target cap ([report settings](#report-settings)).
+A name stands for the entities that held it within the widened period, else for the entity that held it at another
+time and still exists then (a rename: `Russia` finds the Eurasian Union); a name that stands for none stops the
+report with exit code 2, naming the entry.
+
+Each candidate sits in a [tier](#views), and the best one, ranked by verdict and then by score, gives the entry's
+**verdict**:
+
+| Verdict | The best candidate |
+| --- | --- |
+| `stated` | A top-level event at or above the entry's floor. |
+| `low` | A top-level event below the floor (a `campaign_defining` floor met at major). |
+| `member` | A member kept by a group in the package. |
+| `buried` | An event the package reaches only as evidence: cited only, or explained. |
+| `missing` | Below the package, or no candidate. The best one below still prints. |
+
+The view assumes the best candidate states the entry. The agent reads every candidate marked `*` and records its
+judgement on the review, never in the list: each top-level candidate, as each decides the verdict and the count
+below, or, with none, each candidate of the best verdict short of `missing`.
+
+- **Fragmentation**: how many top-level events state the entry: its top-level candidates, plus every top-level event
+  that reaches a candidate several top-level events reach through their citations (a **shared constituent**, such
+  as one expansion cited by a dozen war arcs). The count through a shared constituent prints beside it, and those
+  events print under it, marked `*`: the agent judges them too.
+- **Crowd**: the top-level events that share at least one concern with the entry under the same role rule, within
+  its widened period and starting by the cut-off, and match no entry (neither a candidate of one, nor counted in its
+  fragmentation, nor built from a candidate, like the group keeping a matched member), highest score first. An entry
+  with no candidate but a crowd prints `no event names every concern; the crowd may hold it`: a concern in a role
+  that does not count, or concerns no single event names, can make the entry, not the package, the thing to fix.
+
+Per campaign, the view prints the **cut-off** save; a **balance** line, the entries that concern the player's faction
+(the `player_faction` of the sample profile, by the game's name for it) against the rest, with their verdicts, as a
+readout and no quota; and a **ratio** line, the top-level events starting by the cut-off per entry. The ratio is a
+readout only: the list is incomplete by design, and no bound follows from it.
+
+At a tried state each verdict prints with the code's beside it (`missing (code: stated)`), and the fragmentation and
+the ratio with their change. The text caps each entry's candidates at 8 and its crowd at 5, saying what it cut;
+`--format json` carries everything, with each entry's resolved entity ids and widened period.
+
+```sh
+tinarrative benchmark calibrate report --view must-tell --campaign resist-long
+```
+
+### Report settings
+
+The settings of the views, in
+[`report_settings.py`](../../src/tinarrative/benchmarking/calibration/report_settings.py). They decide what the views
+compare, never a score, so changing one is no calibration proposal; a change goes in a pull request of its own, with
+its reason.
+
+| Setting | Default | Status | Meaning |
+| --- | --- | --- | --- |
+| `span_margin_months` | 3 | decided | How far an entry's period is widened on each side before events are compared with it: saves are months apart, and an event is only known to fall between two of them. |
+| `few_targets` | 3 | unexamined | The most targets an event may have for a target to count as concerned by it; the actor always counts. A war arc or a merger names few targets; a diplomatic realignment or a takeover wave often names dozens and is about its actor. |
 
 ### Draft shares
 

@@ -1,0 +1,394 @@
+"""Must-tell lists: the file format, the name resolver, the matcher and the ``must-tell`` view."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import fields
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests.benchmarking.calibration_support import FIRST, GROUP, MEMBER, SECOND, THIRD, row, synthetic_kinds
+from tests.fixtures import FIXTURES_ROOT
+from tests.golden import AssertGolden
+from tinarrative.benchmarking.calibration.must_tell import (
+    CampaignNames,
+    MustTellError,
+    MustTellInputs,
+    load_inputs,
+    parse_list,
+)
+from tinarrative.benchmarking.calibration.readout import override_state
+from tinarrative.benchmarking.calibration.replay import default_state
+from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS, UNEXAMINED_SETTINGS, ReportSettings
+from tinarrative.benchmarking.calibration.table import build_index
+from tinarrative.benchmarking.calibration.views import render_views, views_document
+
+GOLDEN = FIXTURES_ROOT / "benchmarking" / "calibration_must_tell"
+SAVES = [
+    "2030-01-01T00:00:00",
+    "2030-04-01T00:00:00",
+    "2030-07-01T00:00:00",
+    "2030-10-01T00:00:00",
+    "2031-01-01T00:00:00",
+    "2032-01-01T00:00:00",
+    "2033-01-01T00:00:00",
+]
+HISTORY = {
+    "nation:1": [
+        {"name": "Germany", "first": SAVES[0], "last": SAVES[1]},
+        {"name": "Greater Germany", "first": SAVES[2], "last": SAVES[6]},
+    ]
+}
+RESISTANCE = ("faction:1", "the Resistance", "actor")
+
+
+def event(
+    identifier: str,
+    event_type: str,
+    level: str,
+    at: int,
+    *entities: tuple[str, str, str],
+    cited: tuple[str, ...] = (),
+) -> dict[str, Any]:
+    """A narrative row in the interval closing at save ``at``, its entities as (id, name, role)."""
+    item = row(identifier, event_type, tier="narrative", level=level, cited=cited)
+    return {
+        **item,
+        "interval": SAVES[at],
+        "intervals": [{"key": SAVES[at], "start": SAVES[at - 1], "end": SAVES[at]}],
+        "entities": [{"id": entity, "name": name, "role": role} for entity, name, role in entities],
+        "targets": sum(1 for _, _, role in entities if role == "target"),
+    }
+
+
+def table() -> list[dict[str, Any]]:
+    """One event per verdict, a takeover wave over four nations, the events that crowd or do not crowd, and an
+    atomic row closing the one interval no event falls in."""
+    takeovers = [
+        event(f"take-{n}", MEMBER, "major", 3, RESISTANCE, (f"nation:{n}", name, "target"))
+        for n, name in ((3, "Japan"), (10, "Korea"), (11, "Taiwan"), (12, "Philippines"))
+    ]
+    nations = [(item["entities"][1]["id"], item["entities"][1]["name"], "target") for item in takeovers]
+    return [
+        event("unites", FIRST, "major", 1, ("nation:1", "Germany", "actor")),
+        event("late", FIRST, "trivial", 6, ("nation:1", "Greater Germany", "actor")),
+        event("past", SECOND, "major", 6, ("nation:1", "Greater Germany", "actor")),
+        event("reform", FIRST, "minor", 2, ("nation:2", "France", "actor")),
+        event("cover", SECOND, "major", 2, ("nation:4", "Spain", "actor"), cited=("reform",)),
+        event("wider", THIRD, "major", 2, ("nation:4", "Spain", "actor"), cited=("reform",)),
+        *takeovers,
+        event("wave", GROUP, "major", 3, RESISTANCE, *nations, cited=tuple(item["id"] for item in takeovers)),
+        event("academy", MEMBER, "major", 3, ("faction:2", "the Academy", "actor"), ("nation:3", "Japan", "target")),
+        event("summit", SECOND, "major", 3, ("nation:5", "Korea", "actor"), ("nation:3", "Japan", "location")),
+        event("milestone", THIRD, "major", 3, RESISTANCE),
+        {**event("quiet", "atomic.thing", "minor", 4), "tier": "atomic", "targets": None},
+    ]
+
+
+LIST = """
+cutoff = 2031-01-01
+
+[[entries]]
+title = "Germany unites"
+period = [2030-04-01, 2030-04-01]
+concerns = ["Germany"]
+source = "recalled"
+note = "The first union."
+
+[[entries]]
+title = "Spain fights on"
+period = [2030-07-01, 2030-07-01]
+concerns = ["Spain"]
+floor = "campaign_defining"
+types = ["nation.expansion"]
+source = "added"
+note = "World-shaking, the dev says."
+
+[[entries]]
+title = "The Resistance takes Japan"
+period = [2030-10-01, 2030-10-01]
+concerns = ["Resistance", "Japan"]
+source = "recalled"
+note = "Japan becomes the bloc's arm."
+
+[[entries]]
+title = "France reforms"
+period = [2030-07-01, 2030-07-01]
+concerns = ["France"]
+source = "pending"
+note = "Proposed by an agent."
+
+[[entries]]
+title = "Germany after the war"
+period = [2032-01-01, 2033-01-01]
+concerns = ["Germany"]
+types = ["nation.cession"]
+source = "recalled"
+note = "Written under its old name."
+
+[[entries]]
+title = "The Resistance's first milestone"
+period = [2030-10-01, 2030-10-01]
+concerns = ["the Resistance"]
+types = ["campaign.first_milestone"]
+source = "recalled"
+note = "A first."
+"""
+
+
+def index_of(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    tables = {"c": rows}
+    return build_index(["c"], key="must-tell", extracted_at="", kinds=synthetic_kinds(tables), names={"c": HISTORY})
+
+
+def inputs(text: str = LIST, player: str | None = "the Resistance") -> MustTellInputs:
+    return MustTellInputs(lists={"c": parse_list(text, "c")}, theme_types={}, players={"c": player})
+
+
+def view(text: str = LIST, *, bases: tuple[str, ...] = (), rows: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    chosen = table() if rows is None else rows
+    index = index_of(chosen)
+    state = override_state(default_state(index), index, bases=list(bases))
+    document = views_document(index, {"c": chosen}, None, state, views=("must-tell",), must_tell=inputs(text))
+    return document
+
+
+def entries(document: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    campaign = document["views"]["must-tell"]["campaigns"]["c"]
+    return {entry["title"]: entry for entry in campaign["entries"]}
+
+
+# --- The file -----------------------------------------------------------------------------------------------------
+
+
+def test_a_list_parses_with_its_defaults() -> None:
+    found = parse_list(LIST, "c")
+
+    assert found.cutoff == "2031-01-01"
+    first = found.entries[0]
+    assert (first.title, first.period, first.concerns, first.floor, first.source) == (
+        "Germany unites",
+        ("2030-04-01", "2030-04-01"),
+        ("Germany",),
+        "major",
+        "recalled",
+    )
+    assert first.types == () and first.theme is None
+    assert found.entries[1].floor == "campaign_defining"
+
+
+@pytest.mark.parametrize(
+    ("edit", "message"),
+    [
+        (lambda text: text.replace('source = "pending"', 'source = "guessed"'), "France reforms"),
+        (lambda text: text.replace("[2030-04-01, 2030-04-01]", "[2030-05-01, 2030-04-01]"), "Germany unites"),
+        (lambda text: text.replace('floor = "campaign_defining"', 'floor = "minor"'), "Spain fights on"),
+        (lambda text: text.replace('note = "A first."', 'thread = true\nnote = "A first."'), "first milestone"),
+        (lambda text: text.replace('types = ["nation.expansion"]', 'types = ["nation.nothing"]'), "Spain fights on"),
+        (lambda text: text.replace('concerns = ["France"]', "concerns = []"), "France reforms"),
+        (lambda text: text.replace('types = ["nation.cession"]', 'types = ["nation.cession"]\ntheme = "X"'), "after"),
+        (lambda text: text.replace("cutoff = 2031-01-01", ""), "cutoff"),
+        (lambda text: text + "\n[oops", "c"),
+    ],
+)
+def test_an_invalid_list_names_the_entry(edit: Any, message: str) -> None:
+    with pytest.raises(MustTellError, match=message):
+        parse_list(edit(LIST), "c")
+
+
+def write_samples(root: Path, lists: dict[str, str], prefix: str | None = None) -> Path:
+    samples = root / "samples"
+    campaigns: dict[str, Any] = {"c": {"profile": {"player_faction": "ResistCouncil"}, "files": {}}}
+    if prefix is not None:
+        campaigns[prefix] = {"prefix_of": "c", "files": {}}
+    samples.mkdir(parents=True)
+    (samples / "samples.json").write_text(json.dumps({"campaigns": campaigns}), encoding="utf-8")
+    for name, text in lists.items():
+        (samples / name).mkdir()
+        (samples / name / "must-tell.toml").write_text(text, encoding="utf-8")
+    (root / "themes.toml").write_text(
+        '[[themes]]\nname = "Blocs"\ndescription = "Blocs."\nevent_types = ["nation.expansion"]\n'
+        "[unthemed]\nevent_types = []\n",
+        encoding="utf-8",
+    )
+    return samples
+
+
+def test_the_inputs_read_each_list_the_themes_it_names_and_the_player_faction(tmp_path: Path) -> None:
+    text = LIST.replace('types = ["nation.expansion"]', 'theme = "Blocs"')
+    samples = write_samples(tmp_path, {"c": text})
+
+    found = load_inputs(samples, ["c", "d"])
+
+    assert found.lists["c"] is not None and found.lists["d"] is None
+    assert found.theme_types == {"Blocs": ("nation.expansion",)}
+    assert found.players == {"c": "the Resistance", "d": None}
+
+
+def test_an_unknown_theme_and_a_list_on_a_prefix_campaign_are_errors(tmp_path: Path) -> None:
+    with pytest.raises(MustTellError, match="Spain fights on.*Nowhere"):
+        load_inputs(
+            write_samples(tmp_path / "a", {"c": LIST.replace('types = ["nation.expansion"]', 'theme = "Nowhere"')}),
+            ["c"],
+        )
+    with pytest.raises(MustTellError, match="short.*prefix_of"):
+        load_inputs(write_samples(tmp_path / "b", {"short": LIST}, prefix="short"), ["c"])
+
+
+# --- The resolver -------------------------------------------------------------------------------------------------
+
+
+def test_a_name_resolves_through_renames_and_an_unknown_one_is_an_error() -> None:
+    names = CampaignNames.of(table(), HISTORY)
+
+    assert names.resolve("Germany", "2030-01-01", "2030-04-01") == ("nation:1",)
+    # Written under the old name for a later period: the entity it named, still about then.
+    assert names.resolve("germany", "2032-01-01", "2033-01-01") == ("nation:1",)
+    assert names.resolve("Resistance", "2030-01-01", "2033-01-01") == ("faction:1",)
+    with pytest.raises(MustTellError, match="Atlantis"):
+        names.resolve("Atlantis", "2030-01-01", "2033-01-01")
+    with pytest.raises(MustTellError, match="France.*nation:2"):
+        names.resolve("France", "2032-01-01", "2033-01-01")
+
+
+# --- The view -----------------------------------------------------------------------------------------------------
+
+
+def test_each_verdict_and_its_best_candidate() -> None:
+    found = entries(view())
+
+    assert {title: entry["verdict"] for title, entry in found.items()} == {
+        "Germany unites": "stated",
+        "Spain fights on": "low",
+        "The Resistance takes Japan": "member",
+        "France reforms": "buried",
+        "Germany after the war": "missing",
+        "The Resistance's first milestone": "stated",
+    }
+    assert found["Germany unites"]["best"]["id"] == "unites"
+    assert found["Spain fights on"]["best"]["tier"] == "top-level"
+    assert found["The Resistance takes Japan"]["best"]["id"] == "take-3"
+    assert found["France reforms"]["best"]["tier"] == "cited only"
+    # Missing still shows the nearest event, below the package.
+    assert (found["Germany after the war"]["best"]["id"], found["Germany after the war"]["best"]["tier"]) == (
+        "late",
+        "below",
+    )
+
+
+def test_the_role_rule_counts_the_actor_and_the_targets_of_a_few_target_event_only() -> None:
+    japan = entries(view())["The Resistance takes Japan"]
+
+    # The wave names the Resistance as actor but Japan as one of four targets, above the cap: no candidate.
+    assert [candidate["id"] for candidate in japan["candidates"]] == ["take-3"]
+    # The summit has Japan as its location: it shares no concern under the rule.
+    assert "summit" not in [event["id"] for event in japan["crowd"]]
+
+
+def test_the_crowd_holds_unlisted_top_level_events_on_a_concern_within_the_window_up_to_the_cutoff() -> None:
+    found = entries(view())
+
+    # The Academy's takeover shares Japan. The wave keeps the matched takeover as a member, so it holds the entry,
+    # and the milestone matches an entry of its own: neither crowds.
+    assert [event["id"] for event in found["The Resistance takes Japan"]["crowd"]] == ["academy"]
+    # Holding one entry, the wave matches an entry: it crowds no other entry on the Resistance either.
+    assert found["The Resistance's first milestone"]["crowd"] == []
+    # Past the cut-off, an unlisted event is unknown, not crowd.
+    assert found["Germany after the war"]["crowd"] == []
+
+
+def test_an_entry_no_event_names_every_concern_of_points_at_its_crowd() -> None:
+    text = LIST.replace('concerns = ["Resistance", "Japan"]', 'concerns = ["Academy", "Korea"]')
+    japan = entries(view(text))["The Resistance takes Japan"]
+
+    assert japan["candidates"] == [] and japan["verdict"] == "missing"
+    assert japan["no_candidate_hint"] is True
+    # The Academy's takeover of Japan and Korea's summit each share one concern.
+    assert [event["id"] for event in japan["crowd"]] == ["academy", "summit"]
+    assert entries(view())["The Resistance takes Japan"]["no_candidate_hint"] is False
+
+
+def test_fragmentation_counts_top_level_events_through_a_shared_constituent() -> None:
+    france = entries(view())["France reforms"]
+
+    assert france["fragmentation"] == {"replay": 2, "code": 2, "shared": 2}
+    # The two events reaching the shared constituent decide the count: listed and marked for judgement.
+    assert [(item["id"], item["judge"]) for item in france["shared"]] == [("cover", True), ("wider", True)]
+    assert entries(view())["Germany unites"]["fragmentation"] == {"replay": 1, "code": 1, "shared": 0}
+
+
+def test_the_marked_candidates_are_the_top_level_ones_else_those_of_the_best_tier() -> None:
+    found = entries(view())
+
+    assert [item["judge"] for item in found["Germany unites"]["candidates"]] == [True]
+    assert [item["judge"] for item in found["France reforms"]["candidates"]] == [True]
+    assert [item["judge"] for item in found["Germany after the war"]["candidates"]] == [False]
+
+
+def test_the_campaign_lines_balance_and_ratio() -> None:
+    campaign = view()["views"]["must-tell"]["campaigns"]["c"]
+
+    assert campaign["cutoff"] == "2031-01-01"
+    assert campaign["balance"]["player"] == {
+        "faction": "the Resistance",
+        "entries": 2,
+        "verdicts": {"stated": 1, "low": 0, "member": 1, "buried": 0, "missing": 0},
+    }
+    assert campaign["balance"]["rest"]["entries"] == 4
+    # Seven top-level events start up to the cut-off: the union, both Spanish events, the wave, the Academy's
+    # takeover, the summit and the milestone.
+    assert campaign["ratio"] == {"events": {"replay": 7, "code": 7}, "entries": 6}
+
+
+def test_at_a_tried_state_each_verdict_carries_the_code_one() -> None:
+    lowered = view(bases=(f"{FIRST}=minor",))
+    found = entries(lowered)
+
+    assert (found["Germany unites"]["verdict"], found["Germany unites"]["code_verdict"]) == ("missing", "stated")
+    assert lowered["views"]["must-tell"]["campaigns"]["c"]["ratio"]["events"] == {"replay": 6, "code": 7}
+
+
+def test_an_unresolved_concern_names_the_entry() -> None:
+    with pytest.raises(MustTellError, match="France reforms.*Atlantis"):
+        view(LIST.replace('concerns = ["France"]', 'concerns = ["Atlantis"]'))
+
+
+def test_a_period_off_the_saves_is_an_error() -> None:
+    with pytest.raises(MustTellError, match="Germany unites.*2030-04-02.*2030-04-01"):
+        view(LIST.replace("[2030-04-01, 2030-04-01]", "[2030-04-01, 2030-04-02]"))
+
+
+def test_a_campaign_without_a_list_says_so() -> None:
+    rows = table()
+    index = index_of(rows)
+    absent = MustTellInputs(lists={"c": None}, theme_types={}, players={"c": None})
+    document = views_document(index, {"c": rows}, None, default_state(index), views=("must-tell",), must_tell=absent)
+
+    assert document["views"]["must-tell"]["campaigns"]["c"] == {"list": False}
+    assert "no must-tell list" in render_views(document)
+
+
+def test_the_settings_are_carried() -> None:
+    assert view()["views"]["must-tell"]["settings"] == {
+        "span_margin_months": REPORT_SETTINGS.span_margin_months,
+        "few_targets": REPORT_SETTINGS.few_targets,
+    }
+
+
+@pytest.mark.parametrize(("name", "bases"), [("code", ()), ("lowered", (f"{FIRST}=minor",))])
+def test_the_must_tell_view_is_current(name: str, bases: tuple[str, ...], assert_golden: AssertGolden) -> None:
+    document = view(bases=bases)
+    document = {**document, "hash": name}
+
+    assert_golden(render_views(document), GOLDEN / f"{name}.txt")
+    assert_golden(json.dumps(document, indent=2) + "\n", GOLDEN / f"{name}.json")
+
+
+def test_the_command_page_documents_every_report_setting_with_its_default_and_status() -> None:
+    page = (Path(__file__).parents[2] / "docs" / "commands" / "benchmark.md").read_text(encoding="utf-8")
+
+    for setting in fields(ReportSettings):
+        status = "unexamined" if setting.name in UNEXAMINED_SETTINGS else "decided"
+        assert f"| `{setting.name}` | {getattr(REPORT_SETTINGS, setting.name)} | {status} |" in page

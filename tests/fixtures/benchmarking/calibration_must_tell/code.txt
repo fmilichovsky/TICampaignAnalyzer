@@ -1,0 +1,58 @@
+state  the code's state
+
+must-tell view - span margin 3 months, few-target cap 3
+
+c - cut-off 2031-01-01 - 6 entries
+balance  the Resistance: 2 entries (stated 1, member 1); the rest: 4 entries (stated 1, low 1, buried 1, missing 1)
+ratio    1.17 top-level events per entry (7 up to the cut-off)
+
+Germany unites
+  recalled - floor major - 2030-04-01 - Germany
+  verdict  stated
+  fragmentation 1
+  candidates 1, best first; * needs judgement
+  * unites @2030-04-01 - nation.cession - major 62 - top-level
+  crowd 0
+
+Spain fights on
+  added - floor defining - 2030-07-01 - Spain - types nation.expansion
+  verdict  low
+  fragmentation 1
+  candidates 1, best first; * needs judgement
+  * cover @2030-07-01 - nation.expansion - major 62 - top-level
+  crowd 0
+
+The Resistance takes Japan
+  recalled - floor major - 2030-10-01 - Resistance, Japan
+  verdict  member
+  fragmentation 0
+  candidates 1, best first; * needs judgement
+  * take-3 @2030-10-01 - faction.takeover - major 62 - member
+  crowd 1
+    academy @2030-10-01 - faction.takeover - major 62 - top-level
+
+France reforms
+  pending - floor major - 2030-07-01 - France
+  verdict  buried
+  fragmentation 2 (2 through a shared constituent)
+  * cover @2030-07-01 - nation.expansion - major 62 - top-level
+  * wider @2030-07-01 - campaign.first_milestone - major 62 - top-level
+  candidates 1, best first; * needs judgement
+  * reform @2030-07-01 - nation.cession - minor 37 - cited only
+  crowd 0
+
+Germany after the war
+  recalled - floor major - 2032-01-01..2033-01-01 - Germany - types nation.cession
+  verdict  missing
+  fragmentation 0
+  candidates 1, best first
+    late @2033-01-01 - nation.cession - trivial 12 - below
+  crowd 0
+
+The Resistance's first milestone
+  recalled - floor major - 2030-10-01 - the Resistance - types campaign.first_milestone
+  verdict  stated
+  fragmentation 1
+  candidates 1, best first; * needs judgement
+  * milestone @2030-10-01 - campaign.first_milestone - major 62 - top-level
+  crowd 0

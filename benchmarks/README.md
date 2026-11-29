@@ -10,6 +10,7 @@ benchmarks/
   matrix.toml                    # the events and narrate runs made against every campaign
   config.toml                    # the settings file every run is given: empty, so the code's defaults apply
   themes.toml                    # the themes a calibration review reads a campaign by
+  samples/<campaign>/must-tell.toml  # optional: the episodes a campaign's history has to contain
 ```
 
 The tool is `tinarrative benchmark metrics`. Its CLI code runs from the current checkout; it runs `events` and
@@ -246,3 +247,40 @@ finding to read. `events`, `narrate` and the narrator never read the file.
 
 The dev owns the names and descriptions. An agent proposes the event types under each theme and the dev approves them
 in the pull request; later corrections are ordinary pull requests.
+
+## Must-tell lists
+
+`samples/<campaign>/must-tell.toml` is the dev's account of the episodes a sample campaign's history has to contain:
+a [must-tell list](../CONTEXT.md). Only `benchmark calibrate report --view must-tell` reads it, afresh on every run,
+so editing a list forces no rebuild ([command page](../docs/commands/benchmark.md#the-must-tell-view)). `events`,
+`narrate` and the narrator never read it, and nothing fails on it: every verdict is a finding for the dev to read. A
+campaign may have no list; a `prefix_of` campaign never has one.
+
+```toml
+cutoff = 2033-01-16              # the save past which unlisted episodes are unknown, not missing
+
+[[entries]]
+title = "The Resistance takes Japan"   # one line, as a reader would name the episode
+period = [2031-02-16, 2031-08-01]      # first and last save the episode spans in the data
+concerns = ["Resistance", "Japan"]     # nations and factions, by name
+floor = "major"                        # lowest level it must reach as a top-level event (default major)
+source = "recalled"                    # recalled, added or pending
+note = "Japan becomes the bloc's military arm. See recollection/resist.md."
+types = ["faction.takeover"]           # optional: only these event types state it
+# theme = "Blocs and unions"           # optional instead of types: the event types of a theme in themes.toml
+```
+
+| Field | Meaning |
+| --- | --- |
+| `cutoff` | A save date (`YYYY-MM-DD`) of the campaign. The dev keeps the list complete up to it. |
+| `title` | The episode, as a reader would name it. An entry is always an episode with an outcome; a process with none belongs to a theme's description. |
+| `period` | The first and last save the episode spans **in the data**, both save dates of the campaign. A recalled date goes in the note. |
+| `concerns` | The nations and factions, by any name they held: case does not matter, nor a leading "the", and a renamed entity is found by its old or new name. |
+| `floor` | `major` (default) or `campaign_defining`. |
+| `source` | `recalled` (the dev's memory), `added` (one the dev accepted after drafting or a review showed it), `pending` (proposed by an agent; only the dev turns it into `added`). |
+| `note` | Why it matters; may link the recollection passage. |
+| `types`, `theme` | Optional, one or the other: narrow the candidates to these event types. |
+
+An entry pins no event id: it is a selector, matched as [the must-tell view](../docs/commands/benchmark.md#the-must-tell-view)
+describes. A list that departs from this format, or a date that is no save of the campaign, stops the report with
+exit code 2, naming the entry. Verdicts are recorded on the review, never in the list.

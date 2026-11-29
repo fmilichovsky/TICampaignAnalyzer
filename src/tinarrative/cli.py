@@ -26,6 +26,7 @@ from .benchmarking.calibration import replay as calibration_replay
 from .benchmarking.calibration import server as calibration_server
 from .benchmarking.calibration import timing as calibration_timing
 from .benchmarking.calibration import views as calibration_views
+from .benchmarking.calibration.must_tell import load_inputs as load_must_tell
 from .benchmarking.calibration.table import CalibrationTableError
 from .benchmarking.manifest import (
     MANIFEST,
@@ -258,7 +259,8 @@ EXIT_CODES: dict[str, ExitCodes] = {
             "measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was "
             "made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown "
             "period key, --period or --periods without --view, a table at another schema version (run with "
-            "--rebuild), or a failed extraction (status.js says failed; the old table stays).",
+            "--rebuild), an invalid must-tell list (the entry named), or a failed extraction (status.js says failed; "
+            "the old table stays).",
         ),
         (EXIT_INPUT_ERROR, f"--samples is not a directory or its {MANIFEST} cannot be read."),
         (EXIT_OUTPUT_ERROR, "--out cannot be written."),
@@ -1159,6 +1161,7 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
                 state_hash=state_hash,
                 non_standard=non_standard_marks(samples),
                 include_non_standard=bool(args.include_non_standard),
+                must_tell=load_must_tell(samples, state.campaigns) if "must-tell" in views else None,
             )
         else:
             result = calibration_replay.replay(index, tables, state, drafts)
