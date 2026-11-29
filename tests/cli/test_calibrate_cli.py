@@ -337,3 +337,46 @@ def test_the_distribution_view_leaves_a_non_standard_sample_out_unless_asked_for
 
     assert left["campaigns"] == [] and left["left_out"] == {name: ["research_speed"]}
     assert kept["campaigns"] == [name] and kept["left_out"] == {name: ["research_speed"]}
+
+
+def test_the_must_tell_view_says_a_campaign_has_no_list(paths: tuple[Path, Path]) -> None:
+    view = report_json(paths, "--view", "must-tell")["views"]["must-tell"]
+
+    assert view["campaigns"] == {"politics": {"list": False}}
+
+
+def test_an_invalid_must_tell_list_is_a_usage_error_naming_the_entry(paths: tuple[Path, Path]) -> None:
+    samples, _ = paths
+    (samples / "politics" / "must-tell.toml").write_text(
+        'cutoff = 2026-01-01\n[[entries]]\ntitle = "A coup"\nperiod = [2026-01-01, 2026-01-01]\n'
+        'concerns = ["France"]\nsource = "remembered"\nnote = "Why."\n',
+        encoding="utf-8",
+    )
+
+    code, _, stderr = report(paths, "--view", "must-tell")
+
+    assert code == cli.EXIT_USAGE_ERROR
+    assert "'A coup'" in stderr and "remembered" in stderr
+
+
+def test_the_must_tell_view_reads_a_list_against_the_extracted_table(paths: tuple[Path, Path]) -> None:
+    samples, _ = paths
+    (samples / "politics" / "must-tell.toml").write_text(
+        """
+cutoff = 2032-07-01
+
+[[entries]]
+title = "The Resistance takes Northland"
+period = [2032-04-01, 2032-04-01]
+concerns = ["Fixture Resistance", "Fixture Northland"]
+source = "recalled"
+note = "Why."
+""",
+        encoding="utf-8",
+    )
+
+    view = report_json(paths, "--view", "must-tell")["views"]["must-tell"]["campaigns"]["politics"]
+
+    # The names, dates and roles of a real extraction resolve; the matcher's rules are the stage tests'.
+    assert [entry["verdict"] for entry in view["entries"]] == ["stated"]
+    assert view["entries"][0]["crowd"]

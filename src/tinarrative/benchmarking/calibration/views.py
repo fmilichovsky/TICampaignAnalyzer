@@ -12,6 +12,7 @@ from typing import Any, Final, NamedTuple
 
 from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.distribution import distribution_view, render_distribution
+from tinarrative.benchmarking.calibration.must_tell import MustTellInputs, must_tell_view, render_must_tell
 from tinarrative.benchmarking.calibration.readout import reason_text
 from tinarrative.benchmarking.calibration.replay import (
     LEVELS,
@@ -36,10 +37,10 @@ from tinarrative.narrator.chapters import (
     span_period,
 )
 
-VIEWS: Final = ("period", "tiers", "events", "distribution")
+VIEWS: Final = ("period", "tiers", "must-tell", "events", "distribution")
+"""The views ``--view`` takes, in the order they print."""
 PERIOD_VIEWS: Final = ("period", "tiers", "events")
 """The views that count events per period; ``--periods`` filters these."""
-"""The views ``--view`` takes, in the order they print."""
 TIERS: Final = ("top-level", "member", "cited only", "explained", "below")
 LOW_RESOLUTION_DAYS: Final = 365
 """Saves further apart than this make every period between them low-resolution: no density conclusion is drawn."""
@@ -252,13 +253,15 @@ def views_document(
     state_hash: str = "",
     non_standard: Mapping[str, Sequence[str]] | None = None,
     include_non_standard: bool = False,
+    must_tell: MustTellInputs | None = None,
 ) -> dict[str, Any]:
     """The JSON document of ``views`` at ``state`` against the code's state on the same campaigns and types.
 
     ``periods`` (comma-separated, repeatable keys) filters the periods printed; a campaign's headline still counts
     its full window. ``ViewError`` for a period key no enabled campaign has. ``non_standard`` is each campaign's
     non-standard marks from its profile; the distribution view leaves a marked campaign out unless
-    ``include_non_standard``.
+    ``include_non_standard``. ``must_tell`` is what the must-tell view reads besides the table; ``ViewError`` when
+    that view is asked for without it.
     """
     tried = replace(state, types=(), focus=None)
     code = replace(default_state(index), campaigns=state.campaigns)
@@ -272,7 +275,7 @@ def views_document(
         if any(view in views for view in PERIOD_VIEWS)
     }
     if keys and not counted:
-        raise ViewError("--periods filters the period, tiers and events views; the distribution view has no periods")
+        raise ViewError("--periods filters the period, tiers and events views; the other views have no periods")
     known = {key for _, found in counted.values() for key in found.keys}
     unknown = [key for key in keys if key not in known]
     if unknown:
@@ -297,6 +300,19 @@ def views_document(
         }
     if "tiers" in views:
         document["views"]["tiers"] = {"types": _tiers_view(counted, types, chosen)}
+    if "must-tell" in views:
+        if must_tell is None:
+            raise ViewError("the must-tell view needs the must-tell lists")
+        tiers = {
+            name: (
+                row_tiers(index, tables[name], result["campaigns"][name]),
+                row_tiers(index, tables[name], baseline["campaigns"][name]),
+            )
+            for name in state.campaigns
+        }
+        document["views"]["must-tell"] = must_tell_view(
+            index, tables, result, baseline, state.campaigns, must_tell, tiers
+        )
     if "events" in views:
         document["views"]["events"] = _events_view(index, tables, state, result, baseline, counted, types, chosen)
     if "distribution" in views:
@@ -540,6 +556,8 @@ def render_views(document: Mapping[str, Any]) -> str:
             lines += ["", *_period_text(name, campaign)]
     if "tiers" in views:
         lines += ["", *_tiers_text(views["tiers"]["types"], document["periods"])]
+    if "must-tell" in views:
+        lines += ["", *render_must_tell(views["must-tell"], document["code_state"])]
     if "events" in views:
         lines += ["", *_events_text(views["events"])]
     if "distribution" in views:

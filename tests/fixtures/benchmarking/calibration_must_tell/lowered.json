@@ -1,0 +1,456 @@
+{
+  "schema_version": 9,
+  "key": "must-tell",
+  "hash": "lowered",
+  "code_state": false,
+  "state": {
+    "rises": {
+      "power": 0.1778279410038923,
+      "population": 0.1778279410038923,
+      "organization": 0.1778279410038923,
+      "hab": 0.2667419115058384,
+      "fleet": 0.1778279410038923,
+      "battle": 0.058683220531284455,
+      "space_loss": 0.1778279410038923,
+      "faction": 2.540399157198461,
+      "nuclear": 0.1778279410038923
+    },
+    "drops": {},
+    "scalings": {},
+    "campaigns": [
+      "c"
+    ],
+    "types": [],
+    "bases": {},
+    "type_bases": {
+      "nation.cession": "minor"
+    },
+    "focus": null
+  },
+  "periods": [],
+  "views": {
+    "must-tell": {
+      "settings": {
+        "span_margin_months": 3,
+        "few_targets": 3
+      },
+      "campaigns": {
+        "c": {
+          "list": true,
+          "cutoff": "2031-01-01",
+          "entries": [
+            {
+              "title": "Germany unites",
+              "source": "recalled",
+              "floor": "major",
+              "period": [
+                "2030-04-01",
+                "2030-04-01"
+              ],
+              "window": [
+                "2030-01-01",
+                "2030-07-01"
+              ],
+              "concerns": [
+                {
+                  "name": "Germany",
+                  "ids": [
+                    "nation:1"
+                  ]
+                }
+              ],
+              "types": null,
+              "theme": null,
+              "note": "The first union.",
+              "verdict": "missing",
+              "code_verdict": "stated",
+              "best": {
+                "id": "unites",
+                "label": "unites",
+                "type": "nation.cession",
+                "level": "minor",
+                "score": 37,
+                "tier": "below",
+                "at": "2030-04-01",
+                "judge": false
+              },
+              "fragmentation": {
+                "replay": 0,
+                "code": 1,
+                "shared": 0
+              },
+              "candidates": [
+                {
+                  "id": "unites",
+                  "label": "unites",
+                  "type": "nation.cession",
+                  "level": "minor",
+                  "score": 37,
+                  "tier": "below",
+                  "at": "2030-04-01",
+                  "judge": false
+                }
+              ],
+              "shared": [],
+              "crowd": [],
+              "no_candidate_hint": false
+            },
+            {
+              "title": "Spain fights on",
+              "source": "added",
+              "floor": "campaign_defining",
+              "period": [
+                "2030-07-01",
+                "2030-07-01"
+              ],
+              "window": [
+                "2030-04-01",
+                "2030-10-01"
+              ],
+              "concerns": [
+                {
+                  "name": "Spain",
+                  "ids": [
+                    "nation:4"
+                  ]
+                }
+              ],
+              "types": [
+                "nation.expansion"
+              ],
+              "theme": null,
+              "note": "World-shaking, the dev says.",
+              "verdict": "low",
+              "code_verdict": "low",
+              "best": {
+                "id": "cover",
+                "label": "cover",
+                "type": "nation.expansion",
+                "level": "major",
+                "score": 62,
+                "tier": "top-level",
+                "at": "2030-07-01",
+                "judge": true
+              },
+              "fragmentation": {
+                "replay": 1,
+                "code": 1,
+                "shared": 0
+              },
+              "candidates": [
+                {
+                  "id": "cover",
+                  "label": "cover",
+                  "type": "nation.expansion",
+                  "level": "major",
+                  "score": 62,
+                  "tier": "top-level",
+                  "at": "2030-07-01",
+                  "judge": true
+                }
+              ],
+              "shared": [],
+              "crowd": [],
+              "no_candidate_hint": false
+            },
+            {
+              "title": "The Resistance takes Japan",
+              "source": "recalled",
+              "floor": "major",
+              "period": [
+                "2030-10-01",
+                "2030-10-01"
+              ],
+              "window": [
+                "2030-07-01",
+                "2031-01-01"
+              ],
+              "concerns": [
+                {
+                  "name": "Resistance",
+                  "ids": [
+                    "faction:1"
+                  ]
+                },
+                {
+                  "name": "Japan",
+                  "ids": [
+                    "nation:3"
+                  ]
+                }
+              ],
+              "types": null,
+              "theme": null,
+              "note": "Japan becomes the bloc's arm.",
+              "verdict": "member",
+              "code_verdict": "member",
+              "best": {
+                "id": "take-3",
+                "label": "take-3",
+                "type": "faction.takeover",
+                "level": "major",
+                "score": 62,
+                "tier": "member",
+                "at": "2030-10-01",
+                "judge": true
+              },
+              "fragmentation": {
+                "replay": 0,
+                "code": 0,
+                "shared": 0
+              },
+              "candidates": [
+                {
+                  "id": "take-3",
+                  "label": "take-3",
+                  "type": "faction.takeover",
+                  "level": "major",
+                  "score": 62,
+                  "tier": "member",
+                  "at": "2030-10-01",
+                  "judge": true
+                }
+              ],
+              "shared": [],
+              "crowd": [
+                {
+                  "id": "academy",
+                  "label": "academy",
+                  "type": "faction.takeover",
+                  "level": "major",
+                  "score": 62,
+                  "tier": "top-level",
+                  "at": "2030-10-01"
+                }
+              ],
+              "no_candidate_hint": false
+            },
+            {
+              "title": "France reforms",
+              "source": "pending",
+              "floor": "major",
+              "period": [
+                "2030-07-01",
+                "2030-07-01"
+              ],
+              "window": [
+                "2030-04-01",
+                "2030-10-01"
+              ],
+              "concerns": [
+                {
+                  "name": "France",
+                  "ids": [
+                    "nation:2"
+                  ]
+                }
+              ],
+              "types": null,
+              "theme": null,
+              "note": "Proposed by an agent.",
+              "verdict": "buried",
+              "code_verdict": "buried",
+              "best": {
+                "id": "reform",
+                "label": "reform",
+                "type": "nation.cession",
+                "level": "minor",
+                "score": 37,
+                "tier": "cited only",
+                "at": "2030-07-01",
+                "judge": true
+              },
+              "fragmentation": {
+                "replay": 2,
+                "code": 2,
+                "shared": 2
+              },
+              "candidates": [
+                {
+                  "id": "reform",
+                  "label": "reform",
+                  "type": "nation.cession",
+                  "level": "minor",
+                  "score": 37,
+                  "tier": "cited only",
+                  "at": "2030-07-01",
+                  "judge": true
+                }
+              ],
+              "shared": [
+                {
+                  "id": "cover",
+                  "label": "cover",
+                  "type": "nation.expansion",
+                  "level": "major",
+                  "score": 62,
+                  "tier": "top-level",
+                  "at": "2030-07-01",
+                  "judge": true
+                },
+                {
+                  "id": "wider",
+                  "label": "wider",
+                  "type": "campaign.first_milestone",
+                  "level": "major",
+                  "score": 62,
+                  "tier": "top-level",
+                  "at": "2030-07-01",
+                  "judge": true
+                }
+              ],
+              "crowd": [],
+              "no_candidate_hint": false
+            },
+            {
+              "title": "Germany after the war",
+              "source": "recalled",
+              "floor": "major",
+              "period": [
+                "2032-01-01",
+                "2033-01-01"
+              ],
+              "window": [
+                "2031-10-01",
+                "2033-04-01"
+              ],
+              "concerns": [
+                {
+                  "name": "Germany",
+                  "ids": [
+                    "nation:1"
+                  ]
+                }
+              ],
+              "types": [
+                "nation.cession"
+              ],
+              "theme": null,
+              "note": "Written under its old name.",
+              "verdict": "missing",
+              "code_verdict": "missing",
+              "best": {
+                "id": "late",
+                "label": "late",
+                "type": "nation.cession",
+                "level": "minor",
+                "score": 37,
+                "tier": "below",
+                "at": "2033-01-01",
+                "judge": false
+              },
+              "fragmentation": {
+                "replay": 0,
+                "code": 0,
+                "shared": 0
+              },
+              "candidates": [
+                {
+                  "id": "late",
+                  "label": "late",
+                  "type": "nation.cession",
+                  "level": "minor",
+                  "score": 37,
+                  "tier": "below",
+                  "at": "2033-01-01",
+                  "judge": false
+                }
+              ],
+              "shared": [],
+              "crowd": [],
+              "no_candidate_hint": false
+            },
+            {
+              "title": "The Resistance's first milestone",
+              "source": "recalled",
+              "floor": "major",
+              "period": [
+                "2030-10-01",
+                "2030-10-01"
+              ],
+              "window": [
+                "2030-07-01",
+                "2031-01-01"
+              ],
+              "concerns": [
+                {
+                  "name": "the Resistance",
+                  "ids": [
+                    "faction:1"
+                  ]
+                }
+              ],
+              "types": [
+                "campaign.first_milestone"
+              ],
+              "theme": null,
+              "note": "A first.",
+              "verdict": "stated",
+              "code_verdict": "stated",
+              "best": {
+                "id": "milestone",
+                "label": "milestone",
+                "type": "campaign.first_milestone",
+                "level": "major",
+                "score": 62,
+                "tier": "top-level",
+                "at": "2030-10-01",
+                "judge": true
+              },
+              "fragmentation": {
+                "replay": 1,
+                "code": 1,
+                "shared": 0
+              },
+              "candidates": [
+                {
+                  "id": "milestone",
+                  "label": "milestone",
+                  "type": "campaign.first_milestone",
+                  "level": "major",
+                  "score": 62,
+                  "tier": "top-level",
+                  "at": "2030-10-01",
+                  "judge": true
+                }
+              ],
+              "shared": [],
+              "crowd": [],
+              "no_candidate_hint": false
+            }
+          ],
+          "balance": {
+            "player": {
+              "faction": "the Resistance",
+              "entries": 2,
+              "verdicts": {
+                "stated": 1,
+                "low": 0,
+                "member": 1,
+                "buried": 0,
+                "missing": 0
+              }
+            },
+            "rest": {
+              "entries": 4,
+              "verdicts": {
+                "stated": 0,
+                "low": 1,
+                "member": 0,
+                "buried": 1,
+                "missing": 2
+              }
+            }
+          },
+          "ratio": {
+            "events": {
+              "replay": 6,
+              "code": 7
+            },
+            "entries": 6
+          }
+        }
+      }
+    }
+  }
+}
