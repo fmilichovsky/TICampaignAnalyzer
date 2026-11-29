@@ -315,6 +315,12 @@ The model-facing rendering of the councilor dossier's header and one entry, embe
 only layer that omits, rewords or bands what the dossier holds; it is not a file of its own.
 _Avoid_: summary, prompt data
 
+**Plain term**:
+The wording a narrator or councilor request uses in place of a game term the model would quote as jargon, such as
+launch capacity for boost. Only the request carries it; the narrator package and the dossier keep the game term.
+Names, IDs and event types are never replaced.
+_Avoid_: translation, alias, rewording layer, presentation layer
+
 **Stance**:
 The public outlook a councilor brief gives in place of a faction, such as accommodationist for the Protectorate.
 The councilor prompt explains each stance; no faction name reaches an article request.
