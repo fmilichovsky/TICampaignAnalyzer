@@ -115,9 +115,9 @@ def test_the_index_carries_the_registry_the_rules_and_the_caller_key() -> None:
     assert {name: spec["measure"] for name, spec in index["scalings"].items()} == {
         scaling.value: spec.measure.value for scaling, spec in SCALINGS.items()
     }
-    assert all(
-        spec["drop"] is None and spec["reason"] == reason_entry(UNEXAMINED) for spec in index["scalings"].values()
-    )
+    assert {name: (spec["rise"], spec["drop"], spec["reason"]) for name, spec in index["scalings"].items()} == {
+        scaling.value: (spec.rise, spec.drop, reason_entry(spec.reason)) for scaling, spec in SCALINGS.items()
+    }
     assert {gate["member_type"] for gate in index["member_gates"]} == {
         gate.member_type for gate in default_member_gates().values()
     }

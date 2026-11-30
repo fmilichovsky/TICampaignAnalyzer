@@ -161,6 +161,17 @@ def row(
     }
 
 
+FIRST, SECOND, THIRD = (next(name for name, number in INDEX["layers"].items() if number == n) for n in (1, 2, 3))
+"""A narrative type of each of the first three layers."""
+STAND_INS: dict[str, dict[str, Any]] = {
+    FIRST: {"base": "major", "reason": reason_entry(UNEXAMINED), "rule": None, "scaling": "population"},
+    SECOND: {"base": "major", "reason": reason_entry(UNEXAMINED), "rule": None, "scaling": "population"},
+    THIRD: {"base": "campaign_defining", "reason": reason_entry(UNEXAMINED), "rule": None, "scaling": None},
+}
+"""What the layer stand-ins ``FIRST``, ``SECOND`` and ``THIRD`` are calibrated at in the fixture tables, so a
+calibration change to the real kinds they borrow a layer from does not reach the tests that use them."""
+
+
 def synthetic_kinds(tables: Mapping[str, Sequence[dict[str, Any]]]) -> dict[str, dict[str, Any]]:
     """The ``kinds`` map of hand-built rows: a declared type's code base level, rule and scaling, and for a type no
     kind declares, the level of the base score its first rule-free row starts from (else its first row's), the first
@@ -169,6 +180,8 @@ def synthetic_kinds(tables: Mapping[str, Sequence[dict[str, Any]]]) -> dict[str,
     every = [item for rows in tables.values() for item in rows]
     types = {item["type"] for item in every}
     declared = type_kinds(event_type for event_type in types if kind_for(event_type) is not None)
+    for event_type in declared.keys() & STAND_INS.keys():
+        declared[event_type] = {**declared[event_type], **STAND_INS[event_type]}
     level_of = {base(level): level for level in CONSTANTS["level_bands"]}
     synthetic: dict[str, dict[str, Any]] = {}
     for event_type in sorted(types - set(declared)):
@@ -240,8 +253,6 @@ def members(faction: str, scales: list[float]) -> list[dict[str, Any]]:
     return [*group_members, group]
 
 
-FIRST, SECOND, THIRD = (next(name for name, number in INDEX["layers"].items() if number == n) for n in (1, 2, 3))
-"""A narrative type of each of the first three layers."""
 ACTOR = SHARE_IMPLEMENTATIONS[ShareOf.ACTOR]
 DRAFTS = (
     DraftShare(
@@ -358,7 +369,11 @@ def page_session(index: Mapping[str, Any], tables: Mapping[str, Sequence[dict[st
     )
     rise = float(index["scalings"][scaling]["rise"])
     switched = next(event_type for event_type, kind in index["kinds"].items() if kind["base"] != "major")
-    split = next(event_type for event_type, kind in index["kinds"].items() if kind["scaling"] == scaling)
+    split = next(
+        event_type
+        for event_type, kind in index["kinds"].items()
+        if kind["scaling"] == scaling and event_type not in index["scalings"]
+    )
     counts = Counter(row["type"] for rows in tables.values() for row in rows)
     commonest = counts.most_common(1)[0][0]
     unscaled = next(
@@ -402,7 +417,12 @@ def random_states(
 ) -> list[dict[str, Any]]:
     """``count`` seeded states over every control, as ``POST /replay`` bodies."""
     rng = random.Random(seed)
-    scaled = sorted(event_type for event_type, kind in index["kinds"].items() if kind["scaling"] is not None)
+    # A split-off scaling is named for its type, so a type named like a declared scaling cannot be split.
+    scaled = sorted(
+        event_type
+        for event_type, kind in index["kinds"].items()
+        if kind["scaling"] is not None and event_type not in index["scalings"]
+    )
     types = sorted({row["type"] for rows in tables.values() for row in rows})
     levels = list(index["constants"]["level_bands"])
     bodies: list[dict[str, Any]] = []
