@@ -24,6 +24,7 @@ from tinarrative.narrator.chapters import (
     chapter_costs,
     derive_period,
     estimate,
+    event_periods,
     minimum_interval_costs,
     narrative_weight,
     period_label,
@@ -274,19 +275,74 @@ def test_an_interval_is_labelled_by_its_closing_save() -> None:
     assert plan.chapters[0].periods == ("2027-Q1", "2027-Q2")
 
 
-def test_a_narrative_event_is_filed_by_a_recorded_start_else_by_its_end() -> None:
+def _filed(plan: ChapterPlan) -> dict[str, int]:
+    return {event["id"]: index for index in range(len(plan.chapters)) for event in _embedded(plan, index)["narrative"]}
+
+
+def test_a_narrative_event_is_filed_at_the_interval_it_starts_in_whatever_its_start_basis() -> None:
     package = _quarterly({position: 20_000 for position in range(4)})
     start = "2032-05-15T00:00:00"
     package["narrative"][:0] = [
         _narrative_event("recorded", start, QUARTERS[3], start_basis="record"),
         _narrative_event("interval", start, QUARTERS[3], start_basis="interval"),
     ]
+    settings = _budget(30_000)
+
+    plan = _plan(package, settings)
+
+    filed = _filed(plan)
+    assert plan.chapters[filed["recorded"]].covers == (QUARTERS[1], QUARTERS[2])
+    assert plan.chapters[filed["interval"]].covers == (QUARTERS[1], QUARTERS[2])
+    periods = event_periods(package, base_options(package, settings), settings)
+    assert periods["recorded"] == periods["interval"] == plan.chapters[filed["recorded"]].periods[0]
+
+
+def test_an_episode_over_several_intervals_is_filed_where_it_starts_with_only_its_own_part() -> None:
+    package = _arcs()
+    plan = _plan(package, _budget(30_000))
+
+    assert _filed(plan)["arc"] == 0
+    arc = {event["id"]: event for event in _embedded(plan, 0)["narrative"]}["arc"]
+    entry = next(event for event in package["narrative"] if event["id"] == "arc")
+    assert arc == {**{key: entry[key] for key in VIEW_KEYS if key in entry}, "constituents": [f"a0@{QUARTERS[1]}"]}
+    assert f"a2@{QUARTERS[3]}" not in [event["id"] for event in _embedded(plan, 0)["intervals"][0]["events"]]
+
+
+def test_an_open_development_is_filed_where_it_starts_not_in_the_last_interval() -> None:
+    package = _arcs()
+    for event in package["narrative"][:3]:
+        event["start_basis"] = "interval"
+        event["end"] = QUARTERS[-1] if event["open"] else event["end"]
+    plan = _plan(package, _budget(30_000))
+
+    filed = _filed(plan)
+    assert (filed["idle"], filed["running"]) == (0, 0)
+    assert {"idle", "running"}.isdisjoint(event["id"] for event in _embedded(plan, 3)["narrative"])
+    running = {event["id"]: event for event in _embedded(plan, 0)["narrative"]}["running"]
+    assert "attributes" not in running
+    assert running["constituents"] == [f"r0@{QUARTERS[1]}"]
+
+
+def test_an_episode_inside_one_interval_is_filed_there_in_full() -> None:
+    package = _quarterly({position: 20_000 for position in range(4)})
+    package["narrative"][:0] = [
+        _narrative_event(
+            "inside",
+            "2032-05-15T00:00:00",
+            QUARTERS[2],
+            start_basis="interval",
+            intervals=(QUARTERS[2],),
+            constituents=(f"atom1@{QUARTERS[2]}",),
+            padding=10,
+        ),
+        _narrative_event("open", QUARTERS[3], QUARTERS[4], open=True, intervals=(QUARTERS[4],), padding=10),
+    ]
 
     plan = _plan(package, _budget(30_000))
 
-    filed = {event["id"]: index for index in range(len(plan.chapters)) for event in _embedded(plan, index)["narrative"]}
-    assert plan.chapters[filed["recorded"]].covers == (QUARTERS[1], QUARTERS[2])
-    assert plan.chapters[filed["interval"]].covers == (QUARTERS[2], QUARTERS[3])
+    told = {event["id"]: (index, event) for index in range(4) for event in _embedded(plan, index)["narrative"]}
+    assert told["inside"] == (1, package["narrative"][0])
+    assert told["open"] == (3, package["narrative"][1])
 
 
 def test_an_interval_that_cannot_fit_stops_the_plan_with_the_budget_it_needs() -> None:
@@ -498,8 +554,18 @@ def test_whole_span_attributes_reach_only_the_chapter_where_the_episode_ends() -
     assert "attributes" not in _continuing(plan, 2)["arc"]
     assert _continuing(plan, 3)["arc"]["attributes"] == package["narrative"][1]["attributes"]
     assert _continuing(plan, 3)["arc"]["constituents"] == [f"a3@{QUARTERS[4]}"]
-    # An open episode ends at the last save, so the chapter it is active in last before then gets none.
-    assert "attributes" not in _continuing(plan, 2)["running"]
+
+
+def test_an_open_development_carries_its_attributes_in_the_chapter_of_its_last_constituent() -> None:
+    package = _arcs()
+    plan = _plan(package, _budget(30_000))
+
+    running = next(event for event in package["narrative"] if event["id"] == "running")
+    assert _continuing(plan, 2)["running"]["attributes"] == running["attributes"]
+    assert "running" not in _continuing(plan, 3)
+    # An idle open one has its last constituent in the chapter it is filed in, so that chapter tells it in full.
+    idle = next(event for event in package["narrative"] if event["id"] == "idle")
+    assert {event["id"]: event for event in _embedded(plan, 0)["narrative"]}["idle"] == idle
 
 
 def test_an_open_development_active_at_the_last_save_carries_its_attributes_there() -> None:
@@ -783,12 +849,17 @@ def test_a_minimum_interval_cost_sorts_what_is_told_by_how_it_meets_the_span() -
     events = {event["id"]: event for event in package["narrative"]}
     parts = costs["intervals"][2]["parts"]
 
+    def view(name: str, *, attributes: bool) -> dict[str, Any]:
+        left_out = ("intervals",) if attributes else ("attributes", "intervals")
+        return {key: value for key, value in events[name].items() if key not in left_out}
+
     assert parts["told_here_self_contained"] == _compact([events["self"]]) - 2
-    assert parts["told_here_ends_later"] == _compact([events["later"]]) - 2
-    assert parts["told_here_began_before"] == _compact([events["before"]]) - 2
-    # Open, so its episode ends at the last save: the chapter view leaves out its attributes and intervals.
-    view = {key: value for key, value in events["open"].items() if key not in ("attributes", "intervals")}
-    assert parts["told_earlier"] == _compact([view]) - 2
+    # Ends later, so the interval it starts in carries only its own part, without its attributes.
+    assert parts["told_here_ends_later"] == _compact([view("later", attributes=False)]) - 2
+    # Filed where it starts, so nothing told in an interval began before it.
+    assert parts["told_here_began_before"] == 0
+    # Both have their last constituent here, so both keep their attributes, open or not.
+    assert parts["told_earlier"] == _compact([view("open", attributes=True), view("before", attributes=True)]) - 2
     digest = {key: events["defining"][key] for key in ("id", "event_type", "significance", "start", "end", "roles")}
     assert parts["recalled_digest"] == _compact([digest]) - 2
     assert parts["situation_reports"] > 0

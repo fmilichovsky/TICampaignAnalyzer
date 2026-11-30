@@ -71,7 +71,8 @@ The user message may carry a request block.  Defaults in brackets.
   in an earlier chapter and have something happen in this one; they were
   already told, so pick them up briefly without introducing them again.
   Each carries only its part in this chapter: its `constituents` here, and
-  `attributes` only in the chapter where it ends.  Tell what happens to it
+  `attributes` only in the chapter of its last constituent, even when it is
+  still `open`.  Tell what happens to it
   here, not its whole course.  `earlier` is a short list of earlier
   chapters' developments, for referring back only.  Both may be cited like
   any other ID.

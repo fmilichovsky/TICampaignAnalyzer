@@ -263,12 +263,14 @@ def interval_costs(directory: Path) -> list[dict[str, Any]] | None:
     return [{key: cost[key] for key in ("key", "date", "total", "parts")} for cost in costs["intervals"]]
 
 
-def measure_narration(directory: Path, keys: Sequence[str]) -> dict[str, Any]:
+def measure_narration(directory: Path, planned: Mapping[str, Any]) -> dict[str, Any]:
     """The metrics of a ``narrate --output`` directory: the plan, the characters of its requests and the parts of
-    each, placed among the interval ``keys`` of the package planned."""
+    each, placed among the intervals of the ``planned`` package by its narrative entries."""
     plan = json.loads((directory / "plan.json").read_text(encoding="utf-8"))
     chapters = plan["chapters"]
+    keys = [interval["key"] for interval in planned.get("intervals") or ()]
     position_of = {key: position for position, key in enumerate(keys)}
+    entries = {event["id"]: event for event in planned.get("narrative") or ()}
     chars_per_token = plan["settings"]["chars_per_token"]
     totals = {"system": 0, "block": 0, "package": 0}
     members: dict[str, int] = {}
@@ -284,7 +286,16 @@ def measure_narration(directory: Path, keys: Sequence[str]) -> dict[str, Any]:
             members[member] = members.get(member, 0) + size
         places = [position_of[interval["key"]] for interval in package.get("intervals") or ()]
         parts = (
-            cost_parts(package, request, position_of, min(places), max(places), chars_per_token, atomic=True)
+            cost_parts(
+                package,
+                request,
+                position_of,
+                min(places),
+                max(places),
+                chars_per_token,
+                entries=entries,
+                atomic=True,
+            )
             if places
             else None
         )
@@ -385,8 +396,7 @@ def _measure_campaign(
             result = {**_failure(completed), "package": entry["package"]}
         else:
             planned_package = json.loads((packages / f"{entry['package']}.json").read_text(encoding="utf-8"))
-            keys = [interval["key"] for interval in planned_package.get("intervals") or ()]
-            result = {"package": entry["package"], **measure_narration(target, keys)}
+            result = {"package": entry["package"], **measure_narration(target, planned_package)}
         results["narrate"][entry["id"]] = result if costs is None else {**result, "costs": costs}
         if on_progress is not None:
             on_progress(1)

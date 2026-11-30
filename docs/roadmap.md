@@ -121,7 +121,7 @@ Target: the [narrator package](commands/events.md#narrator-package).
   - [x] Cost chart page in the run directory (#733).
   - [x] Cost chart page for the package-metrics comparison (#734).
   - [x] Continuing developments as chapter views (#725).
-  - [ ] Narrative events filed by start (#726).
+  - [x] Narrative events filed by start (#726).
   - [ ] Chapter bounds by size, not by calendar (#727).
   - [ ] Episode quiet gap: 180 against 365 days (#728).
   - [ ] Narrator sections follow arcs, not calendar periods (#729).
