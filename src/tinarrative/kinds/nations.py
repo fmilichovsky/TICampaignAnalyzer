@@ -310,7 +310,7 @@ LIST_CHANGED: Mapping[str, EventKind] = MappingProxyType({field: _list_changed_k
 BAND_CROSSED = EventKind(
     "nation.band_crossed",
     _band_crossed,
-    EVIDENCE,
+    BOOKKEEPING,  # Folded into each BAND_SHIFTS event (including its causes); kept as an audit constituent.
     required=frozenset(
         {"statistic", "before", "after", "from_band", "to_band", "bands_crossed", "margin", "interval_days"}
     ),
@@ -338,7 +338,7 @@ PCGDP_TREND = EventKind(
 STATISTIC_SHIFTED = EventKind(
     "nation.statistic_shifted",
     _statistic_shifted,
-    EVIDENCE,
+    BOOKKEEPING,  # Summarized in metric_shifts and nuclear arcs; kept as an audit constituent.
     required=frozenset({"statistic", "before", "after", "relative_change", "interval_days"}),
     optional=frozenset({"causes", "key"}),
     share=ShareOf.NATION,
@@ -604,6 +604,7 @@ BAND_SHIFTS: Mapping[str, EventKind] = MappingProxyType(
             event_type,
             _band_shift,
             required=_BAND_SHIFT,
+            optional=frozenset({"causes"}),
             base=Significance.MINOR,
             rule=Rule.BAND_SHIFT,
             share=ShareOf.ACTOR,

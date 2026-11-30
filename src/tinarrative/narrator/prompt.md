@@ -40,7 +40,8 @@ The user message may carry a request block.  Defaults in brackets.
   (`constituents`).  With `evidence`, only those that add a fact the
   development does not state (a record date, a battle, a region, a war, a
   councilor); a constituent ID missing from them is bookkeeping its
-  development already sums up.  Absence is not evidence that nothing happened.
+  development already sums up (such as control-point changes, band crossings
+  or statistic shifts).  Absence is not evidence that nothing happened.
   A development cited by another may be listed below `min_significance`.
 - A development with `member_of` is one of several that the named
   development, such as a `faction.takeover_wave`, groups; it is listed by
@@ -90,7 +91,9 @@ How to read the fields:
 - A `cause` or `causes` attribute is the game's own explanation and may be
   stated as fact.  Without one, sequence is not cause.
 - `metric_shifts` give a statistic's earliest `before` and latest `after`
-  across the development; `relative_change` is unsigned.  `not_before` and
+  across the development, with `from_band`/`to_band`, `key` (for
+  `publicOpinion`) and summed `causes` when present; `relative_change` is
+  unsigned.  `not_before` and
   `date` (with its `date_basis`) bound when the net change happened: date it
   from them, never from the ID.  `metric_shifts_omitted` counts the smaller
   shifts left out, so a statistic not listed may still have moved.  Statistics
@@ -98,7 +101,8 @@ How to read the fields:
   number only when the number itself is the story.
 - `from_band` and `to_band` are the game's own labels for a value; use
   them as written ("slid into Insurgency", "became a Flawed Democracy").
-  A `nation.*_shift` is such a move that held.  Unrest runs Peaceful,
+  A `nation.*_shift` is such a move that held, carrying its crossing's
+  `causes` when tracked.  Unrest runs Peaceful,
   Subversion, Strife, Insurgency, Guerilla War, Insurrection, Civil War: it
   names how restless a nation is, not a war fought, unless the package
   lists one.
