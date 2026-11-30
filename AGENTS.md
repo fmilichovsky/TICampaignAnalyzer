@@ -59,6 +59,9 @@ worktree); `make` targets handle it themselves.
 
 Repo skills live in `.agents/skills/`; `.claude/skills/` contains symlinks to those canonical copies.
 
+- [`kind-calibration`](.agents/skills/kind-calibration/SKILL.md): calibrating one event kind's measure, base level,
+  shares or reason, including a new kind in its feature PR.
+
 ### Issue tracker
 
 GitHub Issues on fmilichovsky/TICampaignAnalyzer via `gh`.

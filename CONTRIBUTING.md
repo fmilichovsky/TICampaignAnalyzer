@@ -26,8 +26,9 @@ When a standard here can be checked mechanically, a test enforces it and the sta
   (`tests/maintenance/test_committed_registry.py::test_committed_registry_is_valid_canonical_and_fully_unknown`).
 - **A new kind declares its reason.** Every `EventKind` carries a `reason` for its base level: a `Reason` naming
   the [calibration principle](docs/calibration-principles.md) it applies at that principle's current revision and,
-  in `because`, what applies it in game terms, or `UNEXAMINED` until a `kind-calibration` run. `because` is one line
-  that never restates the principle or the level, with no digit or issue number
+  in `because`, what applies it in game terms. A new kind's PR runs the
+  [`kind-calibration`](.agents/skills/kind-calibration/SKILL.md) skill, so the kind merges with a reason rather than
+  `UNEXAMINED`. `because` is one line that never restates the principle or the level, with no digit or issue number
   (`tests/kinds/test_registry.py::test_every_stated_reason_names_a_principle_at_a_revision_it_has_and_says_what_applies_it`).
   The principles are generated from the page's markers by `make docs` (ADR-0024); never edit
   `src/tinarrative/model/principles.py` by hand (`tests/test_reference_docs.py::test_the_principles_module_is_current`).
