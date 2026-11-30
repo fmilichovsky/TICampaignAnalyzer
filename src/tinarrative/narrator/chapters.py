@@ -48,6 +48,8 @@ COST_PARTS = (
     "told_earlier",
 )
 """The parts of a minimum interval cost, in the order ``costs.json`` lists them."""
+ATOMIC_PART = "atomic_stream"
+"""The part a planned chapter adds to ``COST_PARTS``: the atomic events and inferences of its intervals."""
 
 
 @dataclass(frozen=True)
@@ -299,6 +301,61 @@ def minimum_interval_costs(
     return {"intervals": planner.interval_costs()}
 
 
+def cost_parts(
+    package: Mapping[str, Any],
+    request: Mapping[str, Any],
+    position_of: Mapping[str, int],
+    first: int,
+    last: int,
+    chars_per_token: float,
+    *,
+    atomic: bool = False,
+) -> dict[str, int]:
+    """The estimated tokens of ``request``, holding the chapter ``package`` of the intervals ``first`` to ``last``,
+    by part: ``COST_PARTS``, then ``ATOMIC_PART`` when ``atomic``.
+
+    Characters are turned into tokens by cumulative rounding, so the parts add up to the request's estimate. The
+    prompt is what the other parts leave: the system text, the request framing, the glossary and the package around
+    the parts. A narrative event is placed by the intervals ``position_of`` knows.
+    """
+    told: dict[str, list[Mapping[str, Any]]] = {
+        "told_here_self_contained": [],
+        "told_here_ends_later": [],
+        "told_here_began_before": [],
+    }
+    for event in package["narrative"]:
+        places = [position_of[key] for key in event.get("intervals") or () if key in position_of]
+        if any(place < first for place in places):
+            told["told_here_began_before"].append(event)
+        elif event.get("open") is True or any(place > last for place in places):
+            told["told_here_ends_later"].append(event)
+        else:
+            told["told_here_self_contained"].append(event)
+    continuity = package["continuity"]
+    sizes = {
+        "recalled_digest": _listed(continuity["earlier"]),
+        "situation_reports": _listed(package["saves"]),
+        **{name: _listed(events) for name, events in told.items()},
+        "told_earlier": _listed(continuity["continuing"]),
+    }
+    names = list(COST_PARTS)
+    if atomic:
+        sizes[ATOMIC_PART] = sum(
+            _listed(interval["events"]) + _listed(interval["inferred"] or []) for interval in package["intervals"]
+        )
+        names.append(ATOMIC_PART)
+    total = len(request["system"]) + sum(len(message["content"]) for message in request["messages"])
+    sizes["prompt"] = total - sum(sizes.values())
+    parts: dict[str, int] = {}
+    below = used = 0
+    for name in names:
+        used += sizes[name]
+        reach = math.ceil(used / chars_per_token)
+        parts[name] = reach - below
+        below = reach
+    return parts
+
+
 def filing_position(
     event: Mapping[str, Any],
     intervals: Sequence[Mapping[str, Any]],
@@ -489,7 +546,9 @@ class _Planner:
             package = self.chapter_package(chapter, [], index=widest, count=widest, part="middle")
             options = self._options(chapter, index=widest, count=widest, part="middle", length=self.length)
             request = build_request(package, options)
-            parts = self._cost_parts(chapter, package, request, position_of)
+            parts = cost_parts(
+                package, request, position_of, chapter.first, chapter.last, self.settings.chars_per_token
+            )
             costs.append(
                 {
                     "key": interval["key"],
@@ -500,43 +559,6 @@ class _Planner:
                 }
             )
         return costs
-
-    def _cost_parts(
-        self, chapter: Chapter, package: Mapping[str, Any], request: Mapping[str, Any], position_of: Mapping[str, int]
-    ) -> dict[str, int]:
-        """Characters by part, turned into tokens by cumulative rounding so the parts add up to the request's
-        estimate. The prompt is what the other parts leave: the system text, the request framing, the glossary and
-        the package around the parts."""
-        told: dict[str, list[Mapping[str, Any]]] = {
-            "told_here_self_contained": [],
-            "told_here_ends_later": [],
-            "told_here_began_before": [],
-        }
-        for event in package["narrative"]:
-            places = [position_of[key] for key in event.get("intervals") or () if key in position_of]
-            if any(place < chapter.first for place in places):
-                told["told_here_began_before"].append(event)
-            elif event.get("open") is True or any(place > chapter.last for place in places):
-                told["told_here_ends_later"].append(event)
-            else:
-                told["told_here_self_contained"].append(event)
-        continuity = package["continuity"]
-        sizes = {
-            "recalled_digest": _listed(continuity["earlier"]),
-            "situation_reports": _listed(package["saves"]),
-            **{name: _listed(events) for name, events in told.items()},
-            "told_earlier": _listed(continuity["continuing"]),
-        }
-        total = len(request["system"]) + sum(len(message["content"]) for message in request["messages"])
-        sizes = {"prompt": total - sum(sizes.values()), **sizes}
-        parts: dict[str, int] = {}
-        below = used = 0
-        for name in COST_PARTS:
-            used += sizes[name]
-            reach = math.ceil(used / self.settings.chars_per_token)
-            parts[name] = reach - below
-            below = reach
-        return parts
 
     # Requests
 

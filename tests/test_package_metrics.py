@@ -19,6 +19,7 @@ from tinarrative import cli
 from tinarrative.benchmarking import metrics as benchmark_metrics
 from tinarrative.benchmarking.manifest import decompress_samples, update_samples, verify_samples
 from tinarrative.benchmarking.metrics import (
+    CHART_PARTS,
     COMMENT_LIMIT,
     MANIFEST,
     MARKER,
@@ -30,6 +31,7 @@ from tinarrative.benchmarking.metrics import (
     member_changes,
 )
 from tinarrative.benchmarking.profile import PROFILE_FIELDS
+from tinarrative.narrator.chapters import ATOMIC_PART, COST_PARTS
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 
@@ -122,13 +124,71 @@ def test_failures_and_new_failures_are_noted() -> None:
 
 def test_the_report_fits_in_a_comment() -> None:
     members = {f"member{index}.{'x' * 200}": index + 1 for index in range(2_000)}
-    base = _metrics("base", members=members)
-    head = _metrics("head", members={name: size * 2 for name, size in members.items()})
+    base = _charted(_metrics("base", members=members))
+    head = _charted(_metrics("head", members={name: size * 2 for name, size in members.items()}))
 
     report = compare(base, head)
 
     assert len(report) <= COMMENT_LIMIT
     assert "did not fit in a comment" in report
+    assert len(_mermaid(report)) == 4
+
+
+TOTAL = 10 * len(COST_PARTS)
+
+
+def _charted(metrics: dict[str, Any], *, costs: bool = True, chapters: bool = True) -> dict[str, Any]:
+    """``metrics`` with the interval costs and the chapter parts of its charted run, and an over-budget run."""
+    narrate = metrics["campaigns"]["camp"]["narrate"]
+    plan = narrate["default"]
+    plan.update(package="major", max_input_tokens=200_000)
+    if costs:
+        plan["costs"] = [
+            {"key": f"k{index}", "date": f"203{index}-01-01", "total": TOTAL, "parts": dict.fromkeys(COST_PARTS, 10)}
+            for index in range(3)
+        ]
+    if chapters:
+        plan["per_chapter"] = [{"index": 1, "estimate": 80, "parts": dict.fromkeys(CHART_PARTS, 10)}]
+    narrate["budget-80k"] = {"exit": 2, "error": "e", "needs_tokens": 90, "package": "major", "max_input_tokens": 80}
+    return metrics
+
+
+def _mermaid(report: str) -> list[list[str]]:
+    blocks = report.split("```mermaid\n")[1:]
+    return [block.partition("```")[0].splitlines() for block in blocks]
+
+
+def test_the_report_charts_the_interval_costs_and_both_sides_planned_chapters() -> None:
+    base = _charted(_metrics("base", members={"saves": 200}))
+    head = _charted(_metrics("head", members={"saves": 200}))
+
+    report = compare(base, head)
+
+    charts = report.index("<summary>Request cost charts</summary>")
+    assert report.index("### Highlights") < charts < report.index("<summary>Detailed package tables</summary>")
+    key, intervals, before, after = _mermaid(report)
+    assert sum(line.strip().startswith("bar") for line in key) == len(CHART_PARTS)
+    bars = [line for line in intervals if line.strip().startswith("bar")]
+    assert len(bars) == len(COST_PARTS)
+    assert bars[0].strip() == f"bar [{TOTAL}, {TOTAL}, {TOTAL}]"
+    assert bars[-1].strip() == "bar [10, 10, 10]"
+    lines = [line.strip() for line in intervals if line.strip().startswith("line")]
+    assert lines == [f"line [{TOTAL}, {TOTAL}, {TOTAL}]", "line [80, 80, 80]", "line [200000, 200000, 200000]"]
+    for chapters in (before, after):
+        assert sum(line.strip().startswith("bar") for line in chapters) == len(CHART_PARTS)
+    assert "Missing" not in report
+
+
+def test_a_side_without_costs_or_chapters_is_shown_missing_not_as_zeros() -> None:
+    base = _charted(_metrics("base", members={"saves": 200}), costs=False, chapters=False)
+    head = _charted(_metrics("head", members={"saves": 200}))
+
+    report = compare(base, head)
+
+    assert "Missing:" in report
+    _, intervals, _ = _mermaid(report)
+    assert not any("[0, 0, 0]" in line for line in intervals)
+    assert sum(line.strip().startswith("line") for line in intervals) == 2
 
 
 def test_the_samples_manifest_catches_changed_and_unlisted_files(tmp_path: Path) -> None:
@@ -291,6 +351,45 @@ def test_a_measurement_runs_the_matrix_against_every_campaign(tmp_path: Path) ->
     assert (out / "narrate" / "politics" / "default" / "plan.json").is_file()
     tiny = metrics["campaigns"]["politics"]["narrate"]["tiny"]
     assert tiny["exit"] == 2
+
+
+def test_a_measurement_keeps_the_interval_costs_and_the_parts_of_each_planned_chapter(tmp_path: Path) -> None:
+    matrix = tmp_path / "matrix.toml"
+    matrix.write_text(
+        '[[events]]\nid = "major"\nargs = ["--narrative", "--constituents", "evidence", "--format", "json"]\n'
+        '[[narrate]]\nid = "default"\npackage = "major"\nargs = []\n'
+        '[[narrate]]\nid = "tiny"\npackage = "major"\nargs = ["--max-input-tokens", "1000"]\n',
+        encoding="utf-8",
+    )
+    config = tmp_path / "config.toml"
+    config.write_text("", encoding="utf-8")
+    out = tmp_path / "out"
+    metrics = measure(
+        python=sys.executable,
+        samples=synthetic_samples(tmp_path),
+        matrix_path=matrix,
+        config=config,
+        out=out,
+        label="test",
+        chars_per_token=3,
+        log=None,
+    )
+
+    narrate = metrics["campaigns"]["politics"]["narrate"]
+    written = json.loads((out / "narrate" / "politics" / "default" / "costs.json").read_text(encoding="utf-8"))
+    assert [cost["key"] for cost in narrate["default"]["costs"]] == [cost["key"] for cost in written["intervals"]]
+    for cost in narrate["default"]["costs"]:
+        assert list(cost["parts"]) == list(COST_PARTS)
+        assert sum(cost["parts"].values()) == cost["total"]
+    for chapter in narrate["default"]["per_chapter"]:
+        assert list(chapter["parts"]) == [*COST_PARTS, ATOMIC_PART]
+        assert sum(chapter["parts"].values()) == chapter["estimate"]
+    over = narrate["tiny"]
+    assert over["exit"] == 2
+    assert over["costs"] == narrate["default"]["costs"]
+    assert over["package"] == "major"
+    assert over["max_input_tokens"] == 1000
+    assert narrate["default"]["max_input_tokens"] == narrate["default"]["settings"]["max_input_tokens"]
 
 
 def _stub_python(tmp_path: Path, usage: str) -> tuple[Path, Path]:
