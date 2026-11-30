@@ -1,0 +1,105 @@
+{
+  "schema_version": 9,
+  "key": "must-tell",
+  "hash": "names",
+  "code_state": true,
+  "state": {
+    "rises": {
+      "power": 0.1778279410038923,
+      "population": 0.1778279410038923,
+      "organization": 0.1778279410038923,
+      "hab": 0.2667419115058384,
+      "fleet": 0.1778279410038923,
+      "battle": 0.058683220531284455,
+      "space_loss": 0.1778279410038923,
+      "faction": 2.540399157198461,
+      "nuclear": 0.1778279410038923
+    },
+    "drops": {},
+    "scalings": {},
+    "campaigns": [
+      "c"
+    ],
+    "types": [],
+    "bases": {},
+    "type_bases": {},
+    "focus": null
+  },
+  "periods": [],
+  "views": {
+    "names": {
+      "campaigns": {
+        "c": {
+          "lookups": [
+            {
+              "name": "Germany",
+              "entities": [
+                {
+                  "id": "nation:1",
+                  "exact": true,
+                  "names": [
+                    {
+                      "name": "Germany",
+                      "first": "2030-01-01",
+                      "last": "2030-04-01"
+                    },
+                    {
+                      "name": "Greater Germany",
+                      "first": "2030-07-01",
+                      "last": "2033-01-01"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Korea",
+              "entities": [
+                {
+                  "id": "nation:10",
+                  "exact": true,
+                  "names": [
+                    {
+                      "name": "Korea",
+                      "first": "2030-07-01",
+                      "last": "2030-10-01"
+                    }
+                  ]
+                },
+                {
+                  "id": "nation:5",
+                  "exact": true,
+                  "names": [
+                    {
+                      "name": "Korea",
+                      "first": "2030-07-01",
+                      "last": "2030-10-01"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "renamed": [
+            {
+              "id": "nation:1",
+              "exact": true,
+              "names": [
+                {
+                  "name": "Germany",
+                  "first": "2030-01-01",
+                  "last": "2030-04-01"
+                },
+                {
+                  "name": "Greater Germany",
+                  "first": "2030-07-01",
+                  "last": "2033-01-01"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

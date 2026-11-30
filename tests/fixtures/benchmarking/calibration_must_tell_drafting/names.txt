@@ -1,0 +1,10 @@
+state  the code's state
+
+names view - names to ids over time, as the must-tell matcher resolves them
+
+c
+  Germany: 1
+    nation:1  Germany 2030-01-01..2030-04-01; Greater Germany 2030-07-01..2033-01-01
+  Korea: 2
+    nation:10  Korea 2030-07-01..2030-10-01
+    nation:5  Korea 2030-07-01..2030-10-01

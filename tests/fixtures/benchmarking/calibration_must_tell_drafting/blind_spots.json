@@ -1,0 +1,90 @@
+{
+  "schema_version": 9,
+  "key": "must-tell",
+  "hash": "blind_spots",
+  "code_state": true,
+  "state": {
+    "rises": {
+      "power": 0.1778279410038923,
+      "population": 0.1778279410038923,
+      "organization": 0.1778279410038923,
+      "hab": 0.2667419115058384,
+      "fleet": 0.1778279410038923,
+      "battle": 0.058683220531284455,
+      "space_loss": 0.1778279410038923,
+      "faction": 2.540399157198461,
+      "nuclear": 0.1778279410038923
+    },
+    "drops": {},
+    "scalings": {},
+    "campaigns": [
+      "c"
+    ],
+    "types": [],
+    "bases": {},
+    "type_bases": {},
+    "focus": null
+  },
+  "periods": [],
+  "views": {
+    "blind-spots": {
+      "campaigns": {
+        "c": {
+          "list": true,
+          "cutoff": "2031-01-01",
+          "within": [
+            {
+              "id": "academy",
+              "label": "academy",
+              "type": "faction.takeover",
+              "level": "major",
+              "score": 62,
+              "tier": "top-level",
+              "at": "2030-10-01",
+              "themes": [
+                "Blocs",
+                "Factions"
+              ],
+              "concerns": [
+                "the Academy",
+                "Japan"
+              ]
+            },
+            {
+              "id": "summit",
+              "label": "summit",
+              "type": "nation.expansion",
+              "level": "major",
+              "score": 62,
+              "tier": "top-level",
+              "at": "2030-10-01",
+              "themes": [
+                "Blocs"
+              ],
+              "concerns": [
+                "Korea"
+              ]
+            }
+          ],
+          "past": [
+            {
+              "id": "past",
+              "label": "past",
+              "type": "nation.expansion",
+              "level": "major",
+              "score": 62,
+              "tier": "top-level",
+              "at": "2033-01-01",
+              "themes": [
+                "Blocs"
+              ],
+              "concerns": [
+                "Greater Germany"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

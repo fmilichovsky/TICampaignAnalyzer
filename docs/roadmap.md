@@ -149,7 +149,7 @@ Target: agents that judge event kinds, base levels and scalings against the samp
 - [x] Theme view and `--theme` (#656).
 - [x] Crowding view (#657).
 - [x] Smells view and thresholds (#658).
-- [ ] Must-tell drafting tools (#659).
+- [x] Must-tell drafting tools (#659).
 - [x] Sample admission: coverage delta and as-found report (#660).
 - [x] Markdown evidence block (#661).
 - [ ] Calibration evidence CI job (#662).

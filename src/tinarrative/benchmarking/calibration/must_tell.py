@@ -7,6 +7,7 @@ from __future__ import annotations
 import bisect
 import json
 import tomllib
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
@@ -41,7 +42,13 @@ FACTION_NAMES: Final = {
     "SubmitCouncil": "the Servants",
 }
 """The name the game gives each faction, by the template a sample profile records as the player's."""
-_ENTRY_KEYS: Final = frozenset({"title", "period", "concerns", "floor", "source", "note", "types", "theme"})
+_ENTRY_KEYS: Final = frozenset(
+    {"title", "period", "recalled_dates", "judged", "concerns", "floor", "source", "note", "types", "theme"}
+)
+DRAFT_FLAGS: Final = ("no candidate", "unresolved name", "far from recalled")
+"""The flags a draft entry may carry, in the order they print."""
+FAR_DAYS: Final = 365
+"""How far a draft's period may lie from its recalled dates before it is flagged."""
 
 
 class MustTellError(ReplayError):
@@ -65,21 +72,41 @@ class Entry:
 
 
 @dataclass(frozen=True)
+class Draft:
+    """An entry being drafted: recalled dates in place of a period, and the candidates the agent judged to state it
+    (``None`` before it judged any)."""
+
+    title: str
+    recalled: tuple[str, str]
+    """The first and last recalled date, as ISO dates; any day, not a save."""
+    concerns: tuple[str, ...]
+    floor: str
+    source: str
+    note: str
+    types: tuple[str, ...] = ()
+    theme: str | None = None
+    judged: tuple[str, ...] | None = None
+
+
+@dataclass(frozen=True)
 class MustTellList:
     campaign: str
     cutoff: str
     """The save past which unlisted episodes are unknown, not missing, as an ISO date."""
     entries: tuple[Entry, ...]
+    drafts: tuple[Draft, ...] = ()
 
 
 @dataclass(frozen=True)
 class MustTellInputs:
     """What the view reads besides the table: each campaign's list (``None`` for none), the event types of every
-    theme an entry names, and each campaign's player faction by name (``None`` when the profile names none)."""
+    theme an entry names, each campaign's player faction by name (``None`` when the profile names none), and the
+    themes of each event type the themes file lists."""
 
     lists: Mapping[str, MustTellList | None]
     theme_types: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     players: Mapping[str, str | None] = field(default_factory=dict)
+    type_themes: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 # --- The file -----------------------------------------------------------------------------------------------------
@@ -100,11 +127,14 @@ def parse_list(text: str, campaign: str) -> MustTellList:
     items = document.get("entries")
     if not isinstance(items, list) or not items:
         raise MustTellError(f"{where} lists no [[entries]]")
-    entries = tuple(_entry(item, f"{where}: entry {number}") for number, item in enumerate(items, 1))
-    return MustTellList(campaign, cutoff, entries)
+    found = [_entry(item, f"{where}: entry {number}") for number, item in enumerate(items, 1)]
+    entries = tuple(item for item in found if isinstance(item, Entry))
+    drafts = tuple(item for item in found if isinstance(item, Draft))
+    return MustTellList(campaign, cutoff, entries, drafts)
 
 
-def _entry(item: Any, where: str) -> Entry:
+def _entry(item: Any, where: str) -> Entry | Draft:
+    """An entry with a period, or a draft with recalled dates (one date, or the first and last)."""
     if not isinstance(item, dict):
         raise MustTellError(f"{where} is not a table")
     title = item.get("title")
@@ -112,12 +142,22 @@ def _entry(item: Any, where: str) -> Entry:
         raise MustTellError(f"{where} needs a title")
     where = f"{where} {title!r}"
     _reject_unknown(item, _ENTRY_KEYS, where)
-    period = item.get("period")
-    if not isinstance(period, list) or len(period) != 2:
-        raise MustTellError(f"{where}: period must be [first save, last save]")
-    first, last = (_date(value, f"{where}: period") for value in period)
-    if first > last:
-        raise MustTellError(f"{where}: period starts after it ends ({first} > {last})")
+    if "period" in item and "recalled_dates" in item:
+        raise MustTellError(f"{where}: give a period or recalled_dates, not both")
+    if "period" not in item and "recalled_dates" not in item:
+        raise MustTellError(f"{where} needs a period or recalled_dates")
+    if "period" in item and "judged" in item:
+        raise MustTellError(f"{where}: judged belongs to a draft, beside recalled_dates")
+    if "period" in item:
+        span = _span(item["period"], "period", f"{where}: period must be [first save, last save]", where)
+    else:
+        recalled = item["recalled_dates"]
+        span = _span(
+            recalled if isinstance(recalled, list) else [recalled, recalled],
+            "recalled_dates",
+            f"{where}: recalled_dates must be a date or [first date, last date]",
+            where,
+        )
     concerns = item.get("concerns")
     if not isinstance(concerns, list) or not concerns or not all(isinstance(n, str) and n.strip() for n in concerns):
         raise MustTellError(f"{where}: concerns must name at least one nation or faction")
@@ -140,16 +180,30 @@ def _entry(item: Any, where: str) -> Entry:
         raise MustTellError(f"{where}: theme must be a theme's name")
     if theme is not None and types:
         raise MustTellError(f"{where}: narrow by types or by a theme, not both")
-    return Entry(
-        title=title.strip(),
-        period=(first, last),
-        concerns=tuple(name.strip() for name in concerns),
-        floor=floor,
-        source=source,
-        note=note.strip(),
-        types=tuple(types),
-        theme=theme,
-    )
+    shared = {
+        "title": title.strip(),
+        "concerns": tuple(name.strip() for name in concerns),
+        "floor": floor,
+        "source": source,
+        "note": note.strip(),
+        "types": tuple(types),
+        "theme": theme,
+    }
+    if "period" in item:
+        return Entry(period=span, **shared)
+    judged = item.get("judged")
+    if judged is not None and (not isinstance(judged, list) or not all(isinstance(value, str) for value in judged)):
+        raise MustTellError(f"{where}: judged must be a list of event ids")
+    return Draft(recalled=span, judged=None if judged is None else tuple(judged), **shared)
+
+
+def _span(value: Any, key: str, shape: str, where: str) -> tuple[str, str]:
+    if not isinstance(value, list) or len(value) != 2:
+        raise MustTellError(shape)
+    first, last = (_date(item, f"{where}: {key}") for item in value)
+    if first > last:
+        raise MustTellError(f"{where}: {key} starts after it ends ({first} > {last})")
+    return first, last
 
 
 def _date(value: Any, where: str) -> str:
@@ -181,18 +235,22 @@ def load_inputs(samples: Path, campaigns: Sequence[str]) -> MustTellInputs:
         path = samples / name / MUST_TELL_FILE
         lists[name] = parse_list(path.read_text(encoding="utf-8"), name) if path.exists() else None
     named = {
-        (found.campaign, entry.title, entry.theme)
+        (found.campaign, title, theme)
         for found in lists.values()
         if found is not None
-        for entry in found.entries
-        if entry.theme is not None
+        for title, theme in [(item.title, item.theme) for item in found.entries]
+        + [(item.title, item.theme) for item in found.drafts]
+        if theme is not None
     }
     theme_types: dict[str, tuple[str, ...]] = {}
-    if named:
+    themes: dict[str, tuple[str, ...]] = {}
+    themes_path = samples.parent / THEMES_FILE
+    if named or themes_path.exists():
         try:
-            themes = {theme.name: theme.event_types for theme in load_themes(samples.parent / THEMES_FILE).themes}
+            themes = {theme.name: theme.event_types for theme in load_themes(themes_path).themes}
         except (OSError, ThemesError) as error:
-            raise MustTellError(f"cannot read the themes the must-tell lists name: {error}") from error
+            raise MustTellError(f"cannot read the themes the must-tell views name: {error}") from error
+    if named:
         for campaign, title, theme in sorted(named, key=lambda item: (item[0], item[1], item[2] or "")):
             if theme not in themes:
                 raise MustTellError(
@@ -203,7 +261,16 @@ def load_inputs(samples: Path, campaigns: Sequence[str]) -> MustTellInputs:
         name: FACTION_NAMES.get(str((manifest.get(name, {}).get("profile") or {}).get("player_faction")))
         for name in campaigns
     }
-    return MustTellInputs(lists=lists, theme_types=theme_types, players=players)
+    type_themes: dict[str, list[str]] = {}
+    for theme_name, event_types in themes.items():
+        for event_type in event_types:
+            type_themes.setdefault(event_type, []).append(theme_name)
+    return MustTellInputs(
+        lists=lists,
+        theme_types=theme_types,
+        players=players,
+        type_themes={event_type: tuple(found) for event_type, found in type_themes.items()},
+    )
 
 
 # --- The resolver -------------------------------------------------------------------------------------------------
@@ -278,6 +345,22 @@ class CampaignNames:
         entities = ", ".join(sorted({item.entity for item in held}))
         raise MustTellError(f"{name!r} names {entities}, which holds no name from {first} to {last}")
 
+    def lookup(self, name: str) -> list[tuple[str, bool]]:
+        """The entities that ever held ``name`` as ``resolve`` reads it (exact), and those that held a name containing
+        it (not exact: ``resolve`` would not find them by it), by id."""
+        key = name_key(name)
+        exact = {item.entity for item in self._by_key.get(key, [])}
+        partial = {item.entity for item in self.held if key in name_key(item.name)} - exact
+        return sorted([(entity, True) for entity in exact] + [(entity, False) for entity in partial])
+
+    def names_of(self, entity: str) -> tuple[Held, ...]:
+        """Every name ``entity`` held, first held first."""
+        return tuple(sorted(self._by_entity.get(entity, []), key=lambda item: (item.first, item.name)))
+
+    def renamed(self) -> tuple[str, ...]:
+        """The entities that held more than one name, by id."""
+        return tuple(sorted(entity for entity, held in self._by_entity.items() if len({h.name for h in held}) > 1))
+
 
 def row_span(row: Mapping[str, Any]) -> tuple[str, str] | None:
     """The first and last date of a row's intervals (ISO dates), ``None`` for a row without interval dates."""
@@ -344,6 +427,14 @@ def concerned(row: Mapping[str, Any], settings: ReportSettings) -> frozenset[str
     )
 
 
+@dataclass(frozen=True)
+class MustTellReading:
+    """The must-tell view's document and the blind-spots view's, read in one pass over the lists."""
+
+    view: dict[str, Any]
+    blind_spots: dict[str, Any]
+
+
 def must_tell_view(
     index: Mapping[str, Any],
     tables: Tables,
@@ -355,15 +446,33 @@ def must_tell_view(
     settings: ReportSettings = REPORT_SETTINGS,
 ) -> dict[str, Any]:
     """The view's document: per campaign, each entry's verdict, candidates, fragmentation and crowd at the replayed
-    state, its verdict and fragmentation at the code's, and the balance and ratio lines; ``{"list": False}`` for a
-    campaign without a list. ``tiers`` is each campaign's ``row_tiers`` at the replayed and at the code's state."""
+    state, its verdict and fragmentation at the code's, each draft's candidates and period, and the balance and ratio
+    lines; ``{"list": False}`` for a campaign without a list. ``tiers`` is each campaign's ``row_tiers`` at the
+    replayed and at the code's state."""
+    return must_tell_reading(index, tables, result, baseline, campaigns, inputs, tiers, settings).view
+
+
+def must_tell_reading(
+    index: Mapping[str, Any],
+    tables: Tables,
+    result: Replay,
+    baseline: Replay,
+    campaigns: Sequence[str],
+    inputs: MustTellInputs,
+    tiers: Mapping[str, tuple[Sequence[tuple[str, str] | None], Sequence[tuple[str, str] | None]]],
+    settings: ReportSettings = REPORT_SETTINGS,
+) -> MustTellReading:
+    """``must_tell_view``'s document, and the blind spots: per campaign with a list, the top-level events at the
+    replayed state that match no entry nor a draft's judged candidate, over the whole campaign, those starting past
+    the cut-off apart, campaign-defining first."""
     found: dict[str, Any] = {}
+    blind: dict[str, Any] = {}
     for name in campaigns:
         chosen = inputs.lists.get(name)
         if chosen is None:
-            found[name] = {"list": False}
+            found[name] = blind[name] = {"list": False}
             continue
-        found[name] = _campaign(
+        found[name], blind[name] = _campaign(
             index,
             tables[name],
             (result["campaigns"][name], baseline["campaigns"][name]),
@@ -372,10 +481,13 @@ def must_tell_view(
             tiers[name],
             settings,
         )
-    return {
-        "settings": {"span_margin_months": settings.span_margin_months, "few_targets": settings.few_targets},
-        "campaigns": found,
-    }
+    return MustTellReading(
+        view={
+            "settings": {"span_margin_months": settings.span_margin_months, "few_targets": settings.few_targets},
+            "campaigns": found,
+        },
+        blind_spots={"campaigns": blind},
+    )
 
 
 @dataclass(frozen=True)
@@ -423,7 +535,7 @@ def _campaign(
     inputs: MustTellInputs,
     tiers: tuple[Sequence[tuple[str, str] | None], Sequence[tuple[str, str] | None]],
     settings: ReportSettings,
-) -> dict[str, Any]:
+) -> tuple[dict[str, Any], dict[str, Any]]:
     name = chosen.campaign
     names = CampaignNames.of(rows, index["names"].get(name, {}))
     saves = sorted({interval[edge][:10] for row in rows for interval in row["intervals"] for edge in ("start", "end")})
@@ -444,12 +556,20 @@ def _campaign(
         for item in matched
     ]
     now, then = (_state(rows, result, found) for result, found in zip(results, tiers, strict=True))
-    read = [_read(now, chosen.entries[number], ids) for number, ids in enumerate(candidates)]
-    coded = [_read(then, chosen.entries[number], ids) for number, ids in enumerate(candidates)]
+    read = [_read(now, chosen.entries[number].floor, ids) for number, ids in enumerate(candidates)]
+    coded = [_read(then, chosen.entries[number].floor, ids) for number, ids in enumerate(candidates)]
+    context = _Context(narrative, spans, roles, by_id, saves, now)
+    drafts = [_draft(chosen, draft, names, context, inputs, settings) for draft in chosen.drafts]
+    judged = [identifier for draft in chosen.drafts for identifier in draft.judged or ()]
     listed = {identifier for ids in candidates for identifier in ids}
+    listed.update(judged)
     listed.update(identifier for reading in read for identifier in reading.fragments)
     # A top-level event built from a candidate (the group keeping a matched member) holds the entry: no crowd.
-    listed.update(reacher for ids in candidates for identifier in ids for reacher in now.reachers.get(identifier, ()))
+    listed.update(
+        reacher
+        for identifier in (*(identifier for ids in candidates for identifier in ids), *judged)
+        for reacher in now.reachers.get(identifier, ())
+    )
     entries = []
     for item, ids, reading, code in zip(matched, candidates, read, coded, strict=True):
         crowd = sorted(
@@ -494,10 +614,23 @@ def _campaign(
                 "no_candidate_hint": not ids and bool(crowd),
             }
         )
+    unmatched = sorted(
+        (identifier for identifier in now.top - listed),
+        key=lambda identifier: (
+            -LEVELS.index(now.placed[identifier][0]),
+            (spans.get(identifier) or ("", ""))[0],
+            identifier,
+        ),
+    )
+    blind: dict[str, Any] = {"list": True, "cutoff": chosen.cutoff, "within": [], "past": []}
+    for identifier in unmatched:
+        block = "within" if _starts_by(spans.get(identifier), chosen.cutoff) else "past"
+        blind[block].append(_spot(by_id[identifier], now, roles, inputs))
     return {
         "list": True,
         "cutoff": chosen.cutoff,
         "entries": entries,
+        "drafts": drafts,
         "balance": _balance(chosen, matched, entries, names, saves, inputs.players.get(name)),
         "ratio": {
             "events": {
@@ -506,6 +639,22 @@ def _campaign(
             },
             "entries": len(entries),
         },
+    }, blind
+
+
+def _spot(
+    row: Mapping[str, Any], state: _State, roles: Mapping[str, frozenset[str]], inputs: MustTellInputs
+) -> dict[str, Any]:
+    """A blind spot: the event, its themes and the names of what it concerns under the role rule."""
+    concerns: list[str] = []
+    for ref in row["entities"]:
+        named = ref["name"] or ref["id"]
+        if ref["id"] in roles.get(row["id"], frozenset()) and named not in concerns:
+            concerns.append(named)
+    return {
+        **_event({row["id"]: row}, state, row["id"]),
+        "themes": list(inputs.type_themes.get(row["type"], ())),
+        "concerns": concerns,
     }
 
 
@@ -539,12 +688,131 @@ def _match(
             concerns.append((concern, names.resolve(concern, *window)))
         except MustTellError as error:
             raise MustTellError(f"{where}: {error}") from error
-    types: frozenset[str] | None = None
-    if entry.types:
-        types = frozenset(entry.types)
-    elif entry.theme is not None:
-        types = frozenset(inputs.theme_types[entry.theme])
-    return _Matched(entry, tuple(concerns), window, types)
+    return _Matched(entry, tuple(concerns), window, _types(entry.types, entry.theme, inputs))
+
+
+def _types(types: tuple[str, ...], theme: str | None, inputs: MustTellInputs) -> frozenset[str] | None:
+    """The event types an entry narrows its candidates to; ``None`` for every type."""
+    if types:
+        return frozenset(types)
+    if theme is not None:
+        return frozenset(inputs.theme_types[theme])
+    return None
+
+
+@dataclass(frozen=True)
+class _Context:
+    """What matching a draft reads of its campaign: the dated narrative rows, their spans and concerns under the
+    role rule, every row by id, the saves, and the replayed state."""
+
+    narrative: Sequence[Mapping[str, Any]]
+    spans: Mapping[str, tuple[str, str] | None]
+    roles: Mapping[str, frozenset[str]]
+    rows: Mapping[str, Mapping[str, Any]]
+    saves: Sequence[str]
+    state: _State
+
+
+def _snap(saves: Sequence[str], first: str, last: str) -> tuple[str, str]:
+    """``first`` to ``last`` (ISO dates) snapped outward to the saves: the last save by ``first`` and the first save
+    from ``last``, else the campaign's first or last save."""
+    before = bisect.bisect_right(saves, first) - 1
+    after = bisect.bisect_left(saves, last)
+    return saves[max(before, 0)], saves[min(after, len(saves) - 1)]
+
+
+def _shown(row: Mapping[str, Any]) -> tuple[str, str]:
+    """The first and last save showing an event: the ends of its first and last interval (ISO dates)."""
+    ends = [interval["end"][:10] for interval in row["intervals"]]
+    return min(ends), max(ends)
+
+
+def _draft(
+    chosen: MustTellList,
+    draft: Draft,
+    names: CampaignNames,
+    context: _Context,
+    inputs: MustTellInputs,
+    settings: ReportSettings,
+) -> dict[str, Any]:
+    """A draft read against the package: its candidates within the recalled dates widened by the draft window and
+    snapped outward to the saves, matched on the concerns that resolve, and the period the judged ones span; with
+    none judged (or no candidate), the recalled dates snapped outward, flagged."""
+    where = f"{chosen.campaign}/{MUST_TELL_FILE}: entry {draft.title!r}"
+    first, last = draft.recalled
+    window = _snap(
+        context.saves,
+        shift_months(first, -settings.draft_window_months),
+        shift_months(last, settings.draft_window_months),
+    )
+    concerns: list[tuple[str, tuple[str, ...]]] = []
+    unresolved: list[str] = []
+    for concern in draft.concerns:
+        try:
+            concerns.append((concern, names.resolve(concern, *window)))
+        except MustTellError:
+            unresolved.append(concern)
+    types = _types(draft.types, draft.theme, inputs)
+    candidates = [
+        row["id"]
+        for row in context.narrative
+        if concerns
+        and meets(context.spans[row["id"]], window)
+        and (types is None or row["type"] in types)
+        and all(context.roles[row["id"]] & set(ids) for _, ids in concerns)
+    ]
+    ranked = _read(context.state, draft.floor, candidates).ranked
+    if draft.judged is not None and (strays := [item for item in draft.judged if item not in ranked]):
+        known = ", ".join(ranked) or "none"
+        raise MustTellError(f"{where}: judged {', '.join(strays)}, no candidate of the entry (candidates: {known})")
+    flags: set[str] = set()
+    period: tuple[str, str] | None
+    if draft.judged:
+        status = "judged"
+        shown = [_shown(context.rows[identifier]) for identifier in draft.judged]
+        period = min(span[0] for span in shown), max(span[1] for span in shown)
+    elif draft.judged is None and ranked:
+        status, period = "unjudged", None
+    else:
+        status, period = "no candidate", _snap(context.saves, first, last)
+        flags.add("no candidate")
+    if unresolved:
+        flags.add("unresolved name")
+    if period is not None and _gap_days(period, draft.recalled) > FAR_DAYS:
+        flags.add("far from recalled")
+    judged = frozenset(draft.judged or ())
+    return {
+        "title": draft.title,
+        "source": draft.source,
+        "floor": draft.floor,
+        "recalled": list(draft.recalled),
+        "window": list(window),
+        "concerns": [{"name": concern, "ids": list(found)} for concern, found in concerns],
+        "unresolved": unresolved,
+        "types": None if types is None else sorted(types),
+        "theme": draft.theme,
+        "note": draft.note,
+        "candidates": [
+            {
+                **_event(context.rows, context.state, identifier),
+                **dict(zip(("first", "last"), _shown(context.rows[identifier]), strict=True)),
+                "judged": identifier in judged,
+            }
+            for identifier in ranked
+        ],
+        "status": status,
+        "period": None if period is None else list(period),
+        "flags": [flag for flag in DRAFT_FLAGS if flag in flags],
+    }
+
+
+def _gap_days(period: tuple[str, str], recalled: tuple[str, str]) -> int:
+    """The days between two date ranges; 0 when they overlap."""
+    if period[1] < recalled[0]:
+        return (date.fromisoformat(recalled[0]) - date.fromisoformat(period[1])).days
+    if period[0] > recalled[1]:
+        return (date.fromisoformat(period[0]) - date.fromisoformat(recalled[1])).days
+    return 0
 
 
 @dataclass(frozen=True)
@@ -558,14 +826,14 @@ class _Reading:
     fragments: frozenset[str]
 
 
-def _verdict(state: _State, entry: Entry, identifier: str) -> str:
+def _verdict(state: _State, floor: str, identifier: str) -> str:
     level, tier = state.placed[identifier]
     if tier == "top-level":
-        return "stated" if LEVELS.index(level) >= LEVELS.index(entry.floor) else "low"
+        return "stated" if LEVELS.index(level) >= LEVELS.index(floor) else "low"
     return _TIER_CLASSES[tier]
 
 
-def _read(state: _State, entry: Entry, candidates: Sequence[str]) -> _Reading:
+def _read(state: _State, floor: str, candidates: Sequence[str]) -> _Reading:
     """The best candidate gives the verdict, assumed to state the entry. The agent must judge every top-level
     candidate (each decides the verdict and the fragmentation count), or with none, every candidate of the best
     verdict short of missing. Fragmentation counts the top-level candidates and every top-level event reaching a
@@ -574,17 +842,17 @@ def _read(state: _State, entry: Entry, candidates: Sequence[str]) -> _Reading:
     ranked = sorted(
         placed,
         key=lambda identifier: (
-            VERDICTS.index(_verdict(state, entry, identifier)),
+            VERDICTS.index(_verdict(state, floor, identifier)),
             -state.scores[identifier],
             identifier,
         ),
     )
-    verdict = _verdict(state, entry, ranked[0]) if ranked else "missing"
+    verdict = _verdict(state, floor, ranked[0]) if ranked else "missing"
     top = {identifier for identifier in ranked if state.placed[identifier][1] == "top-level"}
     if top:
         marked = frozenset(top)
     elif verdict != "missing":
-        marked = frozenset(identifier for identifier in ranked if _verdict(state, entry, identifier) == verdict)
+        marked = frozenset(identifier for identifier in ranked if _verdict(state, floor, identifier) == verdict)
     else:
         marked = frozenset()
     shared = {
@@ -645,12 +913,43 @@ def _tally(entries: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     }
 
 
+def names_view(
+    index: Mapping[str, Any], tables: Tables, campaigns: Sequence[str], names: Sequence[str]
+) -> dict[str, Any]:
+    """The names view's document: per campaign, each of ``names`` looked up through the resolver the must-tell
+    matcher uses, each matching entity with every name it held and when, and the entities that held more than one."""
+    found: dict[str, Any] = {}
+    for campaign in campaigns:
+        resolver = CampaignNames.of(tables[campaign], index["names"].get(campaign, {}))
+        found[campaign] = {
+            "lookups": [
+                {
+                    "name": name,
+                    "entities": [_held(resolver, entity, exact) for entity, exact in resolver.lookup(name)],
+                }
+                for name in names
+            ],
+            "renamed": [_held(resolver, entity, True) for entity in resolver.renamed()],
+        }
+    return {"campaigns": found}
+
+
+def _held(resolver: CampaignNames, entity: str, exact: bool) -> dict[str, Any]:
+    return {
+        "id": entity,
+        "exact": exact,
+        "names": [{"name": item.name, "first": item.first, "last": item.last} for item in resolver.names_of(entity)],
+    }
+
+
 # --- Text ---------------------------------------------------------------------------------------------------------
 
 CANDIDATES_CAP: Final = 8
 """Candidates the text lists per entry before it prints a count of the cut ones; JSON carries all."""
 CROWD_CAP: Final = 5
 """Crowding events the text lists per entry."""
+DRAFT_CANDIDATES_CAP: Final = 15
+"""Candidates the text lists per draft: its window is years wide."""
 _LEVEL_NAMES: Final = {"campaign_defining": "defining"}
 
 
@@ -674,17 +973,119 @@ def _campaign_text(name: str, campaign: Mapping[str, Any], code_state: bool) -> 
     ratio = campaign["ratio"]
     entries = ratio["entries"]
     now, then = ratio["events"]["replay"], ratio["events"]["code"]
-    delta = "" if now == then else f" {now / entries - then / entries:+.2f}"
     player, rest = campaign["balance"]["player"], campaign["balance"]["rest"]
     faction = player["faction"] or "the player's faction (not found)"
+    drafts = f" - {len(campaign['drafts'])} drafts" if campaign["drafts"] else ""
+    if entries:
+        delta = "" if now == then else f" {now / entries - then / entries:+.2f}"
+        ratio_line = f"{now / entries:.2f}{delta} top-level events per entry ({_count(now, then)} up to the cut-off)"
+    else:
+        ratio_line = f"no entries yet ({_count(now, then)} top-level events up to the cut-off)"
     lines = [
-        f"{name} - cut-off {campaign['cutoff']} - {entries} entries",
+        f"{name} - cut-off {campaign['cutoff']} - {entries} entries{drafts}",
         f"balance  {faction}: {_tally_text(player)}; the rest: {_tally_text(rest)}",
-        f"ratio    {now / entries:.2f}{delta} top-level events per entry ({_count(now, then)} up to the cut-off)",
+        f"ratio    {ratio_line}",
     ]
     for entry in campaign["entries"]:
         lines += ["", *entry_text(entry, code_state)]
+    for draft in campaign["drafts"]:
+        lines += ["", *_draft_text(draft)]
     return lines
+
+
+def _draft_text(draft: Mapping[str, Any]) -> list[str]:
+    first, last = draft["recalled"]
+    recalled = first if first == last else f"{first}..{last}"
+    window = "..".join(draft["window"])
+    concerns = ", ".join(
+        [item["name"] for item in draft["concerns"]] + [f"{n} (unresolved)" for n in draft["unresolved"]]
+    )
+    narrowed = ""
+    if draft["theme"] is not None:
+        narrowed = f" - theme {draft['theme']}"
+    elif draft["types"] is not None:
+        narrowed = f" - types {', '.join(draft['types'])}"
+    if draft["status"] == "unjudged":
+        period = "none yet: judge the candidates, then list the ones that state it as judged"
+    else:
+        period = _span_text(draft["period"])
+        period += (
+            f" ({len([c for c in draft['candidates'] if c['judged']])} judged)" if draft["status"] == "judged" else ""
+        )
+    lines = [
+        f"draft: {draft['title']}",
+        f"  {draft['source']} - floor {_level(draft['floor'])} - recalled {recalled} - {concerns}{narrowed}",
+        f"  window   {window}",
+        f"  period   {period}",
+    ]
+    if draft["flags"]:
+        lines.append(f"  flags    {'; '.join(draft['flags'])}")
+    candidates = draft["candidates"]
+    legend = ", best first" if candidates else ""
+    if any(item["judged"] for item in candidates):
+        legend += "; + judged"
+    lines.append(f"  candidates {len(candidates)}{legend}")
+    for item in candidates[:DRAFT_CANDIDATES_CAP]:
+        mark = "+" if item["judged"] else " "
+        lines.append(
+            f"  {mark} {item['id']} {item['label']} @{_span_text([item['first'], item['last']])} - {item['type']} - "
+            f"{_level(item['level'])} {item['score']} - {item['tier']}"
+        )
+    if len(candidates) > DRAFT_CANDIDATES_CAP:
+        lines.append(f"    ... {len(candidates) - DRAFT_CANDIDATES_CAP} more cut; --format json lists all")
+    return lines
+
+
+def _span_text(span: Sequence[str]) -> str:
+    return span[0] if span[0] == span[1] else f"{span[0]}..{span[1]}"
+
+
+def render_blind_spots(view: Mapping[str, Any]) -> list[str]:
+    """The blind-spots view as text lines: per campaign, the unmatched top-level events up to the cut-off, then
+    those past it, each with its themes and concerns."""
+    lines = ["blind-spots view - top-level events no entry or judged draft matches"]
+    for name, campaign in view["campaigns"].items():
+        lines.append("")
+        if not campaign["list"]:
+            lines.append(f"{name} - no must-tell list; no blind spots")
+            continue
+        lines.append(f"{name} - cut-off {campaign['cutoff']}")
+        for block, title in (("within", "up to the cut-off"), ("past", "past the cut-off")):
+            spots = campaign[block]
+            levels = Counter(spot["level"] for spot in spots)
+            counts = ", ".join(f"{_level(level)} {levels[level]}" for level in reversed(FLOORS))
+            lines.append(f"  {title}: {len(spots)} ({counts})")
+            lines += [_spot_text(spot) for spot in spots]
+    return lines
+
+
+def _spot_text(spot: Mapping[str, Any]) -> str:
+    themes = ", ".join(spot["themes"]) or "no theme"
+    at = f" @{spot['at']}" if spot["at"] else ""
+    return (
+        f"    {spot['id']} {spot['label']}{at} - {spot['type']} - {_level(spot['level'])} {spot['score']} - "
+        f"{', '.join(spot['concerns']) or 'no concern'} - {themes}"
+    )
+
+
+def render_names(view: Mapping[str, Any]) -> list[str]:
+    """The names view as text lines: per campaign, each name looked up, else the renamed entities."""
+    lines = ["names view - names to ids over time, as the must-tell matcher resolves them"]
+    for name, campaign in view["campaigns"].items():
+        lines += ["", name]
+        if not campaign["lookups"]:
+            lines.append(f"  renamed: {len(campaign['renamed'])}")
+            lines += [_held_text(entity) for entity in campaign["renamed"]]
+        for lookup in campaign["lookups"]:
+            lines.append(f"  {lookup['name']}: {len(lookup['entities']) or 'no entity'}")
+            lines += [_held_text(entity) for entity in lookup["entities"]]
+    return lines
+
+
+def _held_text(entity: Mapping[str, Any]) -> str:
+    held = "; ".join(f"{item['name']} {_span_text([item['first'], item['last']])}" for item in entity["names"])
+    partial = "" if entity["exact"] else " (contains it; the matcher needs a name it held)"
+    return f"    {entity['id']}  {held}{partial}"
 
 
 def _tally_text(tally: Mapping[str, Any]) -> str:
