@@ -500,7 +500,7 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | `--theme NAME` | Count only the event types of these themes of themes.toml, beside --type; comma-separated, repeatable (default: every theme). |
 | `--base TYPE=LEVEL` | Try a base level on an event type; comma-separated, repeatable (default: the code's). |
 | `--state HASH` | A calibration page's URL hash; the other flags override what it sets. |
-| `--view VIEW` | Print these views of the narrator package instead of the readout (period, tiers, must-tell, theme, crowding, events, distribution); comma-separated, repeatable. |
+| `--view VIEW` | Print these views of the narrator package instead of the readout (period, tiers, must-tell, theme, crowding, smells, events, distribution); comma-separated, repeatable. |
 | `--period year\|half\|quarter` | The periods of a view, as narrate tells them (default: from each campaign's span, as narrate). |
 | `--periods KEY` | Print only these periods of a view, such as 2031 or 2031-H1; comma-separated, repeatable (default: all). |
 | `--include-non-standard` | Keep the samples whose profile is marked non-standard in the distribution view (default: left out). |
@@ -554,6 +554,7 @@ both only the types in each count.
 | `must-tell` | Per campaign with a [must-tell list](../../benchmarks/README.md#must-tell-lists), each entry's verdict, candidates, fragmentation and crowd: see [The must-tell view](#the-must-tell-view). |
 | `theme` | Per theme named by `--theme`, its event types, its events per level per period and the must-tell entries that name or match it: see [The theme view](#the-theme-view). |
 | `crowding` | Per campaign and period, the events the tried state moves across major and what each crowds out: see [The crowding view](#the-crowding-view). |
+| `smells` | One line per calibration smell raised, with where, its numbers and its threshold; raised and cleared at a tried state: see [The smells view](#the-smells-view). |
 | `events` | The top-level events behind a count, per campaign and period, filtered by `--campaign`, `--type`, `--theme` and `--periods`. |
 | `distribution` | Per scaling, how each kind's shares are spread, per campaign: see [The distribution view](#the-distribution-view). |
 
@@ -667,6 +668,63 @@ actors and counting the rest, as in
 tinarrative benchmark calibrate report --view crowding --campaign resist-long --base nation.diplomatic_realignment=minor
 ```
 
+### The smells view
+
+`--view smells` lists the **calibration smells**: the signs of an overfull level in the
+[calibration principles](../calibration-principles.md). A smell is a trigger to look, never a proposal's reason or
+a target. One line per smell says where it was raised, its numbers and the threshold it used; other views carry no
+smell marks.
+
+| Smell | Raised when |
+| --- | --- |
+| `flood` | One event type is at least `flood_share` of a level in a period, and that level holds at least `flood_minimum` events. |
+| `repeats` | `repeats_count` or more events of one type, at major or above, on one concern within `repeats_months`. |
+| `fragmentation` | Two or more top-level events state one must-tell entry: its fragmentation, as the [must-tell view](#the-must-tell-view) counts it. |
+| `outranked entry` | An event of a must-tell entry's crowd (top-level, unlisted, sharing a concern with it, within its widened period) scores at or above the entry's best candidate. |
+| `flat scores` | A kind has at least `flat_instances` instances in a campaign and its 10th to 90th percentile scores span `flat_span` points or less. |
+| `inverted pyramid` | A period holds more events at a level than at the level below, and at least `pyramid_minimum` at the higher level. |
+
+A level's events are those the [period view](#views) counts at it, over every tier: evidence the package cites at a
+level is at that level, so a flood of it (an atomic kind cited at minor in every period) is itself a lead. Flood and inverted pyramid count
+minor, major and campaign-defining only: trivial is a role, evidence and churn, not a size. A concern is the actor, or
+a target of an event with no more targets than the few-target cap, the role rule of the must-tell view; an event's
+date is its own, else its start, else its last save. Fragmentation and outranked entry are pure comparisons with no
+threshold; on a campaign without a must-tell list they are skipped, and the view says so.
+
+The view follows `--campaign`, `--type` and `--theme`, so a theme review sees only its seed's smells:
+
+- flood counts the whole level but is raised only for a type the filter keeps;
+- inverted pyramid counts only the types the filter keeps;
+- repeats and flat scores are raised only for those types;
+- a must-tell smell is raised when the entry is narrowed to a type the filter keeps, or an event it names is of one.
+
+`--period` sets the periods as for the period view; the view reads every period, and `--periods` does not apply. A
+smell in a low-resolution period says so. At a tried state each smell prints with its numbers there, marked
+`raised` when the code's state does not raise it; a smell the tried state clears prints with the code's numbers,
+marked `cleared`. `--format json` carries every smell with its status (`standing`, `raised` or `cleared`) and the
+events it names.
+
+The view of a small test campaign `c` at a tried state that lowers two types' base levels:
+
+```
+cleared  flood - c - 2030 major - war.arc 5 of 9 (56%) - threshold 50% of a level of at least 6
+         repeats - c - nation.expansion on Nation 90 - 3 at major or above, 2031-01-01..2031-03-01 - threshold 3 within 24 months
+cleared  fragmentation - c - "France reforms" - stated by 2 top-level events: again, reform - threshold 2 (fixed)
+raised   flat scores - c - nation.military_buildup - 14 instances, p10 37 to p90 37, span 0 - threshold span 5 over at least 10
+```
+
+The thresholds are the four smells' [report settings](#report-settings), all **unexamined**: they are tuned after the
+first review by how noisy each smell turns out. A threshold changes no score. It changes only in a pull request of its
+own, with a reason about noise, never in the same pull request as a proposal, so a smell is never silenced to make a
+change look clean.
+
+Known gap: flat scores misses a kind whose level is all rule and no share. `nation.space_program_growth` has only two
+scores, 37 and 62, so its 10th to 90th percentile span is 25 points and the smell is not raised.
+
+```sh
+tinarrative benchmark calibrate report --view smells --campaign resist-long --theme "Blocs and unions"
+```
+
 ### The distribution view
 
 `--view distribution` prints how each kind's shares are spread. It reads no periods (`--period` and `--periods` do not apply). It is per **scaling**, at the replayed
@@ -749,12 +807,19 @@ tinarrative benchmark calibrate report --view must-tell --campaign resist-long
 The settings of the views, in
 [`report_settings.py`](../../src/tinarrative/benchmarking/calibration/report_settings.py). They decide what the views
 compare, never a score, so changing one is no calibration proposal; a change goes in a pull request of its own, with
-its reason.
+its reason. The smell thresholds change only with a reason about noise, never beside a proposal.
 
 | Setting | Default | Status | Meaning |
 | --- | --- | --- | --- |
 | `span_margin_months` | 3 | decided | How far an entry's period is widened on each side before events are compared with it: saves are months apart, and an event is only known to fall between two of them. |
 | `few_targets` | 3 | unexamined | The most targets an event may have for a target to count as concerned by it; the actor always counts. A war arc or a merger names few targets; a diplomatic realignment or a takeover wave often names dozens and is about its actor. |
+| `flood_share` | 0.5 | unexamined | The [smells view](#the-smells-view)'s flood threshold: the share of a level one event type must reach. |
+| `flood_minimum` | 6 | unexamined | The flood threshold: the fewest events a level may hold for a flood in it. |
+| `repeats_count` | 3 | unexamined | The repeats threshold: the fewest events of one type on one concern at major or above. |
+| `repeats_months` | 24 | unexamined | The repeats threshold: the months those events fall within. |
+| `flat_instances` | 10 | unexamined | The flat-scores threshold: the fewest instances a kind needs in a campaign. |
+| `flat_span` | 5 | unexamined | The flat-scores threshold: the widest 10th to 90th percentile score span that is flat. |
+| `pyramid_minimum` | 6 | unexamined | The inverted-pyramid threshold: the fewest events at the higher level. |
 
 ### Draft shares
 

@@ -32,6 +32,8 @@ from tinarrative.benchmarking.calibration.replay import (
     replayed_reason,
     type_scaling,
 )
+from tinarrative.benchmarking.calibration.smells import Placement as SmellPlacement
+from tinarrative.benchmarking.calibration.smells import Reading, render_smells, smells_view
 from tinarrative.benchmarking.calibration.theme_view import render_theme, theme_view
 from tinarrative.benchmarking.calibration.themes import Theme
 from tinarrative.config import NarratorSettings
@@ -45,11 +47,13 @@ from tinarrative.narrator.chapters import (
     span_period,
 )
 
-VIEWS: Final = ("period", "tiers", "must-tell", "theme", "crowding", "events", "distribution")
+VIEWS: Final = ("period", "tiers", "must-tell", "theme", "crowding", "smells", "events", "distribution")
 """The views ``--view`` takes, in the order they print."""
 PERIOD_VIEWS: Final = ("period", "tiers", "theme", "crowding", "events")
 """The views that count events per period; ``--periods`` filters these."""
-MUST_TELL_VIEWS: Final = ("must-tell", "theme", "crowding")
+PLACED_VIEWS: Final = (*PERIOD_VIEWS, "smells")
+"""The views that place events in periods; ``--period`` applies to these."""
+MUST_TELL_VIEWS: Final = ("must-tell", "theme", "crowding", "smells")
 """The views that read the must-tell lists."""
 TIERS: Final = ("top-level", "member", "cited only", "explained", "below")
 LOW_RESOLUTION_DAYS: Final = 365
@@ -307,9 +311,9 @@ def views_document(
     counted = {
         name: _counted(index, tables[name], result, baseline, name, campaign_periods(tables[name], period, settings))
         for name in state.campaigns
-        if any(view in views for view in PERIOD_VIEWS)
+        if any(view in views for view in PLACED_VIEWS)
     }
-    if keys and not counted:
+    if keys and not any(view in views for view in PERIOD_VIEWS):
         raise ViewError(f"--periods filters the {_names(PERIOD_VIEWS)} views; the other views have no periods")
     known = {key for _, found in counted.values() for key in found.keys}
     unknown = [key for key in keys if key not in known]
@@ -391,6 +395,10 @@ def views_document(
                 types=types,
                 chosen=chosen,
             )
+        if "smells" in views:
+            document["views"]["smells"] = _smells_view(
+                index, tables, state.campaigns, result, baseline, counted, tiers, matched, must_tell, types
+            )
     if "events" in views:
         document["views"]["events"] = _events_view(index, tables, state, result, baseline, counted, types, chosen)
     if "distribution" in views:
@@ -403,6 +411,45 @@ def views_document(
             include_non_standard=include_non_standard,
         )
     return document
+
+
+def _smells_view(
+    index: Mapping[str, Any],
+    tables: Tables,
+    campaigns: Sequence[str],
+    result: Replay,
+    baseline: Replay,
+    counted: Mapping[str, tuple[_Counted, CampaignPeriods]],
+    tiers: Mapping[str, tuple[list[tuple[str, str] | None], list[tuple[str, str] | None]]],
+    matched: Mapping[str, Any],
+    must_tell: MustTellInputs,
+    types: frozenset[str],
+) -> dict[str, Any]:
+    """The smells view at the replayed state, raised and cleared against the code's unless the two are one; the
+    code's must-tell reading is matched afresh, as the must-tell view reads only the replayed state in full."""
+
+    def readings(replayed: Replay, read: Mapping[str, Any], at: int) -> dict[str, Reading]:
+        return {
+            name: Reading(
+                placed={row["id"]: tier for row, tier in zip(tables[name], tiers[name][at], strict=True)},
+                events={event["id"]: event for event in replayed["campaigns"][name]["events"]},
+                must_tell=read["campaigns"][name],
+            )
+            for name in campaigns
+        }
+
+    now = readings(result, matched, 0)
+    then = None
+    if baseline is not result:
+        coded = {name: (pair[1], pair[1]) for name, pair in tiers.items()}
+        then = readings(baseline, must_tell_view(index, tables, baseline, baseline, campaigns, must_tell, coded), 1)
+    placements = {
+        name: SmellPlacement(
+            periods={item.id: item.period for item in rows}, keys=found.keys, low_resolution=found.low_resolution
+        )
+        for name, (rows, found) in counted.items()
+    }
+    return smells_view(tables, placements, now, then, types=types)
 
 
 class _Placed(NamedTuple):
@@ -634,6 +681,8 @@ def render_views(document: Mapping[str, Any]) -> str:
         lines += ["", *render_theme(views["theme"], document["code_state"])]
     if "crowding" in views:
         lines += ["", *render_crowding(views["crowding"], document["code_state"])]
+    if "smells" in views:
+        lines += ["", *render_smells(views["smells"], document["code_state"])]
     if "events" in views:
         lines += ["", *_events_text(views["events"])]
     if "distribution" in views:
