@@ -53,6 +53,9 @@ _AXIS_BAND = 34
 _BAR_MAX = 24
 _GAP = 2
 _RADIUS = 4
+_LANE = 64
+"""The height of the difference lane under a chart that has a base."""
+_LANE_GAP = 26
 LABEL_WIDTH: Final = 56
 """The room an x-axis label needs; labels are skipped so that each has it."""
 
@@ -109,13 +112,16 @@ class Page:
     sections: tuple[Section, ...]
     keys: tuple[str, ...] = field(default=())
     """Short facts for the header bar, such as the budget."""
+    links: tuple[tuple[str, str], ...] = field(default=())
+    """``(text, address)`` links for the header bar, such as the CI run."""
 
 
 def kilo(tokens: int) -> str:
     return f"{tokens / 1000:.1f}k"
 
 
-def _tick(tokens: float) -> str:
+def tick(tokens: float) -> str:
+    """A budget or an axis value in thousands of tokens, such as ``200k``."""
     return "0" if tokens == 0 else f"{tokens / 1000:g}k"
 
 
@@ -171,7 +177,7 @@ def run_page(
 ) -> str:
     """The cost chart of one narration: its interval costs and, when it has a plan, its planned chapters, both
     against the run's input budget. ``note`` says why there are no chapters."""
-    line = (Budget(budget, f"{_tick(budget)} budget"),)
+    line = (Budget(budget, f"{tick(budget)} budget"),)
     charts = [
         Section(
             None,
@@ -202,7 +208,7 @@ def run_page(
                 ),
             )
         )
-    return render(Page("Request costs", subtitle, tuple(charts), keys=(f"Budget {_tick(budget)}",)))
+    return render(Page("Request costs", subtitle, tuple(charts), keys=(f"Budget {tick(budget)}",)))
 
 
 # Layout
@@ -225,8 +231,17 @@ class _Scale:
         return _TOP + _PLOT_HEIGHT * (1 - tokens / self.top)
 
 
-def _scale(chart: Chart) -> _Scale:
-    largest = max([column.total for column in chart.columns] + [column.base_total or 0 for column in chart.columns])
+def _largest(chart: Chart) -> int:
+    return max(column.total for column in chart.columns)
+
+
+def _based(chart: Chart) -> bool:
+    return any(column.base_total is not None for column in chart.columns)
+
+
+def _scale(chart: Chart, largest: int | None = None) -> _Scale:
+    """The y-scale of ``chart``; ``largest`` lays it out for a larger value, so that charts can share a scale."""
+    largest = max(_largest(chart), largest or 0)
     above = sorted(budget.tokens for budget in chart.budgets if largest <= budget.tokens <= largest * REACH)
     reach = max(above[0] if above else largest, 1)
     step = _nice_step(reach * 1.04)
@@ -269,7 +284,7 @@ def _tooltip(chart: Chart, column: Column) -> dict[str, Any]:
         spare = column.headroom - column.total
         footer.append(
             {
-                "label": f"{'under' if spare >= 0 else 'over'} {_tick(column.headroom)}",
+                "label": f"{'under' if spare >= 0 else 'over'} {tick(column.headroom)}",
                 "value": kilo(abs(spare)),
             }
         )
@@ -281,17 +296,19 @@ def _svg(chart: Chart, scale: _Scale, width: int) -> list[str]:
     plot_width = width - _LEFT - _RIGHT
     band = plot_width / count
     bar = max(2.0, min(_BAR_MAX, band * 0.72))
-    height = _TOP + _PLOT_HEIGHT + _AXIS_BAND
+    lane = _Lane.of(chart) if _based(chart) else None
+    height = _TOP + _PLOT_HEIGHT + _AXIS_BAND + (_LANE_GAP + _LANE if lane else 0)
     baseline = scale.y(0)
+    hit_height = height - _TOP - (_AXIS_BAND if lane is None else 0)
     lines = [
         f'<svg class="plot" viewBox="0 0 {width} {height}" role="img" aria-label="{_attr(chart.description)}">',
         f"<title>{html.escape(chart.title)}</title>",
         '<g class="grid">',
     ]
-    for tick in scale.ticks:
-        y = _number(scale.y(tick))
+    for value in scale.ticks:
+        y = _number(scale.y(value))
         lines.append(f'<line x1="{_LEFT}" x2="{width - _RIGHT}" y1="{y}" y2="{y}"/>')
-        lines.append(f'<text class="axis" x="{_LEFT - 8}" y="{y}" dy="0.32em" text-anchor="end">{_tick(tick)}</text>')
+        lines.append(f'<text class="axis" x="{_LEFT - 8}" y="{y}" dy="0.32em" text-anchor="end">{tick(value)}</text>')
     lines.append("</g>")
     every = max(1, math.ceil(LABEL_WIDTH / band))
     lines.append('<g class="columns">')
@@ -300,9 +317,17 @@ def _svg(chart: Chart, scale: _Scale, width: int) -> list[str]:
         x = left + (band - bar) / 2
         lines.append(f'<g class="column" data-index="{index}">')
         lines.append(
-            f'<rect class="hit" x="{_number(left)}" y="{_TOP}" width="{_number(band)}" height="{_PLOT_HEIGHT}">'
+            f'<rect class="hit" x="{_number(left)}" y="{_TOP}" width="{_number(band)}" height="{_number(hit_height)}">'
             f"<title>{html.escape(column.heading)} · total {kilo(column.total)}</title></rect>"
         )
+        if lane is not None and column.base_total is not None and column.total != column.base_total:
+            difference = column.total - column.base_total
+            y_top, y_bottom = sorted((lane.y(difference), lane.y(0)))
+            lines.append(
+                f'<rect class="delta" x="{_number(x)}" y="{_number(y_top)}" width="{_number(bar)}"'
+                f' height="{_number(max(y_bottom - y_top, 1))}" rx="1">'
+                f"<title>{html.escape(column.heading)} · head − base {_signed(difference)}</title></rect>"
+            )
         present = [part for part in chart.parts if column.parts.get(part, 0) > 0]
         bottom = 0
         for position, part in enumerate(present):
@@ -334,15 +359,6 @@ def _svg(chart: Chart, scale: _Scale, width: int) -> list[str]:
     lines.append(
         f'<line class="baseline" x1="{_LEFT}" x2="{width - _RIGHT}" y1="{_number(baseline)}" y2="{_number(baseline)}"/>'
     )
-    if any(column.base_total is not None for column in chart.columns):
-        steps = []
-        for index, column in enumerate(chart.columns):
-            if column.base_total is None:
-                continue
-            y = _number(scale.y(column.base_total))
-            x0, x1 = _number(_LEFT + band * index + 1), _number(_LEFT + band * (index + 1) - 1)
-            steps.append(f"M{x0} {y}H{x1}")
-        lines.append(f'<path class="base" d="{"".join(steps)}"><title>base total</title></path>')
     for budget in scale.shown:
         y = _number(scale.y(budget.tokens))
         lines.append(f'<line class="budget" x1="{_LEFT}" x2="{width - _RIGHT + 4}" y1="{y}" y2="{y}"/>')
@@ -350,8 +366,60 @@ def _svg(chart: Chart, scale: _Scale, width: int) -> list[str]:
             f'<text class="budget-label" x="{width - _RIGHT + 8}" y="{y}" dy="0.32em">'
             f"{html.escape(budget.label)}</text>"
         )
+    if lane is not None:
+        lines += lane.frame(width)
     lines.append("</svg>")
     return lines
+
+
+def _signed(tokens: int) -> str:
+    return ("+" if tokens > 0 else "") + kilo(tokens)
+
+
+@dataclass(frozen=True)
+class _Lane:
+    """The difference lane under a chart with a base: each column's head total minus its base total, above or below
+    a zero line, on its own scale reaching ``reach`` either way."""
+
+    reach: float
+    """Zero when no column differs from its base."""
+
+    @staticmethod
+    def of(chart: Chart) -> _Lane:
+        largest = max(
+            (abs(column.total - column.base_total) for column in chart.columns if column.base_total is not None),
+            default=0,
+        )
+        return _Lane(_nice_step(largest * 5) if largest else 0.0)
+
+    @property
+    def zero(self) -> float:
+        return _TOP + _PLOT_HEIGHT + _AXIS_BAND + _LANE_GAP + _LANE / 2
+
+    def y(self, tokens: float) -> float:
+        return self.zero - (tokens / self.reach * _LANE / 2 if self.reach else 0)
+
+    def frame(self, width: int) -> list[str]:
+        """The lane's title, scale and zero line; a lane without differences says so."""
+        right = width - _RIGHT
+        zero = _number(self.zero)
+        lines = [
+            f'<text class="lane-title" x="{_LEFT}" y="{_number(self.zero - _LANE / 2 - 10)}">Head − base</text>',
+            f'<text class="axis" x="{_LEFT - 8}" y="{zero}" dy="0.32em" text-anchor="end">0</text>',
+        ]
+        if self.reach:
+            for value in (self.reach, -self.reach):
+                y = _number(self.y(value))
+                label = ("+" if value > 0 else "−") + tick(abs(value))
+                lines.append(f'<line class="lane-grid" x1="{_LEFT}" x2="{right}" y1="{y}" y2="{y}"/>')
+                lines.append(f'<text class="axis" x="{_LEFT - 8}" y="{y}" dy="0.32em" text-anchor="end">{label}</text>')
+        else:
+            lines.append(
+                f'<text class="lane-note" x="{_number((_LEFT + right) / 2)}" y="{_number(self.zero - 8)}"'
+                ' text-anchor="middle">No change in any interval</text>'
+            )
+        lines.append(f'<line class="lane-zero" x1="{_LEFT}" x2="{right}" y1="{zero}" y2="{zero}"/>')
+        return lines
 
 
 def _legend(chart: Chart) -> list[str]:
@@ -359,8 +427,6 @@ def _legend(chart: Chart) -> list[str]:
         f'<li class="key" data-part="{part}" tabindex="0"><span class="swatch"></span>{PART_LABELS[part]}</li>'
         for part in reversed(chart.parts)
     ]
-    if any(column.base_total is not None for column in chart.columns):
-        items.append('<li class="key key-line"><span class="line-key"></span>base total</li>')
     if chart.budgets:
         items.append('<li class="key key-line"><span class="line-key budget-key"></span>budget</li>')
     return ['<ul class="legend" aria-label="Parts, top of a bar first">', *items, "</ul>"]
@@ -383,8 +449,8 @@ def _table(chart: Chart) -> list[str]:
     ]
 
 
-def _chart(chart: Chart, ident: str, width: int) -> list[str]:
-    scale = _scale(chart)
+def _chart(chart: Chart, ident: str, width: int, largest: int | None = None) -> list[str]:
+    scale = _scale(chart, largest)
     tips = [_tooltip(chart, column) for column in chart.columns]
     notes = (
         [f'<p class="note">Off scale: {", ".join(html.escape(budget.label) for budget in scale.off_scale)}.</p>']
@@ -421,14 +487,18 @@ def render(page: Page) -> str:
             body.append(f'<h2 class="section-title">{html.escape(section.heading)}</h2>')
         if section.charts:
             body.append(f'<div class="charts{" pair" if section.side_by_side else ""}">')
+            # Charts side by side are compared, so they share one y-scale.
+            shared = max(_largest(chart) for chart in section.charts) if section.side_by_side else None
             for position, chart in enumerate(section.charts, start=1):
-                body.extend(_chart(chart, f"chart-{number}-{position}", PAIR_WIDTH if section.side_by_side else WIDTH))
+                ident = f"chart-{number}-{position}"
+                body.extend(_chart(chart, ident, PAIR_WIDTH if section.side_by_side else WIDTH, shared))
             body.append("</div>")
         body.extend(f'<p class="note">{html.escape(note)}</p>' for note in section.notes)
         if section.missing:
             body.append(f'<p class="note">Missing: {html.escape(", ".join(section.missing))}.</p>')
         body.append("</section>")
     keys = "".join(f'<span class="bar-key">{html.escape(key)}</span>' for key in page.keys)
+    keys += "".join(f'<a class="bar-key" href="{_attr(href)}">{html.escape(text)}</a>' for text, href in page.links)
     return "\n".join(
         [
             "<!doctype html>",
@@ -496,6 +566,7 @@ background:var(--bar);color:var(--bar-ink)}
 .bar-title{margin:0;font-size:15px;font-weight:600;letter-spacing:-.005em}
 .bar-sub,.bar-key{color:var(--bar-ink-2);font-size:12px;white-space:nowrap}
 .bar-spacer{flex:1}
+a.bar-key{color:var(--bar-ink);text-underline-offset:2px}
 main{max-width:1040px;margin:0 auto;padding:20px 16px 48px}
 .section{margin-bottom:28px}
 .section-title{margin:0 0 10px;font-size:14px;font-weight:600;letter-spacing:-.005em}
@@ -518,7 +589,11 @@ font-size:12px}
 .hit{fill:transparent}
 .column:hover .hit,.column.current .hit{fill:var(--hover)}
 .seg{fill:var(--fill);transition:opacity 120ms ease-out}
-.base{fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;pointer-events:none}
+.delta{fill:var(--ink-2)}
+.lane-title{fill:var(--ink-2);font-size:11px;font-weight:600}
+.lane-grid{stroke:var(--grid);stroke-width:1}
+.lane-zero{stroke:var(--rule-strong);stroke-width:1}
+.lane-note{fill:var(--ink-3);font-size:11px}
 .budget{stroke:var(--ink-3);stroke-width:1;stroke-dasharray:4 3;pointer-events:none}
 .budget-label{fill:var(--ink-2);font-size:11px;pointer-events:none}
 .note{margin:4px 0 0;color:var(--ink-3);font-size:12px}

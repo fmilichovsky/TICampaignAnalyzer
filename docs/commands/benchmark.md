@@ -155,11 +155,16 @@ tinarrative benchmark metrics merge build/protectorate/metrics.json build/resist
 
 <!-- generated: synopsis benchmark metrics compare -->
 ```
-tinarrative benchmark metrics compare [--out PATH] [--run-url URL] [--threshold PERCENT] base head
+tinarrative benchmark metrics compare [--out PATH] [--run-url URL] [--threshold PERCENT]
+                                      [--charts-url URL]
+                                      base head
 ```
 <!-- end generated -->
 
-Compares two `metrics.json` files, such as a base and a head, in Markdown.
+Compares two `metrics.json` files, such as a base and a head, in Markdown. With `--out`, it also writes
+`report.html` beside the report: the request cost charts of every campaign, base against head
+([ADR-0026](../adr/0026-cost-charts-are-drawn-in-python.md)). The page holds charts only; the tables stay in the
+report. `--charts-url` links that page at the top of the report, where CI publishes it.
 
 ```sh
 tinarrative benchmark metrics compare base/metrics.json head/metrics.json --out compare.md
@@ -173,12 +178,13 @@ tinarrative benchmark metrics compare base/metrics.json head/metrics.json --out 
 | `--out PATH` | Write the report here (default: stdout). |
 | `--run-url URL` | Link the report to this CI run. |
 | `--threshold PERCENT` | Highlight size changes of at least this percentage (default 1.0). |
+| `--charts-url URL` | Link the report to where report.html is published. |
 <!-- end generated -->
 
 <!-- generated: exit-codes benchmark metrics compare -->
 | Code | When |
 | --- | --- |
-| 0 | The report was written. |
+| 0 | The report, and with --out the cost chart page beside it, were written. |
 | 2 | Usage error. |
 | 4 | A metrics file cannot be read or is not a metrics file, or the report cannot be written. |
 <!-- end generated -->

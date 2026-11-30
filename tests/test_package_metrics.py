@@ -6,6 +6,7 @@ import io
 import json
 import lzma
 import math
+import re
 import shutil
 import stat
 import sys
@@ -25,9 +26,9 @@ from tinarrative.benchmarking.metrics import (
     MANIFEST,
     MARKER,
     MAX_KEYS,
-    PART_COLOURS,
     breakdown,
     compare,
+    compare_page,
     measure,
     measure_package,
     member_changes,
@@ -133,7 +134,7 @@ def test_the_report_fits_in_a_comment() -> None:
 
     assert len(report) <= COMMENT_LIMIT
     assert "did not fit in a comment" in report
-    assert len(_mermaid(report)) == 3
+    assert len(_mermaid(report)) == 1
 
 
 TOTAL = 10 * len(COST_PARTS)
@@ -160,25 +161,31 @@ def _mermaid(report: str) -> list[list[str]]:
     return [block.partition("```")[0].splitlines() for block in blocks]
 
 
-def test_the_report_charts_the_interval_costs_and_both_sides_planned_chapters() -> None:
+def test_the_report_draws_one_trend_of_both_totals_against_the_default_budget() -> None:
     base = _charted(_metrics("base", members={"saves": 200}))
     head = _charted(_metrics("head", members={"saves": 200}))
+    head["campaigns"]["camp"]["narrate"]["default"]["costs"][0]["total"] = TOTAL + 5
 
     report = compare(base, head)
 
-    charts = report.index("<summary>Request cost charts</summary>")
+    charts = report.index("<summary>Request cost trends</summary>")
     assert report.index("### Highlights") < charts < report.index("<summary>Detailed package tables</summary>")
-    assert all(PART_COLOURS[part] in report[charts:] for part in CHART_PARTS)
-    intervals, before, after = _mermaid(report)
-    bars = [line for line in intervals if line.strip().startswith("bar")]
-    assert len(bars) == len(COST_PARTS)
-    assert bars[0].strip() == f"bar [{TOTAL}, {TOTAL}, {TOTAL}]"
-    assert bars[-1].strip() == "bar [10, 10, 10]"
-    lines = [line.strip() for line in intervals if line.strip().startswith("line")]
-    assert lines == [f"line [{TOTAL}, {TOTAL}, {TOTAL}]", "line [80, 80, 80]", "line [200000, 200000, 200000]"]
-    for chapters in (before, after):
-        assert sum(line.strip().startswith("bar") for line in chapters) == len(CHART_PARTS)
+    (trend,) = _mermaid(report)
+    assert [line.strip() for line in trend if line.strip().startswith(("line", "bar"))] == [
+        f"line [{TOTAL + 5}, {TOTAL}, {TOTAL}]",
+        f"line [{TOTAL}, {TOTAL}, {TOTAL}]",
+        "line [200000, 200000, 200000]",
+    ]
     assert "Missing" not in report
+    assert "Open the charts" not in report
+
+
+def test_the_report_links_the_chart_page_at_its_top() -> None:
+    metrics = _charted(_metrics("head", members={"saves": 200}))
+
+    report = compare(metrics, metrics, charts_url="https://charts.test/page")
+
+    assert report.index("[Open the charts](https://charts.test/page)") < report.index("### Highlights")
 
 
 @pytest.mark.parametrize("count", [DATED_INTERVALS, DATED_INTERVALS + 1])
@@ -193,16 +200,62 @@ def test_intervals_are_dated_only_while_their_dates_fit(count: int) -> None:
     assert axis.endswith(f"1 --> {count}") is (count > DATED_INTERVALS)
 
 
-def test_a_side_without_costs_or_chapters_is_shown_missing_not_as_zeros() -> None:
+def test_a_side_without_costs_is_shown_missing_not_as_zeros() -> None:
     base = _charted(_metrics("base", members={"saves": 200}), costs=False, chapters=False)
     head = _charted(_metrics("head", members={"saves": 200}))
 
     report = compare(base, head)
 
-    assert "Missing:" in report
-    intervals, _ = _mermaid(report)
-    assert not any("[0, 0, 0]" in line for line in intervals)
-    assert sum(line.strip().startswith("line") for line in intervals) == 2
+    assert "Missing: base interval costs." in report
+    (trend,) = _mermaid(report)
+    assert not any("[0, 0, 0]" in line for line in trend)
+    assert sum(line.strip().startswith("line") for line in trend) == 2
+
+
+def _page_svgs(page: str) -> list[str]:
+    return re.findall(r"<svg\b.*?</svg>", page, re.S)
+
+
+def test_the_chart_page_draws_the_head_intervals_before_the_base_and_both_sides_chapters() -> None:
+    base = _charted(_metrics("base", members={"saves": 200}))
+    head = _charted(_metrics("head", members={"saves": 200}))
+
+    page = compare_page(base, head, run_url="https://run.test/1")
+
+    intervals, before, after = _page_svgs(page)
+    assert intervals.count('class="column"') == 3 and "lane-zero" in intervals
+    # Every budget the head plans the package with: the over-budget run's on the axis, the default one off it.
+    assert "0.08k budget" in intervals
+    assert "Off scale: 200k budget." in page
+    assert before.count('class="column"') == after.count('class="column"') == 1
+    assert 'class="charts pair"' in page
+    assert "base base" in page and "head head" in page
+    assert 'href="https://run.test/1"' in page
+    assert "Missing" not in page
+    assert "<table" in page and "Highlights" not in page
+
+
+def test_the_chart_page_names_a_missing_side_and_draws_no_zeros() -> None:
+    base = _charted(_metrics("base", members={"saves": 200}), costs=False, chapters=False)
+    head = _charted(_metrics("head", members={"saves": 200}))
+
+    page = compare_page(base, head)
+
+    intervals, after = _page_svgs(page)
+    assert "lane-zero" not in intervals
+    assert "Missing: base interval costs." in page
+    assert "Missing: base planned chapters." in page
+
+
+def test_the_chart_page_names_base_intervals_that_differ() -> None:
+    base = _charted(_metrics("base", members={"saves": 200}))
+    base["campaigns"]["camp"]["narrate"]["default"]["costs"].pop()
+    head = _charted(_metrics("head", members={"saves": 200}))
+
+    page = compare_page(base, head)
+
+    assert "Missing: base interval costs (its intervals differ)." in page
+    assert "lane-zero" not in _page_svgs(page)[0]
 
 
 def test_the_samples_manifest_catches_changed_and_unlisted_files(tmp_path: Path) -> None:
@@ -286,6 +339,7 @@ def test_metrics_cli_samples_update_and_compare_write_their_outputs(
     head.write_text(json.dumps(_metrics("head", members={"saves": 100})), encoding="utf-8")
     assert cli.main(["benchmark", "metrics", "compare", str(base), str(head), "--out", str(report)]) == cli.EXIT_SUCCESS
     assert report.read_text(encoding="utf-8").startswith(MARKER)
+    assert (tmp_path / "report.html").read_text(encoding="utf-8").startswith("<!doctype html>")
 
 
 def test_metrics_cli_measure_writes_the_metrics_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -78,17 +78,40 @@ The report:
 - **Highlights**: the runs whose estimate changed by at least 1%, or that have a member whose change is at least 1% of
   the package, largest first. Each row names the members that changed most. A member's change is shown on the most
   specific member that explains it, so dropping one field reads as that field and not as every mapping above it.
-- **Request cost charts**: Mermaid charts of where a campaign's request cost sits, collapsed, under one colour key
-  (Mermaid draws no legend). Per campaign, the minimum cost of every interval of the `default` run's package, from its
-  `costs.json`: head's parts as stacked bars, base's total as a line, and each budget the matrix plans that package
-  with as a muted red line. Then the planned chapters of the `default` run on each side, with the atomic stream as a
-  further part. A side that wrote no `costs.json` or no plan is named as missing, never drawn as zeros. Within the
-  comment's size limit the charts come before the member breakdowns.
+- **Open the charts**: a link at the top of the comment, and of the job summary, to the cost chart page described
+  below.
+- **Request cost trends**: one Mermaid line chart per campaign, collapsed: the minimum cost of every interval of the
+  `default` run's package, from its `costs.json`, as the head's total, the base's total and the `default` run's budget.
+  The chart's title names each line's colour. A side that wrote no `costs.json`, or whose intervals differ, is named
+  as missing, never drawn as zeros. Within the comment's size limit the trends come before the member breakdowns.
 - **`events` packages** and **`narrate` plans**: every run, base → head where the two differ.
 - **Member changes**: per changed run, the members holding at least 1% of the package and every changed member. When
   nothing changed, the section shows the members of each campaign's first `events` package instead.
 - **Notes**: runs that fail on one side only, a changed narrator prompt, or matrices or samples that differ between
   the sides.
+
+### The cost chart page
+
+`compare` also writes `report.html` beside the report
+([ADR-0026](../docs/adr/0026-cost-charts-are-drawn-in-python.md)), and the compare job uploads it unzipped as the
+`package-metrics.html` artifact, which GitHub opens in the browser for signed-in users. The zipped `package-metrics`
+artifact does not hold it. The page holds charts only; the tables stay in the comment. Its header names both sides
+and links the run, and each campaign gets:
+
+- the minimum interval costs at full width: the head's parts stacked, against every budget the matrix plans that
+  package with. A lane under the chart draws each interval's head total minus its base total, above or below a zero
+  line on its own scale, so a change of a few per cent shows that the bars alone would hide. The tooltip gives both
+  totals and the difference;
+- below it, the base's and the head's planned chapters of the `default` run side by side on one y-scale.
+
+What a side lacks is named under "Missing: …", never drawn as zeros. GitHub Pages previews were rejected: they need
+`contents: write` and a `pull_request` trigger, which sit badly with the `/benchmarks` `issue_comment` trigger.
+
+The artifact link redirects to a short-lived signed URL on GitHub's blob storage, which serves the page inline as
+`text/html` with no Content-Security-Policy. A probe page checked in November 2026 showed that the page's inline
+`<style>`, its `style` attributes and its inline script all work there. The page's own tooltips therefore work, and
+the page would still read without its script (ADR-0026). The probe's native SVG title showed no tooltip on hover.
+That does not matter while the script runs, because the script replaces native titles with its own tooltip.
 
 ## Running it locally
 

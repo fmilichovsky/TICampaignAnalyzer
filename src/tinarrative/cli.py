@@ -252,7 +252,7 @@ EXIT_CODES: dict[str, ExitCodes] = {
         (EXIT_OUTPUT_ERROR, "the merged file cannot be written."),
     ),
     "benchmark metrics compare": (
-        (EXIT_SUCCESS, "the report was written."),
+        (EXIT_SUCCESS, "the report, and with --out the cost chart page beside it, were written."),
         *_USAGE,
         (EXIT_INPUT_ERROR, "a metrics file cannot be read or is not a metrics file, or the report cannot be written."),
     ),
@@ -773,17 +773,22 @@ def _run_benchmark_metrics(args: argparse.Namespace) -> int:
 
     if operation == "compare":
         try:
+            base = json.loads(cast(Path, args.base).read_text(encoding="utf-8"))
+            head = json.loads(cast(Path, args.head).read_text(encoding="utf-8"))
             report = benchmark_metrics.compare(
-                json.loads(cast(Path, args.base).read_text(encoding="utf-8")),
-                json.loads(cast(Path, args.head).read_text(encoding="utf-8")),
+                base,
+                head,
                 threshold=cast(float, args.threshold),
                 run_url=cast("str | None", args.run_url),
+                charts_url=cast("str | None", args.charts_url),
             )
             output = cast("Path | None", args.out)
             if output is None:
                 sys.stdout.write(report)
             else:
                 output.write_text(report, encoding="utf-8")
+                page = benchmark_metrics.compare_page(base, head, run_url=cast("str | None", args.run_url))
+                output.with_name(benchmark_metrics.COMPARE_PAGE).write_text(page, encoding="utf-8", newline="\n")
             return EXIT_SUCCESS
         except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as exception:
             print(f"tinarrative benchmark metrics compare: {exception}", file=sys.stderr)
@@ -2594,6 +2599,9 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
         default=1.0,
         metavar="PERCENT",
         help="Highlight size changes of at least this percentage (default %(default)s).",
+    )
+    compare.add_argument(
+        "--charts-url", metavar="URL", help=f"Link the report to where {benchmark_metrics.COMPARE_PAGE} is published."
     )
     compare.set_defaults(handler=_run_benchmark_metrics)
 

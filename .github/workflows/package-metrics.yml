@@ -146,10 +146,26 @@ jobs:
               done
             done
           done
+      # The report links the chart page by its artifact URL, which exists only once the page is uploaded: the first
+      # compare writes the page, the second the report with the link.
+      - name: Chart
+        run: |
+          mkdir -p .bench/charts
+          python -m tinarrative.cli benchmark metrics compare .bench/base/metrics.json .bench/head/metrics.json \
+            --out .bench/charts/report.md --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          mv .bench/charts/report.html .bench/charts/package-metrics.html
+      # Unzipped, the file name is the artifact name and GitHub shows the page in the browser.
+      - id: charts
+        uses: actions/upload-artifact@v7
+        with:
+          path: .bench/charts/package-metrics.html
+          archive: false
+          retention-days: 14
       - name: Compare
         run: |
           python -m tinarrative.cli benchmark metrics compare .bench/base/metrics.json .bench/head/metrics.json \
-            --out .bench/report.md --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            --out .bench/report.md --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            --charts-url "${{ steps.charts.outputs.artifact-url }}"
           cat .bench/report.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
