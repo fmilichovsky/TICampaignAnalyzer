@@ -17,6 +17,7 @@ from tinarrative.benchmarking.calibration import drafts, table
 from tinarrative.benchmarking.calibration.drafts import DraftShare
 from tinarrative.benchmarking.calibration.replay import load
 from tinarrative.benchmarking.manifest import MANIFEST
+from tinarrative.model.principles import Principle
 
 COMMAND = ["benchmark", "calibrate", "report"]
 
@@ -450,6 +451,36 @@ def test_invalid_theme_flags_are_usage_errors(paths: tuple[Path, Path], flags: l
     with (samples.parent / "themes.toml").open("a", encoding="utf-8") as handle:
         handle.write('[[themes]]\nname = "Empty"\ndescription = "Nothing."\nevent_types = ["nation.nothing"]\n')
 
+    code, _, stderr = report(paths, *flags)
+
+    assert code == cli.EXIT_USAGE_ERROR
+    assert message in stderr
+
+
+def test_the_markdown_format_prints_the_evidence_block_with_the_named_principle(paths: tuple[Path, Path]) -> None:
+    chosen = sorted(report_json(paths, "--view", "tiers")["views"]["tiers"]["types"])[0]
+    principle = next(iter(Principle)).identifier
+    write_themes(paths, [chosen])
+
+    code, stdout, stderr = report(
+        paths, "--format", "markdown", "--base", f"{chosen}=trivial", "--principle", principle
+    )
+
+    assert code == cli.EXIT_SUCCESS, stderr
+    assert stdout.startswith("## Evidence")
+    touches = next(line for line in stdout.splitlines() if line.startswith("Touches: "))
+    assert f"types={chosen}" in touches and "themes=Politics" in touches and f"principles={principle}" in touches
+
+
+@pytest.mark.parametrize(
+    ("flags", "message"),
+    [
+        (["--format", "markdown", "--view", "period"], "not views"),
+        (["--principle", "both-ways"], "--format markdown"),
+        (["--format", "markdown", "--principle", "nowhere"], "unknown principle"),
+    ],
+)
+def test_invalid_evidence_flags_are_usage_errors(paths: tuple[Path, Path], flags: list[str], message: str) -> None:
     code, _, stderr = report(paths, *flags)
 
     assert code == cli.EXIT_USAGE_ERROR
