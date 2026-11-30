@@ -323,6 +323,7 @@ def cost_parts(
     last: int,
     chars_per_token: float,
     *,
+    entries: Mapping[str, Mapping[str, Any]],
     atomic: bool = False,
 ) -> dict[str, int]:
     """The estimated tokens of ``request``, holding the chapter ``package`` of the intervals ``first`` to ``last``,
@@ -330,7 +331,8 @@ def cost_parts(
 
     Characters are turned into tokens by cumulative rounding, so the parts add up to the request's estimate. The
     prompt is what the other parts leave: the system text, the request framing, the glossary and the package around
-    the parts. A narrative event is placed by the intervals ``position_of`` knows.
+    the parts. A narrative event is placed by the intervals ``position_of`` knows of its package entry in
+    ``entries``, by ID, since the chapter may carry only a view of it.
     """
     told: dict[str, list[Mapping[str, Any]]] = {
         "told_here_self_contained": [],
@@ -338,10 +340,11 @@ def cost_parts(
         "told_here_began_before": [],
     }
     for event in package["narrative"]:
-        places = [position_of[key] for key in event.get("intervals") or () if key in position_of]
+        entry = entries[event["id"]]
+        places = [position_of[key] for key in entry.get("intervals") or () if key in position_of]
         if any(place < first for place in places):
             told["told_here_began_before"].append(event)
-        elif event.get("open") is True or any(place > last for place in places):
+        elif entry.get("open") is True or any(place > last for place in places):
             told["told_here_ends_later"].append(event)
         else:
             told["told_here_self_contained"].append(event)
@@ -374,6 +377,7 @@ def chapter_costs(plan: ChapterPlan, package: Mapping[str, Any]) -> list[dict[st
     """Each planned chapter's request split into ``COST_PARTS`` and ``ATOMIC_PART``, with the span and interval count
     the cost chart shows it under. ``package`` is the package the plan was made from."""
     position_of = {interval["key"]: position for position, interval in enumerate(package["intervals"])}
+    entries = {event["id"]: event for event in package["narrative"]}
     return [
         {
             "index": planned.index,
@@ -386,6 +390,7 @@ def chapter_costs(plan: ChapterPlan, package: Mapping[str, Any]) -> list[dict[st
                 planned.chapter.first,
                 planned.chapter.last,
                 plan.settings.chars_per_token,
+                entries=entries,
                 atomic=True,
             ),
         }
@@ -398,25 +403,26 @@ def filing_position(
     intervals: Sequence[Mapping[str, Any]],
     interval_position: Mapping[str, int] | None = None,
 ) -> int:
-    """The position in ``intervals`` a narrative event is told at, by the prompt's period rule: a recorded
-    ``start`` files by start, otherwise by the interval by which the event was known (its ``end``), else by its first
-    of ``intervals`` keys. ``interval_position`` maps each key to its position; built from ``intervals`` when
-    ``None``."""
+    """The position in ``intervals`` a narrative event is filed at: the interval it starts in, whatever its start
+    basis (ADR-0025), else its first of ``intervals`` keys, else the interval by which it was known (its ``end``).
+    ``interval_position`` maps each key to its position; built from ``intervals`` when ``None``."""
     positions = interval_position or {interval["key"]: position for position, interval in enumerate(intervals)}
     start, end = event.get("start"), event.get("end")
-    if isinstance(start, str) and (event.get("start_basis") == "record" or not isinstance(end, str)):
+    if isinstance(start, str):
         position = 0
         for candidate, interval in enumerate(intervals):
             if interval["not_before"] <= start:
                 position = candidate
         return position
+    keys = [key for key in event.get("intervals") or () if key in positions]
+    if keys:
+        return positions[keys[0]]
     if isinstance(end, str):
         for candidate, interval in enumerate(intervals):
             if interval["date"] >= end:
                 return candidate
         return len(intervals) - 1
-    keys = [key for key in event.get("intervals") or () if key in positions]
-    return positions[keys[0]] if keys else 0
+    return 0
 
 
 def event_periods(
@@ -589,7 +595,13 @@ class _Planner:
             options = self._options(chapter, index=widest, count=widest, part="middle", length=self.length)
             request = build_request(package, options)
             parts = cost_parts(
-                package, request, position_of, chapter.first, chapter.last, self.settings.chars_per_token
+                package,
+                request,
+                position_of,
+                chapter.first,
+                chapter.last,
+                self.settings.chars_per_token,
+                entries=self.events,
             )
             costs.append(
                 {
@@ -714,11 +726,20 @@ class _Planner:
         return restricted
 
     def _narrative_events(self, chapter: Chapter) -> list[Mapping[str, Any]]:
+        """The narrative events filed in the chapter: in full when their episode ends inside it, else as ``_view``.
+
+        A member listed as a digest is kept as it is: it carries no constituents or attributes to select. Neither has
+        an event the package places nowhere: there is no later part to leave out.
+        """
         return [
-            event
+            self._view(event, chapter) if self._runs_past(event, chapter) else event
             for event, start in zip(self.package["narrative"], self.starts, strict=True)
             if chapter.first <= start <= chapter.last
         ]
+
+    def _runs_past(self, event: Mapping[str, Any], chapter: Chapter) -> bool:
+        end = self._end(event)
+        return "member_of" not in event and end is not None and end > chapter.last
 
     def _continuity(self, chapter: Chapter, earlier: Sequence[Chapter]) -> dict[str, Any]:
         """Earlier narrative events active in the chapter, as ``_view``, and a capped digest of the others from
@@ -750,7 +771,7 @@ class _Planner:
         }
 
     def _view(self, event: Mapping[str, Any], chapter: Chapter) -> dict[str, Any]:
-        """An earlier narrative event as a continuing development of ``chapter``, selected from its entry (ADR-0025):
+        """A narrative event as ``chapter`` carries its own part of it, selected from its entry (ADR-0025):
         ``VIEW_KEYS``, the constituents inside the chapter, and the attributes in the chapter of ``_end``.
         """
         view: dict[str, Any] = {key: event[key] for key in VIEW_KEYS if key in event}

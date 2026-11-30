@@ -68,9 +68,10 @@ from [`events --narrative --format json`](events.md#narrator-package) instead; s
 | `--jobs N` | Worker processes; 1 runs everything in one process; the output is the same (default: processing.jobs). |
 <!-- end generated -->
 
-`llm.max_input_tokens` and `llm.max_output_tokens` decide how the campaign is split into chapters. A chapter carries
-an earlier development only as its own part of it, a chapter view, when something of it happens there; the others
-reach it only through a capped digest ([ADR-0025](../adr/0025-a-chapter-carries-only-what-it-tells.md)). When a single
+`llm.max_input_tokens` and `llm.max_output_tokens` decide how the campaign is split into chapters. A development is
+told in the chapter where it starts; a chapter carries a development that began earlier or runs on past it only as its
+own part there, a chapter view, and the others only through a capped digest
+([ADR-0025](../adr/0025-a-chapter-carries-only-what-it-tells.md)). When a single
 interval between two saves does not fit, the command stops before writing the plan or the requests (exit 2): raise
 `llm.max_input_tokens` or `--max-input-tokens`. With `--output DIR` the message names `DIR/costs.json` and its chart
 `DIR/costs.html`, which say what makes each interval costly. A `--period` finer than the saves allow is kept, with a warning.

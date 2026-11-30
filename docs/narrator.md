@@ -35,9 +35,11 @@ the chapter's `chapter`, `part` and `covers` keys and its `continuity` member
 with a few rules: only a `whole` or `first` part introduces the history, and
 only a `whole` or `last` part ends with where things stood. A period cut by
 `covers` is written under its heading in both chapters. The backstory rule
-counts from the chapter's opening save. `continuity` holds chapter views of
+counts from the chapter's opening save. A narrative event is filed in the
+chapter where it starts, and a chapter carries only its own part of an event
+that runs past it: a chapter view in `narrative`, and in `continuity` for
 earlier developments
-([ADR-0025](adr/0025-a-chapter-carries-only-what-it-tells.md)); a view keeps its
+([ADR-0025](adr/0025-a-chapter-carries-only-what-it-tells.md)). A view keeps its
 entry's ID, so `continuity` IDs are citable. These rules keep chapters
 independent, because no chapter's prose is input to another: the model learns
 the earlier story only from `continuity`, so an error in one chapter cannot
