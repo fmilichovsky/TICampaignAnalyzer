@@ -118,6 +118,8 @@ Target: the [narrator package](commands/events.md#narrator-package).
 - [ ] Chapters carry only what they tell ([ADR-0025](adr/0025-a-chapter-carries-only-what-it-tells.md)):
   - [x] Minimum interval costs in `costs.json` (#723).
   - [x] Request cost charts in the package-metrics comment (#724).
+  - [x] Cost chart page in the run directory (#733).
+  - [ ] Cost chart page for the package-metrics comparison (#734).
   - [ ] Continuing developments as chapter views (#725).
   - [ ] Narrative events filed by start (#726).
   - [ ] Chapter bounds by size, not by calendar (#727).

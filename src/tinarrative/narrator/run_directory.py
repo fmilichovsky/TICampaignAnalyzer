@@ -36,9 +36,11 @@ class RunDirectory:
         self.write_requests(requests)
         self._write_json(self.path / "plan.json", plan)
 
-    def write_costs(self, costs: Mapping[str, Any]) -> None:
+    def write_costs(self, costs: Mapping[str, Any], chart: str) -> None:
+        """``costs.json`` and its cost chart, ``costs.html``."""
         self._mkdir(self.path)
         self._write_json(self.path / "costs.json", costs)
+        self._write_text(self.path / "costs.html", chart)
 
     def write_dossier(self, dossier: Mapping[str, Any], requests: Sequence[tuple[int, Mapping[str, Any]]]) -> None:
         self._mkdir(self.path)

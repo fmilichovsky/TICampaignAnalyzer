@@ -312,6 +312,12 @@ every earlier interval told before it, and no atomic stream. A campaign fits an 
 interval's minimum cost does.
 _Avoid_: interval floor, interval size (size is the request's tokens)
 
+**Cost chart**:
+A chart of where a campaign's request tokens go: each interval's minimum cost and, when there is a plan, each
+planned chapter's request, split into their parts against the input budgets. A comparison of two revisions shows
+the head's parts and the base's total.
+_Avoid_: size chart, budget chart, report (the report is the comparison's Markdown)
+
 **Continuing development**:
 A narrative event told in an earlier chapter that has something happen inside this one. The chapter carries it as
 already told, with only what happened to it within the chapter's span. An open development with nothing in the
@@ -340,8 +346,8 @@ The councilor prompt explains each stance; no faction name reaches an article re
 _Avoid_: faction, ideology label
 
 **Run directory**:
-The folder a narration writes and later reads back: its plan or dossier, the minimum interval costs (written also
-when the campaign does not fit), one request per chapter or article, one response record per completed one, and the
+The folder a narration writes and later reads back: its plan or dossier, the minimum interval costs and their cost
+chart (both written also when the campaign does not fit), one request per chapter or article, one response record per completed one, and the
 assembled document with its manifest.
 _Avoid_: output directory, DIR
 
