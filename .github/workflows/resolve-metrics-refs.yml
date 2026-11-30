@@ -46,8 +46,10 @@ jobs:
             let headCheckoutRef;
             let prNumber = '';
 
-            if (eventName === 'issue_comment') {
-              const number = context.payload.issue.number;
+            if (eventName === 'issue_comment' || eventName === 'pull_request') {
+              const number = eventName === 'pull_request'
+                ? context.payload.pull_request.number
+                : context.payload.issue.number;
               const { data: pull } = await github.rest.pulls.get({ owner, repo, pull_number: number });
               baseSha = pull.base.sha;
               baseRef = pull.base.ref;

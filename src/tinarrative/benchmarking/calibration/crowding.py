@@ -1,6 +1,6 @@
-"""The ``crowding`` view of the calibration report: per period, the events a tried state moves across the package
-level and what each crowds out, so a value proposal's effect is read, not computed; evaluation tooling only. The
-views module assembles the inputs; what the view prints is on the command page (``benchmark calibrate report``)."""
+"""The crowd rule and its two views: ``crowding`` (what a tried state moves across the package level and what each
+crowds out) and ``narrative`` (every narrative event with its stable key and crowd, for ``compare``); evaluation
+tooling only. The views module assembles the inputs; the command page (``benchmark calibrate report``) says more."""
 
 from __future__ import annotations
 
@@ -71,6 +71,145 @@ def crowding_view(
     }
 
 
+def narrative_view(
+    index: Mapping[str, Any],
+    tables: Tables,
+    result: Replay,
+    placements: Mapping[str, Placement],
+    must_tell: Mapping[str, Any],
+    *,
+    settings: ReportSettings = REPORT_SETTINGS,
+) -> dict[str, Any]:
+    """The ``narrative`` view's document: per campaign, every narrative event at the replayed state with its stable
+    key (type, concerns and widened span), its period, level, score and tier, and, at the package level or above,
+    what it crowds. It is what ``benchmark calibrate compare`` matches base and head by; ``must_tell`` is the
+    must-tell view's ``campaigns``."""
+    package = LEVELS.index(index["constants"]["package_level"])
+    campaigns: dict[str, Any] = {}
+    for name, placement in placements.items():
+        rows = tables[name]
+        crowd = _Crowd.of(rows, result["campaigns"][name]["events"], placement, must_tell[name], settings)
+        events = []
+        for row in rows:
+            if row["tier"] != "narrative":
+                continue
+            identifier = row["id"]
+            period = placement.periods[identifier]
+            now = crowd.now[identifier]
+            window = crowd.windows.get(identifier)
+            span = row_span(row)
+            found: dict[str, Any] = {
+                "id": identifier,
+                "label": row["label"],
+                "type": row["type"],
+                "actor": _actor(row),
+                "concerns": sorted(crowd.roles[identifier]),
+                "span": None if span is None else list(span),
+                "window": None if window is None else list(window),
+                "period": period,
+                "level": now["level"],
+                "score": now["score"],
+                "tier": crowd.tier(identifier),
+            }
+            if LEVELS.index(now["level"]) >= package:
+                found["crowds"] = crowd.crowds(identifier, period)
+            events.append(found)
+        events.sort(key=lambda entry: (-entry["score"], entry["id"]))
+        campaigns[name] = {"list": bool(must_tell[name]["list"]), "events": events}
+    return {
+        "package_level": index["constants"]["package_level"],
+        "settings": {"span_margin_months": settings.span_margin_months, "few_targets": settings.few_targets},
+        "campaigns": campaigns,
+    }
+
+
+@dataclass(frozen=True)
+class _Crowd:
+    """One campaign's crowd rule at one state: an event crowds the events whose score is at or below its own that
+    share a concern with it by the role rule and whose widened spans meet its own, among the top-level events and
+    the must-tell entries' best matches, leaving out what it is built from or what is built from it."""
+
+    by_id: Mapping[str, Mapping[str, Any]]
+    now: Mapping[str, Mapping[str, Any]]
+    placement: Placement
+    roles: Mapping[str, frozenset[str]]
+    windows: Mapping[str, tuple[str, str]]
+    closure: Mapping[str, frozenset[str]]
+    best_of: Mapping[str, list[dict[str, str]]]
+    rivals: tuple[str, ...]
+
+    @classmethod
+    def of(
+        cls,
+        rows: Sequence[Mapping[str, Any]],
+        now_events: Sequence[Mapping[str, Any]],
+        placement: Placement,
+        must_tell: Mapping[str, Any],
+        settings: ReportSettings,
+    ) -> _Crowd:
+        now = {event["id"]: event for event in now_events}
+        narrative = [row for row in rows if row["tier"] == "narrative"]
+        entries = must_tell["entries"] if must_tell["list"] else []
+        best_of: dict[str, list[dict[str, str]]] = {}
+        for entry in entries:
+            if entry["best"] is not None:
+                best_of.setdefault(entry["best"]["id"], []).append(
+                    {"title": entry["title"], "verdict": entry["verdict"]}
+                )
+        top = {
+            identifier
+            for identifier, placed in placement.replayed.items()
+            if placed is not None and placed[1] == "top-level"
+        }
+        return cls(
+            by_id={row["id"]: row for row in rows},
+            now=now,
+            placement=placement,
+            roles={row["id"]: concerned(row, settings) for row in narrative},
+            windows={row["id"]: widen(span, settings) for row in narrative if (span := row_span(row)) is not None},
+            closure=_closure(rows),
+            best_of=best_of,
+            rivals=tuple(sorted(top | set(best_of), key=lambda identifier: (-now[identifier]["score"], identifier))),
+        )
+
+    def ref(self, identifier: str, period: str) -> dict[str, Any]:
+        row = self.by_id[identifier]
+        found: dict[str, Any] = {"id": identifier, "label": row["label"]}
+        if self.placement.periods.get(identifier, period) != period:
+            found["at"] = event_date(row)
+        return found
+
+    def tier(self, identifier: str) -> str | None:
+        placed = self.placement.replayed.get(identifier)
+        return None if placed is None else placed[1]
+
+    def crowds(self, identifier: str, period: str) -> list[dict[str, Any]]:
+        own, window, score = self.roles[identifier], self.windows.get(identifier), self.now[identifier]["score"]
+        if window is None:
+            return []
+        return [
+            {
+                **self.ref(other, period),
+                "type": self.by_id[other]["type"],
+                "level": self.now[other]["level"],
+                "score": self.now[other]["score"],
+                "tier": self.tier(other),
+                "best_of": self.best_of.get(other, []),
+            }
+            for other in self.rivals
+            if other != identifier
+            and self.now[other]["score"] <= score
+            and self.roles.get(other, frozenset()) & own
+            and meets(self.windows.get(other), window)
+            and other not in self.closure[identifier]
+            and identifier not in self.closure[other]
+        ]
+
+
+def _actor(row: Mapping[str, Any]) -> str | None:
+    return next((entity["name"] for entity in row["entities"] if entity["role"] == "actor"), None)
+
+
 def _campaign(
     rows: Sequence[Mapping[str, Any]],
     now_events: Sequence[Mapping[str, Any]],
@@ -82,64 +221,19 @@ def _campaign(
     chosen: frozenset[str],
     settings: ReportSettings,
 ) -> dict[str, Any]:
-    by_id = {row["id"]: row for row in rows}
-    now = {event["id"]: event for event in now_events}
+    crowd = _Crowd.of(rows, now_events, placement, must_tell, settings)
+    now = crowd.now
     then = {event["id"]: event for event in then_events}
-    narrative = [row for row in rows if row["tier"] == "narrative"]
-    roles = {row["id"]: concerned(row, settings) for row in narrative}
-    windows = {row["id"]: widen(span, settings) for row in narrative if (span := row_span(row)) is not None}
-    closure = _closure(rows)
     entries = must_tell["entries"] if must_tell["list"] else []
-    best_of: dict[str, list[dict[str, str]]] = {}
-    for entry in entries:
-        if entry["best"] is not None:
-            best_of.setdefault(entry["best"]["id"], []).append({"title": entry["title"], "verdict": entry["verdict"]})
-    top = {
-        identifier
-        for identifier, placed in placement.replayed.items()
-        if placed is not None and placed[1] == "top-level"
-    }
-    rivals = sorted(top | set(best_of), key=lambda identifier: (-now[identifier]["score"], identifier))
 
     def above(identifier: str, events: Mapping[str, Mapping[str, Any]]) -> bool:
         return LEVELS.index(events[identifier]["level"]) >= package
 
-    def ref(identifier: str, period: str) -> dict[str, Any]:
-        row = by_id[identifier]
-        found: dict[str, Any] = {"id": identifier, "label": row["label"]}
-        if placement.periods.get(identifier, period) != period:
-            found["at"] = event_date(row)
-        return found
-
-    def tier(identifier: str) -> str | None:
-        placed = placement.replayed.get(identifier)
-        return None if placed is None else placed[1]
-
-    def crowds(identifier: str, period: str) -> list[dict[str, Any]]:
-        own, window, score = roles[identifier], windows.get(identifier), now[identifier]["score"]
-        if window is None:
-            return []
-        return [
-            {
-                **ref(other, period),
-                "type": by_id[other]["type"],
-                "level": now[other]["level"],
-                "score": now[other]["score"],
-                "tier": tier(other),
-                "best_of": best_of.get(other, []),
-            }
-            for other in rivals
-            if other != identifier
-            and now[other]["score"] <= score
-            and roles.get(other, frozenset()) & own
-            and meets(windows.get(other), window)
-            and other not in closure[identifier]
-            and identifier not in closure[other]
-        ]
-
     changed = [entry for entry in entries if entry["verdict"] != entry["code_verdict"]]
     moved: dict[str, dict[str, list[dict[str, Any]]]] = {}
-    for row in narrative:
+    for row in rows:
+        if row["tier"] != "narrative":
+            continue
         identifier = row["id"]
         period = placement.periods[identifier]
         if (types and row["type"] not in types) or (chosen and period not in chosen):
@@ -148,18 +242,18 @@ def _campaign(
         if rose == was:
             continue
         found = {
-            **ref(identifier, period),
+            **crowd.ref(identifier, period),
             "type": row["type"],
-            "actor": next((entity["name"] for entity in row["entities"] if entity["role"] == "actor"), None),
+            "actor": _actor(row),
             "level": now[identifier]["level"],
             "code_level": then[identifier]["level"],
             "score": now[identifier]["score"],
             "code_score": then[identifier]["score"],
-            "tier": tier(identifier),
+            "tier": crowd.tier(identifier),
         }
         lists = moved.setdefault(period, {"entered": [], "left": []})
         if rose:
-            lists["entered"].append({**found, "crowds": crowds(identifier, period)})
+            lists["entered"].append({**found, "crowds": crowd.crowds(identifier, period)})
         else:
             verdicts = [
                 {"title": entry["title"], "verdict": entry["verdict"], "code_verdict": entry["code_verdict"]}
@@ -225,6 +319,21 @@ def render_crowding(view: Mapping[str, Any], code_state: bool) -> list[str]:
     return lines
 
 
+def render_narrative(view: Mapping[str, Any]) -> list[str]:
+    """The narrative view as text: per campaign, how many narrative events it lists, how many sit at the package
+    level or above and how many are top-level. The events themselves are for ``--format json``."""
+    lines = ["narrative view - every narrative event with its key; --format json lists them for compare"]
+    for name, campaign in view["campaigns"].items():
+        events = campaign["events"]
+        above = sum(1 for event in events if "crowds" in event)
+        top = sum(1 for event in events if event["tier"] == "top-level")
+        lines.append(
+            f"{name} - {len(events)} narrative events, {above} at {level_name(view['package_level'])} or above,"
+            f" {top} top-level"
+        )
+    return lines
+
+
 def _moved_text(events: Sequence[Mapping[str, Any]], attached: str) -> list[str]:
     alone = [event for event in events if event[attached]]
     grouped: dict[tuple[str, str, str], list[Mapping[str, Any]]] = {}
@@ -243,7 +352,7 @@ def _moved_text(events: Sequence[Mapping[str, Any]], attached: str) -> list[str]
         names = ", ".join(f"{item['actor'] or item['label']}{_at(item)}" for item in items[:GROUP_SHOWN])
         cut = len(items) - GROUP_SHOWN
         lines.append(
-            f"    {event_type} {_level(then)}>{_level(now)} ×{len(items)}: {names}"
+            f"    {event_type} {level_name(then)}>{level_name(now)} ×{len(items)}: {names}"
             + (f"… ({cut} cut)" if cut > 0 else "")
         )
     return lines
@@ -252,7 +361,8 @@ def _moved_text(events: Sequence[Mapping[str, Any]], attached: str) -> list[str]
 def _event_text(event: Mapping[str, Any], attached: str) -> list[str]:
     tier = event["tier"] or "not counted"
     lines = [
-        f"    {event['label']}{_at(event)} - {event['type']} - {_level(event['code_level'])}>{_level(event['level'])}"
+        f"    {event['label']}{_at(event)} - {event['type']}"
+        f" - {level_name(event['code_level'])}>{level_name(event['level'])}"
         f" - score {event['score']} (code: {event['code_score']}) - {tier}"
     ]
     if attached == "verdicts":
@@ -265,7 +375,7 @@ def _event_text(event: Mapping[str, Any], attached: str) -> list[str]:
     for item in crowd[:CROWD_CAP]:
         best = "".join(f' - best match of "{found["title"]}" ({found["verdict"]})' for found in item["best_of"])
         lines.append(
-            f"        {item['label']}{_at(item)} - {item['type']} - {_level(item['level'])} {item['score']}"
+            f"        {item['label']}{_at(item)} - {item['type']} - {level_name(item['level'])} {item['score']}"
             f" - {item['tier'] or 'not counted'}{best}"
         )
     if len(crowd) > CROWD_CAP:
@@ -277,5 +387,6 @@ def _at(entry: Mapping[str, Any]) -> str:
     return f" @{entry['at']}" if entry.get("at") else ""
 
 
-def _level(level: str) -> str:
+def level_name(level: str) -> str:
+    """A level's short name, as the views print it: ``defining`` for campaign-defining."""
     return _LEVEL_NAMES.get(level, level)

@@ -224,6 +224,31 @@ def test_the_text_groups_moved_events_with_nothing_to_show_and_caps_the_crowd() 
     assert any("2 more cut" in line for line in lines)
 
 
+def test_the_narrative_view_lists_every_narrative_event_with_its_key_and_crowd() -> None:
+    found = document(views=("narrative", "crowding"))
+    listed = {item["id"]: item for item in found["views"]["narrative"]["campaigns"]["c"]["events"]}
+
+    # Atomic rows are no narrative events.
+    assert "quiet" not in listed
+    reform = listed["reform"]
+    assert (reform["type"], reform["concerns"], reform["level"]) == (FIRST, ["nation:2"], "campaign_defining")
+    assert reform["span"][0] >= reform["window"][0] and reform["span"][1] <= reform["window"][1]
+    # The crowd is the crowding view's, at the replayed state.
+    entered = moved(periods(found)["2030"]["entered"])["reform"]
+    assert reform["crowds"] == entered["crowds"]
+    # Below the package level an event carries no crowd.
+    assert "crowds" not in listed["accord"]
+
+
+def test_the_narrative_view_text_counts_what_the_json_lists() -> None:
+    found = document(views=("narrative",))
+    listed = found["views"]["narrative"]["campaigns"]["c"]["events"]
+    line = next(line for line in render_views(found).splitlines() if line.startswith("c - "))
+
+    assert str(len(listed)) in line
+    assert str(sum(1 for item in listed if item["tier"] == "top-level")) in line
+
+
 @pytest.mark.parametrize(("name", "bases"), [("code", ()), ("tried", TRIED)])
 def test_the_crowding_view_is_current(name: str, bases: tuple[str, ...], assert_golden: AssertGolden) -> None:
     found = {**document(bases), "hash": name}

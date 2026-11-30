@@ -11,7 +11,13 @@ from datetime import datetime
 from typing import Any, Final, NamedTuple
 
 from tinarrative.benchmarking.calibration.coverage import Tables
-from tinarrative.benchmarking.calibration.crowding import Placement, crowding_view, render_crowding
+from tinarrative.benchmarking.calibration.crowding import (
+    Placement,
+    crowding_view,
+    narrative_view,
+    render_crowding,
+    render_narrative,
+)
 from tinarrative.benchmarking.calibration.distribution import distribution_view, render_distribution
 from tinarrative.benchmarking.calibration.must_tell import (
     MustTellInputs,
@@ -62,13 +68,14 @@ VIEWS: Final = (
     "smells",
     "events",
     "distribution",
+    "narrative",
 )
 """The views ``--view`` takes, in the order they print."""
 PERIOD_VIEWS: Final = ("period", "tiers", "theme", "crowding", "events")
 """The views that count events per period; ``--periods`` filters these."""
-PLACED_VIEWS: Final = (*PERIOD_VIEWS, "smells")
+PLACED_VIEWS: Final = (*PERIOD_VIEWS, "smells", "narrative")
 """The views that place events in periods; ``--period`` applies to these."""
-MUST_TELL_VIEWS: Final = ("must-tell", "blind-spots", "theme", "crowding", "smells")
+MUST_TELL_VIEWS: Final = ("must-tell", "blind-spots", "theme", "crowding", "smells", "narrative")
 """The views that read the must-tell lists."""
 TIERS: Final = ("top-level", "member", "cited only", "explained", "below")
 LOW_RESOLUTION_DAYS: Final = 365
@@ -399,24 +406,20 @@ def views_document(
                 },
                 must_tell=matched["campaigns"],
             )
+        placements = {
+            name: Placement(
+                periods={item.id: item.period for item in rows},
+                keys=found.keys,
+                replayed={item.id: item.replayed for item in rows},
+            )
+            for name, (rows, found) in counted.items()
+        }
         if "crowding" in views:
             document["views"]["crowding"] = crowding_view(
-                index,
-                tables,
-                result,
-                baseline,
-                {
-                    name: Placement(
-                        periods={item.id: item.period for item in rows},
-                        keys=found.keys,
-                        replayed={item.id: item.replayed for item in rows},
-                    )
-                    for name, (rows, found) in counted.items()
-                },
-                matched["campaigns"],
-                types=types,
-                chosen=chosen,
+                index, tables, result, baseline, placements, matched["campaigns"], types=types, chosen=chosen
             )
+        if "narrative" in views:
+            document["views"]["narrative"] = narrative_view(index, tables, result, placements, matched["campaigns"])
         if "smells" in views:
             document["views"]["smells"] = _smells_view(
                 index, tables, state.campaigns, result, baseline, counted, tiers, matched, must_tell, types
@@ -715,6 +718,8 @@ def render_views(document: Mapping[str, Any]) -> str:
         lines += ["", *_events_text(views["events"])]
     if "distribution" in views:
         lines += ["", *render_distribution(views["distribution"])]
+    if "narrative" in views:
+        lines += ["", *render_narrative(views["narrative"])]
     return "\n".join(lines) + "\n"
 
 

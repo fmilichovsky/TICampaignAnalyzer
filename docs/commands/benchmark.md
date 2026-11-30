@@ -423,6 +423,66 @@ tinarrative benchmark calibrate time --base-python ../main/.venv/bin/python --re
 | 9 | --out or --output cannot be written. |
 <!-- end generated -->
 
+## `benchmark calibrate compare`
+
+<!-- generated: synopsis benchmark calibrate compare -->
+```
+tinarrative benchmark calibrate compare [--out PATH] [--run-url URL] [--base-label LABEL]
+                                        [--label LABEL]
+                                        base head
+```
+<!-- end generated -->
+
+Writes the Markdown comment the [`calibration-evidence`](../../benchmarks/README.md#on-demand-runs) workflow posts on a
+calibration pull request: the effect of head against base, each side's report printed with its own code at its own
+code's state by `benchmark calibrate report --view narrative,must-tell,smells,distribution --format json`. It reads
+the view outputs, never the tables. A base file that is missing, unreadable or lacks one of those views (a base that
+predates them) gives a comment saying there is no base to compare.
+
+Events are matched by a **stable key**: the same event type, the same concerns by the
+[must-tell view](#the-must-tell-view)'s role rule, and a span that meets the other's span widened by the span margin,
+as a must-tell candidate meets its entry's period. An event without dates matches none. The comment holds:
+
+- **Top-level events**: each campaign's count, and each period's whose count changes.
+- **Must-tell verdicts**: computed per side and compared per entry, worsened first; an entry only head has prints
+  with `(no base)`, so a new kind that finally states an entry shows as an improved verdict.
+- **Crowding**, at the package level or above, per campaign and period: **entered** and **left** (a matched event
+  that rose to the package level or fell below it), **new at head** and **gone at head** (an unmatched one). Each
+  lists the events it crowds, by the [crowding view](#the-crowding-view)'s rule, on the side it is at the package
+  level on. A rule that regroups events shows as some gone and some new in one period. The caps are the crowding
+  view's.
+- **Smells** raised and cleared, matched by where each is raised, never by its numbers; as context, never a reason.
+- **Distribution**: each kind's pooled median share and the level it lands on, where they changed. A scaling or a
+  kind only head has (a new measure, a new draft share) prints in full, marked `(no base)`.
+
+A campaign only head has prints as having no base, its events at the package level as new at head. The comment is
+cut at 60,000 characters, below GitHub's limit; the run's artifact holds both reports.
+
+```sh
+tinarrative benchmark calibrate report --view narrative,must-tell,smells,distribution --format json > head.json
+tinarrative benchmark calibrate compare base.json head.json --out comment.md
+```
+
+<!-- generated: options benchmark calibrate compare -->
+| Option | Meaning |
+| --- | --- |
+| `BASE` | The base report JSON; missing, unreadable or without the views, the comment says there is no base. |
+| `HEAD` | The head report JSON, of --view narrative,must-tell,smells,distribution --format json. |
+| `--out PATH` | Write the report here (default: stdout). |
+| `--run-url URL` | Link the report to this CI run. |
+| `--base-label LABEL` | The base revision's name (default base). |
+| `--label LABEL` | The head revision's name (default head). |
+<!-- end generated -->
+
+<!-- generated: exit-codes benchmark calibrate compare -->
+| Code | When |
+| --- | --- |
+| 0 | The comment was written; a base file that is missing or predates the views says so in it. |
+| 2 | Usage error. |
+| 4 | The head report cannot be read or lacks a view the compare reads. |
+| 9 | --out cannot be written. |
+<!-- end generated -->
+
 ## `benchmark calibrate report`
 
 <!-- generated: synopsis benchmark calibrate report -->
@@ -506,7 +566,7 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | `--theme NAME` | Count only the event types of these themes of themes.toml, beside --type; comma-separated, repeatable (default: every theme). |
 | `--base TYPE=LEVEL` | Try a base level on an event type; comma-separated, repeatable (default: the code's). |
 | `--state HASH` | A calibration page's URL hash; the other flags override what it sets. |
-| `--view VIEW` | Print these views of the narrator package instead of the readout (period, tiers, must-tell, blind-spots, names, theme, crowding, smells, events, distribution); comma-separated, repeatable. |
+| `--view VIEW` | Print these views of the narrator package instead of the readout (period, tiers, must-tell, blind-spots, names, theme, crowding, smells, events, distribution, narrative); comma-separated, repeatable. |
 | `--name NAME` | Look these nation or faction names up in the names view; comma-separated, repeatable (default: list the renamed entities). |
 | `--period year\|half\|quarter` | The periods of a view, as narrate tells them (default: from each campaign's span, as narrate). |
 | `--periods KEY` | Print only these periods of a view, such as 2031 or 2031-H1; comma-separated, repeatable (default: all). |
@@ -567,6 +627,7 @@ both only the types in each count.
 | `smells` | One line per calibration smell raised, with where, its numbers and its threshold; raised and cleared at a tried state: see [The smells view](#the-smells-view). |
 | `events` | The top-level events behind a count, per campaign and period, filtered by `--campaign`, `--type`, `--theme` and `--periods`. |
 | `distribution` | Per scaling, how each kind's shares are spread, per campaign: see [The distribution view](#the-distribution-view). |
+| `narrative` | Per campaign, every narrative event with its stable key (type, concerns, span and widened span), period, level, score, tier and, at the package level or above, its crowd; what [`benchmark calibrate compare`](#benchmark-calibrate-compare) matches base and head by. The text prints counts only. |
 
 ```sh
 # The package's shape if diplomatic realignments were minor events.

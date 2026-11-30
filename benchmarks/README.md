@@ -179,6 +179,18 @@ request the base's table cannot answer is `n/a`.) An answer type the base cannot
 before it exists, is reported as `n/a`. The comment has its own marker and lists, per request type, base and head
 median and p95 seconds and answer bytes, with each table's row count.
 
+[`.github/workflows/calibration-evidence.yml`](../.github/workflows/calibration-evidence.yml) is the independent check
+of a calibration pull request's [evidence block](../docs/commands/benchmark.md#the-evidence-block). It runs on any pull
+request labelled `calibration` from a branch of this repository, on labelling and on each push while labelled, when any
+user comments exactly `/calibration` on a pull request, and from **Run workflow**. Base and head run in parallel jobs,
+as the package workflow's sides do: each checks out and installs only its own revision, extracts its own table from its
+own samples and prints the report's `narrative`, `must-tell`, `smells` and `distribution` views as JSON. A final job's
+[`benchmark calibrate compare`](../docs/commands/benchmark.md#benchmark-calibrate-compare), with head's code, diffs the
+two view outputs, never the tables, so a table schema change cannot break it. A base too old to print the views gets a
+comment saying there is no base to compare; any other failure fails the run. The comment has its own marker; the
+`calibration-evidence` artifact holds both sides' JSON. The agent still pastes the locally generated block into the
+description, so nobody waits for the job.
+
 Locally:
 
 ```sh
