@@ -14,13 +14,15 @@ from tinarrative.kinds import KINDS, attributes, describe_event, is_evidence, ki
 from tinarrative.kinds.campaign import INTERSTATE_WARS_CHANGED, NOTIFICATION_ENTRY, NOTIFICATION_UNKNOWN_TEMPLATE
 from tinarrative.kinds.nations import BAND_SHIFTS
 from tinarrative.kinds.registry import FAMILIES, PREFIX_KINDS
-from tinarrative.model.kinds import EventKind, EvidenceRole, ShareOf
+from tinarrative.model.kinds import UNEXAMINED, EventKind, EvidenceRole, Reason, ReasonStatus, ShareOf, reason_status
+from tinarrative.model.principles import Principle
 from tinarrative.model.values import Unknown
 from tinarrative.narrative.assets import asset_rules
 from tinarrative.narrative.catalogue import NARRATIVE_RULES
 from tinarrative.narrative.diplomacy import diplomacy_rules
 from tinarrative.narrative.geopolitics import geopolitical_rules
 from tinarrative.narrative.nation_metrics import nation_metric_rules
+from tinarrative.narrative.scalings import SCALINGS
 from tinarrative.narrative.space import space_rules
 from tinarrative.sequence import narrative_events, plan_sequence, run_sequence, survey
 
@@ -33,6 +35,7 @@ KIND = EventKind(
     required=frozenset({"before", "after"}),
     optional=frozenset({"note"}),
     base=None,
+    reason=UNEXAMINED,
 )
 
 
@@ -204,3 +207,30 @@ def test_the_merger_the_cession_and_the_expansion_own_their_constituents() -> No
 def test_band_crossings_and_statistic_shifts_are_bookkeeping_not_narrator_evidence() -> None:
     assert not is_evidence("nation.band_crossed")
     assert not is_evidence("nation.statistic_shifted")
+
+
+def test_every_stated_reason_names_a_principle_at_a_revision_it_has_and_says_what_applies_it() -> None:
+    stated = [kind.reason for kind in KINDS.values() if kind.reason is not UNEXAMINED]
+    stated += [spec.reason for spec in SCALINGS.values() if spec.reason is not UNEXAMINED]
+    assert stated
+    # A Reason checks its own text and revision when it is built, so a bad one fails at import.
+    assert all(isinstance(reason, Reason) and reason.principle in Principle for reason in stated)
+
+
+@pytest.mark.parametrize(
+    "because",
+    ["", " churn", "churn\nby nature", "churn, see #651", "churn every 3 months", "Trivial is a role: churn"],
+    ids=["empty", "padded", "two lines", "issue number", "digit", "restated principle"],
+)
+def test_a_reason_rejects_what_does_not_say_what_applies_its_principle(because: str) -> None:
+    with pytest.raises(ValueError):
+        Reason(Principle.TRIVIAL_IS_A_ROLE, because, revision=1)
+
+
+def test_a_reason_is_judged_at_a_revision_its_principle_has() -> None:
+    reason = Reason(Principle.TRIVIAL_IS_A_ROLE, "organization churn", revision=1)
+    assert not reason.stale and reason_status(reason) is ReasonStatus.EXAMINED
+    assert reason_status(UNEXAMINED) is ReasonStatus.UNEXAMINED
+    for revision in (0, Principle.TRIVIAL_IS_A_ROLE.revision + 1):
+        with pytest.raises(ValueError, match="judged at"):
+            Reason(Principle.TRIVIAL_IS_A_ROLE, "organization churn", revision=revision)

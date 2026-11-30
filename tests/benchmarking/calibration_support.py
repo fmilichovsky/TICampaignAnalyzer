@@ -10,15 +10,25 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from tests.fixtures import fixture_path
 from tinarrative.benchmarking.calibration import server
 from tinarrative.benchmarking.calibration.drafts import ROW_PREFIX, DraftShare, draft_row_id
 from tinarrative.benchmarking.calibration.replay import default_state, replay
-from tinarrative.benchmarking.calibration.table import build_index, layers, type_kinds
+from tinarrative.benchmarking.calibration.table import build_index, layers, reason_entry, type_kinds
 from tinarrative.kinds.registry import kind_for
 from tinarrative.model.events import SCORE_BANDS, Significance
-from tinarrative.model.kinds import Measure, ShareOf
+from tinarrative.model.kinds import UNEXAMINED, Measure, ShareOf
 from tinarrative.narrative.scalings import midpoint
 from tinarrative.narrative.significance import SHARE_IMPLEMENTATIONS, ShareReading
+
+SEQUENCE = ("politics_before.json", "politics_after.json", "politics_reverted.json")
+"""The synthetic politics saves, a quarter apart."""
+
+
+def saves() -> list[Path]:
+    """The ``SEQUENCE`` fixture saves, in order."""
+    return [fixture_path("io", "terra_invicta_json_v1", name) for name in SEQUENCE]
+
 
 ROW_FIELDS = {
     "id",
@@ -34,6 +44,9 @@ ROW_FIELDS = {
     "targets",
     "explained_by",
     "intervals",
+    "start",
+    "start_basis",
+    "end",
     "cited",
     "score",
     "level",
@@ -139,6 +152,9 @@ def row(
         "targets": None,
         "explained_by": None,
         "intervals": [],
+        "start": None,
+        "start_basis": None,
+        "end": None,
         "cited": list(cited),
         "score": base(level),
         "level": level,
@@ -160,7 +176,12 @@ def synthetic_kinds(tables: Mapping[str, Sequence[dict[str, Any]]]) -> dict[str,
         free = next((item for item in own if item["rule"] is None), own[0])
         rule = next((item["rule"] for item in own if item["rule"] is not None), None)
         scaling = next((item["shares"][0]["measure"] for item in own if item["shares"]), None)
-        synthetic[event_type] = {"base": level_of[free["base"]], "rule": rule, "scaling": scaling}
+        synthetic[event_type] = {
+            "base": level_of[free["base"]],
+            "reason": reason_entry(UNEXAMINED),
+            "rule": rule,
+            "scaling": scaling,
+        }
     for event_type, kind in declared.items():
         # A hand-built row may carry a share on a type its kind does not scale: it reads the measure's starting one.
         measures = {share["measure"] for item in every if item["type"] == event_type for share in item["shares"]}
@@ -316,7 +337,7 @@ INVALID_HASHES = [
     ("campaigns=one,one", "repeated"),
     ("types=war.arc,war.arc", "repeated"),
     ("types=", "lists no type"),
-    ("focus=warp", "unknown focus measure"),
+    ("focus=warp", "unknown focus scaling"),
     ("base=", "lists no base"),
     ("base=held", "draft:level"),
     ("base=nobody:major", "unknown draft share or event type 'nobody'"),

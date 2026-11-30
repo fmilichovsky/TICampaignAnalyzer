@@ -25,8 +25,11 @@ from tinarrative.benchmarking.calibration.replay import (
     encode_state,
     load,
     replay,
+    replayed_reason,
     with_scalings,
 )
+from tinarrative.benchmarking.calibration.table import reason_entry
+from tinarrative.model.kinds import UNEXAMINED
 
 READOUT = GOLDEN.parent / "readout"
 INDEX, TABLES, DRAFTS = load(GOLDEN)
@@ -50,6 +53,7 @@ SECTIONS = [
     "Calibration state",
     "Summary",
     "Level counts",
+    "Coverage",
     "What moves",
     "Member verdicts",
     "Cut-offs",
@@ -65,15 +69,15 @@ def test_the_readouts_of_the_golden_states_are_current(name: str, assert_golden:
     state_hash = encode_state(state, INDEX)
 
     assert_golden(shared_paragraph(INDEX, result) + "\n" + snippet(INDEX, result) + "\n", READOUT / f"{name}.txt")
-    assert_golden(render_text(INDEX, result, state_hash=state_hash, drafts=DRAFTS), READOUT / f"{name}.md")
+    assert_golden(render_text(INDEX, TABLES, result, state_hash=state_hash, drafts=DRAFTS), READOUT / f"{name}.md")
     document = render_json(INDEX, TABLES, result, state_hash=state_hash, drafts=DRAFTS)
     assert_golden(json.dumps(document, indent=2) + "\n", READOUT / f"{name}.json")
 
 
 @pytest.mark.parametrize("name", list(STATES))
-def test_the_text_readout_has_its_eight_sections_in_order(name: str) -> None:
+def test_the_text_readout_has_its_nine_sections_in_order(name: str) -> None:
     result = replay(INDEX, TABLES, STATES[name], DRAFTS)
-    text = render_text(INDEX, result, state_hash=encode_state(STATES[name], INDEX), drafts=DRAFTS)
+    text = render_text(INDEX, TABLES, result, state_hash=encode_state(STATES[name], INDEX), drafts=DRAFTS)
     drafted = [f"{draft['name']} on {name}" for draft in INDEX["drafts"] for name in draft["scalings"].values()]
 
     assert re.findall(r"^## (.+)$", text, re.MULTILINE) == SECTIONS
@@ -131,7 +135,7 @@ def test_the_reports_carry_the_switched_base_levels_of_the_state() -> None:
     result = replay(INDEX, TABLES, state, DRAFTS)
     state_hash = encode_state(state, INDEX)
     document = render_json(INDEX, TABLES, result, state_hash=state_hash, drafts=DRAFTS)
-    text = render_text(INDEX, result, state_hash=state_hash, drafts=DRAFTS)
+    text = render_text(INDEX, TABLES, result, state_hash=state_hash, drafts=DRAFTS)
 
     assert document["state"]["type_bases"] == {"atomic.far": "trivial", "atomic.thing": "major"}
     assert "| atomic.thing | major (changed) | minor |" in text
@@ -172,6 +176,7 @@ def test_the_json_readout_holds_only_the_edges() -> None:
         "totals",
         "moves",
         "level_counts",
+        "coverage",
         "members",
         "moved",
         "cutoffs",
@@ -218,7 +223,7 @@ def test_a_table_without_drafts_says_so() -> None:
     result = replay(bare, TABLES, replace(CODE, bases={}))
 
     assert shared_paragraph(bare, result).endswith(" Drafts: none.")
-    assert "No draft shares are declared." in render_text(bare, result, state_hash="")
+    assert "No draft shares are declared." in render_text(bare, TABLES, result, state_hash="")
     assert render_json(bare, TABLES, result, state_hash="")["drafts"] == []
 
 
@@ -298,3 +303,53 @@ def test_scaling_flags_split_and_join_types_and_a_split_copies_its_code_scalings
     assert state.rises["atomic.near"] == 0.3
     assert override_state(CODE, INDEX, scalings=["atomic.near=atomic.near"]).rises["atomic.near"] == POWER
     assert override_state(state, INDEX, scalings=["atomic.near=power", "atomic.far=power"]) == CODE
+
+
+def test_the_readout_prints_each_types_reason_beside_its_level_counts() -> None:
+    result = replay(INDEX, TABLES, CODE)
+    document = render_json(INDEX, TABLES, result, state_hash="")
+    text = render_text(INDEX, TABLES, result, state_hash="")
+
+    statuses = {event_type: counts["reason"]["status"] for event_type, counts in document["level_counts"].items()}
+    assert "| Type | Reason | Level | Replay | Baseline | Change |" in text
+    assert {statuses["atomic.other"], statuses["atomic.scatter"], statuses["atomic.plain"]} == {
+        "examined",
+        "stale",
+        "unexamined",
+    }
+
+
+def test_a_reasons_status_is_computed_at_replay_against_the_indexs_principle_revisions() -> None:
+    stored = INDEX["kinds"]["atomic.scatter"]["reason"]
+    principle = stored["principle"]
+    assert stored["status"] == "examined" and stored["revision"] < INDEX["principles"][principle]["revision"]
+    assert replayed_reason(INDEX, "atomic.scatter")["status"] == "stale"
+    current = {**INDEX, "principles": {**INDEX["principles"], principle: {"title": "", "revision": stored["revision"]}}}
+    assert replayed_reason(current, "atomic.scatter")["status"] == "examined"
+    assert replayed_reason(INDEX, "no.such") == reason_entry(UNEXAMINED)
+
+
+def test_moved_events_and_draft_rows_carry_labels_and_the_draft_text_prints_them_instead_of_ids() -> None:
+    def named(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [{**row, "label": f"Label of {row['id']}"} for row in rows]
+
+    tables = {name: named(rows) for name, rows in TABLES.items()}
+    drafts = {name: named(rows) for name, rows in DRAFTS.items()}
+    state = STATES["lower"]
+    result = replay(INDEX, tables, state, drafts)
+    document = render_json(INDEX, tables, result, state_hash="", drafts=drafts)
+    text = render_text(INDEX, tables, result, state_hash="", drafts=drafts)
+
+    assert document["moved"]
+    assert all(item["label"] == f"Label of {item['id']}" for item in document["moved"])
+    assert all(item["decided_by_label"] == f"Label of {item['decided_by']}" for item in document["moved"])
+    entries = [
+        entry
+        for item in document["drafts"]
+        for cutoffs in item["cutoffs"].values()
+        for cutoff in cutoffs
+        for entry in [*cutoff["below"], *cutoff["above"]]
+    ]
+    assert entries and all(entry["label"] == f"Label of {entry['id']}" for entry in entries)
+    assert f"| Label of {entries[0]['id']} |" in text
+    assert f"`{entries[0]['id']}`" not in text.split("## Draft shares")[1]

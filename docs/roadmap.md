@@ -125,16 +125,17 @@ Target: agents that judge event kinds, base levels and scalings against the samp
 - [x] Scaling engine: a scaling per kind in place of the reference and the clamp (#643).
 - [x] Calibration table: roles, explained events, interval dates and name history (#644).
 - [x] Themes file (#645).
-- [ ] Sample profile in `samples.json` (#646).
-- [ ] Calibration registry script (#647).
-- [ ] Coverage labels (#648).
-- [ ] Calibration principles (#649).
-- [ ] Calibration page: a row per scaling (#650).
-- [ ] Kind reasons (#651).
-- [ ] Report views: `--view`, period and tiers (#652).
-- [ ] Events view (#653).
-- [ ] Distribution view (#654).
-- [ ] Must-tell lists and the must-tell view (#655).
+- [x] Sample profile in `samples.json` (#646).
+- [x] Calibration registry script (#647).
+- [x] Coverage labels (#648).
+- [x] Calibration principles (#649).
+- [x] Calibration page: a row per scaling (#650).
+- [x] Kind reasons (#651).
+- [x] Report views: `--view`, period and tiers (#652).
+- [x] Reasons: a principle, a revision and a stale state (#711).
+- [x] Events view (#653).
+- [x] Distribution view (#654).
+- [x] Must-tell lists and the must-tell view (#655).
 - [ ] Theme view and `--theme` (#656).
 - [ ] Crowding view (#657).
 - [ ] Smells view and thresholds (#658).
@@ -142,7 +143,7 @@ Target: agents that judge event kinds, base levels and scalings against the samp
 - [ ] Sample admission: coverage delta and as-found report (#660).
 - [ ] Markdown evidence block (#661).
 - [ ] Calibration evidence CI job (#662).
-- [ ] Calibration reviews parent and the first registry members (#663).
+- [x] Calibration reviews parent and the first registry members (#663).
 - [ ] `kind-calibration` skill (#664).
 - [ ] `calibration-review` skill (#665).
 - [ ] `recollection-dissection` skill (#666).

@@ -292,3 +292,91 @@ def test_an_unwritable_out_is_an_output_error(paths: tuple[Path, Path], tmp_path
 
     assert code == cli.EXIT_OUTPUT_ERROR
     assert stderr
+
+
+def test_views_replace_the_readout_in_text_and_json(paths: tuple[Path, Path]) -> None:
+    code, stdout, stderr = report(paths, "--view", "period,tiers", "--period", "quarter")
+
+    assert code == cli.EXIT_SUCCESS, stderr
+    assert stdout.strip() and "# Share calibration readout" not in stdout
+    document = report_json(paths, "--view", "tiers", "--view", "period", "--period", "quarter")
+    assert set(document["views"]) == {"period", "tiers"}
+    assert {campaign["period"] for campaign in document["views"]["period"]["campaigns"].values()} == {"quarter"}
+
+
+@pytest.mark.parametrize(
+    ("flags", "message"),
+    [
+        (["--view", "shape"], "shape"),
+        (["--period", "year"], "choose the periods of a --view"),
+        (["--periods", "2031"], "choose the periods of a --view"),
+        (["--view", "period", "--periods", "1999"], "unknown period"),
+        (["--view", "period", "--include-non-standard"], "belongs to the distribution view"),
+        (["--view", "distribution", "--periods", "2031"], "no periods"),
+    ],
+)
+def test_invalid_view_flags_are_usage_errors(paths: tuple[Path, Path], flags: list[str], message: str) -> None:
+    code, _, stderr = report(paths, *flags)
+
+    assert code == cli.EXIT_USAGE_ERROR
+    assert message in stderr
+
+
+def test_the_distribution_view_leaves_a_non_standard_sample_out_unless_asked_for(paths: tuple[Path, Path]) -> None:
+    samples, _ = paths
+    manifest = json.loads((samples / "samples.json").read_text(encoding="utf-8"))
+    name = next(iter(manifest["campaigns"]))
+    entry = manifest["campaigns"][name]
+    entry["profile"] = {**(entry.get("profile") or {}), "non_standard": ["research_speed"]}
+    (samples / "samples.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+
+    left = report_json(paths, "--view", "distribution", "--campaign", name)["views"]["distribution"]
+    kept = report_json(paths, "--view", "distribution", "--campaign", name, "--include-non-standard")["views"][
+        "distribution"
+    ]
+
+    assert left["campaigns"] == [] and left["left_out"] == {name: ["research_speed"]}
+    assert kept["campaigns"] == [name] and kept["left_out"] == {name: ["research_speed"]}
+
+
+def test_the_must_tell_view_says_a_campaign_has_no_list(paths: tuple[Path, Path]) -> None:
+    view = report_json(paths, "--view", "must-tell")["views"]["must-tell"]
+
+    assert view["campaigns"] == {"politics": {"list": False}}
+
+
+def test_an_invalid_must_tell_list_is_a_usage_error_naming_the_entry(paths: tuple[Path, Path]) -> None:
+    samples, _ = paths
+    (samples / "politics" / "must-tell.toml").write_text(
+        'cutoff = 2026-01-01\n[[entries]]\ntitle = "A coup"\nperiod = [2026-01-01, 2026-01-01]\n'
+        'concerns = ["France"]\nsource = "remembered"\nnote = "Why."\n',
+        encoding="utf-8",
+    )
+
+    code, _, stderr = report(paths, "--view", "must-tell")
+
+    assert code == cli.EXIT_USAGE_ERROR
+    assert "'A coup'" in stderr and "remembered" in stderr
+
+
+def test_the_must_tell_view_reads_a_list_against_the_extracted_table(paths: tuple[Path, Path]) -> None:
+    samples, _ = paths
+    (samples / "politics" / "must-tell.toml").write_text(
+        """
+cutoff = 2032-07-01
+
+[[entries]]
+title = "The Resistance takes Northland"
+period = [2032-04-01, 2032-04-01]
+concerns = ["Fixture Resistance", "Fixture Northland"]
+source = "recalled"
+note = "Why."
+""",
+        encoding="utf-8",
+    )
+
+    view = report_json(paths, "--view", "must-tell")["views"]["must-tell"]["campaigns"]["politics"]
+
+    # The names, dates and roles of a real extraction resolve; the matcher's rules are the stage tests'.
+    assert [entry["verdict"] for entry in view["entries"]] == ["stated"]
+    assert view["entries"][0]["crowd"]

@@ -31,7 +31,8 @@ before touching the model or pipeline.
 - `src/tinarrative/benchmarking/calibration/` — the share calibration table, its replay and readout; agents read it
   with `benchmark calibrate report` ([command page](docs/commands/benchmark.md#benchmark-calibrate-report)).
 - `scripts/` — standalone utilities, not fit to be part of the main product
-  ([observe_saves.md](scripts/observe_saves.md)).
+  ([observe_saves.md](scripts/observe_saves.md)); `calibration_registry.py` reads the `calibration` issues
+  ([calibration_registry.md](scripts/calibration_registry.md)).
 
 ## Commands
 
@@ -39,7 +40,7 @@ before touching the model or pipeline.
 make install      # create .venv if missing and install the pinned editable development environment; no activation needed
 make check        # format check + lint + strict mypy + pytest; run after install
 make samples-fast # the sample tests on the short campaign; the only sample run agents do locally, and only when a specific bug needs real samples. Full `make samples` runs in CI on main
-make docs         # regenerate the command-page references and the settings example values
+make docs         # regenerate the command-page references, the settings example values and the principles module
 python -m ruff format .
 python scripts/verify_fixture_manifest.py tests/fixtures/io/terra_invicta_json_v1/fixture_manifest.json
 make package-metrics PYTHON=.venv/bin/python

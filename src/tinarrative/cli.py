@@ -25,8 +25,17 @@ from .benchmarking.calibration import readout as calibration_readout
 from .benchmarking.calibration import replay as calibration_replay
 from .benchmarking.calibration import server as calibration_server
 from .benchmarking.calibration import timing as calibration_timing
+from .benchmarking.calibration import views as calibration_views
+from .benchmarking.calibration.must_tell import load_inputs as load_must_tell
 from .benchmarking.calibration.table import CalibrationTableError
-from .benchmarking.manifest import MANIFEST, sample_files, sha256_file, update_samples, verify_samples
+from .benchmarking.manifest import (
+    MANIFEST,
+    non_standard_marks,
+    sample_files,
+    sha256_file,
+    update_samples,
+    verify_samples,
+)
 from .benchmarking.samples import SampleImportError, import_sample_campaign
 from .campaign_analysis import (
     CampaignAnalysis,
@@ -242,15 +251,16 @@ EXIT_CODES: dict[str, ExitCodes] = {
         (EXIT_OUTPUT_ERROR, "the runtime JSON cannot be written."),
     ),
     "benchmark calibrate report": (
-        (EXIT_SUCCESS, "the readout was printed."),
+        (EXIT_SUCCESS, "the readout or the views were printed."),
         (
             EXIT_USAGE_ERROR,
             f"usage error, a sample that does not match {MANIFEST}, an unknown scaling, campaign or type, a "
             "share that is not a positive number or a drop share at or above its rise share, a scaling on another "
             "measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was "
-            "made before scalings), a scaling or switched type given twice, a table at "
-            "another schema version (run with --rebuild), or a failed extraction (status.js says failed; the old "
-            "table stays).",
+            "made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown "
+            "period key, --period or --periods without --view, a table at another schema version (run with "
+            "--rebuild), an invalid must-tell list (the entry named), or a failed extraction (status.js says failed; "
+            "the old table stays).",
         ),
         (EXIT_INPUT_ERROR, f"--samples is not a directory or its {MANIFEST} cannot be read."),
         (EXIT_OUTPUT_ERROR, "--out cannot be written."),
@@ -1132,16 +1142,43 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
             types=cast("list[str] | None", args.type) or [],
             bases=cast("list[str] | None", args.base) or [],
         )
-        result = calibration_replay.replay(index, tables, state, drafts)
+        views = calibration_views.parse_views(cast("list[str] | None", args.view) or [])
+        periods = cast("list[str] | None", args.periods) or []
+        if not views and (args.period is not None or periods):
+            raise calibration_views.ViewError("--period and --periods choose the periods of a --view")
+        if args.include_non_standard and "distribution" not in views:
+            raise calibration_views.ViewError("--include-non-standard belongs to the distribution view")
+        state_hash = calibration_replay.encode_state(state, index)
+        if views:
+            document = calibration_views.views_document(
+                index,
+                tables,
+                drafts,
+                state,
+                views=views,
+                period=cast("str | None", args.period),
+                periods=periods,
+                state_hash=state_hash,
+                non_standard=non_standard_marks(samples),
+                include_non_standard=bool(args.include_non_standard),
+                must_tell=load_must_tell(samples, state.campaigns) if "must-tell" in views else None,
+            )
+        else:
+            result = calibration_replay.replay(index, tables, state, drafts)
     except (calibration_replay.ReplayError, CalibrationTableError) as error:
         print(f"{command}: {error}", file=sys.stderr)
         return EXIT_USAGE_ERROR
-    state_hash = calibration_replay.encode_state(state, index)
+    if views:
+        if args.format == "json":
+            sys.stdout.write(json.dumps(document, indent=2) + "\n")
+        else:
+            sys.stdout.write(calibration_views.render_views(document))
+        return EXIT_SUCCESS
     if args.format == "json":
         document = calibration_readout.render_json(index, tables, result, state_hash=state_hash, drafts=drafts)
         sys.stdout.write(json.dumps(document, indent=2) + "\n")
     else:
-        sys.stdout.write(calibration_readout.render_text(index, result, state_hash=state_hash, drafts=drafts))
+        sys.stdout.write(calibration_readout.render_text(index, tables, result, state_hash=state_hash, drafts=drafts))
     return EXIT_SUCCESS
 
 
@@ -2432,7 +2469,7 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
         "benchmark metrics samples",
     )
     _add_samples_argument(samples)
-    samples.add_argument("--update", action="store_true", help=f"Rewrite {MANIFEST} from the files.")
+    samples.add_argument("--update", action="store_true", help=f"Rewrite {MANIFEST} from the files, profiles included.")
     samples.set_defaults(handler=_run_benchmark_metrics)
 
     measure = _add_command(
@@ -2666,6 +2703,31 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
     )
     report.add_argument(
         "--state", metavar="HASH", help="A calibration page's URL hash; the other flags override what it sets."
+    )
+    report.add_argument(
+        "--view",
+        action="append",
+        metavar="VIEW",
+        help=(
+            f"Print these views of the narrator package instead of the readout ({', '.join(calibration_views.VIEWS)}); "
+            "comma-separated, repeatable."
+        ),
+    )
+    report.add_argument(
+        "--period",
+        choices=PERIODS,
+        help="The periods of a view, as narrate tells them (default: from each campaign's span, as narrate).",
+    )
+    report.add_argument(
+        "--periods",
+        action="append",
+        metavar="KEY",
+        help="Print only these periods of a view, such as 2031 or 2031-H1; comma-separated, repeatable (default: all).",
+    )
+    report.add_argument(
+        "--include-non-standard",
+        action="store_true",
+        help="Keep the samples whose profile is marked non-standard in the distribution view (default: left out).",
     )
     _add_format_argument(report)
     report.set_defaults(handler=_run_benchmark_calibrate)

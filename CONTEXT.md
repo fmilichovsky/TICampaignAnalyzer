@@ -51,6 +51,16 @@ A higher-level event that groups related atomic events into one episode a reader
 takeover or a war's arc.
 _Avoid_: aggregate, summary event, development
 
+**Reading**:
+A narrative event kind that judges something its constituents do not, such as the combined share of several
+nations, and so declares a base level and a scaling of its own.
+_Avoid_: interpretation, judging kind
+
+**Wrapper**:
+A narrative event kind that retells the event it cites with something attached, such as a cause: a trivial base,
+no scaling, and the level of what it cites.
+_Avoid_: decorator, annotation
+
 **Constituent**:
 An event a narrative event cites as part of what it tells: an atomic event, or a smaller narrative event. A
 narrative event that includes a smaller one cites it whole, never that one's own constituents.
@@ -183,7 +193,16 @@ _Avoid_: editorial stance (a stance is a councilor's public outlook), editorial 
 **Calibration principles**:
 The rules a calibration review applies to judge whether a base level, a scaling and the spread of levels in a
 narrator package deliver what the editorial direction says each level means.
-_Avoid_: rules of thumb, calibration rules, guidelines
+Each principle carries a _revision_, raised when a reason judged under the old text could now be wrong; a
+clarification that changes no verdict keeps it.
+_Avoid_: rules of thumb, calibration rules, guidelines, version (the page as a whole has none)
+
+**Reason**:
+Why an event kind's base level, or a scaling's shares, sit where they do: the one calibration principle applied
+and what applies it in game terms ("organization churn" under *Trivial is a role*). It never restates the
+principle or the level. A kind or scaling no review has judged has no reason yet and is _unexamined_. A reason
+judged under an earlier revision of its principle is _stale_: possibly outdated, waiting for a review, not a fault.
+_Avoid_: justification, rationale, reason line (the reason is no longer a single line naming its principle)
 
 **Sample campaign**:
 A real campaign kept in the repository as consecutive whole saves, which the benchmarks measure and a calibration
@@ -295,6 +314,12 @@ _Avoid_: profile, biography
 The model-facing rendering of the councilor dossier's header and one entry, embedded in the article request. The
 only layer that omits, rewords or bands what the dossier holds; it is not a file of its own.
 _Avoid_: summary, prompt data
+
+**Plain term**:
+The wording a narrator or councilor request uses in place of a game term the model would quote as jargon, such as
+launch capacity for boost. Only the request carries it; the narrator package and the dossier keep the game term.
+Names, IDs and event types are never replaced.
+_Avoid_: translation, alias, rewording layer, presentation layer
 
 **Stance**:
 The public outlook a councilor brief gives in place of a faction, such as accommodationist for the Protectorate.

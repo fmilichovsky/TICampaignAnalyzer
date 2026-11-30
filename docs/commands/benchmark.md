@@ -14,7 +14,7 @@ tinarrative benchmark sample [--description TEXT] [--campaign SELECTOR] name PAT
 
 Adds a campaign to the samples, or replaces it. Afterwards, add a description in `samples.json` if it has none, and
 add runs for the campaign to `benchmarks/matrix.toml` if needed. On refresh, unchanged files with the same name are
-reused without recompression.
+reused without recompression. Every import writes the campaign's [profile](../../benchmarks/README.md#profile).
 
 ```sh
 # Import one campaign from a save directory.
@@ -51,7 +51,8 @@ tinarrative benchmark metrics samples [--samples PATH] [--update]
 ```
 <!-- end generated -->
 
-Checks the sample files against `samples.json`, for example after editing them by hand.
+Checks the sample files against `samples.json`, for example after editing them by hand. `--update` rewrites it from
+the files, recomputing every campaign's [profile](../../benchmarks/README.md#profile) without re-importing it.
 
 ```sh
 tinarrative benchmark metrics samples
@@ -61,7 +62,7 @@ tinarrative benchmark metrics samples
 | Option | Meaning |
 | --- | --- |
 | `--samples PATH` | Benchmark samples directory (default benchmarks/samples). |
-| `--update` | Rewrite samples.json from the files. |
+| `--update` | Rewrite samples.json from the files, profiles included. |
 <!-- end generated -->
 
 <!-- generated: exit-codes benchmark metrics samples -->
@@ -301,14 +302,18 @@ tinarrative benchmark calibrate open [--samples PATH] [--out PATH] [--rebuild] [
 ```
 <!-- end generated -->
 
-Serves the share calibration page on `127.0.0.1` and opens it: a page for choosing the rise shares of the starting
-scalings against the sample campaigns. Slide a measure's rise share to see which events change significance level,
-how the narrator package and the takeover waves change, and which events sit nearest each cut-off; open an event to
-see why it has its level. Base levels, under Rise shares, switches an event type's base level, as `report --base`
-does; the event inspector switches the type of the event it shows, and says when a context rule decided the event's
-level, so the switch passes it by. The page's URL hash holds the explored state, which `report --state` reads. The
-page slides only the rise share of each measure's starting scaling; drop shares and split-off or joined scalings
-come from `report` flags or a hash, and the page keeps them.
+Serves the share calibration page on `127.0.0.1` and opens it: a page for choosing the scalings against the sample
+campaigns. Focus a scaling and slide its two cut-offs on the chart's share axis, the drop share and the rise share,
+to see which events change significance level, how the narrator package and the takeover waves change, and which
+events sit nearest each cut-off; open an event to see why it has its level. Left alone, the drop share keeps the
+default width and follows the rise share; slid or typed, it is the scaling's own, and its slider snaps back to the
+default width. Drag the band between the two thumbs, or press Shift with an arrow key on either thumb, to move both
+cut-offs together: the window keeps its width. Scalings, under the cut-offs, lists a row per scaling with its measure, rise and drop shares, the
+code's, and how many kinds read it; under it, each kind on the focused scaling's measure has a select that splits it
+off into a scaling of its own (a copy of the one it reads), joins it back, or joins it to another scaling on that
+measure, as `report --scaling` does. Base levels switches an event type's base level, as `report --base` does; the
+event inspector switches the type of the event it shows, and says when a context rule decided the event's level, so
+the switch passes it by. The page's URL hash holds the explored state, which `report --state` reads.
 
 The command replays the table in Python for every change on the page; the page only draws the answer
 ([ADR-0022](../adr/0022-the-calibration-table-is-replayed-once-in-python.md)). It keeps serving until it is
@@ -415,14 +420,19 @@ tinarrative benchmark calibrate report [--samples PATH] [--out PATH] [--rebuild]
                                        [--rise SCALING=VALUE] [--drop SCALING=VALUE]
                                        [--scaling TYPE=SCALING] [--campaign NAME]
                                        [--type EVENT_TYPE] [--base TYPE=LEVEL] [--state HASH]
-                                       [--format {text,json}]
+                                       [--view VIEW] [--period {year,half,quarter}] [--periods KEY]
+                                       [--include-non-standard] [--format {text,json}]
 ```
 <!-- end generated -->
 
 Replays the share calibration table of the sample campaigns at other scalings and prints what would change: which
 events move level, how the narrator package grows or shrinks, which takeover waves lose members, and the events
 nearest each cut-off. It ends with the changed scalings written as scaling registry entries, ready to paste, followed
-by one comment line for each event type moved to another scaling and each type whose base level was switched.
+by one comment line for each event type moved to another scaling and each type whose base level was switched. The
+level counts carry each type's reason: the calibration principle its kind's base level applies and what applies it
+(`Trivial is a role — organization churn`), marked `(stale r1→r2)` when it was judged under an earlier revision of
+its principle, or `unexamined`. In `--json` the reason is `{"principle", "because", "revision", "status"}`, with
+`status` one of `examined`, `stale` and `unexamined`.
 
 A scaling is a rise share, at which an event rises a level above the level it starts from, and an optional drop
 share, at which it drops one ([ADR-0011](../adr/0011-significance-is-judged-once-and-scaled-by-share.md)).
@@ -439,6 +449,9 @@ extraction took. A rebuild interrupted with Ctrl-C keeps the old table, and a pa
 failed.
 
 `--state` reads a state explored on the calibration page; the other flags override it.
+
+The readout's Coverage section counts each event type's and each measure's occurrences in every sample campaign and
+labels it `thin` or `covered`. The JSON readout carries the same under `coverage`.
 
 `--base TYPE=LEVEL` shows what changing an event type's base level would do. Events whose level a context rule
 decides keep it. `--base` applies even to types that `--type` leaves out of the count. The readout's state lists the switched
@@ -479,17 +492,201 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | `--type EVENT_TYPE` | Count only these event types; comma-separated, repeatable (default: every type). |
 | `--base TYPE=LEVEL` | Try a base level on an event type; comma-separated, repeatable (default: the code's). |
 | `--state HASH` | A calibration page's URL hash; the other flags override what it sets. |
+| `--view VIEW` | Print these views of the narrator package instead of the readout (period, tiers, must-tell, events, distribution); comma-separated, repeatable. |
+| `--period year\|half\|quarter` | The periods of a view, as narrate tells them (default: from each campaign's span, as narrate). |
+| `--periods KEY` | Print only these periods of a view, such as 2031 or 2031-H1; comma-separated, repeatable (default: all). |
+| `--include-non-standard` | Keep the samples whose profile is marked non-standard in the distribution view (default: left out). |
 | `--format text\|json` | Report format (default text). |
 <!-- end generated -->
 
 <!-- generated: exit-codes benchmark calibrate report -->
 | Code | When |
 | --- | --- |
-| 0 | The readout was printed. |
-| 2 | Usage error, a sample that does not match samples.json, an unknown scaling, campaign or type, a share that is not a positive number or a drop share at or above its rise share, a scaling on another measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was made before scalings), a scaling or switched type given twice, a table at another schema version (run with --rebuild), or a failed extraction (status.js says failed; the old table stays). |
+| 0 | The readout or the views were printed. |
+| 2 | Usage error, a sample that does not match samples.json, an unknown scaling, campaign or type, a share that is not a positive number or a drop share at or above its rise share, a scaling on another measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown period key, --period or --periods without --view, a table at another schema version (run with --rebuild), an invalid must-tell list (the entry named), or a failed extraction (status.js says failed; the old table stays). |
 | 4 | --samples is not a directory or its samples.json cannot be read. |
 | 9 | --out cannot be written. |
 <!-- end generated -->
+
+### Views
+
+`--view` prints views of the narrator package in place of the readout, so a review never counts events by hand. It
+is comma-separated and repeatable: `--view period,tiers`. Every view is at the replayed state, each count followed by
+its change against the code's state (`61 -6`) wherever the two differ; at the code's state no count has one. The
+`period` and `tiers` views are count grids: they list no events and cut nothing; the `events` view lists them, and
+its text caps each period's list and prints a count of what it cut. `--format json` carries the same counts, a cell as
+`{"replay": n, "code": m}`, and leaves out the cells that are 0 at both states.
+
+**Periods** are the ones `narrate` tells the campaign in, each event in the period `narrate` puts it in:
+`--period year|half|quarter`, else the period the campaign's span gives. Every period from the first save to the
+last prints, one without events too. `--periods 2031,2042` prints only those periods; the campaign line still
+counts the whole campaign.
+
+A period inside a gap of more than a year between two saves is marked **low resolution**. Draw no conclusion about
+event density from it: the saves did not see when its events happened.
+
+Each counted event sits in one of five **tiers**, the first that holds:
+
+| Tier | Events |
+| --- | --- |
+| top-level | Narrative events at major or above that are no group's member. |
+| member | The members a group in the package keeps. |
+| cited only | Events a top-level event is built from, directly or further down. |
+| explained | Events a top-level event or member explains without citing them, such as a band crossing. |
+| below | Any other narrative event. |
+
+Atomic events count only when the package uses them, as cited only or explained; a group that falls apart is not
+counted. `--type` counts only the named types.
+
+| View | Prints |
+| --- | --- |
+| `period` | Per campaign, the top-level count, then per period a headline and a level by tier grid. |
+| `tiers` | Per event type, over the enabled campaigns and the printed periods, the top-level count and a level by tier grid. JSON adds each type's grid per campaign and period. |
+| `must-tell` | Per campaign with a [must-tell list](../../benchmarks/README.md#must-tell-lists), each entry's verdict, candidates, fragmentation and crowd: see [The must-tell view](#the-must-tell-view). |
+| `events` | The top-level events behind a count, per campaign and period, filtered by `--campaign`, `--type` and `--periods`. |
+| `distribution` | Per scaling, how each kind's shares are spread, per campaign: see [The distribution view](#the-distribution-view). |
+
+```sh
+# The package's shape if diplomatic realignments were minor events.
+tinarrative benchmark calibrate report --campaign resist-long --view period --base nation.diplomatic_realignment=minor
+
+# Where two types sit in 2031, per tier.
+tinarrative benchmark calibrate report --view tiers --periods 2031 \
+  --type nation.diplomatic_realignment,nation.band_crossed
+```
+
+### The events view
+
+`--view events` lists the top-level events at the replayed state, and those that were top-level at the code's state
+and no longer are (marked `no longer top-level`; `newly top-level` for the reverse). Each event shows its label, type,
+level (with `(code: major)` where the tried state changed it), score, how many events it cites, and a digest of its
+members. Every event says what set its level, in `decided by`:
+
+| Decided by | Meaning |
+| --- | --- |
+| `own share` | Its own share, with the scaling it reads and the scaling's rise and drop shares. |
+| `context rule` | A context rule (named), which decides outright at trivial, or the only thing the event has to go by. |
+| `cited event` | A cited event's score, named. |
+| `its base level` | Nothing to scale: the base level stands. |
+
+An event or constituent outside the period it is printed under carries `@date`, its own date: a group's members often
+fall in an earlier period than the group. Events are named by their labels, never bare ids; `--format json` carries
+both. The reasons of the listed types are printed first: the calibration principle each type's base level applies and
+what applies it, marked `(stale r1→r2)` or `unexamined`.
+
+```sh
+tinarrative benchmark calibrate report --view events --campaign resist-long --periods 2031 --type faction.takeover
+```
+
+The `moved` list of the JSON readout and the draft share rows carry the labels of their events beside the ids; the
+draft rows of the text readout show the labels.
+
+The period view of a small test campaign `c` with a base level lowered, so one top-level event drops below:
+
+```
+state  #lowered (delta against the code's state)
+
+period view - c - by year (span 2.7 years, narrate default)
+campaign  top-level 1 -1 - rows 10
+
+2031   top-level 0   low resolution: saves 639 days apart, no density conclusion
+  no events
+
+2032   top-level 1 -1   low resolution: saves 639 days apart, no density conclusion
+                 top-level        member    cited only     explained         below
+  major               1 -1             3             0             0             0
+  minor                  0             0             0             0          1 +1
+  trivial                0             0             0             0             1
+```
+
+### The distribution view
+
+`--view distribution` prints how each kind's shares are spread. It reads no periods (`--period` and `--periods` do not apply). It is per **scaling**, at the replayed
+state's rise and drop shares, filtered by `--campaign` and `--type`:
+
+- the scaling's measure, its rise and drop share, and its **reason**, the game quantity its shares stand for, with
+  its status: `(stale r1→r2)` or `unexamined`;
+- the **world quantity** of its measure, per campaign: the percentiles of the shares over all entities at the
+  campaign's first save and at its last, and of how far an entity in both moved (`moved x`). These are shares of the world total, not raw game numbers;
+- each **kind** that reads the scaling, and each [draft share](#draft-shares) that does, with the percentiles
+  p10, p25, p50, p75 and p90 of its shares per campaign: of its events in the campaign's first interval (`first`),
+  its last (`last`) and all of them (`all`). A percentile at or above the rise share is marked `^`, at or below the
+  drop share `v`;
+- per kind, a readout line: the pooled median share, how many times the rise share it is, and the level it lands on
+  from the kind's base, with how many pooled shares sit at the rise and at the drop share. It is a readout, never a
+  validation;
+- per scaling, how far the kinds' median shares span, as a factor.
+
+A sample whose profile in `samples.json` is marked non-standard (`non_standard`) is left out of the view, named at its
+top; `--include-non-standard` keeps it. The flag belongs to this view alone.
+
+```sh
+tinarrative benchmark calibrate report --view distribution --type war.arc,federation.lifecycle
+```
+
+### The must-tell view
+
+`--view must-tell` matches each campaign's [must-tell list](../../benchmarks/README.md#must-tell-lists) against the
+narrator package at the replayed state. It reads the lists afresh on every run, and `--campaign` picks the campaigns;
+`--type`, `--period` and `--periods` do not apply, as an entry carries its own period and types. A campaign without a
+list says so and prints no verdicts. Nothing fails: every line is a finding to read.
+
+An entry's **candidates** are the narrative events within its period, widened by the span margin on each side, of
+its types or theme if it names one, and **concerning every one of its concerns**: a concern counts when it is the
+event's actor, or a target of an event with no more targets than the few-target cap ([report settings](#report-settings)).
+A name stands for the entities that held it within the widened period, else for the entity that held it at another
+time and still exists then (a rename: `Russia` finds the Eurasian Union); a name that stands for none stops the
+report with exit code 2, naming the entry.
+
+Each candidate sits in a [tier](#views), and the best one, ranked by verdict and then by score, gives the entry's
+**verdict**:
+
+| Verdict | The best candidate |
+| --- | --- |
+| `stated` | A top-level event at or above the entry's floor. |
+| `low` | A top-level event below the floor (a `campaign_defining` floor met at major). |
+| `member` | A member kept by a group in the package. |
+| `buried` | An event the package reaches only as evidence: cited only, or explained. |
+| `missing` | Below the package, or no candidate. The best one below still prints. |
+
+The view assumes the best candidate states the entry. The agent reads every candidate marked `*` and records its
+judgement on the review, never in the list: each top-level candidate, as each decides the verdict and the count
+below, or, with none, each candidate of the best verdict short of `missing`.
+
+- **Fragmentation**: how many top-level events state the entry: its top-level candidates, plus every top-level event
+  that reaches a candidate several top-level events reach through their citations (a **shared constituent**, such
+  as one expansion cited by a dozen war arcs). The count through a shared constituent prints beside it, and those
+  events print under it, marked `*`: the agent judges them too.
+- **Crowd**: the top-level events that share at least one concern with the entry under the same role rule, within
+  its widened period and starting by the cut-off, and match no entry (neither a candidate of one, nor counted in its
+  fragmentation, nor built from a candidate, like the group keeping a matched member), highest score first. An entry
+  with no candidate but a crowd prints `no event names every concern; the crowd may hold it`: a concern in a role
+  that does not count, or concerns no single event names, can make the entry, not the package, the thing to fix.
+
+Per campaign, the view prints the **cut-off** save; a **balance** line, the entries that concern the player's faction
+(the `player_faction` of the sample profile, by the game's name for it) against the rest, with their verdicts, as a
+readout and no quota; and a **ratio** line, the top-level events starting by the cut-off per entry. The ratio is a
+readout only: the list is incomplete by design, and no bound follows from it.
+
+At a tried state each verdict prints with the code's beside it (`missing (code: stated)`), and the fragmentation and
+the ratio with their change. The text caps each entry's candidates at 8 and its crowd at 5, saying what it cut;
+`--format json` carries everything, with each entry's resolved entity ids and widened period.
+
+```sh
+tinarrative benchmark calibrate report --view must-tell --campaign resist-long
+```
+
+### Report settings
+
+The settings of the views, in
+[`report_settings.py`](../../src/tinarrative/benchmarking/calibration/report_settings.py). They decide what the views
+compare, never a score, so changing one is no calibration proposal; a change goes in a pull request of its own, with
+its reason.
+
+| Setting | Default | Status | Meaning |
+| --- | --- | --- | --- |
+| `span_margin_months` | 3 | decided | How far an entry's period is widened on each side before events are compared with it: saves are months apart, and an event is only known to fall between two of them. |
+| `few_targets` | 3 | unexamined | The most targets an event may have for a target to count as concerned by it; the actor always counts. A war arc or a merger names few targets; a diplomatic realignment or a takeover wave often names dozens and is about its actor. |
 
 ### Draft shares
 
@@ -497,7 +694,7 @@ A draft share is a share tried on the events of existing narrative types before 
 scored beside the real events and never enter their counts, totals, moves or cut-offs, so a draft changes no real
 panel or readout section.
 
-On the page, each draft with a candidate on the focused measure has a panel under the cut-offs, marked `draft #N`
+On the page, each draft read by the focused scaling has a panel under the cut-offs, marked `draft #N`
 with its issue; two drafts on the same measure sit side by side. A panel holds:
 
 - a base selector: the level the draft's rows start from. `own` marks the draft's own base. A row marked `ruled` is

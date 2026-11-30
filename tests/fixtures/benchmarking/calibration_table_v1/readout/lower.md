@@ -29,30 +29,60 @@ Scalings: power rise 0.11220184543019635 (code 0.1778279410038923), faction rise
 
 ## Level counts
 
-| Type | Level | Replay | Baseline | Change |
+| Type | Reason | Level | Replay | Baseline | Change |
+| --- | --- | --- | --- | --- | --- |
+| atomic.far | unexamined | minor | 2 | 2 | 0 |
+| atomic.land | unexamined | minor | 2 | 2 | 0 |
+| atomic.near | unexamined | minor | 8 | 8 | 0 |
+| atomic.other | The ordinary instance — the rise of a regional power | major | 1 | 1 | 0 |
+| atomic.plain | unexamined | trivial | 1 | 1 | 0 |
+| atomic.plain | unexamined | minor | 1 | 1 | 0 |
+| atomic.scatter | Trivial is a role — scattered churn (stale r1→r2) | trivial | 9 | 9 | 0 |
+| atomic.scatter | Trivial is a role — scattered churn (stale r1→r2) | minor | 11 | 11 | 0 |
+| atomic.scatter | Trivial is a role — scattered churn (stale r1→r2) | major | 3 | 3 | 0 |
+| atomic.scatter | Trivial is a role — scattered churn (stale r1→r2) | campaign_defining | 2 | 2 | 0 |
+| atomic.spread | unexamined | trivial | 5 | 5 | 0 |
+| atomic.spread | unexamined | minor | 9 | 9 | 0 |
+| atomic.spread | unexamined | major | 5 | 5 | 0 |
+| atomic.spread | unexamined | campaign_defining | 4 | 4 | 0 |
+| atomic.thing | unexamined | minor | 4 | 4 | 0 |
+| atomic.thing | unexamined | major | 2 | 2 | 0 |
+| campaign.first_milestone | unexamined | minor | 1 | 1 | 0 |
+| faction.takeover | unexamined | major | 8 | 10 | -2 |
+| faction.takeover | unexamined | campaign_defining | 3 | 1 | +2 |
+| faction.takeover_wave | unexamined | major | 2 | 3 | -1 |
+| nation.cession | unexamined | minor | 1 | 1 | 0 |
+| nation.expansion | unexamined | minor | 1 | 1 | 0 |
+
+## Coverage
+
+| Type | Coverage | Total | alpha | beta |
 | --- | --- | --- | --- | --- |
-| atomic.far | minor | 2 | 2 | 0 |
-| atomic.land | minor | 2 | 2 | 0 |
-| atomic.near | minor | 8 | 8 | 0 |
-| atomic.other | major | 1 | 1 | 0 |
-| atomic.plain | trivial | 1 | 1 | 0 |
-| atomic.plain | minor | 1 | 1 | 0 |
-| atomic.scatter | trivial | 9 | 9 | 0 |
-| atomic.scatter | minor | 11 | 11 | 0 |
-| atomic.scatter | major | 3 | 3 | 0 |
-| atomic.scatter | campaign_defining | 2 | 2 | 0 |
-| atomic.spread | trivial | 5 | 5 | 0 |
-| atomic.spread | minor | 9 | 9 | 0 |
-| atomic.spread | major | 5 | 5 | 0 |
-| atomic.spread | campaign_defining | 4 | 4 | 0 |
-| atomic.thing | minor | 4 | 4 | 0 |
-| atomic.thing | major | 2 | 2 | 0 |
-| campaign.first_milestone | minor | 1 | 1 | 0 |
-| faction.takeover | major | 8 | 10 | -2 |
-| faction.takeover | campaign_defining | 3 | 1 | +2 |
-| faction.takeover_wave | major | 2 | 3 | -1 |
-| nation.cession | minor | 1 | 1 | 0 |
-| nation.expansion | minor | 1 | 1 | 0 |
+| atomic.far | thin | 2 | 2 | 0 |
+| atomic.land | thin | 2 | 1 | 1 |
+| atomic.near | thin | 8 | 8 | 0 |
+| atomic.other | thin | 1 | 1 | 0 |
+| atomic.plain | thin | 2 | 1 | 1 |
+| atomic.scatter | thin | 25 | 0 | 25 |
+| atomic.spread | thin | 23 | 0 | 23 |
+| atomic.thing | covered | 6 | 3 | 3 |
+| campaign.first_milestone | thin | 1 | 1 | 0 |
+| faction.takeover | thin | 11 | 11 | 0 |
+| faction.takeover_wave | thin | 3 | 3 | 0 |
+| nation.cession | thin | 1 | 1 | 0 |
+| nation.expansion | thin | 1 | 1 | 0 |
+
+| Measure | Coverage | Total | alpha | beta |
+| --- | --- | --- | --- | --- |
+| power | covered | 51 | 25 | 26 |
+| population | covered | 27 | 1 | 26 |
+| organization | thin | 1 | 1 | 0 |
+| hab | thin | 0 | 0 | 0 |
+| fleet | thin | 0 | 0 | 0 |
+| battle | thin | 0 | 0 | 0 |
+| space_loss | thin | 0 | 0 | 0 |
+| faction | thin | 0 | 0 | 0 |
+| nuclear | thin | 0 | 0 | 0 |
 
 ## What moves
 
@@ -250,41 +280,41 @@ Drop 2 levels at share 1.12e-06:
 
 | Side | Campaign | Event | Share | Score | Level | Own base level | Decided by | Ruled |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| above | alpha | `draft:held:deal` | 0.001 | 47 | minor | minor | `land` | no |
-| above | alpha | `draft:held:arc` | 0.00398 | 47 | minor | minor | `land` | no |
-| above | alpha | `draft:held:grow` | 0.0158 | 66 | major | major | own | yes |
+| above | alpha | draft:held:deal | 0.001 | 47 | minor | minor | `land` | no |
+| above | alpha | draft:held:arc | 0.00398 | 47 | minor | minor | `land` | no |
+| above | alpha | draft:held:grow | 0.0158 | 66 | major | major | own | yes |
 
 Drop share at share 0.000355:
 
 | Side | Campaign | Event | Share | Score | Level | Own base level | Decided by | Ruled |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| above | alpha | `draft:held:deal` | 0.001 | 47 | minor | minor | `land` | no |
-| above | alpha | `draft:held:arc` | 0.00398 | 47 | minor | minor | `land` | no |
-| above | alpha | `draft:held:grow` | 0.0158 | 66 | major | major | own | yes |
+| above | alpha | draft:held:deal | 0.001 | 47 | minor | minor | `land` | no |
+| above | alpha | draft:held:arc | 0.00398 | 47 | minor | minor | `land` | no |
+| above | alpha | draft:held:grow | 0.0158 | 66 | major | major | own | yes |
 
 Rise share at share 0.112:
 
 | Side | Campaign | Event | Share | Score | Level | Own base level | Decided by | Ruled |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| below | alpha | `draft:held:grow` | 0.0158 | 66 | major | major | own | yes |
-| below | alpha | `draft:held:arc` | 0.00398 | 47 | minor | minor | `land` | no |
-| below | alpha | `draft:held:deal` | 0.001 | 47 | minor | minor | `land` | no |
+| below | alpha | draft:held:grow | 0.0158 | 66 | major | major | own | yes |
+| below | alpha | draft:held:arc | 0.00398 | 47 | minor | minor | `land` | no |
+| below | alpha | draft:held:deal | 0.001 | 47 | minor | minor | `land` | no |
 
 Rise 2 levels at share 35.5:
 
 | Side | Campaign | Event | Share | Score | Level | Own base level | Decided by | Ruled |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| below | alpha | `draft:held:grow` | 0.0158 | 66 | major | major | own | yes |
-| below | alpha | `draft:held:arc` | 0.00398 | 47 | minor | minor | `land` | no |
-| below | alpha | `draft:held:deal` | 0.001 | 47 | minor | minor | `land` | no |
+| below | alpha | draft:held:grow | 0.0158 | 66 | major | major | own | yes |
+| below | alpha | draft:held:arc | 0.00398 | 47 | minor | minor | `land` | no |
+| below | alpha | draft:held:deal | 0.001 | 47 | minor | minor | `land` | no |
 
 Rise 3 levels at share 1.12e+04:
 
 | Side | Campaign | Event | Share | Score | Level | Own base level | Decided by | Ruled |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| below | alpha | `draft:held:grow` | 0.0158 | 66 | major | major | own | yes |
-| below | alpha | `draft:held:arc` | 0.00398 | 47 | minor | minor | `land` | no |
-| below | alpha | `draft:held:deal` | 0.001 | 47 | minor | minor | `land` | no |
+| below | alpha | draft:held:grow | 0.0158 | 66 | major | major | own | yes |
+| below | alpha | draft:held:arc | 0.00398 | 47 | minor | minor | `land` | no |
+| below | alpha | draft:held:deal | 0.001 | 47 | minor | minor | `land` | no |
 
 ### held on population
 
@@ -292,31 +322,31 @@ Drop 2 levels at share 1.78e-06:
 
 | Side | Campaign | Event | Share | Score | Level | Own base level | Decided by | Ruled |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| above | alpha | `draft:held:arc` | 0.02 | 47 | minor | minor | `land` | no |
+| above | alpha | draft:held:arc | 0.02 | 47 | minor | minor | `land` | no |
 
 Drop share at share 0.000562:
 
 | Side | Campaign | Event | Share | Score | Level | Own base level | Decided by | Ruled |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| above | alpha | `draft:held:arc` | 0.02 | 47 | minor | minor | `land` | no |
+| above | alpha | draft:held:arc | 0.02 | 47 | minor | minor | `land` | no |
 
 Rise share at share 0.178:
 
 | Side | Campaign | Event | Share | Score | Level | Own base level | Decided by | Ruled |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| below | alpha | `draft:held:arc` | 0.02 | 47 | minor | minor | `land` | no |
+| below | alpha | draft:held:arc | 0.02 | 47 | minor | minor | `land` | no |
 
 Rise 2 levels at share 56.2:
 
 | Side | Campaign | Event | Share | Score | Level | Own base level | Decided by | Ruled |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| below | alpha | `draft:held:arc` | 0.02 | 47 | minor | minor | `land` | no |
+| below | alpha | draft:held:arc | 0.02 | 47 | minor | minor | `land` | no |
 
 Rise 3 levels at share 1.78e+04:
 
 | Side | Campaign | Event | Share | Score | Level | Own base level | Decided by | Ruled |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| below | alpha | `draft:held:arc` | 0.02 | 47 | minor | minor | `land` | no |
+| below | alpha | draft:held:arc | 0.02 | 47 | minor | minor | `land` | no |
 
 ### moved on population
 
@@ -324,31 +354,31 @@ Drop 2 levels at share 1.78e-06:
 
 | Side | Campaign | Event | Share | Score | Level | Own base level | Decided by | Ruled |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| above | alpha | `draft:moved:deal` | 0.158 | 47 | minor | minor | `land` | no |
+| above | alpha | draft:moved:deal | 0.158 | 47 | minor | minor | `land` | no |
 
 Drop share at share 0.000562:
 
 | Side | Campaign | Event | Share | Score | Level | Own base level | Decided by | Ruled |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| above | alpha | `draft:moved:deal` | 0.158 | 47 | minor | minor | `land` | no |
+| above | alpha | draft:moved:deal | 0.158 | 47 | minor | minor | `land` | no |
 
 Rise share at share 0.178:
 
 | Side | Campaign | Event | Share | Score | Level | Own base level | Decided by | Ruled |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| below | alpha | `draft:moved:deal` | 0.158 | 47 | minor | minor | `land` | no |
+| below | alpha | draft:moved:deal | 0.158 | 47 | minor | minor | `land` | no |
 
 Rise 2 levels at share 56.2:
 
 | Side | Campaign | Event | Share | Score | Level | Own base level | Decided by | Ruled |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| below | alpha | `draft:moved:deal` | 0.158 | 47 | minor | minor | `land` | no |
+| below | alpha | draft:moved:deal | 0.158 | 47 | minor | minor | `land` | no |
 
 Rise 3 levels at share 1.78e+04:
 
 | Side | Campaign | Event | Share | Score | Level | Own base level | Decided by | Ruled |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| below | alpha | `draft:moved:deal` | 0.158 | 47 | minor | minor | `land` | no |
+| below | alpha | draft:moved:deal | 0.158 | 47 | minor | minor | `land` | no |
 
 ## Snippet
 

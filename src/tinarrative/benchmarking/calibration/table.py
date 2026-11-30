@@ -18,6 +18,7 @@ from tinarrative.benchmarking.calibration.drafts import (
     validate_drafts,
 )
 from tinarrative.benchmarking.calibration.progress import CampaignProgress, ExtractionProgress, ProgressSnapshot
+from tinarrative.benchmarking.calibration.stats import percentiles
 from tinarrative.benchmarking.manifest import decompress_samples, extractable_campaigns, raw_sizes
 from tinarrative.kinds.describe import describe_event
 from tinarrative.kinds.registry import kind_for
@@ -31,6 +32,8 @@ from tinarrative.model.events import (
     Role,
     Significance,
 )
+from tinarrative.model.kinds import Measure, Reason, Unexamined, reason_status
+from tinarrative.model.principles import Principle
 from tinarrative.narrative import NARRATIVE_RULES, default_member_gates, rule_layers
 from tinarrative.narrative.aggregation import interval_shares
 from tinarrative.narrative.chronology import interval_of
@@ -38,6 +41,7 @@ from tinarrative.narrative.geopolitics import TERRITORY_GAINED, readings
 from tinarrative.narrative.measures import MEASURES
 from tinarrative.narrative.nation_metrics import BAND_CROSSED, band_explainers, explainer_of
 from tinarrative.narrative.scalings import DEFAULT_WIDTH, SCALINGS, ScalingSpec
+from tinarrative.narrative.shares import SaveShares
 from tinarrative.narrative.significance import IntervalShares, decide, score_event
 from tinarrative.narrative.situation import SituationReport
 from tinarrative.sequence import (
@@ -52,7 +56,7 @@ from tinarrative.sequence import (
 )
 from tinarrative.workers import default_jobs
 
-SCHEMA_VERSION: Final = 6
+SCHEMA_VERSION: Final = 9
 CAMPAIGN_PREFIX: Final = 'window.TI_CALIBRATION.campaigns["'
 INDEX_PREFIX: Final = "window.TI_CALIBRATION.index = "
 STATUS_PREFIX: Final = "window.TI_CALIBRATION.status = "
@@ -119,7 +123,45 @@ def extract_campaign(
         for event in narrative
         if event.event_type in draft.event_types
     ]
-    return {"events": rows, "drafts": shadows, "names": name_history(situations(intervals))}
+    return {
+        "events": rows,
+        "drafts": shadows,
+        "names": name_history(situations(intervals)),
+        "world": world_quantities(save_shares(intervals)),
+    }
+
+
+WORLD_MEASURES: Final = (
+    Measure.POWER,
+    Measure.POPULATION,
+    Measure.ORGANIZATION,
+    Measure.HAB,
+    Measure.FLEET,
+    Measure.FACTION,
+)
+"""The measures whose entities have shares at a save; a battle's or an arc's share is read from an event."""
+
+
+def world_quantities(saves: Sequence[SaveShares]) -> dict[str, dict[str, Any]]:
+    """How each measure's shares are spread over the entities of the campaign's first save and of its last, and how
+    far an entity in both moved (its last share over its first, where the first is above 0): percentiles of each,
+    under ``first``, ``last`` and ``moved``. Empty for a campaign of no save; a measure no entity has a share on is
+    left out."""
+    if not saves:
+        return {}
+    first, last = saves[0], saves[-1]
+    found: dict[str, dict[str, Any]] = {}
+    for measure in WORLD_MEASURES:
+        before, after = first.of(measure), last.of(measure)
+        moved = [after[entity] / share for entity, share in before.items() if share > 0 and entity in after]
+        entry = {
+            "first": percentiles(list(before.values())),
+            "last": percentiles(list(after.values())),
+            "moved": percentiles(moved),
+        }
+        if any(entry.values()):
+            found[measure.value] = entry
+    return found
 
 
 def _surveyed(progress: CampaignProgress) -> Callable[[Path], None]:
@@ -216,7 +258,9 @@ def _row(
       its number of target entities; both ``None`` for an atomic or reconstructed event, which has no roles;
     - ``explained_by``: the ID of the narrative event that explains the event without citing it, ``None`` for an
       event nothing explains (the rules' own tests, see ``explained_by`` above);
-    - ``intervals``: the key, start and end date (the dates of its two saves) of each interval the event spans.
+    - ``intervals``: the key, start and end date (the dates of its two saves) of each interval the event spans;
+    - ``start``, ``start_basis`` and ``end``: a narrative event's start, how the start is known (``record``, ...) and
+      end, by which ``narrate`` files it in a period; all ``None`` for an atomic or reconstructed event.
 
     A renamed entity's names are in the index (``name_history``), not repeated in the rows.
     """
@@ -245,10 +289,18 @@ def _row(
             for key in (event.intervals if narrative else (interval_of(event.id),))
             if key in dates
         ],
+        "start": _date_text(event.start) if narrative else None,
+        "start_basis": None if not narrative or event.start_basis is None else event.start_basis.value,
+        "end": _date_text(event.end) if narrative else None,
         "cited": list(event.constituents) if narrative else [],
         "score": event.score,
         "level": event.significance.value,
     }
+
+
+def _date_text(value: object) -> str | None:
+    """A date as the narrator package writes it; ``None`` for an unknown one."""
+    return value if isinstance(value, str) else None
 
 
 def _roles(event: Event) -> dict[EntityId, str]:
@@ -311,8 +363,8 @@ def layers() -> dict[str, int]:
 
 
 def type_kinds(types: Iterable[str]) -> dict[str, dict[str, Any]]:
-    """The ``kinds`` map of the index: each distinct type's code base level, context rule and scaling (``None`` for
-    none), sorted by type; ``CalibrationTableError`` for a type no kind declares."""
+    """The ``kinds`` map of the index: each distinct type's code base level, its reason, context rule and scaling
+    (``None`` for none), sorted by type; ``CalibrationTableError`` for a type no kind declares."""
     kinds: dict[str, dict[str, Any]] = {}
     for event_type in sorted(set(types)):
         kind = kind_for(event_type)
@@ -320,10 +372,30 @@ def type_kinds(types: Iterable[str]) -> dict[str, dict[str, Any]]:
             raise CalibrationTableError(f"event type {event_type} is declared by no kind")
         kinds[event_type] = {
             "base": kind.base.value,
+            "reason": reason_entry(kind.reason),
             "rule": None if kind.rule is None else kind.rule.value,
             "scaling": None if kind.scaling is None else kind.scaling.value,
         }
     return kinds
+
+
+def reason_entry(reason: Reason | Unexamined) -> dict[str, Any]:
+    """A reason as the index holds it: its principle's identifier, what applies it, the revision it was judged under
+    and its status against the code's principle revisions; all but the status ``None`` when unexamined. A replay
+    recomputes the status against the index's ``principles`` (``replay.replayed_reason``)."""
+    if not isinstance(reason, Reason):
+        return {"principle": None, "because": None, "revision": None, "status": reason_status(reason).value}
+    return {
+        "principle": reason.principle.identifier,
+        "because": reason.because,
+        "revision": reason.revision,
+        "status": reason_status(reason).value,
+    }
+
+
+def principle_entries() -> dict[str, dict[str, Any]]:
+    """The index's ``principles``: each principle's title and current revision, by identifier."""
+    return {principle.identifier: {"title": principle.title, "revision": principle.revision} for principle in Principle}
 
 
 def build_index(
@@ -334,12 +406,14 @@ def build_index(
     kinds: Mapping[str, Mapping[str, Any]],
     drafts: Sequence[DraftShare] | None = None,
     names: Mapping[str, Mapping[str, Any]] | None = None,
+    world: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """The ``index.js`` document: what the rows cannot say about themselves, from the registry, the rules and the
     draft shares (``drafts``, by default the declared ones).
 
     ``kinds`` is the ``type_kinds`` map of the types the campaigns' rows hold; ``names`` is each campaign's
-    ``name_history``. ``scalings`` holds every declared scaling, then each draft's own, in draft order.
+    ``name_history``, ``world`` its ``world_quantities``.
+    ``scalings`` holds every declared scaling, then each draft's own, in draft order.
     """
     chosen = declared_drafts(drafts)
     scalings = {scaling.value: _scaling(spec) for scaling, spec in SCALINGS.items()}
@@ -373,9 +447,11 @@ def build_index(
         "measures": {
             measure.value: {"label": spec.label, "description": spec.description} for measure, spec in MEASURES.items()
         },
+        "principles": principle_entries(),
         "scalings": scalings,
         "kinds": {event_type: dict(kind) for event_type, kind in kinds.items()},
         "names": {campaign: dict(history) for campaign, history in (names or {}).items()},
+        "world": {campaign: dict(found) for campaign, found in (world or {}).items()},
         "drafts": [
             {
                 "name": draft.name,
@@ -391,7 +467,7 @@ def build_index(
 
 
 def _scaling(spec: ScalingSpec) -> dict[str, Any]:
-    return {"measure": spec.measure.value, "rise": spec.rise, "drop": spec.drop, "reason": spec.reason}
+    return {"measure": spec.measure.value, "rise": spec.rise, "drop": spec.drop, "reason": reason_entry(spec.reason)}
 
 
 def write_campaign(directory: Path, name: str, document: Mapping[str, Any]) -> Path:
@@ -453,6 +529,7 @@ def extract_all(
     names: list[str] = []
     types: set[str] = set()
     histories: dict[str, Mapping[str, Any]] = {}
+    worlds: dict[str, Mapping[str, Any]] = {}
     campaigns = extractable_campaigns(samples)
     sizes = {name: raw_sizes(samples, name, files) for name, files in campaigns.items()}
     workers_by_campaign = {
@@ -471,10 +548,13 @@ def extract_all(
         campaign.phase("done")
         names.append(name)
         histories[name] = document["names"]
+        worlds[name] = document["world"]
         types.update(row["type"] for row in document["events"])
     write_index(
         directory,
-        build_index(names, key=key, extracted_at=stamp, kinds=type_kinds(types), drafts=chosen, names=histories),
+        build_index(
+            names, key=key, extracted_at=stamp, kinds=type_kinds(types), drafts=chosen, names=histories, world=worlds
+        ),
     )
     return names
 

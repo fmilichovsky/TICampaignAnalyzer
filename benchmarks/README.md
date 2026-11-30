@@ -6,10 +6,11 @@ an LLM (package size, below), and how long `events` takes ([runtime](#runtime)).
 ```text
 benchmarks/
   samples/<campaign>/*.json.xz   # real saves, one directory per campaign, xz-compressed
-  samples/samples.json           # the manifest: size and SHA-256 of every file, a description per campaign
+  samples/samples.json           # the manifest: size and SHA-256 of every file, a description and a profile per campaign
   matrix.toml                    # the events and narrate runs made against every campaign
   config.toml                    # the settings file every run is given: empty, so the code's defaults apply
   themes.toml                    # the themes a calibration review reads a campaign by
+  samples/<campaign>/must-tell.toml  # optional: the episodes a campaign's history has to contain
 ```
 
 The tool is `tinarrative benchmark metrics`. Its CLI code runs from the current checkout; it runs `events` and
@@ -211,6 +212,32 @@ full campaigns (`protectorate` and `resist-long`, about 118,000 table rows), a f
 median and 1.0 s at p95 and is about 1.46 MB; a sweep request, which asks for full answers, costs the same; a type
 filter takes about 1.3 s (p95 1.5 s) and is 1.40 MB. Timings vary with the machine.
 
+### Profile
+
+Every campaign entry carries a `profile`, computed from its saves by `benchmark sample` on import and by
+`benchmark metrics samples --update` for the samples already there; `benchmark metrics samples` reports a campaign
+without one, or whose profile counts a different number of saves than are listed. Where a save records each setting
+is in [campaign settings](../docs/game-data-notes/campaign-settings.md).
+
+| Field | Meaning |
+| --- | --- |
+| `player_faction` | The human player's faction template name, such as `ResistCouncil`. |
+| `difficulty` | The difficulty preset, such as `Normal`. |
+| `custom_difficulty` | Whether difficulty modifiers were customized beyond the preset. |
+| `scenario` | `master/scenario` template names, such as `FullScenario/2026Scenario`. |
+| `mods` | Whether mods were used at any time. |
+| `alien_progression_speed`, `research_speed` | The speed settings as multipliers; 1.0 is 100%. |
+| `first_save`, `last_save` | The game dates of the earliest and latest saves. |
+| `saves` | The number of save files. |
+| `longest_gap_days` | The longest stretch of game days between two consecutive saves. |
+| `non_standard` | Why the campaign is not a standard game; empty when it is. |
+
+A setting no save carries is `null`, and a setting the saves disagree on is `null` too. `non_standard` names each
+setting that departs from a standard game (`STANDARD` in
+[`profile.py`](../src/tinarrative/benchmarking/profile.py); the faction set is checked there as `factions` without
+being a profile field), as `<field>`, `<field> changes` or `<field> unknown`: an unknown setting never reads as
+standard.
+
 ## Themes
 
 `themes.toml` lists the [themes](../CONTEXT.md) a calibration review reads a campaign by. Every declared event type
@@ -220,3 +247,40 @@ finding to read. `events`, `narrate` and the narrator never read the file.
 
 The dev owns the names and descriptions. An agent proposes the event types under each theme and the dev approves them
 in the pull request; later corrections are ordinary pull requests.
+
+## Must-tell lists
+
+`samples/<campaign>/must-tell.toml` is the dev's account of the episodes a sample campaign's history has to contain:
+a [must-tell list](../CONTEXT.md). Only `benchmark calibrate report --view must-tell` reads it, afresh on every run,
+so editing a list forces no rebuild ([command page](../docs/commands/benchmark.md#the-must-tell-view)). `events`,
+`narrate` and the narrator never read it, and nothing fails on it: every verdict is a finding for the dev to read. A
+campaign may have no list; a `prefix_of` campaign never has one.
+
+```toml
+cutoff = 2033-01-16              # the save past which unlisted episodes are unknown, not missing
+
+[[entries]]
+title = "The Resistance takes Japan"   # one line, as a reader would name the episode
+period = [2031-02-16, 2031-08-01]      # first and last save the episode spans in the data
+concerns = ["Resistance", "Japan"]     # nations and factions, by name
+floor = "major"                        # lowest level it must reach as a top-level event (default major)
+source = "recalled"                    # recalled, added or pending
+note = "Japan becomes the bloc's military arm. See recollection/resist.md."
+types = ["faction.takeover"]           # optional: only these event types state it
+# theme = "Blocs and unions"           # optional instead of types: the event types of a theme in themes.toml
+```
+
+| Field | Meaning |
+| --- | --- |
+| `cutoff` | A save date (`YYYY-MM-DD`) of the campaign. The dev keeps the list complete up to it. |
+| `title` | The episode, as a reader would name it. An entry is always an episode with an outcome; a process with none belongs to a theme's description. |
+| `period` | The first and last save the episode spans **in the data**, both save dates of the campaign. A recalled date goes in the note. |
+| `concerns` | The nations and factions, by any name they held: case does not matter, nor a leading "the", and a renamed entity is found by its old or new name. |
+| `floor` | `major` (default) or `campaign_defining`. |
+| `source` | `recalled` (the dev's memory), `added` (one the dev accepted after drafting or a review showed it), `pending` (proposed by an agent; only the dev turns it into `added`). |
+| `note` | Why it matters; may link the recollection passage. |
+| `types`, `theme` | Optional, one or the other: narrow the candidates to these event types. |
+
+An entry pins no event id: it is a selector, matched as [the must-tell view](../docs/commands/benchmark.md#the-must-tell-view)
+describes. A list that departs from this format, or a date that is no save of the campaign, stops the report with
+exit code 2, naming the entry. Verdicts are recorded on the review, never in the list.

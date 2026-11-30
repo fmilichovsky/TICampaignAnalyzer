@@ -1,5 +1,5 @@
 {
-  "schema_version": 6,
+  "schema_version": 9,
   "key": "golden",
   "hash": "rise=power:0.11220184543019635,faction:0.0000001",
   "state": {
@@ -59,6 +59,12 @@
         "minor": 2,
         "major": 0,
         "campaign_defining": 0
+      },
+      "reason": {
+        "principle": null,
+        "because": null,
+        "revision": null,
+        "status": "unexamined"
       }
     },
     "atomic.land": {
@@ -73,6 +79,12 @@
         "minor": 2,
         "major": 0,
         "campaign_defining": 0
+      },
+      "reason": {
+        "principle": null,
+        "because": null,
+        "revision": null,
+        "status": "unexamined"
       }
     },
     "atomic.near": {
@@ -87,6 +99,12 @@
         "minor": 8,
         "major": 0,
         "campaign_defining": 0
+      },
+      "reason": {
+        "principle": null,
+        "because": null,
+        "revision": null,
+        "status": "unexamined"
       }
     },
     "atomic.other": {
@@ -101,6 +119,12 @@
         "minor": 0,
         "major": 1,
         "campaign_defining": 0
+      },
+      "reason": {
+        "principle": "the-ordinary-instance",
+        "because": "the rise of a regional power",
+        "revision": 1,
+        "status": "examined"
       }
     },
     "atomic.plain": {
@@ -115,6 +139,12 @@
         "minor": 1,
         "major": 0,
         "campaign_defining": 0
+      },
+      "reason": {
+        "principle": null,
+        "because": null,
+        "revision": null,
+        "status": "unexamined"
       }
     },
     "atomic.scatter": {
@@ -129,6 +159,12 @@
         "minor": 11,
         "major": 3,
         "campaign_defining": 2
+      },
+      "reason": {
+        "principle": "trivial-is-a-role",
+        "because": "scattered churn",
+        "revision": 1,
+        "status": "stale"
       }
     },
     "atomic.spread": {
@@ -143,6 +179,12 @@
         "minor": 9,
         "major": 5,
         "campaign_defining": 4
+      },
+      "reason": {
+        "principle": null,
+        "because": null,
+        "revision": null,
+        "status": "unexamined"
       }
     },
     "atomic.thing": {
@@ -157,6 +199,12 @@
         "minor": 4,
         "major": 2,
         "campaign_defining": 0
+      },
+      "reason": {
+        "principle": null,
+        "because": null,
+        "revision": null,
+        "status": "unexamined"
       }
     },
     "campaign.first_milestone": {
@@ -171,6 +219,12 @@
         "minor": 1,
         "major": 0,
         "campaign_defining": 0
+      },
+      "reason": {
+        "principle": null,
+        "because": null,
+        "revision": null,
+        "status": "unexamined"
       }
     },
     "faction.takeover": {
@@ -185,6 +239,12 @@
         "minor": 0,
         "major": 10,
         "campaign_defining": 1
+      },
+      "reason": {
+        "principle": null,
+        "because": null,
+        "revision": null,
+        "status": "unexamined"
       }
     },
     "faction.takeover_wave": {
@@ -199,6 +259,12 @@
         "minor": 0,
         "major": 3,
         "campaign_defining": 0
+      },
+      "reason": {
+        "principle": null,
+        "because": null,
+        "revision": null,
+        "status": "unexamined"
       }
     },
     "nation.cession": {
@@ -213,6 +279,12 @@
         "minor": 1,
         "major": 0,
         "campaign_defining": 0
+      },
+      "reason": {
+        "principle": null,
+        "because": null,
+        "revision": null,
+        "status": "unexamined"
       }
     },
     "nation.expansion": {
@@ -227,6 +299,194 @@
         "minor": 1,
         "major": 0,
         "campaign_defining": 0
+      },
+      "reason": {
+        "principle": null,
+        "because": null,
+        "revision": null,
+        "status": "unexamined"
+      }
+    }
+  },
+  "coverage": {
+    "types": {
+      "atomic.far": {
+        "campaigns": {
+          "alpha": 2,
+          "beta": 0
+        },
+        "total": 2,
+        "label": "thin"
+      },
+      "atomic.land": {
+        "campaigns": {
+          "alpha": 1,
+          "beta": 1
+        },
+        "total": 2,
+        "label": "thin"
+      },
+      "atomic.near": {
+        "campaigns": {
+          "alpha": 8,
+          "beta": 0
+        },
+        "total": 8,
+        "label": "thin"
+      },
+      "atomic.other": {
+        "campaigns": {
+          "alpha": 1,
+          "beta": 0
+        },
+        "total": 1,
+        "label": "thin"
+      },
+      "atomic.plain": {
+        "campaigns": {
+          "alpha": 1,
+          "beta": 1
+        },
+        "total": 2,
+        "label": "thin"
+      },
+      "atomic.scatter": {
+        "campaigns": {
+          "alpha": 0,
+          "beta": 25
+        },
+        "total": 25,
+        "label": "thin"
+      },
+      "atomic.spread": {
+        "campaigns": {
+          "alpha": 0,
+          "beta": 23
+        },
+        "total": 23,
+        "label": "thin"
+      },
+      "atomic.thing": {
+        "campaigns": {
+          "alpha": 3,
+          "beta": 3
+        },
+        "total": 6,
+        "label": "covered"
+      },
+      "campaign.first_milestone": {
+        "campaigns": {
+          "alpha": 1,
+          "beta": 0
+        },
+        "total": 1,
+        "label": "thin"
+      },
+      "faction.takeover": {
+        "campaigns": {
+          "alpha": 11,
+          "beta": 0
+        },
+        "total": 11,
+        "label": "thin"
+      },
+      "faction.takeover_wave": {
+        "campaigns": {
+          "alpha": 3,
+          "beta": 0
+        },
+        "total": 3,
+        "label": "thin"
+      },
+      "nation.cession": {
+        "campaigns": {
+          "alpha": 1,
+          "beta": 0
+        },
+        "total": 1,
+        "label": "thin"
+      },
+      "nation.expansion": {
+        "campaigns": {
+          "alpha": 1,
+          "beta": 0
+        },
+        "total": 1,
+        "label": "thin"
+      }
+    },
+    "measures": {
+      "power": {
+        "campaigns": {
+          "alpha": 25,
+          "beta": 26
+        },
+        "total": 51,
+        "label": "covered"
+      },
+      "population": {
+        "campaigns": {
+          "alpha": 1,
+          "beta": 26
+        },
+        "total": 27,
+        "label": "covered"
+      },
+      "organization": {
+        "campaigns": {
+          "alpha": 1,
+          "beta": 0
+        },
+        "total": 1,
+        "label": "thin"
+      },
+      "hab": {
+        "campaigns": {
+          "alpha": 0,
+          "beta": 0
+        },
+        "total": 0,
+        "label": "thin"
+      },
+      "fleet": {
+        "campaigns": {
+          "alpha": 0,
+          "beta": 0
+        },
+        "total": 0,
+        "label": "thin"
+      },
+      "battle": {
+        "campaigns": {
+          "alpha": 0,
+          "beta": 0
+        },
+        "total": 0,
+        "label": "thin"
+      },
+      "space_loss": {
+        "campaigns": {
+          "alpha": 0,
+          "beta": 0
+        },
+        "total": 0,
+        "label": "thin"
+      },
+      "faction": {
+        "campaigns": {
+          "alpha": 0,
+          "beta": 0
+        },
+        "total": 0,
+        "label": "thin"
+      },
+      "nuclear": {
+        "campaigns": {
+          "alpha": 0,
+          "beta": 0
+        },
+        "total": 0,
+        "label": "thin"
       }
     }
   },
@@ -269,6 +529,7 @@
     {
       "campaign": "alpha",
       "id": "shrunk-0",
+      "label": "shrunk-0",
       "type": "faction.takeover",
       "shares": [
         {
@@ -279,11 +540,13 @@
       "score": 76,
       "level": "campaign_defining",
       "code_level": "major",
-      "decided_by": "shrunk-0"
+      "decided_by": "shrunk-0",
+      "decided_by_label": "shrunk-0"
     },
     {
       "campaign": "alpha",
       "id": "gone-0",
+      "label": "gone-0",
       "type": "faction.takeover",
       "shares": [
         {
@@ -294,7 +557,8 @@
       "score": 76,
       "level": "campaign_defining",
       "code_level": "major",
-      "decided_by": "gone-0"
+      "decided_by": "gone-0",
+      "decided_by_label": "gone-0"
     }
   ],
   "cutoffs": {
@@ -1209,6 +1473,7 @@
                 "code_level": "minor",
                 "decided_by": "land",
                 "decisive": false,
+                "label": "draft:held:deal",
                 "ruled": false
               },
               {
@@ -1221,6 +1486,7 @@
                 "code_level": "minor",
                 "decided_by": "land",
                 "decisive": false,
+                "label": "draft:held:arc",
                 "ruled": false
               },
               {
@@ -1233,6 +1499,7 @@
                 "code_level": "major",
                 "decided_by": "draft:held:grow",
                 "decisive": true,
+                "label": "draft:held:grow",
                 "ruled": true
               }
             ]
@@ -1253,6 +1520,7 @@
                 "code_level": "minor",
                 "decided_by": "land",
                 "decisive": false,
+                "label": "draft:held:deal",
                 "ruled": false
               },
               {
@@ -1265,6 +1533,7 @@
                 "code_level": "minor",
                 "decided_by": "land",
                 "decisive": false,
+                "label": "draft:held:arc",
                 "ruled": false
               },
               {
@@ -1277,6 +1546,7 @@
                 "code_level": "major",
                 "decided_by": "draft:held:grow",
                 "decisive": true,
+                "label": "draft:held:grow",
                 "ruled": true
               }
             ]
@@ -1296,6 +1566,7 @@
                 "code_level": "major",
                 "decided_by": "draft:held:grow",
                 "decisive": true,
+                "label": "draft:held:grow",
                 "ruled": true
               },
               {
@@ -1308,6 +1579,7 @@
                 "code_level": "minor",
                 "decided_by": "land",
                 "decisive": false,
+                "label": "draft:held:arc",
                 "ruled": false
               },
               {
@@ -1320,6 +1592,7 @@
                 "code_level": "minor",
                 "decided_by": "land",
                 "decisive": false,
+                "label": "draft:held:deal",
                 "ruled": false
               }
             ],
@@ -1340,6 +1613,7 @@
                 "code_level": "major",
                 "decided_by": "draft:held:grow",
                 "decisive": true,
+                "label": "draft:held:grow",
                 "ruled": true
               },
               {
@@ -1352,6 +1626,7 @@
                 "code_level": "minor",
                 "decided_by": "land",
                 "decisive": false,
+                "label": "draft:held:arc",
                 "ruled": false
               },
               {
@@ -1364,6 +1639,7 @@
                 "code_level": "minor",
                 "decided_by": "land",
                 "decisive": false,
+                "label": "draft:held:deal",
                 "ruled": false
               }
             ],
@@ -1384,6 +1660,7 @@
                 "code_level": "major",
                 "decided_by": "draft:held:grow",
                 "decisive": true,
+                "label": "draft:held:grow",
                 "ruled": true
               },
               {
@@ -1396,6 +1673,7 @@
                 "code_level": "minor",
                 "decided_by": "land",
                 "decisive": false,
+                "label": "draft:held:arc",
                 "ruled": false
               },
               {
@@ -1408,6 +1686,7 @@
                 "code_level": "minor",
                 "decided_by": "land",
                 "decisive": false,
+                "label": "draft:held:deal",
                 "ruled": false
               }
             ],
@@ -1431,6 +1710,7 @@
                 "code_level": "minor",
                 "decided_by": "land",
                 "decisive": false,
+                "label": "draft:held:arc",
                 "ruled": false
               }
             ]
@@ -1451,6 +1731,7 @@
                 "code_level": "minor",
                 "decided_by": "land",
                 "decisive": false,
+                "label": "draft:held:arc",
                 "ruled": false
               }
             ]
@@ -1470,6 +1751,7 @@
                 "code_level": "minor",
                 "decided_by": "land",
                 "decisive": false,
+                "label": "draft:held:arc",
                 "ruled": false
               }
             ],
@@ -1490,6 +1772,7 @@
                 "code_level": "minor",
                 "decided_by": "land",
                 "decisive": false,
+                "label": "draft:held:arc",
                 "ruled": false
               }
             ],
@@ -1510,6 +1793,7 @@
                 "code_level": "minor",
                 "decided_by": "land",
                 "decisive": false,
+                "label": "draft:held:arc",
                 "ruled": false
               }
             ],
@@ -1565,6 +1849,7 @@
                 "code_level": "minor",
                 "decided_by": "land",
                 "decisive": false,
+                "label": "draft:moved:deal",
                 "ruled": false
               }
             ]
@@ -1585,6 +1870,7 @@
                 "code_level": "minor",
                 "decided_by": "land",
                 "decisive": false,
+                "label": "draft:moved:deal",
                 "ruled": false
               }
             ]
@@ -1604,6 +1890,7 @@
                 "code_level": "minor",
                 "decided_by": "land",
                 "decisive": false,
+                "label": "draft:moved:deal",
                 "ruled": false
               }
             ],
@@ -1624,6 +1911,7 @@
                 "code_level": "minor",
                 "decided_by": "land",
                 "decisive": false,
+                "label": "draft:moved:deal",
                 "ruled": false
               }
             ],
@@ -1644,6 +1932,7 @@
                 "code_level": "minor",
                 "decided_by": "land",
                 "decisive": false,
+                "label": "draft:moved:deal",
                 "ruled": false
               }
             ],
