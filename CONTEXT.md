@@ -216,6 +216,12 @@ when only one sample campaign shows it or the occurrences are few, and a calibra
 coverage is unconfirmed by the samples.
 _Avoid_: support, sample size
 
+**As-found report**:
+The calibration report on a sample campaign at the code's state when the campaign was admitted, kept beside its
+saves with the commit it was run at. It shows how the calibration so far carries over to a campaign it was not made
+on, and is written once and never refreshed.
+_Avoid_: baseline (the calibration report's code state), admission report
+
 **Must-tell list**:
 The episodes one sample campaign's history has to contain, written by the dev up to a declared cut-off save. It is
 a review's anchor, read by the evaluation tooling only, and acknowledged to lean towards the player's faction.

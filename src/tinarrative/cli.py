@@ -19,6 +19,7 @@ from typing import Any, TypeAlias, assert_never, cast
 from . import __version__
 from .benchmarking import metrics as benchmark_metrics
 from .benchmarking import runtime as benchmark_runtime
+from .benchmarking.calibration import admission as calibration_admission
 from .benchmarking.calibration import cache as calibration_cache
 from .benchmarking.calibration import evidence as calibration_evidence
 from .benchmarking.calibration import progress as calibration_progress
@@ -228,10 +229,18 @@ EXIT_CODES: dict[str, ExitCodes] = {
         ),
     ),
     "benchmark sample": (
-        (EXIT_SUCCESS, f"the sample and {MANIFEST} were updated."),
-        (EXIT_USAGE_ERROR, "usage error, or a campaign selector that cannot be resolved without a terminal."),
+        (EXIT_SUCCESS, f"the sample and {MANIFEST} were updated, and a new campaign was admitted."),
+        (
+            EXIT_USAGE_ERROR,
+            "usage error, a campaign selector that cannot be resolved without a terminal, or a new campaign whose "
+            "admission failed: a failed extraction or an invalid must-tell list. The sample stays imported.",
+        ),
         *_SAVE_INPUT,
-        (EXIT_OUTPUT_ERROR, f"the sample directory or {MANIFEST} cannot be written."),
+        (
+            EXIT_OUTPUT_ERROR,
+            f"the sample directory or {MANIFEST} cannot be written, or a new campaign's calibration cache or "
+            "as-found report cannot.",
+        ),
     ),
     "benchmark metrics samples": (
         (EXIT_SUCCESS, f"every sample matches {MANIFEST}."),
@@ -747,10 +756,42 @@ def _run_benchmark_sample(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
     print(f"Imported {result.files} saves into benchmarks/samples/{result.name}/.")
+    if result.new:
+        failed = _admit_sample(result.name)
+        if failed is not None:
+            return failed
     if not result.description.strip():
         print(f"Add a description for {name!r} in benchmarks/samples/samples.json.")
     print("Review benchmarks/matrix.toml and add runs for this campaign if needed.")
     return EXIT_SUCCESS
+
+
+def _admit_sample(name: str) -> int | None:
+    """Refresh the calibration cache and admit the new campaign ``name``: print its coverage delta and write its
+    as-found report; the exit code if that fails, else None."""
+    command = "tinarrative benchmark sample"
+    samples, out = BENCHMARK_SAMPLES_DIR, CALIBRATION_OUT_DIR
+    # Only a new campaign is admitted, so a failed admission is retried as a new import.
+    retry = f". The sample stays imported; remove it and its {MANIFEST} entry, then import it again to admit it."
+    failed = _refresh_calibration_table(command, samples, out)
+    if failed is not None:
+        print(f"{command}: {name} was not admitted{retry}", file=sys.stderr)
+        return failed
+    try:
+        admitted = calibration_admission.admit(samples, name, out, commit=calibration_admission.package_commit())
+    except (calibration_replay.ReplayError, CalibrationTableError) as error:
+        print(f"{command}: cannot admit {name}: {error}{retry}", file=sys.stderr)
+        return EXIT_USAGE_ERROR
+    except OSError as error:
+        print(f"{command}: cannot write the as-found report of {name}: {error}{retry}", file=sys.stderr)
+        return EXIT_OUTPUT_ERROR
+    print(f"Coverage delta of {name}:")
+    for line in calibration_admission.delta_text(admitted.delta):
+        print(f"  {line}")
+    report = f"benchmarks/samples/{name}/{calibration_admission.AS_FOUND_FILE}"
+    print(f"{'Wrote' if admitted.written else 'Kept'} the as-found report, {report}.")
+    print("See benchmarks/README.md, Admitting a sample, for what follows.")
+    return None
 
 
 def _run_benchmark_metrics(args: argparse.Namespace) -> int:
@@ -1028,7 +1069,27 @@ def _refresh_calibration_cache(command: str, args: argparse.Namespace, *, announ
 
     A cache that is already fresh says so on stderr only with ``announce_fresh``, for a command whose log should
     start with where its table came from."""
-    out = cast(Path, args.out)
+    return _refresh_calibration_table(
+        command,
+        cast(Path, args.samples),
+        cast(Path, args.out),
+        rebuild=cast(bool, args.rebuild),
+        jobs=cast("int | None", args.jobs),
+        announce_fresh=announce_fresh,
+    )
+
+
+def _refresh_calibration_table(
+    command: str,
+    samples: Path,
+    out: Path,
+    *,
+    rebuild: bool = False,
+    jobs: int | None = None,
+    announce_fresh: bool = False,
+) -> int | None:
+    """Refresh the calibration table under ``out`` for ``samples``, as ``_refresh_calibration_cache`` does for a
+    command's arguments."""
     reporter = _ExtractionReporter(command)
     rebuilt = False
 
@@ -1041,10 +1102,10 @@ def _refresh_calibration_cache(command: str, args: argparse.Namespace, *, announ
 
     try:
         calibration_cache.refresh(
-            cast(Path, args.samples),
+            samples,
             out,
-            rebuild=cast(bool, args.rebuild),
-            jobs=cast("int | None", args.jobs),
+            rebuild=rebuild,
+            jobs=jobs,
             on_stale=stale,
             on_progress=reporter.progress,
         )
