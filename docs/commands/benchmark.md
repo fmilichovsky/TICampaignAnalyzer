@@ -419,9 +419,10 @@ tinarrative benchmark calibrate time --base-python ../main/.venv/bin/python --re
 tinarrative benchmark calibrate report [--samples PATH] [--out PATH] [--rebuild] [--jobs N]
                                        [--rise SCALING=VALUE] [--drop SCALING=VALUE]
                                        [--scaling TYPE=SCALING] [--campaign NAME]
-                                       [--type EVENT_TYPE] [--base TYPE=LEVEL] [--state HASH]
-                                       [--view VIEW] [--period {year,half,quarter}] [--periods KEY]
-                                       [--include-non-standard] [--format {text,json}]
+                                       [--type EVENT_TYPE] [--theme NAME] [--base TYPE=LEVEL]
+                                       [--state HASH] [--view VIEW] [--period {year,half,quarter}]
+                                       [--periods KEY] [--include-non-standard]
+                                       [--format {text,json}]
 ```
 <!-- end generated -->
 
@@ -490,9 +491,10 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | `--scaling TYPE=SCALING` | Move an event type to another scaling on its measure, or to its own name to split it off into a scaling of its own, starting as a copy; comma-separated, repeatable (default: the code's). |
 | `--campaign NAME` | Replay only these sample campaigns; comma-separated, repeatable (default: every one). |
 | `--type EVENT_TYPE` | Count only these event types; comma-separated, repeatable (default: every type). |
+| `--theme NAME` | Count only the event types of these themes of themes.toml, beside --type; comma-separated, repeatable (default: every theme). |
 | `--base TYPE=LEVEL` | Try a base level on an event type; comma-separated, repeatable (default: the code's). |
 | `--state HASH` | A calibration page's URL hash; the other flags override what it sets. |
-| `--view VIEW` | Print these views of the narrator package instead of the readout (period, tiers, must-tell, events, distribution); comma-separated, repeatable. |
+| `--view VIEW` | Print these views of the narrator package instead of the readout (period, tiers, must-tell, theme, events, distribution); comma-separated, repeatable. |
 | `--period year\|half\|quarter` | The periods of a view, as narrate tells them (default: from each campaign's span, as narrate). |
 | `--periods KEY` | Print only these periods of a view, such as 2031 or 2031-H1; comma-separated, repeatable (default: all). |
 | `--include-non-standard` | Keep the samples whose profile is marked non-standard in the distribution view (default: left out). |
@@ -536,14 +538,16 @@ Each counted event sits in one of five **tiers**, the first that holds:
 | below | Any other narrative event. |
 
 Atomic events count only when the package uses them, as cited only or explained; a group that falls apart is not
-counted. `--type` counts only the named types.
+counted. `--type` counts only the named types, or the types of the themes named by `--theme`: both filters narrow, so with
+both only the types in each count.
 
 | View | Prints |
 | --- | --- |
 | `period` | Per campaign, the top-level count, then per period a headline and a level by tier grid. |
 | `tiers` | Per event type, over the enabled campaigns and the printed periods, the top-level count and a level by tier grid. JSON adds each type's grid per campaign and period. |
 | `must-tell` | Per campaign with a [must-tell list](../../benchmarks/README.md#must-tell-lists), each entry's verdict, candidates, fragmentation and crowd: see [The must-tell view](#the-must-tell-view). |
-| `events` | The top-level events behind a count, per campaign and period, filtered by `--campaign`, `--type` and `--periods`. |
+| `theme` | Per theme named by `--theme`, its event types, its events per level per period and the must-tell entries that name or match it: see [The theme view](#the-theme-view). |
+| `events` | The top-level events behind a count, per campaign and period, filtered by `--campaign`, `--type`, `--theme` and `--periods`. |
 | `distribution` | Per scaling, how each kind's shares are spread, per campaign: see [The distribution view](#the-distribution-view). |
 
 ```sh
@@ -597,6 +601,34 @@ campaign  top-level 1 -1 - rows 10
   major               1 -1             3             0             0             0
   minor                  0             0             0             0          1 +1
   trivial                0             0             0             0             1
+```
+
+### The theme view
+
+`--view theme --theme NAME` reads each named [theme](../../benchmarks/README.md#themes) of `benchmarks/themes.toml`
+(read afresh on every run; `--theme` is comma-separated and repeatable). `--theme` also narrows the `period`,
+`tiers` and `events` views, and the readout, to the event types of the named themes that some sample has, beside
+`--campaign` and `--type`; with both `--theme` and `--type`, only the types in each count. A theme none of whose
+types occurs in the samples stops the report with exit code 2, as an empty filter would count every type.
+`--period` and `--periods` apply as to the period view; the view reads the must-tell lists as the must-tell view
+does.
+
+Per theme it prints:
+
+- the theme's description and a reminder that its **event type list is the tool's handle on the theme, not the
+  theme**: an event of a type the list misses may belong to it, and a review may report one;
+- per event type of the list, its **base level** (with `(code: major)` where the tried state changed it), its
+  scaling, its coverage label with the occurrences per campaign, and its
+  reason, as the events view prints it. A type no sample has still prints, thin;
+- per campaign, the theme's events per period: the top-level count and the events at each level over every tier, as
+  the [period view](#views) counts them. `--format json` carries the full level by tier grids;
+- per campaign with a [must-tell list](../../benchmarks/README.md#must-tell-lists), the entries that **name or match**
+  the theme, each as the [must-tell view](#the-must-tell-view) prints it, with its verdict, fragmentation and
+  crowd, and marked `[names]` (the entry names the theme), `[types]` (it is narrowed to a type of the theme) or
+  `[best]` (its best candidate is of a type of the theme).
+
+```sh
+tinarrative benchmark calibrate report --view theme --theme "Blocs and unions" --campaign resist-long
 ```
 
 ### The distribution view

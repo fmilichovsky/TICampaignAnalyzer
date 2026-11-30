@@ -72,6 +72,17 @@ def load_themes(path: Path = THEMES_PATH) -> ThemeFile:
     return ThemeFile(themes, _types(unthemed.get("event_types"), "[unthemed]"))
 
 
+def select_themes(themes: ThemeFile, names: Sequence[str]) -> tuple[Theme, ...]:
+    """The themes of ``themes`` named in ``names``, in the order asked; ``ThemesError`` for an unknown or repeated
+    name."""
+    known = {theme.name: theme for theme in themes.themes}
+    if unknown := [name for name in names if name not in known]:
+        raise ThemesError(f"unknown theme(s): {', '.join(unknown)} (known: {', '.join(sorted(known))})")
+    if repeated := _repeated(list(names)):
+        raise ThemesError(f"theme(s) given twice: {', '.join(repeated)}")
+    return tuple(known[name] for name in names)
+
+
 def coverage(themes: ThemeFile) -> Coverage:
     """How ``themes`` decides every declared event type."""
     known = set(KINDS)

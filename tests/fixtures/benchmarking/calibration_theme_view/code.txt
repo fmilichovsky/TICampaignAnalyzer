@@ -1,0 +1,75 @@
+state  the code's state
+
+theme view
+
+theme Blocs
+  Unions of nations.
+  The event type list is the tool's handle on the theme, not the theme: an event of another type may belong to it, and a review may report one.
+
+  types
+    nation.cession   base major - scaling population - thin (3: c 3)
+      unexamined
+    nation.expansion   base major - scaling population - thin (3: c 3)
+      unexamined
+    faction.takeover   base major - scaling power - thin (5: c 5)
+      unexamined
+    nation.nothing   base none - scaling no scaling - thin (0: c 0)
+      unexamined
+
+Blocs - c - by half - 11 events - top-level 5
+  2030-H1   top-level 1   major 1
+  2030-H2   top-level 3   major 7, minor 1
+  2031-H1   top-level 0   no events
+  2031-H2   top-level 0   no events
+  2032   top-level 0   no events   low resolution: saves 366 days apart
+  2033   top-level 1   major 1, trivial 1   low resolution: saves 366 days apart
+
+  must-tell entries naming or matching the theme: 5 (cut-off 2031-01-01)
+
+  [best]
+Germany unites
+  recalled - floor major - 2030-04-01 - Germany
+  verdict  stated
+  fragmentation 1
+  candidates 1, best first; * needs judgement
+  * unites @2030-04-01 - nation.cession - major 62 - top-level
+  crowd 0
+
+  [names]
+Spain fights on
+  added - floor defining - 2030-07-01 - Spain - theme Blocs
+  verdict  low
+  fragmentation 1
+  candidates 1, best first; * needs judgement
+  * cover @2030-07-01 - nation.expansion - major 62 - top-level
+  crowd 0
+
+  [best]
+The Resistance takes Japan
+  recalled - floor major - 2030-10-01 - Resistance, Japan
+  verdict  member
+  fragmentation 0
+  candidates 1, best first; * needs judgement
+  * take-3 @2030-10-01 - faction.takeover - major 62 - member
+  crowd 1
+    academy @2030-10-01 - faction.takeover - major 62 - top-level
+
+  [best]
+France reforms
+  pending - floor major - 2030-07-01 - France
+  verdict  buried
+  fragmentation 2 (2 through a shared constituent)
+  * cover @2030-07-01 - nation.expansion - major 62 - top-level
+  * wider @2030-07-01 - campaign.first_milestone - major 62 - top-level
+  candidates 1, best first; * needs judgement
+  * reform @2030-07-01 - nation.cession - minor 37 - cited only
+  crowd 0
+
+  [types]
+Germany after the war
+  recalled - floor major - 2032-01-01..2033-01-01 - Germany - types nation.cession
+  verdict  missing
+  fragmentation 0
+  candidates 1, best first
+    late @2033-01-01 - nation.cession - trivial 12 - below
+  crowd 0

@@ -380,3 +380,60 @@ note = "Why."
     # The names, dates and roles of a real extraction resolve; the matcher's rules are the stage tests'.
     assert [entry["verdict"] for entry in view["entries"]] == ["stated"]
     assert view["entries"][0]["crowd"]
+
+
+def write_themes(paths: tuple[Path, Path], types: list[str]) -> None:
+    samples, _ = paths
+    listed = ", ".join(f'"{name}"' for name in types)
+    (samples.parent / "themes.toml").write_text(
+        f'[[themes]]\nname = "Politics"\ndescription = "Politics."\nevent_types = [{listed}]\n'
+        "[unthemed]\nevent_types = []\n",
+        encoding="utf-8",
+    )
+
+
+def test_theme_narrows_the_period_tiers_and_events_views_to_its_types(paths: tuple[Path, Path]) -> None:
+    every = report_json(paths, "--view", "tiers")["views"]["tiers"]["types"]
+    chosen = sorted(every)[0]
+    write_themes(paths, [chosen, "nation.nothing"])
+
+    for view in ("tiers", "events"):
+        document = report_json(paths, "--view", view, "--theme", "Politics")
+        found = document["views"][view]
+        assert set(found["types"] if view == "tiers" else found["reasons"]) <= {chosen}
+    themed = report_json(paths, "--view", "period", "--theme", "Politics")
+    typed = report_json(paths, "--view", "period", "--type", chosen)
+    assert themed["views"] == typed["views"] and themed["views"]["period"]["campaigns"]["politics"]["rows"]
+
+
+def test_the_theme_view_prints_per_theme(paths: tuple[Path, Path]) -> None:
+    chosen = sorted(report_json(paths, "--view", "tiers")["views"]["tiers"]["types"])[0]
+    write_themes(paths, [chosen])
+
+    code, stdout, stderr = report(paths, "--view", "theme", "--theme", "Politics")
+
+    assert code == cli.EXIT_SUCCESS, stderr
+    assert "theme Politics" in stdout and chosen in stdout and "no must-tell list" in stdout
+    document = report_json(paths, "--view", "theme", "--theme", "Politics")["views"]["theme"]["themes"]
+    assert list(document["Politics"]["types"]) == [chosen]
+
+
+@pytest.mark.parametrize(
+    ("flags", "message"),
+    [
+        (["--view", "theme"], "needs --theme"),
+        (["--theme", "Nowhere"], "unknown theme"),
+        (["--theme", "Politics,Politics"], "given twice"),
+        (["--theme", "Empty"], "no event of the theme"),
+    ],
+)
+def test_invalid_theme_flags_are_usage_errors(paths: tuple[Path, Path], flags: list[str], message: str) -> None:
+    write_themes(paths, [sorted(report_json(paths, "--view", "tiers")["views"]["tiers"]["types"])[0]])
+    samples, _ = paths
+    with (samples.parent / "themes.toml").open("a", encoding="utf-8") as handle:
+        handle.write('[[themes]]\nname = "Empty"\ndescription = "Nothing."\nevent_types = ["nation.nothing"]\n')
+
+    code, _, stderr = report(paths, *flags)
+
+    assert code == cli.EXIT_USAGE_ERROR
+    assert message in stderr
