@@ -15,7 +15,9 @@ package carries IDs but no provenance or file paths. Its atomic events are only
 the constituents of the listed narrative events, whatever their significance, that
 are narrator evidence: they state a fact the narrative event does not carry, while
 bookkeeping the narrative event already sums up (control-point changes behind a
-takeover, fleet and hab presence behind a battle) is left out. Every
+takeover, band crossings behind a band shift, statistic shifts already carried
+in `metric_shifts` or nuclear arcs, fleet and hab presence behind a battle) is
+left out. Every
 constituent ID resolves in the audit form below; `--constituents all` lists
 them all in the package, and the default `--constituents none` carries
 narrative events, situations and glossary only. The audit form is the same command

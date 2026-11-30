@@ -1,6 +1,6 @@
 """The nation metric narrative rules: band shifts, population collapse, per-capita GDP trajectory, nuclear arcs.
 
-No rule names why a value changed: the causes stay evidence for the narrator.
+No rule names why a value changed: tracked causes are carried as ``causes`` for the narrator.
 """
 
 from __future__ import annotations
@@ -141,6 +141,7 @@ class BandShiftRule:
                         ("from_band", crossing.attribute("from_band")),
                         ("to_band", crossing.attribute("to_band")),
                         ("bands_crossed", crossing.attribute("bands_crossed")),
+                        *(item for item in crossing.attributes if item[0] == "causes"),
                         ("gdp_rank", rank),
                         *bounded_shifts(shifts, roles, self.geopolitics.metric_shifts_max),
                     ),

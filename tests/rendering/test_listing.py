@@ -159,3 +159,20 @@ def test_without_constituents_a_wave_member_is_still_a_digest() -> None:
     chosen = listing([INTERVAL], [FIRST, SECOND, WAVE], minimum=Significance.MAJOR)
 
     assert chosen.digested == {"t-1": "w-1", "t-2": "w-1"}
+
+
+def test_band_crossings_and_statistic_shifts_are_omitted_as_evidence_but_kept_in_all() -> None:
+    crossing = _atomic("b-1", Significance.TRIVIAL, event_type="nation.band_crossed")
+    shift = _atomic("s-1", Significance.TRIVIAL, event_type="nation.statistic_shifted")
+    program = _atomic("p-1", Significance.MINOR, event_type="nation.nuclear_program_changed")
+    interval = IntervalResult(0, AFTER.date, BEFORE, AFTER, 0, (crossing, shift, program), ())
+    band_shift = _narrative("nb-1", Significance.MAJOR, ("b-1",), event_type="nation.unrest_shift")
+    nuclear = _narrative("nn-1", Significance.MAJOR, ("s-1", "p-1"), event_type="nation.nuclear_armament")
+
+    evidence = listing([interval], [band_shift, nuclear], minimum=Significance.MAJOR, constituents="evidence")
+    everything = listing([interval], [band_shift, nuclear], minimum=Significance.MAJOR, constituents="all")
+
+    assert evidence.reached == {"b-1", "s-1", "p-1"}
+    assert evidence.kept([crossing, shift, program]) == (program,)
+    assert evidence.omissions([crossing, shift, program]) == [(2, "omitted: not narrator evidence")]
+    assert everything.kept([crossing, shift, program]) == (crossing, shift, program)

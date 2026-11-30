@@ -295,3 +295,13 @@ def test_metric_shifts_of_the_nation_explain_their_bands() -> None:
     (shift,) = built([event, statistic], reports(5.5, 6.5, 6.5, statistic="democracy"))
     (entry,) = shift.attribute("metric_shifts")  # type: ignore[misc]
     assert dict(entry.items)["from_band"] == "Anocracy" and dict(entry.items)["to_band"] == "Flawed Democracy"
+
+
+def test_a_band_shift_carries_the_crossing_causes_when_present() -> None:
+    tracked = crossing(K1, "unrest", 2.5, 4.75, rest=0.5)
+    (unrest_shift,) = built([tracked], reports(2.5, 4.75, 5.0))
+    assert unrest_shift.attribute("causes") == FrozenMap((("UnrestReason_MovementToRestValue", 0.5),))
+
+    untracked = crossing(K1, "militaryTechLevel", 3.5, 4.5)
+    (miltech_shift,) = built([untracked], reports(3.5, 4.5, 4.5, statistic="militaryTechLevel"))
+    assert "causes" not in dict(miltech_shift.attributes)

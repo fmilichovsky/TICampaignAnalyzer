@@ -10,7 +10,7 @@ from tests.analyzers.support import AFTER, BEFORE, snapshot
 from tests.fixtures import FIXTURES_ROOT
 from tinarrative.analyzers.common import EventBuilder
 from tinarrative.config import DEFAULT_SETTINGS, GeopoliticsSettings
-from tinarrative.kinds import KINDS, attributes, describe_event, kind_for, known_event_types
+from tinarrative.kinds import KINDS, attributes, describe_event, is_evidence, kind_for, known_event_types
 from tinarrative.kinds.campaign import INTERSTATE_WARS_CHANGED, NOTIFICATION_ENTRY, NOTIFICATION_UNKNOWN_TEMPLATE
 from tinarrative.kinds.nations import BAND_SHIFTS
 from tinarrative.kinds.registry import FAMILIES, PREFIX_KINDS
@@ -202,6 +202,11 @@ def test_the_merger_the_cession_and_the_expansion_own_their_constituents() -> No
     owners = sorted(event_type for event_type, kind in KINDS.items() if kind.exclusive_constituents)
 
     assert owners == ["nation.cession", "nation.expansion", "nation.merger"]
+
+
+def test_band_crossings_and_statistic_shifts_are_bookkeeping_not_narrator_evidence() -> None:
+    assert not is_evidence("nation.band_crossed")
+    assert not is_evidence("nation.statistic_shifted")
 
 
 def test_every_stated_reason_names_a_principle_at_a_revision_it_has_and_says_what_applies_it() -> None:
