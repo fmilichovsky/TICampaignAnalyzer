@@ -115,6 +115,13 @@ Target: the [narrator package](commands/events.md#narrator-package).
   - [ ] Slim down atomic event attributes (#272).
   - [ ] Apply slimming to continuing events (#273)
 - [x] Chapter length by narrative weight within an output budget (#418).
+- [ ] Chapters carry only what they tell ([ADR-0025](adr/0025-a-chapter-carries-only-what-it-tells.md)):
+  - [ ] Minimum interval costs in `costs.json` (#723).
+  - [ ] Continuing developments as chapter views (#725).
+  - [ ] Narrative events filed by start (#726).
+  - [ ] Chapter bounds by size, not by calendar (#727).
+  - [ ] Episode quiet gap: 180 against 365 days (#728).
+  - [ ] Narrator sections follow arcs, not calendar periods (#729).
 
 ## Agent calibration framework
 
