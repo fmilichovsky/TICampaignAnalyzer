@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TextIO
 
+from ..narrator.chapters import ATOMIC_PART, COST_PARTS, cost_parts
 from ..rendering.listing import EVENTS_CONSTITUENTS, EVENTS_MIN_SIGNIFICANCE
 from .manifest import MANIFEST, decompress_samples, sample_files, sha256_file
 
@@ -28,12 +29,41 @@ MAX_KEYS = 30
 """A mapping with more keys than this is keyed by ID rather than by member name, and is not broken down."""
 STDERR_TAIL = 1_000
 OVER_BUDGET = re.compile(r"needs about (\d+) input tokens")
+BUDGET = re.compile(r"max_input_tokens (\d+)")
 MARKER = "<!-- package-metrics -->"
 COMMENT_LIMIT = 65_536
 """GitHub's limit on the characters of a comment body."""
 HIGHLIGHTS = 25
 MEMBER_FLOOR = 1.0
 """Breakdown tables list the members holding at least this share of the package (per cent), and every changed one."""
+CHART_RUN = "default"
+"""The ``narrate`` run whose interval costs and planned chapters the report charts."""
+CHART_PARTS = (*COST_PARTS, ATOMIC_PART)
+PART_COLOURS = dict(
+    zip(
+        CHART_PARTS,
+        (
+            "#2a78d6",  # blue
+            "#eb6834",  # orange
+            "#1baf7a",  # aqua
+            "#eda100",  # yellow
+            "#e87ba4",  # magenta
+            "#008300",  # green
+            "#6250d6",  # violet
+            "#e34948",  # red
+        ),
+        strict=True,
+    )
+)
+"""One colour per part, bottom of a bar upward, from a fixed categorical palette; a new part merges into one of these
+instead of taking a ninth colour."""
+PART_LABELS = {part: part.replace("_", " ").replace("self contained", "self-contained") for part in CHART_PARTS}
+BREAKDOWN_ROOM = 600
+"""The characters the charts leave for the breakdowns' heading and the note that the rest did not fit."""
+DATED_INTERVALS = 12
+"""The most intervals an interval chart labels by date."""
+BASE_COLOUR = "#52514e"  # dark grey
+BUDGET_COLOUR = "#d4a5a5"  # muted red
 
 
 def compact(value: Any) -> int:
@@ -206,6 +236,8 @@ def _failure(completed: subprocess.CompletedProcess[str]) -> dict[str, Any]:
     failure: dict[str, Any] = {"exit": completed.returncode, "error": error}
     if (match := OVER_BUDGET.search(error)) is not None:
         failure["needs_tokens"] = int(match.group(1))
+        if (budget := BUDGET.search(error)) is not None:
+            failure["max_input_tokens"] = int(budget.group(1))
     return failure
 
 
@@ -236,10 +268,22 @@ def measure_package(text: str, chars_per_token: float) -> dict[str, Any]:
     }
 
 
-def measure_narration(directory: Path) -> dict[str, Any]:
-    """The metrics of a ``narrate --output`` directory: the plan and the characters of its requests."""
+def interval_costs(directory: Path) -> list[dict[str, Any]] | None:
+    """The minimum interval costs of a ``narrate --output`` directory, ``None`` when the revision wrote none."""
+    path = directory / "costs.json"
+    if not path.is_file():
+        return None
+    costs = json.loads(path.read_text(encoding="utf-8"))
+    return [{key: cost[key] for key in ("key", "date", "total", "parts")} for cost in costs["intervals"]]
+
+
+def measure_narration(directory: Path, keys: Sequence[str]) -> dict[str, Any]:
+    """The metrics of a ``narrate --output`` directory: the plan, the characters of its requests and the parts of
+    each, placed among the interval ``keys`` of the package planned."""
     plan = json.loads((directory / "plan.json").read_text(encoding="utf-8"))
     chapters = plan["chapters"]
+    position_of = {key: position for position, key in enumerate(keys)}
+    chars_per_token = plan["settings"]["chars_per_token"]
     totals = {"system": 0, "block": 0, "package": 0}
     members: dict[str, int] = {}
     per_chapter = []
@@ -252,10 +296,19 @@ def measure_narration(directory: Path) -> dict[str, Any]:
         totals["package"] += len(body)
         for member, size in breakdown(package).items():
             members[member] = members.get(member, 0) + size
+        places = [position_of[interval["key"]] for interval in package.get("intervals") or ()]
+        parts = (
+            cost_parts(package, request, position_of, min(places), max(places), chars_per_token, atomic=True)
+            if places
+            else None
+        )
         per_chapter.append(
             {
-                key: chapter[key]
-                for key in ("index", "part", "narrative_events", "continuing", "recalled", "estimate", "reduction")
+                **{
+                    key: chapter[key]
+                    for key in ("index", "part", "narrative_events", "continuing", "recalled", "estimate", "reduction")
+                },
+                "parts": parts,
             }
         )
     estimates = [chapter["estimate"] for chapter in chapters]
@@ -266,6 +319,7 @@ def measure_narration(directory: Path) -> dict[str, Any]:
     return {
         "prompt_version": plan["prompt_version"],
         "settings": plan["settings"],
+        "max_input_tokens": plan["settings"]["max_input_tokens"],
         "chapters": len(chapters),
         "estimate_total": sum(estimates),
         "estimate_max": max(estimates, default=0),
@@ -339,13 +393,15 @@ def _measure_campaign(
     for future in as_completed(narrations):
         entry = narrations[future]
         completed, seconds["narrate", entry["id"]] = future.result()
-        if completed.returncode != 0:
-            results["narrate"][entry["id"]] = _failure(completed)
-            if on_progress is not None:
-                on_progress(1)
-            continue
         target = out / "narrate" / campaign / entry["id"]
-        results["narrate"][entry["id"]] = {"package": entry["package"], **measure_narration(target)}
+        costs = interval_costs(target)
+        if completed.returncode != 0:
+            result = {**_failure(completed), "package": entry["package"]}
+        else:
+            planned_package = json.loads((packages / f"{entry['package']}.json").read_text(encoding="utf-8"))
+            keys = [interval["key"] for interval in planned_package.get("intervals") or ()]
+            result = {"package": entry["package"], **measure_narration(target, keys)}
+        results["narrate"][entry["id"]] = result if costs is None else {**result, "costs": costs}
         if on_progress is not None:
             on_progress(1)
     shutil.rmtree(saves)
@@ -677,13 +733,15 @@ def compare(
                     ]
                     changed = bool(member_changes(before["members"], after["members"]))
                     details.append((changed, kind == "events" and run_id == ids[0], section))
-    body = [*summary, "<details><summary>Detailed package tables</summary>", "", *events, "", *narrate, ""]
+    tables = ["<details><summary>Detailed package tables</summary>", "", *events, "", *narrate, ""]
     if notes:
-        body += ["### Notes", "", *(f"- {note}" for note in notes), ""]
+        tables += ["### Notes", "", *(f"- {note}" for note in notes), ""]
     footer = []
     if run_url:
         footer.append(f"Packages, plans and requests of both sides are in the [`package-metrics` artifact]({run_url}).")
-    report = "\n".join([*header, *body])
+    # The charts come before the member breakdowns for the room a comment has.
+    room = COMMENT_LIMIT - len("\n".join([*header, *summary, *tables, *footer])) - BREAKDOWN_ROOM
+    report = "\n".join([*header, *summary, *_charts(base, head, campaigns, room), *tables])
     # The runs whose members changed; when none did, the first events package of each campaign as it stands.
     shown = [section for changed, _, section in details if changed]
     title = "### Member changes"
@@ -729,3 +787,128 @@ def _row(
         f"| {campaign} | `{run_id}` | {pair('chapters')} | {pair('estimate_total')} | {total_change} | "
         f"{pair('estimate_max')} | {reduced} |"
     )
+
+
+# Charts
+
+
+def _xychart(title: str, x_axis: str, series: Sequence[tuple[str, str, Sequence[int]]]) -> list[str]:
+    """A Mermaid ``xychart-beta`` block of ``(bar or line, colour, values)`` series, drawn in that order, along the
+    ``x-axis`` statement ``x_axis``."""
+    palette = ", ".join(colour for _, colour, _ in series)
+    init = json.dumps({"themeVariables": {"xyChart": {"plotColorPalette": palette}}})
+    return [
+        "```mermaid",
+        f"%%{{init: {init}}}%%",
+        "xychart-beta",
+        f"    title {json.dumps(title)}",
+        f"    x-axis {x_axis}",
+        '    y-axis "Estimated tokens"',
+        *(f"    {kind} [{', '.join(str(value) for value in values)}]" for kind, _, values in series),
+        "```",
+        "",
+    ]
+
+
+def _stacked(stacks: Sequence[Mapping[str, int]], parts: Sequence[str]) -> list[tuple[str, str, list[int]]]:
+    """The parts as stacked bars: ``xychart`` cannot stack, so each bar is a running total, the largest drawn first."""
+    return [
+        ("bar", PART_COLOURS[parts[count - 1]], [sum(stack[part] for part in parts[:count]) for stack in stacks])
+        for count in range(len(parts), 0, -1)
+    ]
+
+
+def _budget_lines(budgets: Iterable[int], count: int) -> list[tuple[str, str, list[int]]]:
+    return [("line", BUDGET_COLOUR, [budget] * count) for budget in sorted(set(budgets))]
+
+
+def _categories(labels: Sequence[str]) -> str:
+    return f"[{', '.join(json.dumps(label) for label in labels)}]"
+
+
+def _interval_axis(costs: Sequence[Mapping[str, Any]]) -> str:
+    """The intervals' end months as categories, made unique since ``xychart`` merges equal ones; past
+    ``DATED_INTERVALS``, which run into each other, the interval numbers on a numeric axis that ticks only some."""
+    months = [str(cost["date"])[:7] for cost in costs]
+    if len(costs) > DATED_INTERVALS:
+        return f"{json.dumps(f'Interval, ending {months[0]} to {months[-1]}')} 1 --> {len(costs)}"
+    labels: list[str] = []
+    for month in months:
+        labels.append(month if month not in labels else f"{month} ({len(labels) + 1})")
+    return _categories(labels)
+
+
+def _colour_key() -> list[str]:
+    """Mermaid draws no legend: the colours as a list, which GitHub shows with a swatch beside each code."""
+    return [
+        "Bars stack the parts of a request, bottom up:",
+        "",
+        *(f"- {PART_LABELS[part]} `{PART_COLOURS[part]}`" for part in CHART_PARTS),
+        "",
+        f"The base's total is a line in `{BASE_COLOUR}`, each budget a line in `{BUDGET_COLOUR}`.",
+        "",
+    ]
+
+
+def _campaign_charts(campaign: str, base: Mapping[str, Any], head: Mapping[str, Any]) -> list[str]:
+    """The minimum interval costs of the charted run's package and both sides' planned chapters; what a side lacks
+    is named as missing, never drawn as zeros."""
+
+    def run(metrics: Mapping[str, Any]) -> Mapping[str, Any] | None:
+        result: Mapping[str, Any] | None = metrics["campaigns"].get(campaign, {}).get("narrate", {}).get(CHART_RUN)
+        return result
+
+    before, after = run(base), run(head)
+    lines = [f"#### {campaign}", ""]
+    missing = []
+    head_costs = (after or {}).get("costs")
+    base_costs = (before or {}).get("costs")
+    if head_costs is None:
+        missing.append("head interval costs")
+    else:
+        assert after is not None
+        series = _stacked([cost["parts"] for cost in head_costs], COST_PARTS)
+        if base_costs is None:
+            missing.append("base interval costs")
+        elif [cost["key"] for cost in base_costs] != [cost["key"] for cost in head_costs]:
+            missing.append("base interval costs (its intervals differ)")
+        else:
+            series.append(("line", BASE_COLOUR, [cost["total"] for cost in base_costs]))
+        runs = head["campaigns"][campaign]["narrate"].values()
+        budgets = [
+            result["max_input_tokens"]
+            for result in runs
+            if result.get("package") == after.get("package") and "max_input_tokens" in result
+        ]
+        series += _budget_lines(budgets, len(head_costs))
+        title = f"{campaign}: minimum interval costs, {after.get('package')} package"
+        lines += _xychart(title, _interval_axis(head_costs), series)
+    for side, result in (("base", before), ("head", after)):
+        chapters = result.get("per_chapter") if result is not None and _ok(result) else None
+        if result is None or not chapters or any(chapter.get("parts") is None for chapter in chapters):
+            missing.append(f"{side} planned chapters")
+            continue
+        series = _stacked([chapter["parts"] for chapter in chapters], CHART_PARTS)
+        series += _budget_lines([result["max_input_tokens"]] if "max_input_tokens" in result else [], len(chapters))
+        labels = [str(chapter["index"]) for chapter in chapters]
+        lines += _xychart(f"{campaign}: {side} chapters, {CHART_RUN} run", _categories(labels), series)
+    if missing:
+        lines += [f"Missing: {', '.join(missing)}.", ""]
+    return lines
+
+
+def _charts(base: Mapping[str, Any], head: Mapping[str, Any], campaigns: Sequence[str], room: int) -> list[str]:
+    """The collapsed request cost charts section, at most about ``room`` characters."""
+    opening = ["<details><summary>Request cost charts</summary>", "", *_colour_key()]
+    closing = ["</details>", ""]
+    section = list(opening)
+    used = len("\n".join([*opening, *closing]))
+    for campaign in campaigns:
+        charts = _campaign_charts(campaign, base, head)
+        size = len("\n".join(charts)) + 1
+        if used + size > room:
+            section += ["The remaining charts did not fit in a comment.", ""]
+            break
+        section += charts
+        used += size
+    return [*section, *closing]

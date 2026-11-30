@@ -78,6 +78,12 @@ The report:
 - **Highlights**: the runs whose estimate changed by at least 1%, or that have a member whose change is at least 1% of
   the package, largest first. Each row names the members that changed most. A member's change is shown on the most
   specific member that explains it, so dropping one field reads as that field and not as every mapping above it.
+- **Request cost charts**: Mermaid charts of where a campaign's request cost sits, collapsed, under one colour key
+  (Mermaid draws no legend). Per campaign, the minimum cost of every interval of the `default` run's package, from its
+  `costs.json`: head's parts as stacked bars, base's total as a line, and each budget the matrix plans that package
+  with as a muted red line. Then the planned chapters of the `default` run on each side, with the atomic stream as a
+  further part. A side that wrote no `costs.json` or no plan is named as missing, never drawn as zeros. Within the
+  comment's size limit the charts come before the member breakdowns.
 - **`events` packages** and **`narrate` plans**: every run, base → head where the two differ.
 - **Member changes**: per changed run, the members holding at least 1% of the package and every changed member. When
   nothing changed, the section shows the members of each campaign's first `events` package instead.
