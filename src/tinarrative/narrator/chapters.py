@@ -10,7 +10,7 @@ import hashlib
 import json
 import math
 import statistics
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -31,7 +31,8 @@ TOKENS_PER_WORD = 1.5
 """Output tokens per word of prose, footnotes and headings included."""
 PROSE_SHARE = 0.5
 """The part of ``max_output_tokens`` a chapter's length may take; the rest is left for reasoning."""
-REDUCTIONS = ("atomic_dropped", "split")
+REDUCTIONS = ("atomic_dropped",)
+"""Set only on a chapter of a single interval (ADR-0025)."""
 PLANNER_KEYS = (
     "max_input_tokens",
     "max_output_tokens",
@@ -68,7 +69,8 @@ ATOMIC_PART = "atomic_stream"
 
 @dataclass(frozen=True)
 class Chapter:
-    """``first`` and ``last`` are inclusive interval positions in the package."""
+    """``first`` and ``last`` are inclusive interval positions in the package; ``reduction`` is one of
+    ``REDUCTIONS``."""
 
     first: int
     last: int
@@ -290,10 +292,11 @@ def plan_chapters(
     length: int | None = None,
     requested: bool = False,
 ) -> ChapterPlan | OverBudget:
-    """narrative events are never dropped: a period over the input budget loses its atomic stream, then is split at
-    saves; a period whose length needs more output than the budget is split at saves with its atomic stream; an
-    interval that still does not fit is ``OverBudget``. Without ``length``, the length is ``WORDS_PER_WEIGHT`` per
-    point of narrative weight. A ``requested`` period is never coarsened."""
+    """Chapters by size (ADR-0025): the fewest that fit both budgets, then the smallest sum of squared estimates.
+
+    A single interval that does not fit with its atomic stream is a chapter of its own without it; one that does not
+    fit even so, or whose length needs more output than the budget, is ``OverBudget``. Without ``length``, the length
+    is ``WORDS_PER_WEIGHT`` per point of narrative weight. A ``requested`` period is never coarsened."""
     planner = _Planner(validate(dict(package)), options, settings, length, requested)
     chapters = planner.plan()
     if isinstance(chapters, OverBudget):
@@ -481,9 +484,11 @@ class _Planner:
             period_label(interval["date"], period)
             for interval, period in zip(self.intervals, self.granularity, strict=True)
         ]
+        self.estimates: dict[tuple[int, int], int] = {}
 
     def _period(self, chapter: Chapter) -> str:
-        return self.granularity[chapter.first]
+        """The coarsest period of the chapter's intervals: no section divides what its saves cannot."""
+        return min(self.granularity[chapter.first : chapter.last + 1], key=PERIODS.index)
 
     def _period_basis(self, chapter: Chapter) -> str:
         if self.requested:
@@ -497,75 +502,97 @@ class _Planner:
     # Planning
 
     def plan(self) -> list[Chapter] | OverBudget:
-        groups: list[tuple[int, int]] = []
-        for position, label in enumerate(self.periods):
-            if groups and self.periods[groups[-1][0]] == label:
-                groups[-1] = (groups[-1][0], position)
-            else:
-                groups.append((position, position))
+        """A single interval that does not fit with its atomic stream is a chapter of its own, so it bounds the
+        stretches that are balanced around it."""
         chapters: list[Chapter] = []
-        current: Chapter | None = None
-        for first, last in groups:
-            if current is not None:
-                grown = Chapter(current.first, last)
-                if self.granularity[current.first] == self.granularity[first] and self._fits(grown, chapters):
-                    current = grown
-                    continue
-                chapters.append(current)
-                current = None
-            alone = Chapter(first, last)
-            if self._fits(alone, chapters):
-                current = alone
-                continue
-            if self._over_output(alone):
-                # Leaving out the atomic stream shortens the request, never the length.
-                failed = self._split(first, last, chapters, atomic=True)
-            else:
-                reduced = Chapter(first, last, atomic=False, reduction="atomic_dropped")
-                if self._fits(reduced, chapters):
-                    chapters.append(reduced)
-                    continue
-                failed = self._split(first, last, chapters, atomic=False)
-            if failed is not None:
-                return failed
-        if current is not None:
-            chapters.append(current)
-        return chapters
-
-    def _split(self, first: int, last: int, chapters: list[Chapter], *, atomic: bool) -> OverBudget | None:
-        run: Chapter | None = None
-        for position in range(first, last + 1):
-            if run is not None:
-                grown = Chapter(run.first, position, atomic=run.atomic, reduction="split")
-                if self._fits(grown, chapters):
-                    run = grown
-                    continue
-                chapters.append(run)
-            single = self._single(position, chapters, atomic=atomic)
+        first = 0
+        for position in range(len(self.intervals)):
+            single = self._single(position)
             if isinstance(single, OverBudget):
                 return single
-            run = single
-        if run is not None:
-            chapters.append(run)
-        return None
+            if single.reduction is not None:
+                chapters += [*self._balanced(first, position - 1), single]
+                first = position + 1
+        return [*chapters, *self._balanced(first, len(self.intervals) - 1)]
 
-    def _single(self, position: int, earlier: Sequence[Chapter], *, atomic: bool) -> Chapter | OverBudget:
-        """One interval as a split run, with its atomic stream when asked and it fits."""
+    def _single(self, position: int) -> Chapter | OverBudget:
+        """One interval as the smallest chapter holding it: with its atomic stream when that fits."""
         interval = self.intervals[position]["key"]
-        alone = Chapter(position, position, atomic=atomic, reduction="split")
+        alone = Chapter(position, position)
         if self._over_output(alone):
             needed = math.ceil(math.ceil(self._words(alone)) * TOKENS_PER_WORD / PROSE_SHARE)
             return OverBudget(interval, needed, self.settings.max_output_tokens, kind="output")
-        if atomic and self._fits(alone, earlier):
+        if self._fits(position, position):
             return alone
-        bare = Chapter(position, position, atomic=False, reduction="split")
-        needed = self._estimate(bare, earlier)
+        bare = Chapter(position, position, atomic=False, reduction="atomic_dropped")
+        needed = self._estimate(bare)
         if needed > self.settings.max_input_tokens:
             return OverBudget(interval, needed, self.settings.max_input_tokens)
         return bare
 
-    def _fits(self, chapter: Chapter, earlier: Sequence[Chapter]) -> bool:
-        return not self._over_output(chapter) and self._estimate(chapter, earlier) <= self.settings.max_input_tokens
+    def _balanced(self, first: int, last: int) -> list[Chapter]:
+        """The intervals ``first`` to ``last``, each fitting alone, in the fewest chapters, then the smallest sum of
+        squared estimates; a tie keeps the earlier cut.
+
+        A longer chapter is taken to cost no less, so filling greedily from either end gives the fewest chapters,
+        and the starts of the two bound where each chapter of any such plan can start.
+        """
+        if first > last:
+            return []
+        latest = self._greedy(range(first, last + 1), lambda start, end: self._fits(start, end))
+        ends = sorted(self._greedy(range(last, first - 1, -1), lambda end, start: self._fits(start, end)))
+        earliest = [first, *(end + 1 for end in ends[:-1])]
+        if len(earliest) != len(latest):
+            # Only possible where a longer chapter costs less; the fewer chapters win, unbalanced.
+            fewer = latest if len(latest) <= len(earliest) else earliest
+            return self._chapters(fewer, last)
+        windows = [range(low, high + 1) for low, high in zip(earliest, latest, strict=True)]
+        # best[start] for the chapters from ``start`` to the end: the sum of squares and the starts after it.
+        best: dict[int, tuple[int, tuple[int, ...]]] = {last + 1: (0, ())}
+        for window, after in zip(reversed(windows), [[last + 1], *reversed(windows[1:])], strict=False):
+            found: dict[int, tuple[int, tuple[int, ...]]] = {}
+            for start in window:
+                for following in after:
+                    if following <= start or following not in best:
+                        continue
+                    if not self._fits(start, following - 1):
+                        break
+                    cost = self._cached_estimate(start, following - 1) ** 2 + best[following][0]
+                    if start not in found or cost < found[start][0]:
+                        found[start] = (cost, (following, *best[following][1]))
+            best = found
+        return self._chapters([first, *best[first][1][:-1]], last)
+
+    @staticmethod
+    def _greedy(positions: range, fits: Callable[[int, int], bool]) -> list[int]:
+        """Where each chapter opens when filling from the first of ``positions`` on, as far as ``fits(opening,
+        position)`` allows; ``positions`` may run backwards."""
+        starts: list[int] = []
+        ordered = list(positions)
+        index = 0
+        while index < len(ordered):
+            starts.append(ordered[index])
+            reach = index
+            while reach + 1 < len(ordered) and fits(ordered[index], ordered[reach + 1]):
+                reach += 1
+            index = reach + 1
+        return starts
+
+    @staticmethod
+    def _chapters(starts: Sequence[int], last: int) -> list[Chapter]:
+        return [Chapter(start, end - 1) for start, end in zip(starts, [*starts[1:], last + 1], strict=True)]
+
+    def _fits(self, first: int, last: int) -> bool:
+        """Whether the intervals ``first`` to ``last`` fit as one chapter with their atomic stream."""
+        chapter = Chapter(first, last)
+        return not self._over_output(chapter) and self._cached_estimate(first, last) <= self.settings.max_input_tokens
+
+    def _cached_estimate(self, first: int, last: int) -> int:
+        """``_estimate`` of the intervals ``first`` to ``last`` with their atomic stream, computed once."""
+        key = (first, last)
+        if key not in self.estimates:
+            self.estimates[key] = self._estimate(Chapter(first, last))
+        return self.estimates[key]
 
     def _over_output(self, chapter: Chapter) -> bool:
         return math.ceil(self._words(chapter)) > self.prose_words
@@ -578,10 +605,10 @@ class _Planner:
             return self.length * narrative_weight(self._narrative_events(chapter)) / self.weight
         return self.length * (chapter.last - chapter.first + 1) / len(self.intervals)
 
-    def _estimate(self, chapter: Chapter, earlier: Sequence[Chapter]) -> int:
+    def _estimate(self, chapter: Chapter) -> int:
         """Values not known yet are taken at their largest, so a final request never exceeds its estimate."""
         widest = len(self.intervals)
-        request = self._request(chapter, earlier, index=widest, count=widest, part="middle", length=self.length)
+        request = self._request(chapter, index=widest, count=widest, part="middle", length=self.length)
         return estimate(request, self.settings.chars_per_token)
 
     def interval_costs(self) -> list[dict[str, Any]]:
@@ -590,8 +617,8 @@ class _Planner:
         position_of = {interval["key"]: position for position, interval in enumerate(self.intervals)}
         costs = []
         for position, interval in enumerate(self.intervals):
-            chapter = Chapter(position, position, atomic=False, reduction="split")
-            package = self.chapter_package(chapter, [], index=widest, count=widest, part="middle")
+            chapter = Chapter(position, position, atomic=False, reduction="atomic_dropped")
+            package = self.chapter_package(chapter, index=widest, count=widest, part="middle")
             options = self._options(chapter, index=widest, count=widest, part="middle", length=self.length)
             request = build_request(package, options)
             parts = cost_parts(
@@ -621,20 +648,23 @@ class _Planner:
         shares = self._shares(chapters)
         planned: list[PlannedChapter] = []
         for position, chapter in enumerate(chapters):
-            earlier = chapters[:position]
             part = _part(position, count)
-            request = self._request(
-                chapter, earlier, index=position + 1, count=count, part=part, length=shares[position]
-            )
-            continuity = self._continuity(chapter, earlier)
+            request = self._request(chapter, index=position + 1, count=count, part=part, length=shares[position])
+            continuity = self._continuity(chapter)
+            period = self._period(chapter)
             planned.append(
                 PlannedChapter(
                     chapter=chapter,
                     index=position + 1,
                     part=part,
                     covers=self._covers(chapter),
-                    periods=tuple(dict.fromkeys(self.periods[chapter.first : chapter.last + 1])),
-                    period=self._period(chapter),
+                    periods=tuple(
+                        dict.fromkeys(
+                            period_label(interval["date"], period)
+                            for interval in self.intervals[chapter.first : chapter.last + 1]
+                        )
+                    ),
+                    period=period,
                     period_basis=self._period_basis(chapter),
                     narrative_events=len(self._narrative_events(chapter)),
                     continuing=len(continuity["continuing"]),
@@ -667,11 +697,9 @@ class _Planner:
             shares[position] += 1
         return [share or None for share in shares]
 
-    def _request(
-        self, chapter: Chapter, earlier: Sequence[Chapter], *, index: int, count: int, part: str, length: int | None
-    ) -> dict[str, Any]:
+    def _request(self, chapter: Chapter, *, index: int, count: int, part: str, length: int | None) -> dict[str, Any]:
         options = self._options(chapter, index=index, count=count, part=part, length=length)
-        return build_request(self.chapter_package(chapter, earlier, index=index, count=count, part=part), options)
+        return build_request(self.chapter_package(chapter, index=index, count=count, part=part), options)
 
     def _options(self, chapter: Chapter, *, index: int, count: int, part: str, length: int | None) -> dict[str, str]:
         covers = self._covers(chapter)
@@ -688,11 +716,9 @@ class _Planner:
 
     # Chapter packages
 
-    def chapter_package(
-        self, chapter: Chapter, earlier: Sequence[Chapter], *, index: int, count: int, part: str
-    ) -> dict[str, Any]:
+    def chapter_package(self, chapter: Chapter, *, index: int, count: int, part: str) -> dict[str, Any]:
         narrative_events = self._narrative_events(chapter)
-        continuity = self._continuity(chapter, earlier)
+        continuity = self._continuity(chapter)
         roots = [*narrative_events, *continuity["continuing"]]
         kept = self._closure(roots) if chapter.atomic else set()
         intervals = [
@@ -741,7 +767,7 @@ class _Planner:
         end = self._end(event)
         return "member_of" not in event and end is not None and end > chapter.last
 
-    def _continuity(self, chapter: Chapter, earlier: Sequence[Chapter]) -> dict[str, Any]:
+    def _continuity(self, chapter: Chapter) -> dict[str, Any]:
         """Earlier narrative events active in the chapter, as ``_view``, and a capped digest of the others from
         ``RECALLED_FROM``.
 

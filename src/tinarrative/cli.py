@@ -2220,10 +2220,10 @@ def _render_plan(plan: ChapterPlan, output: Path | None) -> str:
     settings = plan.settings
     count = len(plan.chapters)
     lines = [
-        f"{_count(count, 'chapter')} by {plan.options.get('period', 'year')}, max_input_tokens "
+        f"{_count(count, 'chapter')} told by {plan.options.get('period', 'year')}, max_input_tokens "
         f"{settings.max_input_tokens} at {settings.chars_per_token:g} characters per token:"
     ]
-    reductions = {"atomic_dropped": "; atomic stream left out", "split": "; period split at saves"}
+    reductions = {"atomic_dropped": "; atomic stream left out"}
     coarsened = {"save_spacing": f" (saves too far apart for a {plan.options.get('period', 'year')})"}
     for planned in plan.chapters:
         lines.append(
@@ -2232,7 +2232,6 @@ def _render_plan(plan: ChapterPlan, output: Path | None) -> str:
             f"{_count(planned.narrative_events, 'narrative event')}, "
             f"{planned.continuing} continuing, {planned.recalled} recalled; ~{planned.estimate} input tokens"
             f"{reductions.get(planned.chapter.reduction or '', '')}"
-            f"{', no atomic stream' if planned.chapter.reduction == 'split' and not planned.chapter.atomic else ''}"
         )
     if output is not None:
         lines.append(f"Wrote plan.json and {_count(count, 'request')} to {output}.")
