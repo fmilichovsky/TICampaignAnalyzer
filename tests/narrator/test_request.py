@@ -62,21 +62,21 @@ def test_the_request_matches_the_golden_and_is_deterministic(
 ) -> None:
     package = _package(monkeypatch, capsys)
 
-    request = build_request(package, {"period": "quarter", "style": "chronicle"})
+    request = build_request(package, {"citations": "none", "style": "chronicle"})
 
-    assert request == build_request(json.loads(json.dumps(package)), {"style": "chronicle", "period": "quarter"})
+    assert request == build_request(json.loads(json.dumps(package)), {"style": "chronicle", "citations": "none"})
     assert request["system"] == system_prompt()
     assert_golden(json.dumps(request["messages"], indent=2) + "\n", GOLDEN)
-    assert request["messages"][0]["content"].startswith("period: quarter\nstyle: chronicle\n\n")
+    assert request["messages"][0]["content"].startswith("citations: none\nstyle: chronicle\n\n")
     assert _embedded(request) == package
 
 
 def test_the_request_block_has_a_fixed_key_order_and_only_the_keys_set() -> None:
-    options = {"style": "headlines", "length": "2000 words", "period": "half", "citations": "none"}
+    options = {"style": "headlines", "length": "2000 words", "citations": "none"}
 
     content = build_request(MINIMAL, options)["messages"][0]["content"]
 
-    assert content.startswith("period: half\ncitations: none\nstyle: headlines\nlength: 2000 words\n\n")
+    assert content.startswith("citations: none\nstyle: headlines\nlength: 2000 words\n\n")
 
 
 def test_an_empty_block_leaves_the_message_to_the_package() -> None:
@@ -101,7 +101,7 @@ def test_bad_input_is_a_value_error() -> None:
 def test_chapter_package_reads_back_the_package_a_request_carries() -> None:
     package = {**MINIMAL, "campaign": {"key": "c"}, "note": "```json inside a value```"}
 
-    assert chapter_package(build_request(package, {"period": "year"})) == package
+    assert chapter_package(build_request(package, {"style": "chronicle"})) == package
     with pytest.raises(ValueError, match="carries no narrator package"):
         chapter_package({"system": "s", "messages": [{"role": "user", "content": "no package"}]})
     with pytest.raises(ValueError, match="carries no narrator package"):

@@ -1,6 +1,6 @@
 state  the code's state
 
-period view - c - by year (span 2.7 years, narrate default)
+period view - c - by year (span 2.7 years, default)
 campaign  top-level 2 - rows 10
 
 2030   top-level 0   low resolution: saves 639 days apart, no density conclusion

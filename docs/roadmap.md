@@ -124,7 +124,7 @@ Target: the [narrator package](commands/events.md#narrator-package).
   - [x] Narrative events filed by start (#726).
   - [x] Chapter bounds by size, not by calendar (#727).
   - [ ] Episode quiet gap: 180 against 365 days (#728).
-  - [ ] Narrator sections follow arcs, not calendar periods (#729).
+  - [x] Narrator sections follow arcs, not calendar periods (#729).
 
 ## Agent calibration framework
 

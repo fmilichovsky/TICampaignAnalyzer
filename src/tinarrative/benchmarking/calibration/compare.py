@@ -12,9 +12,9 @@ from typing import Any, Final
 from tinarrative.benchmarking.calibration.crowding import CROWD_CAP, MOVED_CAP, level_name
 from tinarrative.benchmarking.calibration.distribution import render_distribution
 from tinarrative.benchmarking.calibration.must_tell import VERDICTS, meets
+from tinarrative.benchmarking.calibration.periods import period_bounds
 from tinarrative.benchmarking.calibration.replay import LEVELS
 from tinarrative.benchmarking.calibration.smells import smell_text
-from tinarrative.narrator.chapters import period_bounds
 
 MARKER: Final = "<!-- calibration-evidence -->"
 """The first line of the comment, by which the workflow finds it to update in place."""

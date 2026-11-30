@@ -1888,21 +1888,10 @@ def _run_narrate(args: argparse.Namespace) -> int:
         if not package["intervals"]:
             print("tinarrative narrate: the package holds no interval, so there is nothing to narrate", file=sys.stderr)
             return EXIT_USAGE_ERROR
-        options = base_options(
-            package,
-            narrator,
-            period=cast("str | None", args.period),
-            citations=cast("str | None", args.citations),
-            style=cast("str | None", args.style),
-        )
+        options = base_options(citations=cast("str | None", args.citations), style=cast("str | None", args.style))
         length = cast("int | None", args.length)
-        requested = args.period is not None
-        plan = plan_chapters(package, options, narrator, length=length, requested=requested)
-        costs = (
-            None
-            if output is None
-            else minimum_interval_costs(package, options, narrator, length=length, requested=requested)
-        )
+        plan = plan_chapters(package, options, narrator, length=length)
+        costs = None if output is None else minimum_interval_costs(package, options, narrator, length=length)
     except ValueError as error:
         logger.debug("package invalid %s", fields(error=type(error).__name__))
         print(f"tinarrative narrate: {error}", file=sys.stderr)
@@ -1936,13 +1925,6 @@ def _run_narrate(args: argparse.Namespace) -> int:
             fields(kind=plan.kind, needed=plan.needed, budget=plan.budget, exit=EXIT_USAGE_ERROR),
         )
         return EXIT_USAGE_ERROR
-    if plan.sparse:
-        period = plan.options["period"]
-        print(
-            f"tinarrative narrate: warning: the saves are further apart than a {period} in "
-            f"{', '.join(plan.sparse)}; --period {period} is kept, so those sections may divide what the saves cannot",
-            file=sys.stderr,
-        )
     reporter = _CliSendReporter("narrate", "chapter", args.host, lambda: _write_out(_render_plan(plan, output)))
     sent = kept = 0
     code = EXIT_SUCCESS
@@ -1982,8 +1964,6 @@ def _run_narrate(args: argparse.Namespace) -> int:
             narrative_events=sum(planned.narrative_events for planned in plan.chapters),
             largest_estimate=max(planned.estimate for planned in plan.chapters),
             reduced=sum(planned.chapter.reduction is not None for planned in plan.chapters),
-            coarsened=sum(planned.period_basis == "save_spacing" for planned in plan.chapters),
-            sparse=len(plan.sparse),
             written=output is not None,
             sent=sent if target is not None else None,
             kept=kept if target is not None else None,
@@ -1999,7 +1979,6 @@ _ASSEMBLE_EXCLUDED = (
     ("--campaign", "campaign"),
     ("--min-significance", "min_significance"),
     ("--constituents", "constituents"),
-    ("--period", "period"),
     ("--citations", "citations"),
     ("--style", "style"),
     ("--length", "length"),
@@ -2258,15 +2237,13 @@ def _render_plan(plan: ChapterPlan, output: Path | None) -> str:
     settings = plan.settings
     count = len(plan.chapters)
     lines = [
-        f"{_count(count, 'chapter')} told by {plan.options.get('period', 'year')}, max_input_tokens "
+        f"{_count(count, 'chapter')}, max_input_tokens "
         f"{settings.max_input_tokens} at {settings.chars_per_token:g} characters per token:"
     ]
     reductions = {"atomic_dropped": "; atomic stream left out"}
-    coarsened = {"save_spacing": f" (saves too far apart for a {plan.options.get('period', 'year')})"}
     for planned in plan.chapters:
         lines.append(
-            f"- {planned.index} ({planned.part}) {planned.covers[0][:10]} to {planned.covers[1][:10]}, "
-            f"{', '.join(planned.periods)}{coarsened.get(planned.period_basis, '')}: "
+            f"- {planned.index} ({planned.part}) {planned.covers[0][:10]} to {planned.covers[1][:10]}: "
             f"{_count(planned.narrative_events, 'narrative event')}, "
             f"{planned.continuing} continuing, {planned.recalled} recalled; ~{planned.estimate} input tokens"
             f"{reductions.get(planned.chapter.reduction or '', '')}"
@@ -2604,9 +2581,6 @@ def _add_narrate_parser(subcommands: Subcommands) -> None:
         choices=CONSTITUENTS,
         default=None,
         help=f"Which events behind the narrative events the model also gets (default {NARRATE_CONSTITUENTS}).",
-    )
-    parser.add_argument(
-        "--period", choices=PERIODS, help="The sections the history is told in (default: from the campaign's span)."
     )
     parser.add_argument(
         "--citations", choices=CITATIONS, help=f"Footnotes citing event IDs, or none (default {CITATIONS[0]})."
@@ -2975,7 +2949,7 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
     report.add_argument(
         "--period",
         choices=PERIODS,
-        help="The periods of a view, as narrate tells them (default: from each campaign's span, as narrate).",
+        help="The periods a view counts by (default: from each campaign's span).",
     )
     report.add_argument(
         "--periods",

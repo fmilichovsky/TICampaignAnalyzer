@@ -1,5 +1,5 @@
 """The package-shape views of the calibration report: count grids of the narrator package at a calibration state,
-each count against the code's state. Periods are ``narrate``'s own (``narrator/chapters.py``); the tier rule is on
+each count against the code's state. Periods are the report's own counting grid (``periods.py``); the tier rule is on
 ``row_tiers``, and what both mean to a reader on the command page (``benchmark calibrate report``, Views)."""
 
 from __future__ import annotations
@@ -29,6 +29,14 @@ from tinarrative.benchmarking.calibration.must_tell import (
     render_must_tell,
     render_names,
 )
+from tinarrative.benchmarking.calibration.periods import (
+    PERIODS,
+    SpanSettings,
+    interval_granularity,
+    period_bounds,
+    period_label,
+    span_period,
+)
 from tinarrative.benchmarking.calibration.readout import reason_text
 from tinarrative.benchmarking.calibration.replay import (
     LEVELS,
@@ -46,16 +54,8 @@ from tinarrative.benchmarking.calibration.smells import Placement as SmellPlacem
 from tinarrative.benchmarking.calibration.smells import Reading, render_smells, smells_view
 from tinarrative.benchmarking.calibration.theme_view import render_theme, theme_view
 from tinarrative.benchmarking.calibration.themes import Theme
-from tinarrative.config import NarratorSettings
 from tinarrative.narrative.scalings import decided_outright
-from tinarrative.narrator.chapters import (
-    PERIODS,
-    filing_position,
-    interval_granularity,
-    period_bounds,
-    period_label,
-    span_period,
-)
+from tinarrative.narrator.chapters import filing_position
 
 VIEWS: Final = (
     "period",
@@ -120,8 +120,8 @@ class CampaignPeriods:
     """The position of each interval key in ``intervals``."""
 
     def of_row(self, row: Mapping[str, Any]) -> str:
-        """The period ``narrate`` tells ``row`` in: an atomic row in its interval's, a narrative row by
-        ``filing_position``; ``ViewError`` for a row whose interval has no dates."""
+        """The period ``row`` is counted in: an atomic row in its interval's, a narrative row by
+        ``filing_position``, where ``narrate`` files it; ``ViewError`` for a row whose interval has no dates."""
         positions = self.positions
         if row["interval"] not in positions:
             raise ViewError(f"row {row['id']} names interval {row['interval']}, which has no dates")
@@ -158,9 +158,9 @@ def _items(values: Sequence[str]) -> list[str]:
 
 
 def campaign_periods(
-    rows: Sequence[Mapping[str, Any]], period: str | None = None, settings: NarratorSettings | None = None
+    rows: Sequence[Mapping[str, Any]], period: str | None = None, settings: SpanSettings | None = None
 ) -> CampaignPeriods:
-    """The periods of a campaign's rows, as ``narrate`` derives them from the same saves: ``period``, else the
+    """The periods a campaign's rows are counted in: ``period``, else the
     ``span_period`` of the first and last save under ``settings`` (the defaults when ``None``), coarsened where the
     saves are sparse unless ``period`` is given.
 
@@ -181,7 +181,7 @@ def campaign_periods(
             intervals.append({"key": start, "not_before": intervals[-1]["date"], "date": start})
         intervals.append({"key": key, "not_before": start, "date": end})
     first, last = intervals[0]["not_before"], intervals[-1]["date"]
-    chosen = period or span_period(first, last, settings or NarratorSettings())
+    chosen = period or span_period(first, last, settings or SpanSettings())
     granularity = interval_granularity(intervals, chosen, requested=period is not None)
     labels = [period_label(interval["date"], each) for interval, each in zip(intervals, granularity, strict=True)]
     coarsened = tuple(
@@ -305,7 +305,7 @@ def views_document(
     views: Sequence[str],
     period: str | None = None,
     periods: Sequence[str] = (),
-    settings: NarratorSettings | None = None,
+    settings: SpanSettings | None = None,
     state_hash: str = "",
     non_standard: Mapping[str, Sequence[str]] | None = None,
     include_non_standard: bool = False,
@@ -725,7 +725,7 @@ def render_views(document: Mapping[str, Any]) -> str:
 
 def _period_text(name: str, campaign: Mapping[str, Any]) -> list[str]:
     years = campaign["span_days"] / 365.25
-    basis = "--period" if campaign["basis"] == "requested" else f"span {years:.1f} years, narrate default"
+    basis = "--period" if campaign["basis"] == "requested" else f"span {years:.1f} years, default"
     if campaign["coarsened"]:
         basis += f"; coarsened, saves too sparse: {', '.join(campaign['coarsened'])}"
     lines = [

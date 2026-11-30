@@ -260,7 +260,7 @@ def _row(
       event nothing explains (the rules' own tests, see ``explained_by`` above);
     - ``intervals``: the key, start and end date (the dates of its two saves) of each interval the event spans;
     - ``start``, ``start_basis`` and ``end``: a narrative event's start, how the start is known (``record``, ...) and
-      end, by which ``narrate`` files it in a period; all ``None`` for an atomic or reconstructed event.
+      end, by which the views place it in a period; all ``None`` for an atomic or reconstructed event.
 
     A renamed entity's names are in the index (``name_history``), not repeated in the rows.
     """

@@ -304,7 +304,7 @@ _Avoid_: export, events JSON
 **Chapter**:
 A run of consecutive whole intervals of the narrator package, small enough to be told in one model request. Its
 bounds follow how much it has to tell, not the calendar.
-_Avoid_: section (a section is one period inside a chapter), part
+_Avoid_: section (a section is one stretch of the story inside a chapter, cut by what happened), part
 
 **Narrative weight**:
 How much narrative a chapter is compelled to cover: its top-level narrative events, each counted by significance,

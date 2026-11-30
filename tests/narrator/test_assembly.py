@@ -28,12 +28,10 @@ PLAN: dict[str, Any] = {
     "settings": {
         "max_input_tokens": 9000,
         "chars_per_token": 3,
-        "quarter_span_days": 730,
-        "half_span_days": 1825,
         "recalled_narrative_events": 40,
         "top_economies": 10,
     },
-    "request": {"period": "half"},
+    "request": {"style": "chronicle"},
     "chapters": [],
 }
 
@@ -78,9 +76,6 @@ def _chapter(
         "index": index,
         "part": "first" if index == 1 else "last",
         "covers": {"from": saves[0]["key"], "to": saves[-1]["key"]},
-        "periods": ["2030-H1"],
-        "period": "half",
-        "period_basis": "campaign_span",
         "estimate": 500,
         "reduction": None,
         "request_sha256": sha,
@@ -245,7 +240,7 @@ def test_a_wave_member_is_citable_but_never_reported_uncited() -> None:
 
 
 def test_without_footnotes_no_narrative_event_is_reported_uncited() -> None:
-    plan = {**PLAN, "request": {"period": "half", "citations": "none"}}
+    plan = {**PLAN, "request": {"style": "chronicle", "citations": "none"}}
 
     assembly = assemble([_chapter(1, FIRST, "Prose only.\n")], plan, generated=GENERATED, version="0.1.0")
 
@@ -296,11 +291,10 @@ def test_the_manifest_records_the_run_and_the_token_calibration() -> None:
         "max_output_tokens": 16000,
         "temperature": None,
     }
-    assert manifest["request"] == {"period": "half"}
+    assert manifest["request"] == {"style": "chronicle"}
     first, second = manifest["chapters"]
     assert first["request_sha256"] == chapters[0].entry["request_sha256"]
     assert first["request_characters"] == chapters[0].characters
-    assert (first["period"], first["period_basis"]) == ("half", "campaign_span")
     assert (first["finish"], first["reported_model"], first["output_tokens"]) == ("complete", "some-model-2026", 200)
     assert manifest["tokens"] == {
         "estimate": 1000,

@@ -174,10 +174,6 @@ class NarratorSettings:
     """The estimated input of one request (system prompt, request block and chapter package) stays within this."""
     chars_per_token: float = _float(2.4, 1.0)
     """The estimate divides the serialized request's characters by this; a low value is conservative."""
-    quarter_span_days: int = _int(730, 0)
-    """A campaign spanning this many game days or fewer is told by quarter."""
-    half_span_days: int = _int(1825, 0)
-    """A longer campaign spanning this many game days or fewer is told by half year, a longer one by year."""
     recalled_narrative_events: int = _int(40, 0)
     """Each chapter is reminded of at most this many earlier ``major``-or-above narrative events (most significant, then
     most recent); 0 turns the reminder off."""

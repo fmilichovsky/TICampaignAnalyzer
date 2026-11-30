@@ -9,18 +9,13 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-import statistics
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Any
 
 from ..config import NarratorSettings
 from .request import build_request, chapter_package, digest, prompt_version, render_request
 
-PERIODS = ("year", "half", "quarter")
-LONGEST_DAYS = {"year": 366, "half": 184, "quarter": 92}
-"""Saves further apart than this, by median, are too sparse to tell the period."""
 SIGNIFICANCE = ("trivial", "minor", "major", "campaign_defining")
 RECALLED_FROM = "major"
 NARRATIVE_WEIGHTS = {"trivial": 0, "minor": 1, "major": 2, "campaign_defining": 4}
@@ -84,10 +79,6 @@ class PlannedChapter:
     index: int
     part: str
     covers: tuple[str, str]
-    periods: tuple[str, ...]
-    period: str
-    period_basis: str
-    """``requested``, ``campaign_span`` (``derive_period``) or ``save_spacing`` (coarsened)."""
     narrative_events: int
     continuing: int
     recalled: int
@@ -106,8 +97,6 @@ class ChapterPlan:
     length: int | None
     settings: NarratorSettings
     chapters: tuple[PlannedChapter, ...]
-    sparse: tuple[str, ...]
-    """Requested-period labels the saves are too far apart for; empty when no period was requested."""
 
     def to_dict(self) -> dict[str, Any]:
         """No time and no path, so the same inputs give the same bytes."""
@@ -121,9 +110,6 @@ class ChapterPlan:
                     "index": planned.index,
                     "part": planned.part,
                     "covers": {"from": planned.covers[0], "to": planned.covers[1]},
-                    "periods": list(planned.periods),
-                    "period": planned.period,
-                    "period_basis": planned.period_basis,
                     "intervals": planned.chapter.last - planned.chapter.first + 1,
                     "narrative_events": planned.narrative_events,
                     "continuing": planned.continuing,
@@ -171,91 +157,8 @@ def validate(package: object) -> dict[str, Any]:
     return package
 
 
-def period_label(date: str, period: str) -> str:
-    """``2032``, ``2032-H1`` or ``2032-Q2``."""
-    moment = datetime.fromisoformat(date)
-    if period == "year":
-        return f"{moment.year:04d}"
-    if period == "half":
-        return f"{moment.year:04d}-H{(moment.month - 1) // 6 + 1}"
-    return f"{moment.year:04d}-Q{(moment.month - 1) // 3 + 1}"
-
-
-def period_bounds(label: str) -> tuple[datetime, datetime]:
-    """The first moment of a ``period_label`` and the first moment after it."""
-    year, _, part = label.partition("-")
-    number = int(year)
-    if not part:
-        return datetime(number, 1, 1), datetime(number + 1, 1, 1)
-    months = 6 if part[0] == "H" else 3
-    first = (int(part[1:]) - 1) * months + 1
-    after = first + months
-    return datetime(number, first, 1), datetime(number + after // 13, (after - 1) % 12 + 1, 1)
-
-
-def derive_period(package: Mapping[str, Any], settings: NarratorSettings) -> str:
-    """The ``span_period`` of the package's first and last save."""
-    saves = package["saves"]
-    return span_period(saves[0]["date"], saves[-1]["date"], settings)
-
-
-def span_period(first: str, last: str, settings: NarratorSettings) -> str:
-    """Quarter for a campaign spanning ``quarter_span_days`` or fewer, half up to ``half_span_days``, else year."""
-    span = (datetime.fromisoformat(last) - datetime.fromisoformat(first)).days
-    if span <= settings.quarter_span_days:
-        return "quarter"
-    if span <= settings.half_span_days:
-        return "half"
-    return "year"
-
-
-def interval_granularity(intervals: Sequence[Mapping[str, Any]], period: str, *, requested: bool) -> list[str]:
-    """The period each interval is told by: ``period``, coarsened where its saves are too sparse for it unless the
-    period was ``requested``. ``intervals`` are in order, each with its ``not_before`` and closing ``date``; an
-    interval belongs to the period of its closing save, labelled ``period_label(date, granularity)``."""
-    granularity = [period] * len(intervals)
-    if requested:
-        return granularity
-    # Calendar periods nest, so coarsened labels stay contiguous and never overlap.
-    while coarsened := [(each, label) for each, label in sparse_periods(intervals, granularity) if each != "year"]:
-        parents: set[tuple[str, str]] = set()
-        for each, label in coarsened:
-            coarser = PERIODS[PERIODS.index(each) - 1]
-            parents.update(
-                (coarser, period_label(interval["date"], coarser))
-                for interval, current in zip(intervals, granularity, strict=True)
-                if current == each and period_label(interval["date"], each) == label
-            )
-        for position, interval in enumerate(intervals):
-            for coarser, label in parents:
-                finer = PERIODS.index(granularity[position]) > PERIODS.index(coarser)
-                if finer and period_label(interval["date"], coarser) == label:
-                    granularity[position] = coarser
-    return granularity
-
-
-def sparse_periods(intervals: Sequence[Mapping[str, Any]], granularity: Sequence[str]) -> list[tuple[str, str]]:
-    """The ``(period, label)`` pairs whose intervals are longer than ``LONGEST_DAYS`` of the period, by median."""
-    lengths: dict[tuple[str, str], list[int]] = {}
-    for interval, period in zip(intervals, granularity, strict=True):
-        days = (datetime.fromisoformat(interval["date"]) - datetime.fromisoformat(interval["not_before"])).days
-        lengths.setdefault((period, period_label(interval["date"], period)), []).append(days)
-    return [key for key, days in lengths.items() if statistics.median(days) > LONGEST_DAYS[key[0]]]
-
-
-def base_options(
-    package: Mapping[str, Any],
-    settings: NarratorSettings,
-    *,
-    period: str | None = None,
-    citations: str | None = None,
-    style: str | None = None,
-) -> dict[str, str]:
-    chosen = {
-        "period": period or derive_period(package, settings),
-        "citations": citations,
-        "style": style,
-    }
+def base_options(*, citations: str | None = None, style: str | None = None) -> dict[str, str]:
+    chosen = {"citations": citations, "style": style}
     return {key: value for key, value in chosen.items() if value}
 
 
@@ -290,14 +193,13 @@ def plan_chapters(
     settings: NarratorSettings,
     *,
     length: int | None = None,
-    requested: bool = False,
 ) -> ChapterPlan | OverBudget:
     """Chapters by size (ADR-0025): the fewest that fit both budgets, then the smallest sum of squared estimates.
 
     A single interval that does not fit with its atomic stream is a chapter of its own without it; one that does not
     fit even so, or whose length needs more output than the budget, is ``OverBudget``. Without ``length``, the length
-    is ``WORDS_PER_WEIGHT`` per point of narrative weight. A ``requested`` period is never coarsened."""
-    planner = _Planner(validate(dict(package)), options, settings, length, requested)
+    is ``WORDS_PER_WEIGHT`` per point of narrative weight."""
+    planner = _Planner(validate(dict(package)), options, settings, length)
     chapters = planner.plan()
     if isinstance(chapters, OverBudget):
         return chapters
@@ -310,11 +212,10 @@ def minimum_interval_costs(
     settings: NarratorSettings,
     *,
     length: int | None = None,
-    requested: bool = False,
 ) -> dict[str, Any]:
     """The ``costs.json`` document: for each interval, the estimated tokens of the smallest request any chapter
     holding it can be, split into ``COST_PARTS``. No time and no path, so the same inputs give the same bytes."""
-    planner = _Planner(validate(dict(package)), options, settings, length, requested)
+    planner = _Planner(validate(dict(package)), options, settings, length)
     return {"intervals": planner.interval_costs()}
 
 
@@ -428,24 +329,6 @@ def filing_position(
     return 0
 
 
-def event_periods(
-    package: Mapping[str, Any], options: Mapping[str, str], settings: NarratorSettings, *, requested: bool = False
-) -> dict[str, str]:
-    """The period each event of the package is told in, by ID, as ``plan_chapters`` files it: an atomic event in
-    its interval's, a narrative event by ``filing_position``."""
-    planner = _Planner(validate(dict(package)), options, settings, None, requested)
-    found = {
-        event["id"]: label
-        for interval, label in zip(planner.intervals, planner.periods, strict=True)
-        for event in planner._atomic(interval)
-    }
-    found.update(
-        (event["id"], planner.periods[start])
-        for event, start in zip(planner.package["narrative"], planner.starts, strict=True)
-    )
-    return found
-
-
 class _Planner:
     def __init__(
         self,
@@ -453,7 +336,6 @@ class _Planner:
         options: Mapping[str, str],
         settings: NarratorSettings,
         length: int | None,
-        requested: bool,
     ) -> None:
         if not package["intervals"]:
             raise ValueError("nothing to narrate: the package holds no interval")
@@ -476,24 +358,7 @@ class _Planner:
             for event in self._atomic(interval):
                 self.events.setdefault(event["id"], event)
                 self.placed.setdefault(event["id"], set()).add(position)
-        self.base = self.options.get("period", "year")
-        self.requested = requested
-        self.granularity = interval_granularity(self.intervals, self.base, requested=requested)
-        self.sparse = tuple(label for _, label in sparse_periods(self.intervals, self.granularity)) if requested else ()
-        self.periods = [
-            period_label(interval["date"], period)
-            for interval, period in zip(self.intervals, self.granularity, strict=True)
-        ]
         self.estimates: dict[tuple[int, int], int] = {}
-
-    def _period(self, chapter: Chapter) -> str:
-        """The coarsest period of the chapter's intervals: no section divides what its saves cannot."""
-        return min(self.granularity[chapter.first : chapter.last + 1], key=PERIODS.index)
-
-    def _period_basis(self, chapter: Chapter) -> str:
-        if self.requested:
-            return "requested"
-        return "campaign_span" if self._period(chapter) == self.base else "save_spacing"
 
     @staticmethod
     def _atomic(interval: Mapping[str, Any]) -> list[Mapping[str, Any]]:
@@ -651,21 +516,12 @@ class _Planner:
             part = _part(position, count)
             request = self._request(chapter, index=position + 1, count=count, part=part, length=shares[position])
             continuity = self._continuity(chapter)
-            period = self._period(chapter)
             planned.append(
                 PlannedChapter(
                     chapter=chapter,
                     index=position + 1,
                     part=part,
                     covers=self._covers(chapter),
-                    periods=tuple(
-                        dict.fromkeys(
-                            period_label(interval["date"], period)
-                            for interval in self.intervals[chapter.first : chapter.last + 1]
-                        )
-                    ),
-                    period=period,
-                    period_basis=self._period_basis(chapter),
                     narrative_events=len(self._narrative_events(chapter)),
                     continuing=len(continuity["continuing"]),
                     recalled=len(continuity["earlier"]),
@@ -679,7 +535,6 @@ class _Planner:
             length=self.length,
             settings=self.settings,
             chapters=tuple(planned),
-            sparse=self.sparse,
         )
 
     def _shares(self, chapters: Sequence[Chapter]) -> list[int | None]:
@@ -708,7 +563,6 @@ class _Planner:
             "part": part,
             "covers": f"{covers[0][:10]} to {covers[1][:10]}",
             **self.options,
-            "period": self._period(chapter),
         }
         if length:
             options["length"] = f"about {length} words"

@@ -13,10 +13,10 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from tinarrative.narrator.chapters import PERIODS, glossary_for, referenced
+from tinarrative.narrator.chapters import glossary_for, referenced
 from tinarrative.narrator.request import CITATIONS, STYLES, build_request, render_request
 
-OPTIONS = ("period", "citations", "style", "length")
+OPTIONS = ("citations", "style", "length")
 
 SAMPLE = re.compile(r"^(\d{4})(?:-(H[12]|Q[1-4]))?$")
 
@@ -64,7 +64,6 @@ def sample(package: dict[str, Any], label: str) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("package", nargs="?", type=Path, help="Narrator package JSON (default: stdin).")
-    parser.add_argument("--period", choices=PERIODS)
     parser.add_argument("--citations", choices=CITATIONS)
     parser.add_argument("--style", choices=STYLES)
     parser.add_argument("--length", help="A target length, for example '2000 words'.")

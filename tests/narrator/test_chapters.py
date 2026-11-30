@@ -22,12 +22,9 @@ from tinarrative.narrator.chapters import (
     OverBudget,
     base_options,
     chapter_costs,
-    derive_period,
     estimate,
-    event_periods,
     minimum_interval_costs,
     narrative_weight,
-    period_label,
     plan_chapters,
     validate,
 )
@@ -135,7 +132,7 @@ def _budget(extra: int, **changes: int) -> NarratorSettings:
 
 
 def _plan(package: dict[str, Any], settings: NarratorSettings, **options: str) -> ChapterPlan:
-    plan = plan_chapters(package, base_options(package, settings, **options), settings, requested="period" in options)
+    plan = plan_chapters(package, base_options(**options), settings)
     assert isinstance(plan, ChapterPlan)
     return plan
 
@@ -176,14 +173,8 @@ def test_a_small_package_is_one_whole_chapter() -> None:
 
     assert len(plan.chapters) == 1
     chapter = plan.chapters[0]
-    assert (chapter.part, chapter.chapter.reduction, chapter.periods) == (
-        "whole",
-        None,
-        ("2032-Q2", "2032-Q3", "2032-Q4", "2033-Q1"),
-    )
-    assert _block(plan, 0) == (
-        "chapter: 1 of 1\npart: whole\ncovers: 2032-01-01 to 2033-01-01\nperiod: quarter\nlength: about 48 words"
-    )
+    assert (chapter.part, chapter.chapter.reduction, chapter.covers) == ("whole", None, (QUARTERS[0], QUARTERS[-1]))
+    assert _block(plan, 0) == "chapter: 1 of 1\npart: whole\ncovers: 2032-01-01 to 2033-01-01\nlength: about 48 words"
     embedded = _embedded(plan, 0)
     assert embedded["narrative"] == package["narrative"]
     assert embedded["chapter"] == {
@@ -206,7 +197,6 @@ def test_chapters_are_runs_of_whole_intervals_within_the_budget() -> None:
     plan = _plan(package, settings)
 
     assert [chapter.part for chapter in plan.chapters] == ["first", "middle", "middle", "last"]
-    assert [chapter.periods for chapter in plan.chapters] == [("2032-Q2",), ("2032-Q3",), ("2032-Q4",), ("2033-Q1",)]
     assert [chapter.covers for chapter in plan.chapters] == list(zip(QUARTERS, QUARTERS[1:], strict=False))
     assert all(chapter.chapter.reduction is None for chapter in plan.chapters)
     assert all(chapter.estimate <= settings.max_input_tokens for chapter in plan.chapters)
@@ -223,7 +213,7 @@ def test_intervals_that_fit_together_share_a_chapter() -> None:
 
     plan = _plan(package, _budget(30_000))
 
-    assert [chapter.periods for chapter in plan.chapters] == [("2032-Q2", "2032-Q3"), ("2032-Q4", "2033-Q1")]
+    assert [chapter.covers for chapter in plan.chapters] == [(QUARTERS[0], QUARTERS[2]), (QUARTERS[2], QUARTERS[4])]
 
 
 def test_the_fewest_chapters_are_cut_where_their_estimates_are_most_even() -> None:
@@ -245,7 +235,6 @@ def test_chapter_bounds_ignore_calendar_periods() -> None:
     plan = _plan(package, settings)
 
     assert len(plan.chapters) == 2
-    assert [chapter.periods for chapter in plan.chapters] == [("2032-Q1",), ("2032-Q1",)]
     assert all(chapter.chapter.reduction is None and chapter.chapter.atomic for chapter in plan.chapters)
 
 
@@ -265,7 +254,11 @@ def test_only_a_single_interval_that_does_not_fit_with_its_atomic_stream_loses_i
 
     plan = _plan(package, _budget(30_000))
 
-    assert [chapter.periods for chapter in plan.chapters] == [("2032-Q2",), ("2032-Q3",), ("2032-Q4", "2033-Q1")]
+    assert [chapter.covers for chapter in plan.chapters] == [
+        (QUARTERS[0], QUARTERS[1]),
+        (QUARTERS[1], QUARTERS[2]),
+        (QUARTERS[2], QUARTERS[4]),
+    ]
     assert [chapter.chapter.reduction for chapter in plan.chapters] == [None, "atomic_dropped", None]
     reduced = _embedded(plan, 1)
     assert [interval["events"] for interval in reduced["intervals"]] == [[]]
@@ -294,19 +287,10 @@ def test_a_quarter_over_budget_is_split_at_saves() -> None:
     plan = _plan(package, settings)
 
     assert [chapter.covers for chapter in plan.chapters] == [(MONTHS[0], MONTHS[1]), (MONTHS[1], MONTHS[3])]
-    assert [chapter.periods for chapter in plan.chapters] == [("2032-Q1",), ("2032-Q1",)]
     assert [chapter.chapter.reduction for chapter in plan.chapters] == [None, None]
     assert sum(chapter.narrative_events for chapter in plan.chapters) == len(package["narrative"])
     assert all(chapter.estimate <= settings.max_input_tokens for chapter in plan.chapters)
     assert "covers: 2032-01-01 to 2032-03-01" in _block(plan, 1)
-
-
-def test_an_interval_is_labelled_by_its_closing_save() -> None:
-    package = _package(["2026-11-01T00:00:00", "2027-02-01T00:00:00", "2027-05-01T00:00:00"], [])
-
-    plan = _plan(package, NarratorSettings())
-
-    assert plan.chapters[0].periods == ("2027-Q1", "2027-Q2")
 
 
 def _filed(plan: ChapterPlan) -> dict[str, int]:
@@ -327,8 +311,6 @@ def test_a_narrative_event_is_filed_at_the_interval_it_starts_in_whatever_its_st
     filed = _filed(plan)
     assert plan.chapters[filed["recorded"]].covers == (QUARTERS[1], QUARTERS[2])
     assert plan.chapters[filed["interval"]].covers == (QUARTERS[1], QUARTERS[2])
-    periods = event_periods(package, base_options(package, settings), settings)
-    assert periods["recorded"] == periods["interval"] == plan.chapters[filed["recorded"]].periods[0]
 
 
 def test_an_episode_over_several_intervals_is_filed_where_it_starts_with_only_its_own_part() -> None:
@@ -384,7 +366,7 @@ def test_an_interval_that_cannot_fit_stops_the_plan_with_the_budget_it_needs() -
     package["narrative"][1]["attributes"]["note"] = "x" * 40_000
     settings = _budget(30_000)
 
-    result = plan_chapters(package, base_options(package, settings), settings)
+    result = plan_chapters(package, base_options(), settings)
 
     assert isinstance(result, OverBudget)
     assert result.interval == MONTHS[2]
@@ -665,7 +647,7 @@ def test_the_length_is_shared_by_significance_weighted_narrative_events() -> Non
     package["narrative"][3]["significance"] = "minor"
     settings = _budget(30_000)
 
-    plan = plan_chapters(package, base_options(package, settings), settings, length=1000)
+    plan = plan_chapters(package, base_options(), settings, length=1000)
 
     assert isinstance(plan, ChapterPlan)
     lengths = [_block(plan, position).rpartition("length: about ")[2] for position in range(4)]
@@ -712,7 +694,7 @@ def test_intervals_whose_length_needs_more_output_than_the_budget_go_to_separate
 
     plan = _plan(package, replace(NarratorSettings(), max_output_tokens=60))
 
-    assert [chapter.periods for chapter in plan.chapters] == [("2032-Q2",), ("2032-Q3",), ("2032-Q4",), ("2033-Q1",)]
+    assert [chapter.covers for chapter in plan.chapters] == list(zip(QUARTERS, QUARTERS[1:], strict=False))
     assert all(chapter.chapter.reduction is None and chapter.chapter.atomic for chapter in plan.chapters)
     assert plan.to_dict()["settings"]["max_output_tokens"] == 60
 
@@ -743,7 +725,7 @@ def test_an_interval_whose_length_cannot_fit_the_output_stops_the_plan_with_the_
     package = _monthly(0)  # 12 words a month; 30 output tokens leave room for 10
     settings = replace(NarratorSettings(), max_output_tokens=30)
 
-    result = plan_chapters(package, base_options(package, settings), settings)
+    result = plan_chapters(package, base_options(), settings)
 
     assert result == OverBudget(MONTHS[1], 36, 30, kind="output")
 
@@ -752,102 +734,12 @@ def test_the_same_inputs_give_the_same_plan_and_requests() -> None:
     package = _quarterly({position: 20_000 for position in range(4)})
     settings = _budget(30_000)
 
-    first = plan_chapters(package, base_options(package, settings), settings, length=800)
-    second = plan_chapters(copy.deepcopy(package), base_options(package, settings), settings, length=800)
+    first = plan_chapters(package, base_options(), settings, length=800)
+    second = plan_chapters(copy.deepcopy(package), base_options(), settings, length=800)
 
     assert isinstance(first, ChapterPlan) and isinstance(second, ChapterPlan)
     assert json.dumps(first.to_dict()) == json.dumps(second.to_dict())
     assert [chapter.request for chapter in first.chapters] == [chapter.request for chapter in second.chapters]
-
-
-@pytest.mark.parametrize(
-    ("last", "period"),
-    [("2033-12-31T00:00:00", "quarter"), ("2036-12-30T00:00:00", "half"), ("2037-01-02T00:00:00", "year")],
-)
-def test_the_period_follows_the_campaign_span(last: str, period: str) -> None:
-    package = _package(["2032-01-01T00:00:00", last], [])
-
-    assert derive_period(package, NarratorSettings()) == period
-    assert base_options(package, NarratorSettings(), period="year")["period"] == "year"
-
-
-def _dated(dates: list[str]) -> dict[str, Any]:
-    """One narrative event per interval, filed by its recorded start."""
-    narrative = [
-        _narrative_event(f"ne{position}@{dates[position + 1]}", dates[position], dates[position + 1])
-        for position in range(len(dates) - 1)
-    ]
-    return _package(dates, narrative)
-
-
-# Monthly saves through 2032, then saves eight and six months apart: the span gives quarters.
-SPARSE_2033 = [f"2032-{month:02d}-01T00:00:00" for month in range(1, 11)] + [
-    "2033-06-01T00:00:00",
-    "2033-12-01T00:00:00",
-]
-
-
-def test_a_period_the_saves_are_too_sparse_for_tells_its_chapter_coarser_without_cutting_it() -> None:
-    plan = _plan(_dated(SPARSE_2033), NarratorSettings())
-
-    assert [(chapter.periods, chapter.period, chapter.period_basis) for chapter in plan.chapters] == [
-        (("2032", "2033"), "year", "save_spacing"),
-    ]
-    assert plan.sparse == ()
-    assert "period: year" in _block(plan, 0).splitlines()
-    assert plan.to_dict()["request"]["period"] == "quarter"
-
-
-def test_a_chapter_without_sparse_saves_keeps_the_period() -> None:
-    package = _dated(SPARSE_2033)
-    for event in package["narrative"][9:]:
-        event["attributes"]["note"] = "x" * 35_000
-
-    plan = _plan(package, _budget(40_000))  # each 2033 interval needs a chapter of its own
-
-    assert [(chapter.periods, chapter.period, chapter.period_basis) for chapter in plan.chapters] == [
-        (("2032-Q1", "2032-Q2", "2032-Q3", "2032-Q4"), "quarter", "campaign_span"),
-        (("2033",), "year", "save_spacing"),
-        (("2033",), "year", "save_spacing"),
-    ]
-
-
-def test_a_quarter_with_one_long_interval_among_short_ones_stays_a_quarter() -> None:
-    dates = ["2032-04-01T00:00:00", "2032-06-25T00:00:00", "2032-10-01T00:00:00", "2032-10-15T00:00:00"]
-    dates.append("2032-11-01T00:00:00")
-    plan = _plan(_dated(dates), NarratorSettings())
-
-    assert [(chapter.periods, chapter.period_basis) for chapter in plan.chapters] == [
-        (("2032-Q2", "2032-Q4"), "campaign_span")
-    ]
-
-
-def test_quarterly_saves_are_not_too_sparse_for_quarters() -> None:
-    plan = _plan(_quarterly(), NarratorSettings())
-
-    assert plan.chapters[0].periods == ("2032-Q2", "2032-Q3", "2032-Q4", "2033-Q1")
-    assert plan.chapters[0].period_basis == "campaign_span"
-
-
-def test_a_requested_period_is_kept_and_the_sparse_periods_are_reported() -> None:
-    plan = _plan(_dated(SPARSE_2033), NarratorSettings(), period="quarter")
-
-    assert [(chapter.period, chapter.period_basis) for chapter in plan.chapters] == [("quarter", "requested")]
-    assert plan.chapters[0].periods[-2:] == ("2033-Q2", "2033-Q4")
-    assert plan.sparse == ("2033-Q2", "2033-Q4")
-
-
-@pytest.mark.parametrize(
-    ("date", "period", "label"),
-    [
-        ("2032-06-30T00:00:00", "year", "2032"),
-        ("2032-06-30T00:00:00", "half", "2032-H1"),
-        ("2032-07-01T00:00:00", "half", "2032-H2"),
-        ("2032-10-01T00:00:00", "quarter", "2032-Q4"),
-    ],
-)
-def test_period_labels(date: str, period: str, label: str) -> None:
-    assert period_label(date, period) == label
 
 
 def test_a_document_that_is_not_a_package_is_a_value_error() -> None:
@@ -880,7 +772,7 @@ def _costed(settings: NarratorSettings) -> tuple[dict[str, Any], dict[str, Any]]
         ),
     ]
     package = _package(QUARTERS, narrative)
-    return package, minimum_interval_costs(package, base_options(package, settings), settings)
+    return package, minimum_interval_costs(package, base_options(), settings)
 
 
 def test_a_minimum_interval_cost_splits_into_parts_that_add_up_to_the_total() -> None:
@@ -921,10 +813,10 @@ def test_a_minimum_interval_cost_is_what_the_planner_asks_of_the_interval_alone(
     package = _monthly(12_000)
     package["narrative"][1]["attributes"]["note"] = "x" * 40_000
     settings = _budget(30_000)
-    over = plan_chapters(package, base_options(package, settings), settings)
+    over = plan_chapters(package, base_options(), settings)
     assert isinstance(over, OverBudget)
 
-    costs = minimum_interval_costs(package, base_options(package, settings), settings)
+    costs = minimum_interval_costs(package, base_options(), settings)
 
     assert {each["key"]: each["total"] for each in costs["intervals"]}[over.interval] == over.needed
 
@@ -933,8 +825,8 @@ def test_a_minimum_interval_cost_does_not_depend_on_the_budget() -> None:
     package = _monthly(12_000)
     tight, wide = _budget(30_000), _budget(300_000)
 
-    assert minimum_interval_costs(package, base_options(package, tight), tight) == minimum_interval_costs(
-        package, base_options(package, wide), wide
+    assert minimum_interval_costs(package, base_options(), tight) == minimum_interval_costs(
+        package, base_options(), wide
     )
 
 
