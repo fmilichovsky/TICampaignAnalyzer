@@ -15,10 +15,12 @@ import pytest
 
 from tinarrative.config import NarratorSettings
 from tinarrative.narrator.chapters import (
+    ATOMIC_PART,
     COST_PARTS,
     ChapterPlan,
     OverBudget,
     base_options,
+    chapter_costs,
     derive_period,
     estimate,
     minimum_interval_costs,
@@ -714,3 +716,19 @@ def test_a_minimum_interval_cost_does_not_depend_on_the_budget() -> None:
     assert minimum_interval_costs(package, base_options(package, tight), tight) == minimum_interval_costs(
         package, base_options(package, wide), wide
     )
+
+
+def test_a_planned_chapter_cost_splits_its_request_into_parts_that_add_up_to_its_estimate() -> None:
+    package = _monthly(12_000)
+    plan = _plan(package, _budget(30_000))
+    assert len(plan.chapters) > 1
+
+    costs = chapter_costs(plan, package)
+
+    planned = plan.to_dict()["chapters"]
+    assert [(each["index"], each["covers"], each["intervals"]) for each in costs] == [
+        (chapter["index"], chapter["covers"], chapter["intervals"]) for chapter in planned
+    ]
+    for each, chapter in zip(costs, planned, strict=True):
+        assert list(each["parts"]) == [*COST_PARTS, ATOMIC_PART]
+        assert sum(each["parts"].values()) == chapter["estimate"]

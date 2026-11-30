@@ -16,7 +16,7 @@ from datetime import datetime
 from typing import Any
 
 from ..config import NarratorSettings
-from .request import build_request, digest, prompt_version, render_request
+from .request import build_request, chapter_package, digest, prompt_version, render_request
 
 PERIODS = ("year", "half", "quarter")
 LONGEST_DAYS = {"year": 366, "half": 184, "quarter": 92}
@@ -354,6 +354,29 @@ def cost_parts(
         parts[name] = reach - below
         below = reach
     return parts
+
+
+def chapter_costs(plan: ChapterPlan, package: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Each planned chapter's request split into ``COST_PARTS`` and ``ATOMIC_PART``, with the span and interval count
+    the cost chart shows it under. ``package`` is the package the plan was made from."""
+    position_of = {interval["key"]: position for position, interval in enumerate(package["intervals"])}
+    return [
+        {
+            "index": planned.index,
+            "covers": {"from": planned.covers[0], "to": planned.covers[1]},
+            "intervals": planned.chapter.last - planned.chapter.first + 1,
+            "parts": cost_parts(
+                chapter_package(planned.request),
+                planned.request,
+                position_of,
+                planned.chapter.first,
+                planned.chapter.last,
+                plan.settings.chars_per_token,
+                atomic=True,
+            ),
+        }
+        for planned in plan.chapters
+    ]
 
 
 def filing_position(

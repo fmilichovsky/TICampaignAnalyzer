@@ -143,8 +143,12 @@ def test_an_interval_over_the_budget_is_a_usage_error(tmp_path: Path, capsys: py
     assert code == EXIT_USAGE_ERROR
     assert captured.out == ""
     assert "needs about" in captured.err and "over max_input_tokens 1000" in captured.err
-    assert f"the cost of every interval is in {output / 'costs.json'}" in captured.err
+    assert (
+        f"the cost of every interval is in {output / 'costs.json'}, charted in {output / 'costs.html'}" in captured.err
+    )
     assert list(_files(output)) == ["costs.json"]
+    chart = (output / "costs.html").read_text(encoding="utf-8")
+    assert "No chapters were planned" in chart and "Planned chapters" not in chart
 
 
 @pytest.mark.usefixtures("in_fixtures")
@@ -156,7 +160,7 @@ def test_over_budget_without_output_names_no_costs_file(tmp_path: Path, capsys: 
 
 
 @pytest.mark.usefixtures("in_fixtures")
-def test_costs_json_is_written_with_the_plan(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_costs_and_their_chart_are_written_with_the_plan(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     output = tmp_path / "narration"
 
     assert main(["narrate", *SAVES, "--output", str(output)]) == EXIT_SUCCESS
@@ -164,6 +168,8 @@ def test_costs_json_is_written_with_the_plan(tmp_path: Path, capsys: pytest.Capt
     text = (output / "costs.json").read_text(encoding="utf-8")
     assert json.loads(text)["intervals"]
     assert text.endswith("}\n")
+    chart = (output / "costs.html").read_text(encoding="utf-8")
+    assert "Minimum interval costs" in chart and "Planned chapters" in chart
 
 
 @pytest.mark.usefixtures("in_fixtures")

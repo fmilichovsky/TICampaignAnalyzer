@@ -19,6 +19,8 @@ from pathlib import Path
 from typing import Any, TextIO
 
 from ..narrator.chapters import ATOMIC_PART, COST_PARTS, cost_parts
+from ..rendering import cost_chart
+from ..rendering.cost_chart import PART_LABELS
 from ..rendering.listing import EVENTS_CONSTITUENTS, EVENTS_MIN_SIGNIFICANCE
 from .manifest import MANIFEST, decompress_samples, sample_files, sha256_file
 
@@ -39,31 +41,14 @@ MEMBER_FLOOR = 1.0
 CHART_RUN = "default"
 """The ``narrate`` run whose interval costs and planned chapters the report charts."""
 CHART_PARTS = (*COST_PARTS, ATOMIC_PART)
-PART_COLOURS = dict(
-    zip(
-        CHART_PARTS,
-        (
-            "#2a78d6",  # blue
-            "#eb6834",  # orange
-            "#1baf7a",  # aqua
-            "#eda100",  # yellow
-            "#e87ba4",  # magenta
-            "#008300",  # green
-            "#6250d6",  # violet
-            "#e34948",  # red
-        ),
-        strict=True,
-    )
-)
-"""One colour per part, bottom of a bar upward, from a fixed categorical palette; a new part merges into one of these
-instead of taking a ninth colour."""
-PART_LABELS = {part: part.replace("_", " ").replace("self contained", "self-contained") for part in CHART_PARTS}
+PART_COLOURS = {part: cost_chart.PART_COLOURS[part][0] for part in CHART_PARTS}
+"""Each part's light fill from the cost chart; Mermaid draws one theme."""
 BREAKDOWN_ROOM = 600
 """The characters the charts leave for the breakdowns' heading and the note that the rest did not fit."""
 DATED_INTERVALS = 12
 """The most intervals an interval chart labels by date."""
-BASE_COLOUR = "#52514e"  # dark grey
-BUDGET_COLOUR = "#d4a5a5"  # muted red
+BASE_COLOUR = "#16202c"  # the cost chart's ink
+BUDGET_COLOUR = "#aeb8bc"  # the cost chart's strong rule
 
 
 def compact(value: Any) -> int:

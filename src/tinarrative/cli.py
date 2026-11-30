@@ -10,7 +10,7 @@ import textwrap
 import threading
 import time
 import webbrowser
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
@@ -83,7 +83,17 @@ from .model.snapshot import NORMALIZED_COLLECTION_LABELS, SaveSnapshot
 from .model.values import Observed, to_jsonable
 from .narrative import build_dossier
 from .narrator.assembly import Assembly
-from .narrator.chapters import ChapterPlan, OverBudget, base_options, minimum_interval_costs, plan_chapters, validate
+from .narrator.chapters import (
+    ATOMIC_PART,
+    COST_PARTS,
+    ChapterPlan,
+    OverBudget,
+    base_options,
+    chapter_costs,
+    minimum_interval_costs,
+    plan_chapters,
+    validate,
+)
 from .narrator.councilors import article_requests, missing
 from .narrator.providers import Endpoint, endpoint
 from .narrator.request import CITATIONS, STYLES
@@ -102,6 +112,7 @@ from .parsing.errors import SaveLoadError
 from .parsing.normalization import normalize
 from .parsing.unknowns import UnknownCollector
 from .picker import pick_campaign
+from .rendering import cost_chart
 from .rendering.json_report import build_document
 from .rendering.listing import CONSTITUENTS, EVENTS_CONSTITUENTS, EVENTS_MIN_SIGNIFICANCE, Constituents
 from .rendering.markdown import PERIODS, Period, render_sequence
@@ -1734,7 +1745,7 @@ def _run_narrate(args: argparse.Namespace) -> int:
     if costs is not None:
         assert output is not None
         try:
-            RunDirectory(output).write_costs(costs)
+            RunDirectory(output).write_costs(costs, _cost_chart(package, costs, plan, narrator.max_input_tokens))
         except RunDirectoryWriteError as error:
             return _run_directory_write_failed(error)
     if isinstance(plan, OverBudget):
@@ -1747,7 +1758,12 @@ def _run_narrate(args: argparse.Namespace) -> int:
             problem = (
                 f"interval {plan.interval} needs about {plan.needed} input tokens without its atomic stream, over "
                 f"max_input_tokens {plan.budget}; raise llm.max_input_tokens"
-                + ("" if output is None else f"; the cost of every interval is in {output / 'costs.json'}")
+                + (
+                    ""
+                    if output is None
+                    else f"; the cost of every interval is in {output / 'costs.json'}, charted in "
+                    f"{output / 'costs.html'}"
+                )
             )
         print(f"tinarrative narrate: {problem}", file=sys.stderr)
         logger.info(
@@ -1994,6 +2010,27 @@ def _output_failed(path: Path, error: OSError, command: str = "narrate") -> int:
     logger.debug("output failed %s", fields(output=safe_path(path), error=type(error).__name__))
     print(f"tinarrative {command}: cannot write {path}: {error.strerror or error}", file=sys.stderr)
     return EXIT_OUTPUT_ERROR
+
+
+def _cost_chart(
+    package: Mapping[str, Any], costs: Mapping[str, Any], plan: ChapterPlan | OverBudget, budget: int
+) -> str:
+    """The run's cost chart: its chapters when it has a plan, otherwise why it has none."""
+    intervals = package["intervals"]
+    subtitle = f"{intervals[0]['not_before'][:10]} to {intervals[-1]['date'][:10]} · {len(intervals)} intervals"
+    if isinstance(plan, OverBudget):
+        reason = (
+            f"needs about {plan.needed} input tokens, over the budget of {plan.budget}"
+            if plan.kind == "input"
+            else f"asks for a length over max_output_tokens {plan.budget}"
+        )
+        note: str | None = f"No chapters were planned: interval {plan.interval} {reason}."
+        chapters = None
+    else:
+        note, chapters = None, chapter_costs(plan, package)
+    return cost_chart.run_page(
+        subtitle, costs["intervals"], COST_PARTS, chapters, (*COST_PARTS, ATOMIC_PART), budget, note
+    )
 
 
 def _run_directory_write_failed(
