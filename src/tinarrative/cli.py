@@ -21,6 +21,7 @@ from .benchmarking import metrics as benchmark_metrics
 from .benchmarking import runtime as benchmark_runtime
 from .benchmarking.calibration import admission as calibration_admission
 from .benchmarking.calibration import cache as calibration_cache
+from .benchmarking.calibration import compare as calibration_compare
 from .benchmarking.calibration import evidence as calibration_evidence
 from .benchmarking.calibration import progress as calibration_progress
 from .benchmarking.calibration import readout as calibration_readout
@@ -297,6 +298,12 @@ EXIT_CODES: dict[str, ExitCodes] = {
         ),
         (EXIT_INPUT_ERROR, f"--samples is not a directory or its {MANIFEST} cannot be read."),
         (EXIT_OUTPUT_ERROR, "--out or --output cannot be written."),
+    ),
+    "benchmark calibrate compare": (
+        (EXIT_SUCCESS, "the comment was written; a base file that is missing or predates the views says so in it."),
+        *_USAGE,
+        (EXIT_INPUT_ERROR, "the head report cannot be read or lacks a view the compare reads."),
+        (EXIT_OUTPUT_ERROR, "--out cannot be written."),
     ),
     "benchmark calibrate open": (
         (
@@ -1318,6 +1325,37 @@ def _named_themes(samples: Path, names: list[str]) -> tuple[Theme, ...]:
     if not chosen:
         return ()
     return select_themes(_themes_file(samples), chosen)
+
+
+def _run_benchmark_calibrate_compare(args: argparse.Namespace) -> int:
+    """Write the Markdown comment of a head calibration report against a base one."""
+    command = "tinarrative benchmark calibrate compare"
+    try:
+        base = json.loads(cast(Path, args.base).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        base = None
+    try:
+        head = json.loads(cast(Path, args.head).read_text(encoding="utf-8"))
+        report = calibration_compare.compare(
+            base if isinstance(base, dict) else None,
+            head,
+            base_label=cast(str, args.base_label),
+            label=cast(str, args.label),
+            run_url=cast("str | None", args.run_url),
+        )
+    except (OSError, json.JSONDecodeError, AttributeError, KeyError, TypeError, ValueError) as error:
+        print(f"{command}: {error}", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+    output = cast("Path | None", args.out)
+    if output is None:
+        sys.stdout.write(report)
+        return EXIT_SUCCESS
+    try:
+        output.write_text(report, encoding="utf-8", newline="\n")
+    except OSError as error:
+        print(f"{command}: {error}", file=sys.stderr)
+        return EXIT_OUTPUT_ERROR
+    return EXIT_SUCCESS
 
 
 def _run_benchmark_calibrate_time(args: argparse.Namespace) -> int:
@@ -2833,6 +2871,31 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
         help="Write the base-versus-head Markdown table here (needs --base-python).",
     )
     timed.set_defaults(handler=_run_benchmark_calibrate_time)
+
+    compared = _add_command(
+        calibrate_commands,
+        "compare",
+        "Write the Markdown comment of a head calibration report's views against a base one's.",
+        "benchmark calibrate compare",
+    )
+    compared.add_argument(
+        "base",
+        type=Path,
+        help="The base report JSON; missing, unreadable or without the views, the comment says there is no base.",
+    )
+    compared.add_argument(
+        "head",
+        type=Path,
+        help=f"The head report JSON, of --view {','.join(calibration_compare.COMPARED_VIEWS)} --format json.",
+    )
+    _add_report_arguments(compared)
+    compared.add_argument(
+        "--base-label", default="base", metavar="LABEL", help="The base revision's name (default %(default)s)."
+    )
+    compared.add_argument(
+        "--label", default="head", metavar="LABEL", help="The head revision's name (default %(default)s)."
+    )
+    compared.set_defaults(handler=_run_benchmark_calibrate_compare)
 
     report = _add_command(
         calibrate_commands,

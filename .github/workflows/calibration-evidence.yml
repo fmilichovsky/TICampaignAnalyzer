@@ -1,0 +1,145 @@
+name: Calibration evidence
+
+# The independent check of a calibration pull request's evidence block, posted as one comment updated in place.
+# Informational: nothing fails on what it shows. See benchmarks/README.md.
+
+on:
+  workflow_dispatch:
+  issue_comment:
+    types: [created]
+  pull_request:
+    types: [opened, reopened, synchronize, labeled]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  # Keyed like the resolve job's condition, so a push to an unlabelled pull request never cancels a requested run.
+  group: calibration-evidence-${{ (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'calibration') && (github.event.action != 'labeled' || github.event.label.name == 'calibration') && github.event.pull_request.number) || (github.event_name == 'issue_comment' && github.event.comment.body == '/calibration' && github.event.issue.pull_request && github.event.issue.number) || (github.event_name == 'workflow_dispatch' && github.ref) || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  resolve:
+    # A pull request labelled `calibration` runs on labelling and on each push while labelled; adding another label
+    # does not rerun it. A fork's pull_request token cannot comment: there `/calibration` runs it.
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.body == '/calibration')
+      || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'calibration')
+          && (github.event.action != 'labeled' || github.event.label.name == 'calibration')
+          && github.event.pull_request.head.repo.full_name == github.repository)
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: none
+    uses: ./.github/workflows/resolve-metrics-refs.yml
+
+  placeholder-comment:
+    needs: resolve
+    if: needs.resolve.outputs.pr_number != ''
+    permissions:
+      actions: read
+      pull-requests: write
+    uses: ./.github/workflows/post-metrics-comment.yml
+    with:
+      pr_number: ${{ needs.resolve.outputs.pr_number }}
+      benchmark_name: 'Calibration evidence'
+      artifact_name: calibration-evidence
+      report_path: calibration-evidence.md
+      comment_marker: '<!-- calibration-evidence -->'
+      status: in_progress
+      base_sha: ${{ needs.resolve.outputs.base_sha }}
+      head_sha: ${{ needs.resolve.outputs.head_sha }}
+
+  evidence:
+    needs: resolve
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.head_checkout_ref }}
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.base_sha }}
+          path: .bench/base-src
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Install base and head
+        run: |
+          python -m venv .bench/venv-base
+          .bench/venv-base/bin/python -m pip install --quiet ./.bench/base-src
+          python -m venv .bench/venv-head
+          .bench/venv-head/bin/python -m pip install --quiet .
+      - name: Head views
+        run: >-
+          .bench/venv-head/bin/python -m tinarrative.cli benchmark calibrate report
+          --samples benchmarks/samples --out .bench/calibration-head
+          --view narrative,must-tell,smells,distribution --format json > .bench/head.json
+      - name: Base views
+        # A base whose report predates the narrative view writes no file, and the comment says there is no base to
+        # compare. Any other base failure fails the job.
+        run: |
+          if ! .bench/venv-base/bin/python -m tinarrative.cli benchmark calibrate report --help | grep -q narrative; then
+            echo "The base predates the compared views; there is no base to compare."
+            exit 0
+          fi
+          .bench/venv-base/bin/python -m tinarrative.cli benchmark calibrate report \
+            --samples .bench/base-src/benchmarks/samples --out .bench/calibration-base \
+            --view narrative,must-tell,smells,distribution --format json > .bench/base.json
+      - name: Compare
+        run: >-
+          .bench/venv-head/bin/python -m tinarrative.cli benchmark calibrate compare
+          .bench/base.json .bench/head.json --out .bench/calibration-evidence.md
+          --base-label "$BASE_LABEL ${GITHUB_BASE_SHA::7}" --label "$HEAD_LABEL ${GITHUB_HEAD_SHA::7}"
+          --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+        env:
+          GITHUB_BASE_SHA: ${{ needs.resolve.outputs.base_sha }}
+          GITHUB_HEAD_SHA: ${{ needs.resolve.outputs.head_sha }}
+          BASE_LABEL: ${{ needs.resolve.outputs.base_ref }}
+          HEAD_LABEL: ${{ needs.resolve.outputs.head_ref }}
+      - name: Summary
+        run: cat .bench/calibration-evidence.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: calibration-evidence
+          path: |
+            .bench/base.json
+            .bench/head.json
+            .bench/calibration-evidence.md
+          if-no-files-found: warn
+          retention-days: 14
+
+  post-comment:
+    needs: [resolve, evidence, placeholder-comment]
+    if: needs.resolve.outputs.pr_number != ''
+    permissions:
+      actions: read
+      pull-requests: write
+    uses: ./.github/workflows/post-metrics-comment.yml
+    with:
+      pr_number: ${{ needs.resolve.outputs.pr_number }}
+      benchmark_name: 'Calibration evidence'
+      artifact_name: calibration-evidence
+      report_path: calibration-evidence.md
+      comment_marker: '<!-- calibration-evidence -->'
+
+  failure-comment:
+    needs: [resolve, placeholder-comment, evidence]
+    if: always() && !cancelled() && needs.resolve.outputs.pr_number != '' && needs.evidence.result == 'failure'
+    permissions:
+      actions: read
+      pull-requests: write
+    uses: ./.github/workflows/post-metrics-comment.yml
+    with:
+      pr_number: ${{ needs.resolve.outputs.pr_number }}
+      benchmark_name: 'Calibration evidence'
+      artifact_name: calibration-evidence
+      report_path: calibration-evidence.md
+      comment_marker: '<!-- calibration-evidence -->'
+      status: failed
+      base_sha: ${{ needs.resolve.outputs.base_sha }}
+      head_sha: ${{ needs.resolve.outputs.head_sha }}
