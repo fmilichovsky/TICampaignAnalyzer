@@ -68,7 +68,9 @@ from [`events --narrative --format json`](events.md#narrator-package) instead; s
 | `--jobs N` | Worker processes; 1 runs everything in one process; the output is the same (default: processing.jobs). |
 <!-- end generated -->
 
-`llm.max_input_tokens` and `llm.max_output_tokens` decide how the campaign is split into chapters. When a single
+`llm.max_input_tokens` and `llm.max_output_tokens` decide how the campaign is split into chapters. A chapter carries
+an earlier development only as its own part of it, a chapter view, when something of it happens there; the others
+reach it only through a capped digest ([ADR-0025](../adr/0025-a-chapter-carries-only-what-it-tells.md)). When a single
 interval between two saves does not fit, the command stops before writing the plan or the requests (exit 2): raise
 `llm.max_input_tokens` or `--max-input-tokens`. With `--output DIR` the message names `DIR/costs.json` and its chart
 `DIR/costs.html`, which say what makes each interval costly. A `--period` finer than the saves allow is kept, with a warning.
@@ -90,9 +92,9 @@ DIR/
 ```
 
 `costs.json` says what each interval costs at least: the estimated input tokens of the smallest request that can hold
-it, split into parts (prompt, recalled digest, situation reports, narrative events told here, and earlier developments
-sent again) that add up to its `total`. It does not depend on `llm.max_input_tokens` and is written even when the
-command stops over budget, so it shows which interval is too costly and why.
+it, split into parts (prompt, recalled digest, situation reports, narrative events told here, and the chapter views of
+earlier developments continuing there) that add up to its `total`. It does not depend on `llm.max_input_tokens` and is
+written even when the command stops over budget, so it shows which interval is too costly and why.
 
 `costs.html` is the cost chart: a page that opens from disk and loads nothing from the network. It stacks each
 interval's parts against `llm.max_input_tokens` and, when there is a plan, each planned chapter's parts, with the

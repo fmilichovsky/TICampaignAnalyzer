@@ -17,6 +17,7 @@ from tinarrative.config import NarratorSettings
 from tinarrative.narrator.chapters import (
     ATOMIC_PART,
     COST_PARTS,
+    VIEW_KEYS,
     ChapterPlan,
     OverBudget,
     base_options,
@@ -391,7 +392,7 @@ def test_a_later_chapter_opens_on_the_closing_save_of_the_one_before() -> None:
     assert [save["key"] for save in _embedded(plan, 2)["saves"]] == QUARTERS[2:4]
 
 
-def test_continuity_carries_running_narrative_events_in_full_and_recalls_the_rest() -> None:
+def test_continuity_carries_active_developments_and_recalls_the_rest() -> None:
     package = _quarterly({position: 20_000 for position in range(4)})
     package["narrative"][:0] = [
         _narrative_event("open", QUARTERS[0], QUARTERS[-1], open=True, intervals=(QUARTERS[1],)),
@@ -403,10 +404,9 @@ def test_continuity_carries_running_narrative_events_in_full_and_recalls_the_res
     plan = _plan(package, _budget(30_000))
 
     second = _embedded(plan, 1)["continuity"]
-    assert [event["id"] for event in second["continuing"]] == ["open", "long"]
-    assert second["continuing"][0] == package["narrative"][0]
-    assert [event["id"] for event in second["earlier"]] == ["defining", f"ne0@{QUARTERS[1]}"]
-    assert second["earlier"][0] == {
+    assert [event["id"] for event in second["continuing"]] == ["long"]
+    assert [event["id"] for event in second["earlier"]] == ["open", "defining", f"ne0@{QUARTERS[1]}"]
+    assert second["earlier"][1] == {
         "id": "defining",
         "event_type": "faction.takeover",
         "significance": "campaign_defining",
@@ -415,14 +415,111 @@ def test_continuity_carries_running_narrative_events_in_full_and_recalls_the_res
         "roles": [{"role": "actor", "entity": RESISTANCE}],
     }
     third = _embedded(plan, 2)["continuity"]
-    assert [event["id"] for event in third["continuing"]] == ["open"]
+    assert third["continuing"] == []
     assert [event["id"] for event in third["earlier"]] == [
+        "open",
         "long",
         "defining",
         f"ne0@{QUARTERS[1]}",
         f"ne1@{QUARTERS[2]}",
     ]
-    assert (plan.chapters[2].continuing, plan.chapters[2].recalled) == (1, 4)
+    assert (plan.chapters[2].continuing, plan.chapters[2].recalled) == (0, 5)
+
+
+def _arcs() -> dict[str, Any]:
+    """Four one-interval chapters and three developments that start in the first: an idle open one, one active in
+    the third and fourth chapters that ends in the fourth, and an open one active in the third."""
+    package = _quarterly({position: 20_000 for position in range(4)})
+    keys = QUARTERS[1:]
+    arcs = {
+        "idle": {0: "i0"},
+        "arc": {0: "a0", 2: "a2", 3: "a3"},
+        "running": {0: "r0", 2: "r2"},
+    }
+    package["narrative"][:0] = [
+        _narrative_event(
+            name,
+            QUARTERS[0],
+            keys[max(atoms)],
+            open=name != "arc",
+            intervals=tuple(keys[position] for position in atoms),
+            constituents=tuple(f"{atom}@{keys[position]}" for position, atom in atoms.items()),
+            padding=10,
+        )
+        for name, atoms in arcs.items()
+    ]
+    for atoms in arcs.values():
+        for position, atom in atoms.items():
+            package["intervals"][position]["events"].append(_atomic(f"{atom}@{keys[position]}"))
+    return package
+
+
+def _continuing(plan: ChapterPlan, index: int) -> dict[str, dict[str, Any]]:
+    return {event["id"]: event for event in _embedded(plan, index)["continuity"]["continuing"]}
+
+
+def test_an_open_development_with_nothing_in_a_chapter_is_recalled_not_continuing() -> None:
+    plan = _plan(_arcs(), _budget(30_000))
+
+    for index in range(1, 4):
+        continuity = _embedded(plan, index)["continuity"]
+        assert "idle" not in _continuing(plan, index)
+        assert "idle" in [event["id"] for event in continuity["earlier"]]
+
+
+def test_a_development_continues_only_in_the_chapters_where_it_has_a_constituent() -> None:
+    plan = _plan(_arcs(), _budget(30_000))
+
+    assert list(_continuing(plan, 1)) == []
+    assert list(_continuing(plan, 2)) == ["arc", "running"]
+    assert list(_continuing(plan, 3)) == ["arc"]
+    assert [event["id"] for event in _embedded(plan, 1)["continuity"]["earlier"]][:3] == ["idle", "arc", "running"]
+    assert (plan.chapters[2].continuing, plan.chapters[3].continuing) == (2, 1)
+
+
+def test_a_continuing_development_carries_its_identity_and_its_constituents_inside_the_chapter() -> None:
+    package = _arcs()
+    plan = _plan(package, _budget(30_000))
+
+    arc = _continuing(plan, 2)["arc"]
+    entry = package["narrative"][1]
+    assert arc == {
+        **{key: entry[key] for key in VIEW_KEYS if key in entry},
+        "constituents": [f"a2@{QUARTERS[3]}"],
+    }
+    atomic = [event["id"] for event in _embedded(plan, 2)["intervals"][0]["events"]]
+    assert f"a2@{QUARTERS[3]}" in atomic
+
+
+def test_whole_span_attributes_reach_only_the_chapter_where_the_episode_ends() -> None:
+    package = _arcs()
+    plan = _plan(package, _budget(30_000))
+
+    assert "attributes" not in _continuing(plan, 2)["arc"]
+    assert _continuing(plan, 3)["arc"]["attributes"] == package["narrative"][1]["attributes"]
+    assert _continuing(plan, 3)["arc"]["constituents"] == [f"a3@{QUARTERS[4]}"]
+    # An open episode ends at the last save, so the chapter it is active in last before then gets none.
+    assert "attributes" not in _continuing(plan, 2)["running"]
+
+
+def test_an_open_development_active_at_the_last_save_carries_its_attributes_there() -> None:
+    package = _arcs()
+    package["narrative"][2]["intervals"].append(QUARTERS[4])
+    package["narrative"][2]["constituents"].append(f"r3@{QUARTERS[4]}")
+    package["intervals"][3]["events"].append(_atomic(f"r3@{QUARTERS[4]}"))
+
+    running = _continuing(_plan(package, _budget(30_000)), 3)["running"]
+
+    assert running["attributes"] == package["narrative"][2]["attributes"]
+    assert running["constituents"] == [f"r3@{QUARTERS[4]}"]
+
+
+def test_continuing_developments_add_no_narrative_weight() -> None:
+    plan = _plan(_arcs(), _budget(30_000))
+
+    assert len({plan.chapters[position].continuing for position in range(1, 4)}) > 1
+    lengths = [_block(plan, position).rpartition("length: about ")[2] for position in range(1, 4)]
+    assert len(set(lengths)) == 1
 
 
 def test_a_wave_member_is_neither_continuing_nor_recalled() -> None:
@@ -653,7 +750,7 @@ def _compact(value: Any) -> int:
 def _costed(settings: NarratorSettings) -> tuple[dict[str, Any], dict[str, Any]]:
     """Events filed at the third interval of ``QUARTERS`` — one of each kind, and an open and a recalled earlier one."""
     narrative = [
-        _narrative_event("open", QUARTERS[0], None, open=True, padding=400),
+        _narrative_event("open", QUARTERS[0], None, open=True, intervals=(QUARTERS[1], QUARTERS[3]), padding=400),
         _narrative_event("defining", QUARTERS[0], QUARTERS[1], significance="campaign_defining"),
         _narrative_event("self", QUARTERS[2], QUARTERS[3], intervals=(QUARTERS[3],), padding=1000),
         _narrative_event("later", QUARTERS[2], QUARTERS[4], intervals=(QUARTERS[3], QUARTERS[4]), padding=2000),
@@ -689,7 +786,9 @@ def test_a_minimum_interval_cost_sorts_what_is_told_by_how_it_meets_the_span() -
     assert parts["told_here_self_contained"] == _compact([events["self"]]) - 2
     assert parts["told_here_ends_later"] == _compact([events["later"]]) - 2
     assert parts["told_here_began_before"] == _compact([events["before"]]) - 2
-    assert parts["told_earlier"] == _compact([events["open"]]) - 2
+    # Open, so its episode ends at the last save: the chapter view leaves out its attributes and intervals.
+    view = {key: value for key, value in events["open"].items() if key not in ("attributes", "intervals")}
+    assert parts["told_earlier"] == _compact([view]) - 2
     digest = {key: events["defining"][key] for key in ("id", "event_type", "significance", "start", "end", "roles")}
     assert parts["recalled_digest"] == _compact([digest]) - 2
     assert parts["situation_reports"] > 0
