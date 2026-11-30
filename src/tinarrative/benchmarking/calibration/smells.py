@@ -335,8 +335,13 @@ def render_smells(view: Mapping[str, Any], code_state: bool) -> list[str]:
     lines.append("")
     for item in view["smells"]:
         mark = "" if code_state else _MARKS[item["status"]]
-        lines.append(f"{mark}{item['smell']} - {item['campaign']} - {_TEXT[item['smell']](item)}")
+        lines.append(f"{mark}{smell_text(item)}")
     return lines
+
+
+def smell_text(item: Mapping[str, Any]) -> str:
+    """One smell of the view's document as its line, without its status mark."""
+    return f"{item['smell']} - {item['campaign']} - {_TEXT[item['smell']](item)}"
 
 
 def _flood_text(item: Mapping[str, Any]) -> str:

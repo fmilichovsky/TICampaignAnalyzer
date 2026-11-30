@@ -20,6 +20,7 @@ from . import __version__
 from .benchmarking import metrics as benchmark_metrics
 from .benchmarking import runtime as benchmark_runtime
 from .benchmarking.calibration import cache as calibration_cache
+from .benchmarking.calibration import evidence as calibration_evidence
 from .benchmarking.calibration import progress as calibration_progress
 from .benchmarking.calibration import readout as calibration_readout
 from .benchmarking.calibration import replay as calibration_replay
@@ -28,7 +29,7 @@ from .benchmarking.calibration import timing as calibration_timing
 from .benchmarking.calibration import views as calibration_views
 from .benchmarking.calibration.must_tell import load_inputs as load_must_tell
 from .benchmarking.calibration.table import CalibrationTableError
-from .benchmarking.calibration.themes import THEMES_PATH, Theme, ThemesError, load_themes, select_themes
+from .benchmarking.calibration.themes import THEMES_PATH, Theme, ThemeFile, ThemesError, load_themes, select_themes
 from .benchmarking.manifest import (
     MANIFEST,
     non_standard_marks,
@@ -263,16 +264,17 @@ EXIT_CODES: dict[str, ExitCodes] = {
         (EXIT_OUTPUT_ERROR, "the runtime JSON cannot be written."),
     ),
     "benchmark calibrate report": (
-        (EXIT_SUCCESS, "the readout or the views were printed."),
+        (EXIT_SUCCESS, "the readout, the views or the evidence block were printed."),
         (
             EXIT_USAGE_ERROR,
             f"usage error, a sample that does not match {MANIFEST}, an unknown scaling, campaign or type, a "
             "share that is not a positive number or a drop share at or above its rise share, a scaling on another "
             "measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was "
             "made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown "
-            "period key, --period or --periods without --view, a table at another schema version (run with "
-            "--rebuild), an invalid must-tell list (the entry named), or a failed extraction (status.js says failed; "
-            "the old table stays).",
+            "period key, --period or --periods without --view, --format markdown with --view, an unknown or "
+            "repeated principle, --principle without --format markdown, a table at another schema version (run "
+            "with --rebuild), an invalid must-tell list (the entry named), or a failed extraction (status.js says "
+            "failed; the old table stays).",
         ),
         (EXIT_INPUT_ERROR, f"--samples is not a directory or its {MANIFEST} cannot be read."),
         (EXIT_OUTPUT_ERROR, "--out cannot be written."),
@@ -1131,7 +1133,8 @@ class _TimingReporter:
 
 
 def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
-    """Refresh the calibration cache, replay it for the requested state and print the readout."""
+    """Refresh the calibration cache, replay it for the requested state and print the readout, the views or the
+    evidence block."""
     command = "tinarrative benchmark calibrate report"
     samples = cast(Path, args.samples)
     out = cast(Path, args.out)
@@ -1168,8 +1171,26 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
             raise calibration_views.ViewError("--period and --periods choose the periods of a --view")
         if args.include_non_standard and "distribution" not in views:
             raise calibration_views.ViewError("--include-non-standard belongs to the distribution view")
+        markdown = args.format == "markdown"
+        if markdown and views:
+            raise calibration_views.ViewError("--format markdown prints the evidence block, not views")
+        if args.principle and not markdown:
+            raise calibration_evidence.EvidenceError(
+                "--principle names the evidence block's principle (--format markdown)"
+            )
         state_hash = calibration_replay.encode_state(state, index)
-        if views:
+        if markdown:
+            block = calibration_evidence.evidence_block(
+                index,
+                tables,
+                drafts,
+                state,
+                state_hash=state_hash,
+                must_tell=load_must_tell(samples, state.campaigns),
+                principles=calibration_evidence.parse_principles(cast("list[str] | None", args.principle) or [], index),
+                themes=_all_themes(samples),
+            )
+        elif views:
             document = calibration_views.views_document(
                 index,
                 tables,
@@ -1193,6 +1214,9 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
     except (calibration_replay.ReplayError, CalibrationTableError, ThemesError) as error:
         print(f"{command}: {error}", file=sys.stderr)
         return EXIT_USAGE_ERROR
+    if markdown:
+        sys.stdout.write(block)
+        return EXIT_SUCCESS
     if views:
         if args.format == "json":
             sys.stdout.write(json.dumps(document, indent=2) + "\n")
@@ -1207,17 +1231,28 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
     return EXIT_SUCCESS
 
 
+def _all_themes(samples: Path) -> tuple[Theme, ...]:
+    """Every theme of ``themes.toml`` beside ``samples``; none when there is no such file."""
+    if not (samples.parent / THEMES_PATH.name).is_file():
+        return ()
+    return _themes_file(samples).themes
+
+
+def _themes_file(samples: Path) -> ThemeFile:
+    """``themes.toml`` beside ``samples``, read afresh; ``ThemesError`` when it cannot be read or is invalid."""
+    try:
+        return load_themes(samples.parent / THEMES_PATH.name)
+    except OSError as error:
+        raise ThemesError(f"cannot read the themes file: {error}") from error
+
+
 def _named_themes(samples: Path, names: list[str]) -> tuple[Theme, ...]:
     """The themes of the comma-separated, repeatable ``--theme`` values, read afresh from ``themes.toml`` beside
     ``samples``; ``ThemesError`` for an unreadable file or an unknown or repeated name."""
     chosen = [item.strip() for value in names for item in value.split(",") if item.strip()]
     if not chosen:
         return ()
-    try:
-        file = load_themes(samples.parent / THEMES_PATH.name)
-    except OSError as error:
-        raise ThemesError(f"cannot read the themes file: {error}") from error
-    return select_themes(file, chosen)
+    return select_themes(_themes_file(samples), chosen)
 
 
 def _run_benchmark_calibrate_time(args: argparse.Namespace) -> int:
@@ -2817,7 +2852,16 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
         action="store_true",
         help="Keep the samples whose profile is marked non-standard in the distribution view (default: left out).",
     )
-    _add_format_argument(report)
+    report.add_argument(
+        "--principle",
+        action="append",
+        metavar="ID",
+        help=(
+            "The calibration principle the evidence block's reason applies, by its identifier; comma-separated, "
+            "repeatable (only with --format markdown)."
+        ),
+    )
+    _add_format_argument(report, ("text", "json", "markdown"))
     report.set_defaults(handler=_run_benchmark_calibrate)
 
 
