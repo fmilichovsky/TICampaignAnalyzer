@@ -296,7 +296,8 @@ the evidence they cite and the campaign's context.
 _Avoid_: export, events JSON
 
 **Chapter**:
-A run of whole periods of the narrator package, small enough to be told in one model request.
+A run of consecutive whole intervals of the narrator package, small enough to be told in one model request. Its
+bounds follow how much it has to tell, not the calendar.
 _Avoid_: section (a section is one period inside a chapter), part
 
 **Narrative weight**:
@@ -304,6 +305,18 @@ How much narrative a chapter is compelled to cover: its top-level narrative even
 with trivial ones counting nothing. Members and developments continuing from an earlier chapter add none. Every
 length a chapter is asked for scales with it.
 _Avoid_: event count, chapter size (size is the request's tokens)
+
+**Minimum interval cost**:
+The tokens of the smallest request any chapter holding an interval can be: that interval as a chapter of its own,
+every earlier interval told before it, and no atomic stream. A campaign fits an input budget only when every
+interval's minimum cost does.
+_Avoid_: interval floor, interval size (size is the request's tokens)
+
+**Continuing development**:
+A narrative event told in an earlier chapter that has something happen inside this one. The chapter carries it as
+already told, with only what happened to it within the chapter's span. An open development with nothing in the
+chapter is not continuing there; a chapter carries only what it is expected to tell.
+_Avoid_: carried-over event, running event, open event (open means still running at the last save)
 
 **Councilor article**:
 A neutral, public-perception piece about one notable councilor, told from its councilor brief in one model
@@ -327,8 +340,9 @@ The councilor prompt explains each stance; no faction name reaches an article re
 _Avoid_: faction, ideology label
 
 **Run directory**:
-The folder a narration writes and later reads back: its plan or dossier, one request per chapter or article, one
-response record per completed one, and the assembled document with its manifest.
+The folder a narration writes and later reads back: its plan or dossier, the minimum interval costs (written also
+when the campaign does not fit), one request per chapter or article, one response record per completed one, and the
+assembled document with its manifest.
 _Avoid_: output directory, DIR
 
 **Response record**:

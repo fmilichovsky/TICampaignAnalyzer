@@ -1,3 +1,5 @@
+Superseded by [ADR-0025](0025-a-chapter-carries-only-what-it-tells.md)
+
 # Chapters are independent requests
 
 A long campaign does not fit one model request, so it is cut into chapters of whole periods, each its own request.
