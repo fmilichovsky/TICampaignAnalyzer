@@ -1,0 +1,179 @@
+{
+  "schema_version": 9,
+  "key": "must-tell",
+  "hash": "tried",
+  "code_state": false,
+  "state": {
+    "rises": {
+      "power": 0.1778279410038923,
+      "population": 0.1778279410038923,
+      "organization": 0.1778279410038923,
+      "hab": 0.2667419115058384,
+      "fleet": 0.1778279410038923,
+      "battle": 0.058683220531284455,
+      "space_loss": 0.1778279410038923,
+      "faction": 2.540399157198461,
+      "nuclear": 0.1778279410038923
+    },
+    "drops": {},
+    "scalings": {},
+    "campaigns": [
+      "c"
+    ],
+    "types": [],
+    "bases": {},
+    "type_bases": {
+      "campaign.first_milestone": "minor",
+      "nation.cession": "campaign_defining"
+    },
+    "focus": null
+  },
+  "periods": [],
+  "views": {
+    "crowding": {
+      "settings": {
+        "span_margin_months": 3,
+        "few_targets": 3
+      },
+      "campaigns": {
+        "c": {
+          "list": true,
+          "periods": [
+            {
+              "key": "2030",
+              "entered": [
+                {
+                  "id": "reform",
+                  "label": "reform",
+                  "type": "nation.cession",
+                  "actor": "France",
+                  "level": "campaign_defining",
+                  "code_level": "minor",
+                  "score": 87,
+                  "code_score": 37,
+                  "tier": "top-level",
+                  "crowds": [
+                    {
+                      "id": "paris",
+                      "label": "paris",
+                      "type": "nation.expansion",
+                      "level": "major",
+                      "score": 62,
+                      "tier": "top-level",
+                      "best_of": []
+                    },
+                    {
+                      "id": "rally",
+                      "label": "rally",
+                      "at": "2031-01-01",
+                      "type": "nation.expansion",
+                      "level": "major",
+                      "score": 62,
+                      "tier": "top-level",
+                      "best_of": []
+                    },
+                    {
+                      "id": "visit",
+                      "label": "visit",
+                      "type": "nation.expansion",
+                      "level": "major",
+                      "score": 62,
+                      "tier": "top-level",
+                      "best_of": []
+                    },
+                    {
+                      "id": "accord",
+                      "label": "accord",
+                      "type": "campaign.first_milestone",
+                      "level": "minor",
+                      "score": 37,
+                      "tier": "below",
+                      "best_of": [
+                        {
+                          "title": "The French accord",
+                          "verdict": "missing"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "left": [
+                {
+                  "id": "drift",
+                  "label": "drift",
+                  "type": "campaign.first_milestone",
+                  "actor": "Peru",
+                  "level": "minor",
+                  "code_level": "major",
+                  "score": 37,
+                  "code_score": 62,
+                  "tier": "below",
+                  "verdicts": []
+                },
+                {
+                  "id": "drift-2",
+                  "label": "drift-2",
+                  "type": "campaign.first_milestone",
+                  "actor": "Peru",
+                  "level": "minor",
+                  "code_level": "major",
+                  "score": 37,
+                  "code_score": 62,
+                  "tier": "below",
+                  "verdicts": []
+                },
+                {
+                  "id": "milestone",
+                  "label": "milestone",
+                  "type": "campaign.first_milestone",
+                  "actor": "the Resistance",
+                  "level": "minor",
+                  "code_level": "major",
+                  "score": 37,
+                  "code_score": 62,
+                  "tier": "below",
+                  "verdicts": [
+                    {
+                      "title": "The Resistance's first milestone",
+                      "verdict": "missing",
+                      "code_verdict": "stated"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "2033",
+              "entered": [
+                {
+                  "id": "late",
+                  "label": "late",
+                  "type": "nation.cession",
+                  "actor": "Greater Germany",
+                  "level": "campaign_defining",
+                  "code_level": "trivial",
+                  "score": 87,
+                  "code_score": 12,
+                  "tier": "top-level",
+                  "crowds": [
+                    {
+                      "id": "past",
+                      "label": "past",
+                      "type": "nation.expansion",
+                      "level": "major",
+                      "score": 62,
+                      "tier": "top-level",
+                      "best_of": []
+                    }
+                  ]
+                }
+              ],
+              "left": []
+            }
+          ]
+        }
+      }
+    }
+  }
+}

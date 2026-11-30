@@ -1166,7 +1166,9 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
                 non_standard=non_standard_marks(samples),
                 include_non_standard=bool(args.include_non_standard),
                 must_tell=(
-                    load_must_tell(samples, state.campaigns) if "must-tell" in views or "theme" in views else None
+                    load_must_tell(samples, state.campaigns)
+                    if any(view in views for view in calibration_views.MUST_TELL_VIEWS)
+                    else None
                 ),
                 themes=themes,
             )

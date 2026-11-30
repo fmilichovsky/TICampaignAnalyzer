@@ -1,0 +1,22 @@
+state  #tried (delta against the code's state)
+
+crowding view - span margin 3 months, few-target cap 3
+
+c - 2030 - entered 1, left 3
+  entered
+    reform - nation.cession - minor>defining - score 87 (code: 37) - top-level
+      crowds 4
+        paris - nation.expansion - major 62 - top-level
+        rally @2031-01-01 - nation.expansion - major 62 - top-level
+        visit - nation.expansion - major 62 - top-level
+        accord - campaign.first_milestone - minor 37 - below - best match of "The French accord" (missing)
+  left
+    milestone - campaign.first_milestone - major>minor - score 37 (code: 62) - below
+      must-tell "The Resistance's first milestone" stated>missing
+    campaign.first_milestone major>minor ×2: Peru, Peru
+
+c - 2033 - entered 1, left 0
+  entered
+    late - nation.cession - trivial>defining - score 87 (code: 12) - top-level
+      crowds 1
+        past - nation.expansion - major 62 - top-level
