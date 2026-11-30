@@ -189,3 +189,65 @@ def test_labels_reach_the_page_escaped() -> None:
 
     assert "<script>x" not in page
     assert "<b>" not in page
+
+
+def _deltas(column: ET.Element) -> list[ET.Element]:
+    return [mark for mark in column if mark.get("class") == "delta"]
+
+
+def _lane_zero(svg: ET.Element) -> float:
+    return next(float(line.get("y1", "0")) for line in svg.iter("line") if line.get("class") == "lane-zero")
+
+
+def test_the_lane_draws_each_head_total_minus_its_base_above_or_below_zero() -> None:
+    changes = [12_000, -6_000, 0]
+    base = [dict(entry, total=entry["total"] - change) for entry, change in zip(COSTS, changes, strict=True)]
+    svg = _svgs(_page(_chart(interval_columns(COSTS, base))))[0]
+    zero = _lane_zero(svg)
+
+    grew, shrank, same = (_deltas(drawn) for drawn in _columns(svg))
+    assert not same
+    (up,), (down,) = grew, shrank
+    assert float(up.get("y", "0")) + float(up.get("height", "0")) == zero
+    assert float(down.get("y", "0")) == zero
+    assert float(up.get("height", "0")) == 2 * float(down.get("height", "0"))
+    title = up.find("title")
+    assert title is not None and "head − base +12.0k" in (title.text or "")
+    labels = {text.text for text in svg.iter("text") if text.get("class") == "axis"}
+    assert {"+20k", "−20k"} <= labels
+
+
+def test_a_lane_without_differences_says_so_and_draws_no_scale() -> None:
+    svg = _svgs(_page(_chart(interval_columns(COSTS, COSTS))))[0]
+
+    assert not any(_deltas(drawn) for drawn in _columns(svg))
+    assert not any(line.get("class") == "lane-grid" for line in svg.iter("line"))
+    assert any(text.text == "No change in any interval" for text in svg.iter("text"))
+
+
+def test_a_chart_without_a_base_has_no_lane() -> None:
+    svg = _svgs(_page(_chart(interval_columns(COSTS))))[0]
+
+    assert not any(line.get("class", "").startswith("lane") for line in svg.iter("line"))
+
+
+def test_the_columns_take_the_pointer_across_the_lane() -> None:
+    svg = _svgs(_page(_chart(interval_columns(COSTS, COSTS))))[0]
+
+    hit = next(mark for mark in _columns(svg)[0] if mark.get("class") == "hit")
+    assert float(hit.get("y", "0")) + float(hit.get("height", "0")) > _lane_zero(svg)
+
+
+def test_charts_side_by_side_share_one_scale() -> None:
+    small = _chart(interval_columns(COSTS[:1]))
+    large = _chart(interval_columns(COSTS))
+    page = render(Page("Request costs", "subtitle", (Section(None, (small, large), side_by_side=True),)))
+
+    first, second = (_y_of(svg) for svg in _svgs(page))
+    assert first == second
+
+
+def test_header_links_reach_the_page_escaped() -> None:
+    page = render(Page("Request costs", "subtitle", (), links=(("Run", 'https://x.test/?a="1"'),)))
+
+    assert '<a class="bar-key" href="https://x.test/?a=&quot;1&quot;">Run</a>' in page

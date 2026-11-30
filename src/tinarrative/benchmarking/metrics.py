@@ -16,11 +16,10 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, TextIO
+from typing import Any, TextIO, cast
 
 from ..narrator.chapters import ATOMIC_PART, COST_PARTS, cost_parts
 from ..rendering import cost_chart
-from ..rendering.cost_chart import PART_LABELS
 from ..rendering.listing import EVENTS_CONSTITUENTS, EVENTS_MIN_SIGNIFICANCE
 from .manifest import MANIFEST, decompress_samples, sample_files, sha256_file
 
@@ -33,6 +32,8 @@ STDERR_TAIL = 1_000
 OVER_BUDGET = re.compile(r"needs about (\d+) input tokens")
 BUDGET = re.compile(r"max_input_tokens (\d+)")
 MARKER = "<!-- package-metrics -->"
+COMPARE_PAGE = "report.html"
+"""The cost chart page ``compare`` writes beside its report."""
 COMMENT_LIMIT = 65_536
 """GitHub's limit on the characters of a comment body."""
 HIGHLIGHTS = 25
@@ -41,14 +42,14 @@ MEMBER_FLOOR = 1.0
 CHART_RUN = "default"
 """The ``narrate`` run whose interval costs and planned chapters the report charts."""
 CHART_PARTS = (*COST_PARTS, ATOMIC_PART)
-PART_COLOURS = {part: cost_chart.PART_COLOURS[part][0] for part in CHART_PARTS}
-"""Each part's light fill from the cost chart; Mermaid draws one theme."""
 BREAKDOWN_ROOM = 600
 """The characters the charts leave for the breakdowns' heading and the note that the rest did not fit."""
 DATED_INTERVALS = 12
 """The most intervals an interval chart labels by date."""
-BASE_COLOUR = "#16202c"  # the cost chart's ink
-BUDGET_COLOUR = "#aeb8bc"  # the cost chart's strong rule
+HEAD_COLOUR = "#4493f8"
+BASE_COLOUR = "#e16f24"
+BUDGET_COLOUR = "#8b949e"
+"""The trend's line colours: mid tones that keep their contrast on GitHub's light and dark themes alike."""
 
 
 def compact(value: Any) -> int:
@@ -635,9 +636,15 @@ def _members_table(before: Mapping[str, int], after: Mapping[str, int], total: i
 
 
 def compare(
-    base: Mapping[str, Any], head: Mapping[str, Any], *, threshold: float = 1.0, run_url: str | None = None
+    base: Mapping[str, Any],
+    head: Mapping[str, Any],
+    *,
+    threshold: float = 1.0,
+    run_url: str | None = None,
+    charts_url: str | None = None,
 ) -> str:
-    """The Markdown report of ``head`` against ``base``, at most ``COMMENT_LIMIT`` characters."""
+    """The Markdown report of ``head`` against ``base``, at most ``COMMENT_LIMIT`` characters; ``charts_url`` links
+    the cost chart page at its top."""
     campaigns = sorted(set(base["campaigns"]) | set(head["campaigns"]))
     per_campaign = len(head["matrix"]["events"]), len(head["matrix"]["narrate"])
     header = [
@@ -648,6 +655,11 @@ def compare(
         f"{per_campaign[1]} `narrate` runs each. Sizes are characters of the compact JSON a request carries; tokens "
         f"are estimated at {head['chars_per_token']} characters per token.",
         "",
+        *(
+            [f"**[Open the charts]({charts_url})** of every campaign's request costs, base against head.", ""]
+            if charts_url
+            else []
+        ),
     ]
     notes = []
     if base["matrix_sha256"] != head["matrix_sha256"] or base["samples_sha256"] != head["samples_sha256"]:
@@ -777,38 +789,146 @@ def _row(
 # Charts
 
 
-def _xychart(title: str, x_axis: str, series: Sequence[tuple[str, str, Sequence[int]]]) -> list[str]:
-    """A Mermaid ``xychart-beta`` block of ``(bar or line, colour, values)`` series, drawn in that order, along the
-    ``x-axis`` statement ``x_axis``."""
-    palette = ", ".join(colour for _, colour, _ in series)
+def _chart_run(metrics: Mapping[str, Any], campaign: str) -> Mapping[str, Any] | None:
+    result: Mapping[str, Any] | None = metrics["campaigns"].get(campaign, {}).get("narrate", {}).get(CHART_RUN)
+    return result
+
+
+def _base_costs(
+    before: Mapping[str, Any] | None, head_costs: Sequence[Mapping[str, Any]], missing: list[str]
+) -> Sequence[Mapping[str, Any]] | None:
+    """The base's interval costs where they cover the head's intervals; otherwise why not, added to ``missing``."""
+    base_costs: Sequence[Mapping[str, Any]] | None = (before or {}).get("costs")
+    if base_costs is None:
+        missing.append("base interval costs")
+    elif [cost["key"] for cost in base_costs] != [cost["key"] for cost in head_costs]:
+        missing.append("base interval costs (its intervals differ)")
+        return None
+    return base_costs
+
+
+def _planned_chapters(result: Mapping[str, Any] | None) -> Sequence[Mapping[str, Any]] | None:
+    """A run's planned chapters when each carries its parts."""
+    chapters = result.get("per_chapter") if result is not None and _ok(result) else None
+    if not chapters or any(chapter.get("parts") is None for chapter in chapters):
+        return None
+    return cast("Sequence[Mapping[str, Any]]", chapters)
+
+
+def _budgets(head: Mapping[str, Any], campaign: str, package: Any) -> list[int]:
+    """Every budget the matrix plans ``package`` with on the head side."""
+    runs = head["campaigns"][campaign]["narrate"].values()
+    return sorted(
+        {run["max_input_tokens"] for run in runs if run.get("package") == package and "max_input_tokens" in run}
+    )
+
+
+def _interval_columns(
+    costs: Sequence[Mapping[str, Any]], base: Sequence[Mapping[str, Any]] | None
+) -> tuple[cost_chart.Column, ...]:
+    return tuple(
+        cost_chart.Column(
+            label=str(cost["date"])[:7],
+            heading=f"Closes {str(cost['date'])[:10]}",
+            notes=(),
+            parts={part: int(cost["parts"][part]) for part in COST_PARTS},
+            base_total=None if base is None else int(base[index]["total"]),
+        )
+        for index, cost in enumerate(costs)
+    )
+
+
+def _chapter_columns(chapters: Sequence[Mapping[str, Any]], budget: int | None) -> tuple[cost_chart.Column, ...]:
+    return tuple(
+        cost_chart.Column(
+            label=str(chapter["index"]),
+            heading=f"Chapter {chapter['index']}",
+            notes=(f"{chapter['narrative_events']:,} narrative events",) if "narrative_events" in chapter else (),
+            parts={part: int(chapter["parts"].get(part, 0)) for part in CHART_PARTS},
+            headroom=budget,
+        )
+        for chapter in chapters
+    )
+
+
+def _campaign_sections(campaign: str, base: Mapping[str, Any], head: Mapping[str, Any]) -> list[cost_chart.Section]:
+    """The interval chart at full width, then both sides' chapter charts side by side on one scale; what a side
+    lacks is named as missing, never drawn as zeros."""
+    before, after = _chart_run(base, campaign), _chart_run(head, campaign)
+    head_costs = (after or {}).get("costs")
+    missing: list[str] = []
+    intervals: tuple[cost_chart.Chart, ...] = ()
+    if head_costs is None:
+        missing.append("head interval costs")
+    else:
+        assert after is not None
+        package = after.get("package")
+        intervals = (
+            cost_chart.Chart(
+                f"Minimum interval costs, {package} package",
+                "Each interval's smallest possible request on the head, in estimated tokens, split into its parts, "
+                "in front of the base's total.",
+                COST_PARTS,
+                _interval_columns(head_costs, _base_costs(before, head_costs, missing)),
+                tuple(
+                    cost_chart.Budget(budget, f"{cost_chart.tick(budget)} budget")
+                    for budget in _budgets(head, campaign, package)
+                ),
+            ),
+        )
+    chapters = []
+    chapter_missing = []
+    for side, label, result in (("base", base["label"], before), ("head", head["label"], after)):
+        planned = _planned_chapters(result)
+        if planned is None:
+            chapter_missing.append(f"{side} planned chapters")
+            continue
+        assert result is not None
+        budget = result.get("max_input_tokens")
+        chapters.append(
+            cost_chart.Chart(
+                f"{side.capitalize()} chapters, {label}",
+                f"Each chapter the {side} plans for the {CHART_RUN} run, in estimated tokens, split into its parts.",
+                CHART_PARTS,
+                _chapter_columns(planned, budget),
+                () if budget is None else (cost_chart.Budget(budget, f"{cost_chart.tick(budget)} budget"),),
+            )
+        )
+    return [
+        cost_chart.Section(campaign, intervals, missing=tuple(missing)),
+        cost_chart.Section(None, tuple(chapters), missing=tuple(chapter_missing), side_by_side=True),
+    ]
+
+
+def compare_page(base: Mapping[str, Any], head: Mapping[str, Any], *, run_url: str | None = None) -> str:
+    """The cost chart page of ``head`` against ``base`` (ADR-0026): charts only, the tables stay in the report."""
+    campaigns = sorted(set(base["campaigns"]) | set(head["campaigns"]))
+    sections = [section for campaign in campaigns for section in _campaign_sections(campaign, base, head)]
+    page = cost_chart.Page(
+        "Request costs, base against head",
+        "Package metrics",
+        tuple(sections),
+        keys=(f"base {base['label']}", f"head {head['label']}"),
+        links=() if run_url is None else (("Workflow run", run_url),),
+    )
+    return cost_chart.render(page)
+
+
+def _xychart(x_axis: str, series: Sequence[tuple[str, Sequence[int]]]) -> list[str]:
+    """A Mermaid ``xychart-beta`` block of ``(colour, values)`` lines, drawn in that order, along the ``x-axis``
+    statement ``x_axis``. It has no title: the campaign heading names it and the key above names the lines."""
+    palette = ", ".join(colour for colour, _ in series)
     init = json.dumps({"themeVariables": {"xyChart": {"plotColorPalette": palette}}})
     return [
         "```mermaid",
         f"%%{{init: {init}}}%%",
         "xychart-beta",
-        f"    title {json.dumps(title)}",
         f"    x-axis {x_axis}",
         '    y-axis "Estimated tokens"',
-        *(f"    {kind} [{', '.join(str(value) for value in values)}]" for kind, _, values in series),
+        *(f"    line [{', '.join(str(value) for value in values)}]" for _, values in series),
         "```",
         "",
     ]
-
-
-def _stacked(stacks: Sequence[Mapping[str, int]], parts: Sequence[str]) -> list[tuple[str, str, list[int]]]:
-    """The parts as stacked bars: ``xychart`` cannot stack, so each bar is a running total, the largest drawn first."""
-    return [
-        ("bar", PART_COLOURS[parts[count - 1]], [sum(stack[part] for part in parts[:count]) for stack in stacks])
-        for count in range(len(parts), 0, -1)
-    ]
-
-
-def _budget_lines(budgets: Iterable[int], count: int) -> list[tuple[str, str, list[int]]]:
-    return [("line", BUDGET_COLOUR, [budget] * count) for budget in sorted(set(budgets))]
-
-
-def _categories(labels: Sequence[str]) -> str:
-    return f"[{', '.join(json.dumps(label) for label in labels)}]"
 
 
 def _interval_axis(costs: Sequence[Mapping[str, Any]]) -> str:
@@ -820,76 +940,49 @@ def _interval_axis(costs: Sequence[Mapping[str, Any]]) -> str:
     labels: list[str] = []
     for month in months:
         labels.append(month if month not in labels else f"{month} ({len(labels) + 1})")
-    return _categories(labels)
+    return f"[{', '.join(json.dumps(label) for label in labels)}]"
 
 
-def _colour_key() -> list[str]:
-    """Mermaid draws no legend: the colours as a list, which GitHub shows with a swatch beside each code."""
-    return [
-        "Bars stack the parts of a request, bottom up:",
-        "",
-        *(f"- {PART_LABELS[part]} `{PART_COLOURS[part]}`" for part in CHART_PARTS),
-        "",
-        f"The base's total is a line in `{BASE_COLOUR}`, each budget a line in `{BUDGET_COLOUR}`.",
-        "",
-    ]
-
-
-def _campaign_charts(campaign: str, base: Mapping[str, Any], head: Mapping[str, Any]) -> list[str]:
-    """The minimum interval costs of the charted run's package and both sides' planned chapters; what a side lacks
-    is named as missing, never drawn as zeros."""
-
-    def run(metrics: Mapping[str, Any]) -> Mapping[str, Any] | None:
-        result: Mapping[str, Any] | None = metrics["campaigns"].get(campaign, {}).get("narrate", {}).get(CHART_RUN)
-        return result
-
-    before, after = run(base), run(head)
+def _campaign_trend(campaign: str, base: Mapping[str, Any], head: Mapping[str, Any]) -> list[str]:
+    """One line chart of the head's and the base's interval totals against the ``CHART_RUN`` budget; what a side
+    lacks is named as missing, never drawn as zeros."""
+    before, after = _chart_run(base, campaign), _chart_run(head, campaign)
     lines = [f"#### {campaign}", ""]
-    missing = []
+    missing: list[str] = []
     head_costs = (after or {}).get("costs")
-    base_costs = (before or {}).get("costs")
     if head_costs is None:
         missing.append("head interval costs")
     else:
         assert after is not None
-        series = _stacked([cost["parts"] for cost in head_costs], COST_PARTS)
-        if base_costs is None:
-            missing.append("base interval costs")
-        elif [cost["key"] for cost in base_costs] != [cost["key"] for cost in head_costs]:
-            missing.append("base interval costs (its intervals differ)")
-        else:
-            series.append(("line", BASE_COLOUR, [cost["total"] for cost in base_costs]))
-        runs = head["campaigns"][campaign]["narrate"].values()
-        budgets = [
-            result["max_input_tokens"]
-            for result in runs
-            if result.get("package") == after.get("package") and "max_input_tokens" in result
-        ]
-        series += _budget_lines(budgets, len(head_costs))
-        title = f"{campaign}: minimum interval costs, {after.get('package')} package"
-        lines += _xychart(title, _interval_axis(head_costs), series)
-    for side, result in (("base", before), ("head", after)):
-        chapters = result.get("per_chapter") if result is not None and _ok(result) else None
-        if result is None or not chapters or any(chapter.get("parts") is None for chapter in chapters):
-            missing.append(f"{side} planned chapters")
-            continue
-        series = _stacked([chapter["parts"] for chapter in chapters], CHART_PARTS)
-        series += _budget_lines([result["max_input_tokens"]] if "max_input_tokens" in result else [], len(chapters))
-        labels = [str(chapter["index"]) for chapter in chapters]
-        lines += _xychart(f"{campaign}: {side} chapters, {CHART_RUN} run", _categories(labels), series)
+        # The head is drawn last, so that it stays visible where the base equals it.
+        series: list[tuple[str, Sequence[int]]] = []
+        if "max_input_tokens" in after:
+            series.append((BUDGET_COLOUR, [after["max_input_tokens"]] * len(head_costs)))
+        base_costs = _base_costs(before, head_costs, missing)
+        if base_costs is not None:
+            series.append((BASE_COLOUR, [cost["total"] for cost in base_costs]))
+        series.append((HEAD_COLOUR, [cost["total"] for cost in head_costs]))
+        lines += _xychart(_interval_axis(head_costs), series)
     if missing:
         lines += [f"Missing: {', '.join(missing)}.", ""]
     return lines
 
 
 def _charts(base: Mapping[str, Any], head: Mapping[str, Any], campaigns: Sequence[str], room: int) -> list[str]:
-    """The collapsed request cost charts section, at most about ``room`` characters."""
-    opening = ["<details><summary>Request cost charts</summary>", "", *_colour_key()]
+    """The collapsed request cost trends, at most about ``room`` characters."""
+    opening = [
+        "<details><summary>Request cost trends</summary>",
+        "",
+        f"The minimum cost of each interval of the `{CHART_RUN}` run's package: the head `{HEAD_COLOUR}`, the base "
+        f"`{BASE_COLOUR}` and the run's budget `{BUDGET_COLOUR}`. Where the two sides are equal, the head's line hides "
+        "the base's.",
+        "",
+    ]
     closing = ["</details>", ""]
     section = list(opening)
     used = len("\n".join([*opening, *closing]))
     for campaign in campaigns:
-        charts = _campaign_charts(campaign, base, head)
+        charts = _campaign_trend(campaign, base, head)
         size = len("\n".join(charts)) + 1
         if used + size > room:
             section += ["The remaining charts did not fit in a comment.", ""]
