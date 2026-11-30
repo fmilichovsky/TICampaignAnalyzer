@@ -60,6 +60,8 @@ instead of taking a ninth colour."""
 PART_LABELS = {part: part.replace("_", " ").replace("self contained", "self-contained") for part in CHART_PARTS}
 BREAKDOWN_ROOM = 600
 """The characters the charts leave for the breakdowns' heading and the note that the rest did not fit."""
+DATED_INTERVALS = 12
+"""The most intervals an interval chart labels by date."""
 BASE_COLOUR = "#52514e"  # dark grey
 BUDGET_COLOUR = "#d4a5a5"  # muted red
 
@@ -790,20 +792,18 @@ def _row(
 # Charts
 
 
-def _xychart(
-    title: str, labels: Sequence[str], series: Sequence[tuple[str, str, Sequence[int]]], *, key: bool = False
-) -> list[str]:
-    """A Mermaid ``xychart-beta`` block of ``(bar or line, colour, values)`` series, drawn in that order; a ``key``
-    is horizontal with no value axis title."""
+def _xychart(title: str, x_axis: str, series: Sequence[tuple[str, str, Sequence[int]]]) -> list[str]:
+    """A Mermaid ``xychart-beta`` block of ``(bar or line, colour, values)`` series, drawn in that order, along the
+    ``x-axis`` statement ``x_axis``."""
     palette = ", ".join(colour for _, colour, _ in series)
     init = json.dumps({"themeVariables": {"xyChart": {"plotColorPalette": palette}}})
     return [
         "```mermaid",
         f"%%{{init: {init}}}%%",
-        "xychart-beta horizontal" if key else "xychart-beta",
+        "xychart-beta",
         f"    title {json.dumps(title)}",
-        f"    x-axis [{', '.join(json.dumps(label) for label in labels)}]",
-        f"    y-axis {json.dumps(' ' if key else 'Estimated tokens')}",
+        f"    x-axis {x_axis}",
+        '    y-axis "Estimated tokens"',
         *(f"    {kind} [{', '.join(str(value) for value in values)}]" for kind, _, values in series),
         "```",
         "",
@@ -822,25 +822,31 @@ def _budget_lines(budgets: Iterable[int], count: int) -> list[tuple[str, str, li
     return [("line", BUDGET_COLOUR, [budget] * count) for budget in sorted(set(budgets))]
 
 
-def _dates(costs: Sequence[Mapping[str, Any]]) -> list[str]:
-    """The intervals' end dates, made unique, since ``xychart`` merges equal categories."""
+def _categories(labels: Sequence[str]) -> str:
+    return f"[{', '.join(json.dumps(label) for label in labels)}]"
+
+
+def _interval_axis(costs: Sequence[Mapping[str, Any]]) -> str:
+    """The intervals' end months as categories, made unique since ``xychart`` merges equal ones; past
+    ``DATED_INTERVALS``, which run into each other, the interval numbers on a numeric axis that ticks only some."""
+    months = [str(cost["date"])[:7] for cost in costs]
+    if len(costs) > DATED_INTERVALS:
+        return f"{json.dumps(f'Interval, ending {months[0]} to {months[-1]}')} 1 --> {len(costs)}"
     labels: list[str] = []
-    for cost in costs:
-        label = str(cost["date"])[:7]
-        labels.append(label if label not in labels else f"{label} ({len(labels) + 1})")
-    return labels
+    for month in months:
+        labels.append(month if month not in labels else f"{month} ({len(labels) + 1})")
+    return _categories(labels)
 
 
 def _colour_key() -> list[str]:
-    """Mermaid draws no legend: a chart of one bar per part in its colour, and the same in text."""
-    labels = [PART_LABELS[part] for part in CHART_PARTS]
-    series = [("bar", PART_COLOURS[part], [1 if other == part else 0 for other in CHART_PARTS]) for part in CHART_PARTS]
-    text = ", ".join(f"{label} `{PART_COLOURS[part]}`" for part, label in zip(CHART_PARTS, labels, strict=True))
+    """Mermaid draws no legend: the colours as a list, which GitHub shows with a swatch beside each code."""
     return [
-        f"Bars stack the parts of a request, bottom up: {text}. The base's total is a line in `{BASE_COLOUR}`, each "
-        f"budget a line in `{BUDGET_COLOUR}`.",
+        "Bars stack the parts of a request, bottom up:",
         "",
-        *_xychart("Colour key", labels, series, key=True),
+        *(f"- {PART_LABELS[part]} `{PART_COLOURS[part]}`" for part in CHART_PARTS),
+        "",
+        f"The base's total is a line in `{BASE_COLOUR}`, each budget a line in `{BUDGET_COLOUR}`.",
+        "",
     ]
 
 
@@ -876,7 +882,7 @@ def _campaign_charts(campaign: str, base: Mapping[str, Any], head: Mapping[str, 
         ]
         series += _budget_lines(budgets, len(head_costs))
         title = f"{campaign}: minimum interval costs, {after.get('package')} package"
-        lines += _xychart(title, _dates(head_costs), series)
+        lines += _xychart(title, _interval_axis(head_costs), series)
     for side, result in (("base", before), ("head", after)):
         chapters = result.get("per_chapter") if result is not None and _ok(result) else None
         if result is None or not chapters or any(chapter.get("parts") is None for chapter in chapters):
@@ -885,7 +891,7 @@ def _campaign_charts(campaign: str, base: Mapping[str, Any], head: Mapping[str, 
         series = _stacked([chapter["parts"] for chapter in chapters], CHART_PARTS)
         series += _budget_lines([result["max_input_tokens"]] if "max_input_tokens" in result else [], len(chapters))
         labels = [str(chapter["index"]) for chapter in chapters]
-        lines += _xychart(f"{campaign}: {side} chapters, {CHART_RUN} run", labels, series)
+        lines += _xychart(f"{campaign}: {side} chapters, {CHART_RUN} run", _categories(labels), series)
     if missing:
         lines += [f"Missing: {', '.join(missing)}.", ""]
     return lines

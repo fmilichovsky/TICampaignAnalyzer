@@ -21,7 +21,9 @@ from tinarrative.benchmarking.manifest import decompress_samples, update_samples
 from tinarrative.benchmarking.metrics import (
     CHART_PARTS,
     COMMENT_LIMIT,
+    DATED_INTERVALS,
     MANIFEST,
+    PART_COLOURS,
     MARKER,
     MAX_KEYS,
     breakdown,
@@ -131,7 +133,7 @@ def test_the_report_fits_in_a_comment() -> None:
 
     assert len(report) <= COMMENT_LIMIT
     assert "did not fit in a comment" in report
-    assert len(_mermaid(report)) == 4
+    assert len(_mermaid(report)) == 3
 
 
 TOTAL = 10 * len(COST_PARTS)
@@ -166,8 +168,8 @@ def test_the_report_charts_the_interval_costs_and_both_sides_planned_chapters() 
 
     charts = report.index("<summary>Request cost charts</summary>")
     assert report.index("### Highlights") < charts < report.index("<summary>Detailed package tables</summary>")
-    key, intervals, before, after = _mermaid(report)
-    assert sum(line.strip().startswith("bar") for line in key) == len(CHART_PARTS)
+    assert all(PART_COLOURS[part] in report[charts:] for part in CHART_PARTS)
+    intervals, before, after = _mermaid(report)
     bars = [line for line in intervals if line.strip().startswith("bar")]
     assert len(bars) == len(COST_PARTS)
     assert bars[0].strip() == f"bar [{TOTAL}, {TOTAL}, {TOTAL}]"
@@ -179,6 +181,18 @@ def test_the_report_charts_the_interval_costs_and_both_sides_planned_chapters() 
     assert "Missing" not in report
 
 
+@pytest.mark.parametrize("count", [DATED_INTERVALS, DATED_INTERVALS + 1])
+def test_intervals_are_dated_only_while_their_dates_fit(count: int) -> None:
+    metrics = _charted(_metrics("head", members={"saves": 200}))
+    costs = metrics["campaigns"]["camp"]["narrate"]["default"]["costs"]
+    costs[:] = [{**costs[0], "key": f"k{index}", "date": f"2030-{index % 12 + 1:02}-01"} for index in range(count)]
+
+    intervals = _mermaid(compare(metrics, metrics))[0]
+
+    axis = next(line.strip() for line in intervals if line.strip().startswith("x-axis"))
+    assert axis.endswith(f"1 --> {count}") is (count > DATED_INTERVALS)
+
+
 def test_a_side_without_costs_or_chapters_is_shown_missing_not_as_zeros() -> None:
     base = _charted(_metrics("base", members={"saves": 200}), costs=False, chapters=False)
     head = _charted(_metrics("head", members={"saves": 200}))
@@ -186,7 +200,7 @@ def test_a_side_without_costs_or_chapters_is_shown_missing_not_as_zeros() -> Non
     report = compare(base, head)
 
     assert "Missing:" in report
-    _, intervals, _ = _mermaid(report)
+    intervals, _ = _mermaid(report)
     assert not any("[0, 0, 0]" in line for line in intervals)
     assert sum(line.strip().startswith("line") for line in intervals) == 2
 
