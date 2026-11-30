@@ -83,7 +83,7 @@ from .model.snapshot import NORMALIZED_COLLECTION_LABELS, SaveSnapshot
 from .model.values import Observed, to_jsonable
 from .narrative import build_dossier
 from .narrator.assembly import Assembly
-from .narrator.chapters import ChapterPlan, OverBudget, base_options, plan_chapters, validate
+from .narrator.chapters import ChapterPlan, OverBudget, base_options, minimum_interval_costs, plan_chapters, validate
 from .narrator.councilors import article_requests, missing
 from .narrator.providers import Endpoint, endpoint
 from .narrator.request import CITATIONS, STYLES
@@ -1719,13 +1719,24 @@ def _run_narrate(args: argparse.Namespace) -> int:
             citations=cast("str | None", args.citations),
             style=cast("str | None", args.style),
         )
-        plan = plan_chapters(
-            package, options, narrator, length=cast("int | None", args.length), requested=args.period is not None
+        length = cast("int | None", args.length)
+        requested = args.period is not None
+        plan = plan_chapters(package, options, narrator, length=length, requested=requested)
+        costs = (
+            None
+            if output is None
+            else minimum_interval_costs(package, options, narrator, length=length, requested=requested)
         )
     except ValueError as error:
         logger.debug("package invalid %s", fields(error=type(error).__name__))
         print(f"tinarrative narrate: {error}", file=sys.stderr)
         return EXIT_UNSUPPORTED_INPUT
+    if costs is not None:
+        assert output is not None
+        try:
+            RunDirectory(output).write_costs(costs)
+        except RunDirectoryWriteError as error:
+            return _run_directory_write_failed(error)
     if isinstance(plan, OverBudget):
         if plan.kind == "output":
             problem = (
@@ -1736,6 +1747,7 @@ def _run_narrate(args: argparse.Namespace) -> int:
             problem = (
                 f"interval {plan.interval} needs about {plan.needed} input tokens without its atomic stream, over "
                 f"max_input_tokens {plan.budget}; raise llm.max_input_tokens"
+                + ("" if output is None else f"; the cost of every interval is in {output / 'costs.json'}")
             )
         print(f"tinarrative narrate: {problem}", file=sys.stderr)
         logger.info(

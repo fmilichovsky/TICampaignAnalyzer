@@ -7,6 +7,7 @@ Continuity is built from the package, never from earlier prose, so a plan is det
 from __future__ import annotations
 
 import hashlib
+import json
 import math
 import statistics
 from collections.abc import Iterable, Mapping, Sequence
@@ -37,6 +38,16 @@ PLANNER_KEYS = (
     "chars_per_token",
 )
 """Recorded in ``plan.json``; the other provider keys never change a plan."""
+COST_PARTS = (
+    "prompt",
+    "recalled_digest",
+    "situation_reports",
+    "told_here_self_contained",
+    "told_here_ends_later",
+    "told_here_began_before",
+    "told_earlier",
+)
+"""The parts of a minimum interval cost, in the order ``costs.json`` lists them."""
 
 
 @dataclass(frozen=True)
@@ -274,6 +285,20 @@ def plan_chapters(
     return planner.finish(chapters)
 
 
+def minimum_interval_costs(
+    package: Mapping[str, Any],
+    options: Mapping[str, str],
+    settings: NarratorSettings,
+    *,
+    length: int | None = None,
+    requested: bool = False,
+) -> dict[str, Any]:
+    """The ``costs.json`` document: for each interval, the estimated tokens of the smallest request any chapter
+    holding it can be, split into ``COST_PARTS``. No time and no path, so the same inputs give the same bytes."""
+    planner = _Planner(validate(dict(package)), options, settings, length, requested)
+    return {"intervals": planner.interval_costs()}
+
+
 def filing_position(
     event: Mapping[str, Any],
     intervals: Sequence[Mapping[str, Any]],
@@ -454,6 +479,65 @@ class _Planner:
         request = self._request(chapter, earlier, index=widest, count=widest, part="middle", length=self.length)
         return estimate(request, self.settings.chars_per_token)
 
+    def interval_costs(self) -> list[dict[str, Any]]:
+        """Each interval as a chapter of its own without atomic stream, as ``_estimate`` takes it."""
+        widest = len(self.intervals)
+        position_of = {interval["key"]: position for position, interval in enumerate(self.intervals)}
+        costs = []
+        for position, interval in enumerate(self.intervals):
+            chapter = Chapter(position, position, atomic=False, reduction="split")
+            package = self.chapter_package(chapter, [], index=widest, count=widest, part="middle")
+            options = self._options(chapter, index=widest, count=widest, part="middle", length=self.length)
+            request = build_request(package, options)
+            parts = self._cost_parts(chapter, package, request, position_of)
+            costs.append(
+                {
+                    "key": interval["key"],
+                    "not_before": interval["not_before"],
+                    "date": interval["date"],
+                    "total": estimate(request, self.settings.chars_per_token),
+                    "parts": parts,
+                }
+            )
+        return costs
+
+    def _cost_parts(
+        self, chapter: Chapter, package: Mapping[str, Any], request: Mapping[str, Any], position_of: Mapping[str, int]
+    ) -> dict[str, int]:
+        """Characters by part, turned into tokens by cumulative rounding so the parts add up to the request's
+        estimate. The prompt is what the other parts leave: the system text, the request framing, the glossary and
+        the package around the parts."""
+        told: dict[str, list[Mapping[str, Any]]] = {
+            "told_here_self_contained": [],
+            "told_here_ends_later": [],
+            "told_here_began_before": [],
+        }
+        for event in package["narrative"]:
+            places = [position_of[key] for key in event.get("intervals") or () if key in position_of]
+            if any(place < chapter.first for place in places):
+                told["told_here_began_before"].append(event)
+            elif event.get("open") is True or any(place > chapter.last for place in places):
+                told["told_here_ends_later"].append(event)
+            else:
+                told["told_here_self_contained"].append(event)
+        continuity = package["continuity"]
+        sizes = {
+            "recalled_digest": _listed(continuity["earlier"]),
+            "situation_reports": _listed(package["saves"]),
+            **{name: _listed(events) for name, events in told.items()},
+            "told_earlier": _listed(continuity["continuing"]),
+        }
+        total = len(request["system"]) + sum(len(message["content"]) for message in request["messages"])
+        sizes = {"prompt": total - sum(sizes.values()), **sizes}
+        parts: dict[str, int] = {}
+        below = used = 0
+        for name in COST_PARTS:
+            used += sizes[name]
+            reach = math.ceil(used / self.settings.chars_per_token)
+            parts[name] = reach - below
+            below = reach
+        return parts
+
     # Requests
 
     def finish(self, chapters: Sequence[Chapter]) -> ChapterPlan:
@@ -510,6 +594,10 @@ class _Planner:
     def _request(
         self, chapter: Chapter, earlier: Sequence[Chapter], *, index: int, count: int, part: str, length: int | None
     ) -> dict[str, Any]:
+        options = self._options(chapter, index=index, count=count, part=part, length=length)
+        return build_request(self.chapter_package(chapter, earlier, index=index, count=count, part=part), options)
+
+    def _options(self, chapter: Chapter, *, index: int, count: int, part: str, length: int | None) -> dict[str, str]:
         covers = self._covers(chapter)
         options = {
             "chapter": f"{index} of {count}",
@@ -520,7 +608,7 @@ class _Planner:
         }
         if length:
             options["length"] = f"about {length} words"
-        return build_request(self.chapter_package(chapter, earlier, index=index, count=count, part=part), options)
+        return options
 
     # Chapter packages
 
@@ -655,6 +743,11 @@ def _part(position: int, count: int) -> str:
     if position == 0:
         return "first"
     return "last" if position == count - 1 else "middle"
+
+
+def _listed(items: Sequence[Any]) -> int:
+    """The characters the items take in the request, without the brackets of their list."""
+    return max(len(json.dumps(items, ensure_ascii=False, separators=(",", ":"))) - 2, 0)
 
 
 def _rank(event: Mapping[str, Any]) -> int:

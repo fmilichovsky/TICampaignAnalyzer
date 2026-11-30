@@ -69,8 +69,9 @@ from [`events --narrative --format json`](events.md#narrator-package) instead; s
 <!-- end generated -->
 
 `llm.max_input_tokens` and `llm.max_output_tokens` decide how the campaign is split into chapters. When a single
-interval between two saves does not fit, the command stops before writing anything (exit 2): raise
-`llm.max_input_tokens` or `--max-input-tokens`. A `--period` finer than the saves allow is kept, with a warning.
+interval between two saves does not fit, the command stops before writing the plan or the requests (exit 2): raise
+`llm.max_input_tokens` or `--max-input-tokens`. With `--output DIR` the message names `DIR/costs.json`, which says
+what makes each interval costly. A `--period` finer than the saves allow is kept, with a warning.
 
 ## Output
 
@@ -79,12 +80,18 @@ adds one line per chapter, `sent` or `kept`. With `--output DIR`, the command wr
 
 ```text
 DIR/
+  costs.json         # the minimum cost of every interval, written before the budget check
   plan.json          # the plan
   requests/01.json   # one request per chapter
   responses/01.json  # with --send: one per completed chapter
   history.md         # with --send, once every chapter has a response
   manifest.json      # the run record and citation audit, written with history.md
 ```
+
+`costs.json` says what each interval costs at least: the estimated input tokens of the smallest request that can hold
+it, split into parts (prompt, recalled digest, situation reports, narrative events told here, and earlier developments
+sent again) that add up to its `total`. It does not depend on `llm.max_input_tokens` and is written even when the
+command stops over budget, so it shows which interval is too costly and why.
 
 The run stops at the first failed chapter (exit 10) and keeps the chapters before it; a rerun resumes there.
 

@@ -15,11 +15,13 @@ import pytest
 
 from tinarrative.config import NarratorSettings
 from tinarrative.narrator.chapters import (
+    COST_PARTS,
     ChapterPlan,
     OverBudget,
     base_options,
     derive_period,
     estimate,
+    minimum_interval_costs,
     narrative_weight,
     period_label,
     plan_chapters,
@@ -640,3 +642,75 @@ def test_a_document_that_is_not_a_package_is_a_value_error() -> None:
         validate({"saves": [], "intervals": [{"key": "k"}], "narrative": [], "glossary": []})
     with pytest.raises(ValueError, match="no interval"):
         plan_chapters(_package(QUARTERS[:1], []), {}, NarratorSettings())
+
+
+def _compact(value: Any) -> int:
+    return len(json.dumps(value, ensure_ascii=False, separators=(",", ":")))
+
+
+def _costed(settings: NarratorSettings) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Events filed at the third interval of ``QUARTERS`` — one of each kind, and an open and a recalled earlier one."""
+    narrative = [
+        _narrative_event("open", QUARTERS[0], None, open=True, padding=400),
+        _narrative_event("defining", QUARTERS[0], QUARTERS[1], significance="campaign_defining"),
+        _narrative_event("self", QUARTERS[2], QUARTERS[3], intervals=(QUARTERS[3],), padding=1000),
+        _narrative_event("later", QUARTERS[2], QUARTERS[4], intervals=(QUARTERS[3], QUARTERS[4]), padding=2000),
+        _narrative_event(
+            "before",
+            QUARTERS[0],
+            QUARTERS[3],
+            start_basis="inferred",
+            intervals=(QUARTERS[1], QUARTERS[2], QUARTERS[3]),
+            padding=3000,
+        ),
+    ]
+    package = _package(QUARTERS, narrative)
+    return package, minimum_interval_costs(package, base_options(package, settings), settings)
+
+
+def test_a_minimum_interval_cost_splits_into_parts_that_add_up_to_the_total() -> None:
+    package, costs = _costed(_budget(30_000))
+
+    assert [(each["key"], each["not_before"], each["date"]) for each in costs["intervals"]] == [
+        (interval["key"], interval["not_before"], interval["date"]) for interval in package["intervals"]
+    ]
+    for each in costs["intervals"]:
+        assert list(each["parts"]) == list(COST_PARTS)
+        assert sum(each["parts"].values()) == each["total"]
+
+
+def test_a_minimum_interval_cost_sorts_what_is_told_by_how_it_meets_the_span() -> None:
+    package, costs = _costed(_budget(30_000))
+    events = {event["id"]: event for event in package["narrative"]}
+    parts = costs["intervals"][2]["parts"]
+
+    assert parts["told_here_self_contained"] == _compact([events["self"]]) - 2
+    assert parts["told_here_ends_later"] == _compact([events["later"]]) - 2
+    assert parts["told_here_began_before"] == _compact([events["before"]]) - 2
+    assert parts["told_earlier"] == _compact([events["open"]]) - 2
+    digest = {key: events["defining"][key] for key in ("id", "event_type", "significance", "start", "end", "roles")}
+    assert parts["recalled_digest"] == _compact([digest]) - 2
+    assert parts["situation_reports"] > 0
+    first = costs["intervals"][0]["parts"]
+    assert (first["told_earlier"], first["recalled_digest"]) == (0, 0)
+
+
+def test_a_minimum_interval_cost_is_what_the_planner_asks_of_the_interval_alone() -> None:
+    package = _monthly(12_000)
+    package["narrative"][1]["attributes"]["note"] = "x" * 40_000
+    settings = _budget(30_000)
+    over = plan_chapters(package, base_options(package, settings), settings)
+    assert isinstance(over, OverBudget)
+
+    costs = minimum_interval_costs(package, base_options(package, settings), settings)
+
+    assert {each["key"]: each["total"] for each in costs["intervals"]}[over.interval] == over.needed
+
+
+def test_a_minimum_interval_cost_does_not_depend_on_the_budget() -> None:
+    package = _monthly(12_000)
+    tight, wide = _budget(30_000), _budget(300_000)
+
+    assert minimum_interval_costs(package, base_options(package, tight), tight) == minimum_interval_costs(
+        package, base_options(package, wide), wide
+    )
