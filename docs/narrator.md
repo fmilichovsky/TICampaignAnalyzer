@@ -27,19 +27,21 @@ is audited through its constituents
 ([events, narrator package](commands/events.md#narrator-package)). `major` is
 the practical level for a whole campaign; `minor` adds narrative events such as
 fleet buildups and technology milestones, and their constituents with them.
-Citations are one footnote per
-entry, so a sentence is audited through the entry it belongs to. A package
-too large for one request is cut into chapters by
+Citations are one footnote per entry, so a sentence is audited through the entry
+it belongs to. A package too large for one request is cut into chapters by
 [`tinarrative narrate`](commands/narrate.md)
-([ADR-0015](adr/0015-chapters-are-independent-requests.md)). The
-prompt reads the chapter's `chapter`, `part` and `covers` keys and its
-`continuity` member with a few rules: only a `whole` or `first` part introduces
-the history, and only a `whole` or `last` part ends with where things stood. A
-period cut by `covers` is written under its heading in both chapters. The
-backstory rule counts from the chapter's opening save. `continuity` IDs are
-citable. These rules keep chapters independent, because no chapter's prose is
-input to another: the model learns the earlier story only from `continuity`, so
-an error in one chapter cannot become a premise of the next.
+([ADR-0015](adr/0015-chapters-are-independent-requests.md)). The prompt reads
+the chapter's `chapter`, `part` and `covers` keys and its `continuity` member
+with a few rules: only a `whole` or `first` part introduces the history, and
+only a `whole` or `last` part ends with where things stood. A period cut by
+`covers` is written under its heading in both chapters. The backstory rule
+counts from the chapter's opening save. `continuity` holds chapter views of
+earlier developments
+([ADR-0025](adr/0025-a-chapter-carries-only-what-it-tells.md)); a view keeps its
+entry's ID, so `continuity` IDs are citable. These rules keep chapters
+independent, because no chapter's prose is input to another: the model learns
+the earlier story only from `continuity`, so an error in one chapter cannot
+become a premise of the next.
 
 The prompt carries its own short faction briefs, condensed from the game's
 faction descriptions in [game-data-notes/wiki-sources/factions](game-data-notes/wiki-sources/factions/).

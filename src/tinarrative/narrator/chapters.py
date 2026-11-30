@@ -1,7 +1,7 @@
-"""Chapters of a narrator package under a token budget. See ADR-0015.
+"""Chapters of a narrator package under a token budget. See ADR-0015 and ADR-0025.
 
-A chapter package selects entries of the package and never rewrites one, so an ID means the same event in both.
-Continuity is built from the package, never from earlier prose, so a plan is deterministic.
+A chapter package selects entries of the package, or keys of one, and never rewrites one, so an ID means the same event
+in both. Continuity is built from the package, never from earlier prose, so a plan is deterministic.
 """
 
 from __future__ import annotations
@@ -48,6 +48,20 @@ COST_PARTS = (
     "told_earlier",
 )
 """The parts of a minimum interval cost, in the order ``costs.json`` lists them."""
+VIEW_KEYS = (
+    "id",
+    "event_type",
+    "status",
+    "confidence",
+    "significance",
+    "start",
+    "start_basis",
+    "end",
+    "end_basis",
+    "open",
+    "roles",
+)
+"""What a continuing development keeps of its package entry in every chapter it continues in (ADR-0025)."""
 ATOMIC_PART = "atomic_stream"
 """The part a planned chapter adds to ``COST_PARTS``: the atomic events and inferences of its intervals."""
 
@@ -445,9 +459,14 @@ class _Planner:
         interval_position = {interval["key"]: position for position, interval in enumerate(self.intervals)}
         self.starts = [filing_position(event, self.intervals, interval_position) for event in package["narrative"]]
         self.events: dict[str, Mapping[str, Any]] = {event["id"]: event for event in package["narrative"]}
-        for interval in self.intervals:
+        self.placed: dict[str, set[int]] = {
+            event["id"]: {interval_position[key] for key in event.get("intervals") or () if key in interval_position}
+            for event in package["narrative"]
+        }
+        for position, interval in enumerate(self.intervals):
             for event in self._atomic(interval):
                 self.events.setdefault(event["id"], event)
+                self.placed.setdefault(event["id"], set()).add(position)
         self.base = self.options.get("period", "year")
         self.requested = requested
         self.granularity = interval_granularity(self.intervals, self.base, requested=requested)
@@ -702,19 +721,17 @@ class _Planner:
         ]
 
     def _continuity(self, chapter: Chapter, earlier: Sequence[Chapter]) -> dict[str, Any]:
-        """Still-running earlier narrative events in full, and a capped digest of the others from ``RECALLED_FROM``.
+        """Earlier narrative events active in the chapter, as ``_view``, and a capped digest of the others from
+        ``RECALLED_FROM``.
 
         A member listed as a digest is neither: the narrative event it belongs to carries it.
         """
-        keys = {interval["key"] for interval in self.intervals[chapter.first : chapter.last + 1]}
         before = [
             (position, event)
             for position, (event, start) in enumerate(zip(self.package["narrative"], self.starts, strict=True))
             if start < chapter.first and "member_of" not in event
         ]
-        continuing = [
-            event for _, event in before if event.get("open") is True or keys & set(event.get("intervals") or ())
-        ]
+        continuing = [self._view(event, chapter) for _, event in before if self._inside(event["id"], chapter)]
         told = {event["id"] for event in continuing}
         floor = SIGNIFICANCE.index(RECALLED_FROM)
         candidates = [
@@ -731,6 +748,30 @@ class _Planner:
             "earlier": [_digest(narrative[position]) for position in recalled],
             "earlier_omitted": len(candidates) - len(recalled),
         }
+
+    def _view(self, event: Mapping[str, Any], chapter: Chapter) -> dict[str, Any]:
+        """An earlier narrative event as a continuing development of ``chapter``, selected from its entry (ADR-0025):
+        ``VIEW_KEYS``, the constituents inside the chapter, and the attributes in the chapter of ``_end``.
+        """
+        view: dict[str, Any] = {key: event[key] for key in VIEW_KEYS if key in event}
+        view["constituents"] = [
+            identifier for identifier in event.get("constituents") or () if self._inside(identifier, chapter)
+        ]
+        end = self._end(event)
+        if end is not None and chapter.first <= end <= chapter.last and "attributes" in event:
+            view["attributes"] = event["attributes"]
+        return view
+
+    def _end(self, event: Mapping[str, Any]) -> int | None:
+        """The interval position of a narrative event's last interval, the last one when it is open; ``None`` when
+        the package places it nowhere."""
+        if event.get("open") is True:
+            return len(self.intervals) - 1
+        return max(self.placed.get(event["id"]) or (), default=None)
+
+    def _inside(self, identifier: str, chapter: Chapter) -> bool:
+        """Whether an event the package places happens in one of the chapter's intervals."""
+        return any(chapter.first <= position <= chapter.last for position in self.placed.get(identifier) or ())
 
     def _closure(self, roots: Iterable[Mapping[str, Any]]) -> set[str]:
         seen: set[str] = set()
