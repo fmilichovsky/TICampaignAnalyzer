@@ -12,15 +12,14 @@ from typing import Any, Final
 from tinarrative.benchmarking.calibration.cache import package_directory
 from tinarrative.benchmarking.calibration.coverage import Tables, coverage_delta
 from tinarrative.benchmarking.calibration.must_tell import load_inputs
-from tinarrative.benchmarking.calibration.readout import override_state, render_text
+from tinarrative.benchmarking.calibration.readout import READOUT_TITLE, override_state, render_text
 from tinarrative.benchmarking.calibration.replay import default_state, encode_state, load, replay
-from tinarrative.benchmarking.calibration.views import ViewError, parse_views, render_views, views_document
+from tinarrative.benchmarking.calibration.views import parse_views, render_views, views_document
 from tinarrative.benchmarking.manifest import non_standard_marks
 
 AS_FOUND_FILE: Final = "as-found.md"
 AS_FOUND_VIEWS: Final = ("period", "tiers", "smells")
 """The views the as-found report prints beside the readout; ``must-tell`` joins them when the campaign has a list."""
-READOUT_TITLE: Final = "# Share calibration readout"
 
 
 @dataclass(frozen=True)
@@ -69,7 +68,7 @@ def as_found_report(
     readout = render_text(index, tables, replay(index, tables, state, drafts), state_hash=state_hash, drafts=drafts)
     must_tell = load_inputs(samples, state.campaigns)
     views = parse_views([*AS_FOUND_VIEWS, *(["must-tell"] if must_tell.lists[campaign] is not None else [])])
-    try:
+    if any(row["intervals"] for row in tables[campaign]):
         document = views_document(
             index,
             tables,
@@ -81,9 +80,9 @@ def as_found_report(
             must_tell=must_tell,
         )
         shown = ["```text", render_views(document).rstrip("\n"), "```"]
-    except ViewError as error:
+    else:
         # A campaign of one save has no interval to place events in; what the readout found still stands.
-        shown = [f"The views cannot be shown: {error}."]
+        shown = ["The campaign has no interval, so no view can place its events."]
     lines = [
         f"# As-found report: {campaign}",
         "",
@@ -92,7 +91,7 @@ def as_found_report(
         "",
         "## Coverage delta",
         "",
-        *_delta_lines(delta),
+        *delta_text(delta, bullet="- "),
         "",
         readout.removeprefix(READOUT_TITLE).strip(),
         "",
@@ -106,19 +105,16 @@ def as_found_report(
     return "\n".join(lines)
 
 
-def delta_text(delta: dict[str, list[str]]) -> list[str]:
-    """The coverage delta as lines: the event types and the measures no longer thin, or that there are none."""
+def delta_text(delta: dict[str, list[str]], *, bullet: str = "") -> list[str]:
+    """The coverage delta as lines, each behind ``bullet``: the event types and the measures no longer thin, or one
+    line saying there are none."""
     if not any(delta.values()):
         return ["No event type or measure stops being thin."]
     return [
-        f"No longer thin: {label} {', '.join(delta[key])}."
+        f"{bullet}No longer thin: {label} {', '.join(delta[key])}."
         for key, label in (("types", "event types"), ("measures", "measures"))
         if delta[key]
     ]
-
-
-def _delta_lines(delta: dict[str, list[str]]) -> list[str]:
-    return [f"- {line}" if any(delta.values()) else line for line in delta_text(delta)]
 
 
 def package_commit() -> str:

@@ -769,16 +769,19 @@ def _admit_sample(name: str) -> int | None:
     as-found report; the exit code if that fails, else None."""
     command = "tinarrative benchmark sample"
     samples, out = BENCHMARK_SAMPLES_DIR, CALIBRATION_OUT_DIR
+    # Only a new campaign is admitted, so a failed admission is retried as a new import.
+    retry = f". The sample stays imported; remove it and its {MANIFEST} entry, then import it again to admit it."
     failed = _refresh_calibration_table(command, samples, out)
     if failed is not None:
+        print(f"{command}: {name} was not admitted{retry}", file=sys.stderr)
         return failed
     try:
         admitted = calibration_admission.admit(samples, name, out, commit=calibration_admission.package_commit())
     except (calibration_replay.ReplayError, CalibrationTableError) as error:
-        print(f"{command}: cannot admit {name}: {error}", file=sys.stderr)
+        print(f"{command}: cannot admit {name}: {error}{retry}", file=sys.stderr)
         return EXIT_USAGE_ERROR
     except OSError as error:
-        print(f"{command}: cannot write the as-found report of {name}: {error}", file=sys.stderr)
+        print(f"{command}: cannot write the as-found report of {name}: {error}{retry}", file=sys.stderr)
         return EXIT_OUTPUT_ERROR
     print(f"Coverage delta of {name}:")
     for line in calibration_admission.delta_text(admitted.delta):
@@ -1083,7 +1086,8 @@ def _refresh_calibration_table(
     jobs: int | None = None,
     announce_fresh: bool = False,
 ) -> int | None:
-    """``_refresh_calibration_cache`` with its inputs named."""
+    """Refresh the calibration table under ``out`` for ``samples``, as ``_refresh_calibration_cache`` does for a
+    command's arguments."""
     reporter = _ExtractionReporter(command)
     rebuilt = False
 

@@ -17,13 +17,9 @@ add runs for the campaign to `benchmarks/matrix.toml` if needed. On refresh, unc
 reused without recompression, and the campaign's other files, such as its must-tell list, are kept. Every import
 writes the campaign's [profile](../../benchmarks/README.md#profile).
 
-A campaign new to `samples.json` is also admitted
-([Admitting a sample](../../benchmarks/README.md#admitting-a-sample)): the command refreshes the calibration cache in
-`build/calibration`, prints the event types and measures the campaign stops being thin for, and writes its as-found
-report, `benchmarks/samples/<campaign>/as-found.md`, unless one is there already. The report is what
-[`benchmark calibrate report`](#benchmark-calibrate-report) gives for the campaign alone at the code's state, with the
-`period`, `tiers` and `smells` views (and `must-tell` when the campaign has a list), and names the commit it was run
-at. A campaign of one save has no periods, so its report holds the readout only.
+A campaign new to `samples.json` is also admitted: the command prints the event types and measures it stops being
+thin for and writes its as-found report, as [Admitting a sample](../../benchmarks/README.md#admitting-a-sample)
+describes. A failed admission leaves the sample imported; remove it and import it again to admit it.
 
 ```sh
 # Import one campaign from a save directory.

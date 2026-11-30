@@ -103,7 +103,7 @@ def test_a_campaign_of_one_save_is_admitted_with_its_readout_and_without_views(t
     text = admit(samples, "politics", tmp_path / "out", commit=COMMIT).report.read_text(encoding="utf-8")
 
     assert "\n## Calibration state\n" in text
-    assert "The views cannot be shown" in text and "tiers view" not in text
+    assert "```text" not in text, "no view is printed"
 
 
 def _prose(text: str) -> list[str]:

@@ -295,6 +295,8 @@ def _signed(number: int) -> str:
 
 # --- Report formats ----------------------------------------------------------------------------------------
 
+READOUT_TITLE: Final = "# Share calibration readout"
+
 
 def render_text(
     index: Mapping[str, Any], tables: Tables, result: Replay, *, state_hash: str, drafts: Tables | None = None
@@ -303,7 +305,7 @@ def render_text(
     draft shares, snippet. ``drafts`` are the draft rows of each campaign, which say which rows are ruled."""
     state = result["state"]
     levels = list(index["constants"]["level_bands"])
-    lines = ["# Share calibration readout", "", "## Calibration state", ""]
+    lines = [READOUT_TITLE, "", "## Calibration state", ""]
     lines += ["| Scaling | Measure | Rise share | Drop share | Code's |", "| --- | --- | ---: | ---: | ---: |"]
     for name, rise in state["rises"].items():
         code = code_scaling(index, name)

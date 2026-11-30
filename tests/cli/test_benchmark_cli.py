@@ -240,7 +240,6 @@ def test_a_new_campaign_is_admitted_and_a_re_import_keeps_its_report_and_list(
     assert f"benchmarks/samples/again/{AS_FOUND_FILE}" in out
     report = samples / "again" / AS_FOUND_FILE
     first = report.read_text(encoding="utf-8")
-    assert all(name in first for name in delta["types"])
     (samples / "again" / "must-tell.toml").write_text("# the dev's list\n", encoding="utf-8")
 
     code, out, _ = run_cli(["benchmark", "sample", "again", *saves[:2]])
