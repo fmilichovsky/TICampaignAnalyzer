@@ -127,7 +127,7 @@ How to read the fields:
   regions defended against attack from orbit.  A `world.ranking_changed`
   lists the nations that entered (`entrants`) and left (`leavers`) the top
   `top` by `metric` (`GDP`, `strength`, `boost` or `mission_control`), with
-  their places.
+  their places; a leaver's place is the one it held before leaving.
 - `nation.nuclear_armament` is a nation's first nuclear weapons,
   `nation.nuclear_buildup` and `nation.nuclear_disarmament` its arsenal
   growing or shrinking, `before` to `after` weapons; state them as fact.
