@@ -194,7 +194,7 @@ def test_a_profile_and_flags_override_the_narrator_keys(
     assert body["model"] == "local-model"
     assert body["options"] == {"num_ctx": 205_000, "num_predict": 5000, "temperature": 0.4}
     assert headers["authorization"] == f"Bearer {KEY}"
-    assert "1 chapter told by quarter, max_input_tokens 200000" in capsys.readouterr().out
+    assert "1 chapter, max_input_tokens 200000" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(

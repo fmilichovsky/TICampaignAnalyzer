@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import json
-from contextlib import redirect_stdout
 from dataclasses import replace
-from io import StringIO
 from typing import Any
 
 import pytest
@@ -20,17 +18,16 @@ from tests.benchmarking.calibration_support import (
     members,
     power,
     row,
-    saves,
     synthetic_kinds,
     with_oracle,
 )
 from tests.benchmarking.calibration_support import INDEX as SUPPORT_INDEX
 from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
-from tinarrative import cli
+from tinarrative.benchmarking.calibration.periods import SpanSettings
 from tinarrative.benchmarking.calibration.readout import override_state
 from tinarrative.benchmarking.calibration.replay import default_state, replay
-from tinarrative.benchmarking.calibration.table import build_index, extract_campaign
+from tinarrative.benchmarking.calibration.table import build_index
 from tinarrative.benchmarking.calibration.views import (
     EVENTS_CAP,
     TIERS,
@@ -41,8 +38,6 @@ from tinarrative.benchmarking.calibration.views import (
     row_tiers,
     views_document,
 )
-from tinarrative.config import NarratorSettings
-from tinarrative.narrator.chapters import base_options, event_periods
 
 
 def dated(item: dict[str, Any], start: str, end: str) -> dict[str, Any]:
@@ -52,7 +47,7 @@ def dated(item: dict[str, Any], start: str, end: str) -> dict[str, Any]:
 
 GOLDEN = FIXTURES_ROOT / "benchmarking" / "calibration_views"
 POWER_RISE = SUPPORT_INDEX["scalings"]["power"]["rise"]
-SETTINGS = NarratorSettings(half_span_days=365)
+SETTINGS = SpanSettings(half_span_days=365)
 """Year periods for the short hand-built campaign."""
 SAVES = ["2030-01-01T00:00:00", "2030-06-01T00:00:00", "2032-03-01T00:00:00", "2032-09-01T00:00:00"]
 
@@ -137,31 +132,13 @@ def test_a_requested_period_is_kept_and_a_derived_one_is_coarsened_where_saves_a
     ]
 
     requested = campaign_periods(rows, "quarter")
-    derived = campaign_periods(rows, settings=NarratorSettings(quarter_span_days=10_000))
+    derived = campaign_periods(rows, settings=SpanSettings(quarter_span_days=10_000))
 
     assert requested.requested and requested.coarsened == ()
     assert requested.keys[0] == "2030-Q2" and requested.keys[-1] == "2032-Q3" and len(requested.keys) == 10
     assert derived.period == "quarter" and not derived.requested
     assert derived.coarsened
     assert set(derived.labels) <= set(derived.keys)
-
-
-def test_period_placement_is_narrates_on_the_fixture_sequence() -> None:
-    rows = extract_campaign(saves())["events"]
-    out = StringIO()
-    with redirect_stdout(out):
-        code = cli.main(["events", *map(str, saves()), "--narrative", "--constituents", "all", "--format", "json"])
-    assert code == cli.EXIT_SUCCESS
-    package = json.loads(out.getvalue())
-    settings = NarratorSettings()
-    for period in (None, "quarter", "year"):
-        options = base_options(package, settings, period=period)
-        narrate = event_periods(package, options, settings, requested=period is not None)
-        found = campaign_periods(rows, period, settings)
-        assert found.period == options["period"]
-        placed = {item["id"]: found.of_row(item) for item in rows if item["id"] in narrate}
-        assert {item["tier"] for item in rows if item["id"] in narrate} >= {"atomic", "narrative"}
-        assert placed == narrate
 
 
 def test_the_period_view_counts_every_period_with_deltas_only_away_from_the_codes_state() -> None:

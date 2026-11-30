@@ -14,7 +14,7 @@ w_space = 0.5
 [llm] # narrate and --send for narrate and councilors
 # Larger inputs allow larger chapters; smaller values split them sooner. 200000-300000 suits most campaigns,
 # even with a larger context window: bigger chapters save little input, run one after another and come back
-# shorter, quoting the package. A value below the largest period's request splits that period or leaves out its
+# shorter, quoting the package. A value below the largest interval's request leaves out that interval's
 # atomic stream.
 max_input_tokens = 200000
 # Larger estimates allow larger chapters; smaller values budget more cautiously.

@@ -4,9 +4,9 @@
 ```
 tinarrative narrate [--package FILE] [--campaign SELECTOR]
                     [--min-significance {trivial,minor,major,campaign_defining}]
-                    [--constituents {all,evidence,none}] [--period {year,half,quarter}]
-                    [--citations {footnotes,none}] [--style {chronicle,headlines}] [--length WORDS]
-                    [--output DIR] [--send] [--force] [--assemble DIR] [--profile NAME]
+                    [--constituents {all,evidence,none}] [--citations {footnotes,none}]
+                    [--style {chronicle,headlines}] [--length WORDS] [--output DIR] [--send]
+                    [--force] [--assemble DIR] [--profile NAME]
                     [--provider {anthropic,openai,openrouter,ollama}] [--model MODEL]
                     [--base-url URL] [--max-input-tokens TOKENS] [--max-output-tokens TOKENS]
                     [--temperature TEMPERATURE] [--config FILE] [--jobs N]
@@ -49,7 +49,6 @@ from [`events --narrative --format json`](events.md#narrator-package) instead; s
 | `--campaign SELECTOR` | The campaign to use when the saves hold several: a key, a unique key prefix, a listing number or 'latest'. |
 | `--min-significance trivial\|minor\|major\|campaign_defining` | Lowest significance of a narrative event told, from saves (default major). |
 | `--constituents all\|evidence\|none` | Which events behind the narrative events the model also gets (default evidence). |
-| `--period year\|half\|quarter` | The sections the history is told in (default: from the campaign's span). |
 | `--citations footnotes\|none` | Footnotes citing event IDs, or none (default footnotes). |
 | `--style chronicle\|headlines` | Running prose or headlines (default chronicle). |
 | `--length WORDS` | Target length of the whole history (default: from how much happened). |
@@ -77,13 +76,13 @@ own part there, a chapter view, and the others only through a capped digest
 fit with its atomic events becomes a chapter of its own without them; the plan marks it `atomic_dropped`. When it does
 not fit even so, the command stops before writing the plan or the requests (exit 2): raise
 `llm.max_input_tokens` or `--max-input-tokens`. With `--output DIR` the message names `DIR/costs.json` and its chart
-`DIR/costs.html`, which say what makes each interval costly. The period only sections the prose: a chapter is told
-in the coarsest period of its intervals, coarsened where the saves are too far apart for it. A `--period` finer than
-the saves allow is kept, with a warning.
+`DIR/costs.html`, which say what makes each interval costly. No option sections the prose: the prompt has the
+model divide it by what happened, each section a stretch of the history with its date range, inside the chapter's
+bounds ([narrator prompt](../narrator.md)).
 
 ## Output
 
-stdout gets the plan: per chapter its dates, periods, narrative event counts and estimated tokens. With `--send` it
+stdout gets the plan: per chapter its dates, narrative event counts and estimated tokens. With `--send` it
 adds one line per chapter, `sent` or `kept`. With `--output DIR`, the command writes:
 
 ```text

@@ -12,7 +12,8 @@ exit code 8 and name the setting.
 
 Each `[llm.profiles.NAME]` table accepts the same keys as `[llm]`. Profile values override `[llm]` values,
 and command flags override both. API keys are read from the environment variable named by `llm.api_key_env`; the key itself is
-never stored or reported. `--period` selects quarter, half-year or year sections; chapter bounds follow the budgets, not the period.
+never stored or reported. Chapter bounds follow the
+budgets; the prose is sectioned by the prompt, not by a setting.
 
 ## Reproducibility
 

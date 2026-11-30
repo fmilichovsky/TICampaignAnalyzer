@@ -568,7 +568,7 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | `--state HASH` | A calibration page's URL hash; the other flags override what it sets. |
 | `--view VIEW` | Print these views of the narrator package instead of the readout (period, tiers, must-tell, blind-spots, names, theme, crowding, smells, events, distribution, narrative); comma-separated, repeatable. |
 | `--name NAME` | Look these nation or faction names up in the names view; comma-separated, repeatable (default: list the renamed entities). |
-| `--period year\|half\|quarter` | The periods of a view, as narrate tells them (default: from each campaign's span, as narrate). |
+| `--period year\|half\|quarter` | The periods a view counts by (default: from each campaign's span). |
 | `--periods KEY` | Print only these periods of a view, such as 2031 or 2031-H1; comma-separated, repeatable (default: all). |
 | `--include-non-standard` | Keep the samples whose profile is marked non-standard in the distribution view (default: left out). |
 | `--principle ID` | The calibration principle the evidence block's reason applies, by its identifier; comma-separated, repeatable (only with --format markdown). |
@@ -593,8 +593,11 @@ its change against the code's state (`61 -6`) wherever the two differ; at the co
 its text caps each period's list and prints a count of what it cut. `--format json` carries the same counts, a cell as
 `{"replay": n, "code": m}`, and leaves out the cells that are 0 at both states.
 
-**Periods** are the ones `narrate` tells the campaign in, each event in the period `narrate` puts it in:
-`--period year|half|quarter`, else the period the campaign's span gives. Every period from the first save to the
+**Periods** are the report's counting grid, calendar years, halves or quarters; `narrate` sections its prose by
+what happened, not by them. `--period year|half|quarter` chooses the grid; without it a campaign of up to two years
+is counted by quarter, one of up to five by half and a longer one by year, coarser where its saves are too far apart.
+An atomic event counts in the period of its interval's closing save, a narrative event in that of the interval it
+starts in. Every period from the first save to the
 last prints, one without events too. `--periods 2031,2042` prints only those periods; the campaign line still
 counts the whole campaign.
 
@@ -669,7 +672,7 @@ The period view of a small test campaign `c` with a base level lowered, so one t
 ```
 state  #lowered (delta against the code's state)
 
-period view - c - by year (span 2.7 years, narrate default)
+period view - c - by year (span 2.7 years, default)
 campaign  top-level 1 -1 - rows 10
 
 2031   top-level 0   low resolution: saves 639 days apart, no density conclusion

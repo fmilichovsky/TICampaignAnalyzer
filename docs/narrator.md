@@ -34,8 +34,11 @@ it belongs to. A package too large for one request is cut into chapters by
 The prompt reads
 the chapter's `chapter`, `part` and `covers` keys and its `continuity` member
 with a few rules: only a `whole` or `first` part introduces the history, and
-only a `whole` or `last` part ends with where things stood. A period cut by
-`covers` is written under its heading in both chapters. The backstory rule
+only a `whole` or `last` part ends with where things stood. The prose is
+sectioned by what happened, not by the calendar: a section is a stretch of
+the history with a title and a date range, a development is told where it
+starts and picked up where it turns or ends, and a chapter's sections stay
+inside `covers`. No request key chooses the sections. The backstory rule
 counts from the chapter's opening save. A narrative event is filed in the
 chapter where it starts, and a chapter carries only its own part of an event
 that runs past it: a chapter view in `narrative`, and in `continuity` for
@@ -55,7 +58,8 @@ The prompt was shaped by trial runs on a private campaign; the rules in "How to
 read the fields" and "Facts" each answer a failure a trial produced (count
 direction, invented backstory, game keys read as content, seats of government
 derived from region names, interval-dated narrative events sorted into invented
-quarters or sequences, a research milestone told as a deployment, a strike
+quarters or sequences, sections cut at the turn of a year through the middle
+of a war, a research milestone told as a deployment, a strike
 between human networks told as an alien one, closing sections in middle
 chapters). Keep it short: a longer rulebook did not buy accuracy on a
 mid-sized model, it only made the prose talk about the rules. Prefer to

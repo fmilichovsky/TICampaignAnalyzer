@@ -64,16 +64,12 @@ def test_saves_a_package_file_and_stdin_give_the_same_bytes(
     assert written == _files(tmp_path / "file") == _files(tmp_path / "stdin")
     plan = json.loads(written["plan.json"])
     assert [chapter["part"] for chapter in plan["chapters"]] == ["first", "last"]
-    assert plan["request"] == {
-        "period": "quarter",
-        "style": "headlines",
-        "length": 1500,
-    }
+    assert plan["request"] == {"style": "headlines", "length": 1500}
     request = json.loads(written["requests/02.json"])
     assert request["messages"][0]["content"].startswith(
         "chapter: 2 of 2\npart: last\ncovers: 2032-04-01 to 2032-07-01\n"
     )
-    assert out.startswith("2 chapters told by quarter, max_input_tokens 11000 at 3 characters per token:\n- 1 (first) ")
+    assert out.startswith("2 chapters, max_input_tokens 11000 at 3 characters per token:\n- 1 (first) ")
 
 
 @pytest.mark.usefixtures("in_fixtures")
@@ -114,9 +110,7 @@ def test_without_output_only_the_plan_is_printed(capsys: pytest.CaptureFixture[s
     assert main(["narrate", *SAVES]) == EXIT_SUCCESS
 
     out = capsys.readouterr().out
-    assert out.startswith(
-        "1 chapter told by quarter, max_input_tokens 200000 at 2.4 characters per token:\n- 1 (whole) "
-    )
+    assert out.startswith("1 chapter, max_input_tokens 200000 at 2.4 characters per token:\n- 1 (whole) ")
     assert out.endswith("Nothing written; give --output DIR for the plan and the requests.\n")
 
 
@@ -172,26 +166,6 @@ def test_costs_and_their_chart_are_written_with_the_plan(tmp_path: Path, capsys:
     assert text.endswith("}\n")
     chart = (output / "costs.html").read_text(encoding="utf-8")
     assert "Minimum interval costs" in chart and "Planned chapters" in chart
-
-
-@pytest.mark.usefixtures("in_fixtures")
-def test_saves_too_sparse_for_the_period_coarsen_it_unless_it_was_given(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    package = _package(tmp_path, capsys)
-    sparse = json.loads(package.read_text(encoding="utf-8"))
-    sparse["saves"][0]["date"] = sparse["intervals"][0]["not_before"] = "2031-07-01T00:00:00"
-    package.write_text(json.dumps(sparse), encoding="utf-8")
-
-    assert main(["narrate", "--package", str(package)]) == EXIT_SUCCESS
-    captured = capsys.readouterr()
-    assert "2031-07-01 to 2032-07-01, 2032 (saves too far apart for a quarter): " in captured.out
-    assert captured.err == ""
-
-    assert main(["narrate", "--package", str(package), "--period", "quarter"]) == EXIT_SUCCESS
-    captured = capsys.readouterr()
-    assert "2031-07-01 to 2032-07-01, 2032-Q2, 2032-Q3: " in captured.out
-    assert "the saves are further apart than a quarter in 2032-Q2; --period quarter is kept" in captured.err
 
 
 @pytest.mark.parametrize(

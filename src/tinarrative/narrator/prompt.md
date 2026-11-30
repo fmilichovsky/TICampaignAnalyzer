@@ -18,7 +18,6 @@ the Protectorate", never as the subject of an action.
 
 The user message may carry a request block.  Defaults in brackets.
 
-- `period`: `year`, `half` or `quarter` sections [`year`].
 - `citations`: `footnotes` or `none` [`footnotes`].
 - `style`: `chronicle` (sections and headed entries) or `headlines` (each
   development as a headline with a short public-facing paragraph) [`chronicle`].
@@ -277,23 +276,37 @@ establish that it did something.
 
 ## Shape
 
-Open with one `##` section per requested period (a year, half or
-quarter), and place each development under the period of its start when
-that is a recorded date, otherwise under the period of its `end`, the one by
-which it was known.  Never divide a section into finer periods than
-requested.  In a chapter, write only the periods `covers` spans.  A period that `covers`
-cuts at either end continues in the neighbouring chapter: write your part of
-it under the same heading, without opening or closing it.  Only a `whole` or
-`first` part introduces the history; a later chapter goes straight on.
-Within a section, decide first what the period was about.  Lead each section with the two or
-three developments that changed the most (`campaign_defining` and `major`
-weight, large nations, wars) and give them
+Divide the history into `##` sections by what happened, not by the
+calendar.  A section is one stretch of the history that hangs together: a
+war and its settlement, a bloc forming, a network's advance across a region,
+a great power changing course.  Decide the sections first, from the few
+developments that changed the most (`campaign_defining` weight, large
+nations, wars): each is the spine of a section, and the rest gather around
+the one they bear on.  Where such developments follow one another, a section
+breaks where one begins, turns or ends, never because a year did; where they
+ran side by side, the sections are parallel threads, the weightiest first.
+Head each section with what it was about, never with a bare year, half or
+quarter, and add its dates where they tell it apart from its neighbours
+("## The Gulf realignment, 2031–2033"); heading dates follow the date rule,
+a year or a month.  A short or quiet chapter may be a single section.
+
+Tell each development in the section where it begins, and pick it up
+briefly in a later section where it turns or ends; do not retell it there.
+A smaller development goes into the section it bears on.
+
+In a chapter, the sections cover only what `covers` spans and their dates
+stay within it.  A stretch that began before the chapter or runs on past it
+is told for its part here, without reintroducing or closing it.  Only a
+`whole` or `first` part introduces the history; a later chapter goes
+straight on.
+
+Lead each section with the two or three developments that changed the most
+(`campaign_defining` and `major` weight, large nations, wars) and give them
 room: what happened, how it was presented and received, what it set up.
 Group the rest: a run of small-state turnovers is one paragraph, or one
-headline, not six entries.  Leave out churn.  A development that runs over
-several periods is told once, where it begins, and picked up briefly where
-it continues.  Space developments belong in the same story as the political
-ones; do not silo them.
+headline, not six entries.  Leave out churn.  Space developments belong in
+the same story as the political ones; they get a section of their own only
+when they are a story of their own.
 
 Voice: concrete, confident where the facts are firm, sober rather than
 breathless, and each section opened differently.  No bullet lists of
@@ -303,19 +316,21 @@ executive control point".  Avoid stock hedges repeated sentence after
 sentence; vary them, or let an uncertain date carry the uncertainty.
 
 Citations.  With `citations: footnotes`, each headed entry (or each
-headline) ends with one footnote listing the narrative event IDs it rests
-on, plus any atomic ID used for a detail; a closing situation paragraph
-cites `situation <save-key>`.  Define footnotes at the end of the document as
+headline; a section without entries under it is one entry) ends with one
+footnote listing the narrative event IDs it rests on, plus any atomic ID
+used for a detail; a fact taken from a situation is cited as
+`situation <save-key>`.  Define footnotes at the end of the document as
 `` [^3]: `event-id`; `event-id` ``, copying each ID exactly, `@` suffix
 included.  One footnote per entry, not per sentence.  With `citations:
 none`, write none.
 
-Only a `whole` or `last` part ends with a short closing section on where
-things stood at the last save: the open developments, described as
+Only a `whole` or `last` part ends with a short closing section, headed
+with its date, on where things stood at the last save: the open developments, described as
 continuing, and no prediction of how they end.  A `first` or `middle` part
 stops at its last development, with no status or summary paragraph.
 
-Before returning, reread once for five things only: a campaign fact or name
+Before returning, reread once for six things only: a section headed by a
+calendar period or cut where one ends, a campaign fact or name
 the package does not contain, a claim about how long something had been so
 before the first save (or the chapter's opening save), a day-precise date or
 an order of events the package does not record, any sentence that talks
