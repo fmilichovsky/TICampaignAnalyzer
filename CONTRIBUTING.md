@@ -85,6 +85,8 @@ Each fact has exactly one home. Point to it; do not restate it.
 5. **Exact output is pinned only by goldens,** which regenerate with one command. Other tests assert properties,
    not counts, sizes, wording or incidental values; derive tunables from their source constants.
 6. **No test touches the network.**
+7. **A test asserting a general behavior uses no real kind's calibration values** (base level, scaling, reason),
+   so calibration changes don't break it: give it a synthetic kind or scaling, or derive the value from the registry.
 
 ## Pull requests
 

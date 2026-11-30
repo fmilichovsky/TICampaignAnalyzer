@@ -29,6 +29,7 @@ from tinarrative.cli import (
 )
 from tinarrative.config import CONFIG_ENV_VAR, DEFAULT_SETTINGS
 from tinarrative.kinds import is_evidence
+from tinarrative.model.events import Significance
 from tinarrative.picker import PROMPT
 
 FIXTURE_SET = "terra_invicta_json_v1"
@@ -552,13 +553,13 @@ def test_the_json_drops_narrative_events_below_the_minimum_and_counts_them(
     monkeypatch.chdir(FIXTURE_DIR)
     everything = _json(capsys, "--narrative")
 
-    major = _json(capsys, "--narrative", "--min-significance", "major")
-    defining = _json(capsys, "--narrative", "--min-significance", "campaign_defining")
-
-    assert major["min_significance"] == "major" and major["narrative_omitted"] == 0
-    kept = [event for event in everything["narrative"] if event["significance"] == "campaign_defining"]
-    assert kept and defining["narrative"] == kept
-    assert defining["narrative_omitted"] == len(everything["narrative"]) - len(kept)
+    assert everything["narrative"]
+    for minimum in (Significance.MAJOR, Significance.CAMPAIGN_DEFINING):
+        document = _json(capsys, "--narrative", "--min-significance", minimum.value)
+        kept = [event for event in everything["narrative"] if Significance(event["significance"]).rank >= minimum.rank]
+        assert document["min_significance"] == minimum.value
+        assert document["narrative"] == kept
+        assert document["narrative_omitted"] == len(everything["narrative"]) - len(kept)
 
 
 def test_without_narrative_the_json_drops_atomic_events_below_the_minimum_and_counts_them(
