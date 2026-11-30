@@ -329,7 +329,7 @@ def test_a_reasons_status_is_computed_at_replay_against_the_indexs_principle_rev
     assert replayed_reason(INDEX, "no.such") == reason_entry(UNEXAMINED)
 
 
-def test_moved_events_and_draft_rows_carry_labels_and_the_draft_text_prints_them_instead_of_ids() -> None:
+def test_moved_events_cutoff_and_draft_rows_carry_labels_and_the_text_prints_them_instead_of_ids() -> None:
     def named(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         return [{**row, "label": f"Label of {row['id']}"} for row in rows]
 
@@ -353,3 +353,19 @@ def test_moved_events_and_draft_rows_carry_labels_and_the_draft_text_prints_them
     assert entries and all(entry["label"] == f"Label of {entry['id']}" for entry in entries)
     assert f"| Label of {entries[0]['id']} |" in text
     assert f"`{entries[0]['id']}`" not in text.split("## Draft shares")[1]
+    result = replay(INDEX, tables, STATES["code"], drafts)
+    document = render_json(INDEX, tables, result, state_hash="", drafts=drafts)
+    text = render_text(INDEX, tables, result, state_hash="", drafts=drafts)
+    neighbours = [
+        item
+        for cutoffs in document["cutoffs"].values()
+        for cutoff in cutoffs
+        for item in [*cutoff["below"], *cutoff["above"]]
+    ]
+    assert any(not item["decisive"] for item in neighbours)
+    assert all(item["label"] == f"Label of {item['id']}" for item in neighbours)
+    assert all(item["decided_by_label"] == f"Label of {item['decided_by']}" for item in neighbours)
+    section = text.split("## Cut-offs")[1].split("## Draft shares")[0]
+    assert "`" not in section
+    assert all(f"| Label of {item['id']} |" in section for item in neighbours)
+    assert all(f"| Label of {item['decided_by']} |" in section for item in neighbours if not item["decisive"])

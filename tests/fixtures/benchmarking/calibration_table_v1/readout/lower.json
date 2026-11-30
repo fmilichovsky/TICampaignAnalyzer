@@ -578,7 +578,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "spread-6",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-6",
+            "decided_by_label": "spread-6"
           },
           {
             "campaign": "beta",
@@ -589,7 +591,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "spread-1",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-1",
+            "decided_by_label": "spread-1"
           },
           {
             "campaign": "beta",
@@ -600,7 +604,9 @@
             "level": "trivial",
             "code_level": "trivial",
             "decided_by": "spread-41",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-41",
+            "decided_by_label": "spread-41"
           },
           {
             "campaign": "beta",
@@ -611,7 +617,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "spread-36",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-36",
+            "decided_by_label": "spread-36"
           },
           {
             "campaign": "beta",
@@ -622,7 +630,9 @@
             "level": "trivial",
             "code_level": "trivial",
             "decided_by": "spread-3",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-3",
+            "decided_by_label": "spread-3"
           }
         ]
       },
@@ -640,7 +650,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "near-6",
-            "decisive": true
+            "decisive": true,
+            "label": "near-6",
+            "decided_by_label": "near-6"
           },
           {
             "campaign": "beta",
@@ -651,7 +663,9 @@
             "level": "major",
             "code_level": "major",
             "decided_by": "spread-42",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-42",
+            "decided_by_label": "spread-42"
           },
           {
             "campaign": "beta",
@@ -662,7 +676,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "spread-38",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-38",
+            "decided_by_label": "spread-38"
           },
           {
             "campaign": "beta",
@@ -673,7 +689,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "spread-44",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-44",
+            "decided_by_label": "spread-44"
           },
           {
             "campaign": "beta",
@@ -684,7 +702,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "spread-12",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-12",
+            "decided_by_label": "spread-12"
           }
         ],
         "above": [
@@ -697,7 +717,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "near-5",
-            "decisive": true
+            "decisive": true,
+            "label": "near-5",
+            "decided_by_label": "near-5"
           },
           {
             "campaign": "alpha",
@@ -708,7 +730,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "near-4",
-            "decisive": true
+            "decisive": true,
+            "label": "near-4",
+            "decided_by_label": "near-4"
           },
           {
             "campaign": "alpha",
@@ -719,7 +743,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "near-3",
-            "decisive": true
+            "decisive": true,
+            "label": "near-3",
+            "decided_by_label": "near-3"
           },
           {
             "campaign": "alpha",
@@ -730,7 +756,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "far-low",
-            "decisive": true
+            "decisive": true,
+            "label": "far-low",
+            "decided_by_label": "far-low"
           },
           {
             "campaign": "alpha",
@@ -741,7 +769,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "near-2",
-            "decisive": true
+            "decisive": true,
+            "label": "near-2",
+            "decided_by_label": "near-2"
           }
         ]
       },
@@ -759,7 +789,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "spread-13",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-13",
+            "decided_by_label": "spread-13"
           },
           {
             "campaign": "beta",
@@ -770,7 +802,9 @@
             "level": "trivial",
             "code_level": "trivial",
             "decided_by": "spread-35",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-35",
+            "decided_by_label": "spread-35"
           },
           {
             "campaign": "beta",
@@ -781,7 +815,9 @@
             "level": "trivial",
             "code_level": "trivial",
             "decided_by": "spread-47",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-47",
+            "decided_by_label": "spread-47"
           },
           {
             "campaign": "beta",
@@ -792,7 +828,9 @@
             "level": "trivial",
             "code_level": "trivial",
             "decided_by": "spread-17",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-17",
+            "decided_by_label": "spread-17"
           },
           {
             "campaign": "beta",
@@ -803,7 +841,9 @@
             "level": "major",
             "code_level": "major",
             "decided_by": "spread-14",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-14",
+            "decided_by_label": "spread-14"
           }
         ],
         "above": [
@@ -816,7 +856,9 @@
             "level": "campaign_defining",
             "code_level": "campaign_defining",
             "decided_by": "spread-19",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-19",
+            "decided_by_label": "spread-19"
           },
           {
             "campaign": "alpha",
@@ -827,7 +869,9 @@
             "level": "campaign_defining",
             "code_level": "major",
             "decided_by": "gone-0",
-            "decisive": true
+            "decisive": true,
+            "label": "gone-0",
+            "decided_by_label": "gone-0"
           },
           {
             "campaign": "alpha",
@@ -838,7 +882,9 @@
             "level": "campaign_defining",
             "code_level": "major",
             "decided_by": "shrunk-0",
-            "decisive": true
+            "decisive": true,
+            "label": "shrunk-0",
+            "decided_by_label": "shrunk-0"
           },
           {
             "campaign": "alpha",
@@ -849,7 +895,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "far-high",
-            "decisive": true
+            "decisive": true,
+            "label": "far-high",
+            "decided_by_label": "far-high"
           },
           {
             "campaign": "beta",
@@ -860,7 +908,9 @@
             "level": "campaign_defining",
             "code_level": "campaign_defining",
             "decided_by": "spread-15",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-15",
+            "decided_by_label": "spread-15"
           }
         ]
       },
@@ -878,7 +928,9 @@
             "level": "campaign_defining",
             "code_level": "campaign_defining",
             "decided_by": "outside",
-            "decisive": true
+            "decisive": true,
+            "label": "outside",
+            "decided_by_label": "outside"
           },
           {
             "campaign": "beta",
@@ -889,7 +941,9 @@
             "level": "campaign_defining",
             "code_level": "campaign_defining",
             "decided_by": "spread-9",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-9",
+            "decided_by_label": "spread-9"
           },
           {
             "campaign": "beta",
@@ -900,7 +954,9 @@
             "level": "campaign_defining",
             "code_level": "campaign_defining",
             "decided_by": "spread-15",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-15",
+            "decided_by_label": "spread-15"
           },
           {
             "campaign": "alpha",
@@ -911,7 +967,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "far-high",
-            "decisive": true
+            "decisive": true,
+            "label": "far-high",
+            "decided_by_label": "far-high"
           },
           {
             "campaign": "alpha",
@@ -922,7 +980,9 @@
             "level": "campaign_defining",
             "code_level": "major",
             "decided_by": "gone-0",
-            "decisive": true
+            "decisive": true,
+            "label": "gone-0",
+            "decided_by_label": "gone-0"
           }
         ],
         "above": []
@@ -941,7 +1001,9 @@
             "level": "campaign_defining",
             "code_level": "campaign_defining",
             "decided_by": "outside",
-            "decisive": true
+            "decisive": true,
+            "label": "outside",
+            "decided_by_label": "outside"
           },
           {
             "campaign": "beta",
@@ -952,7 +1014,9 @@
             "level": "campaign_defining",
             "code_level": "campaign_defining",
             "decided_by": "spread-9",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-9",
+            "decided_by_label": "spread-9"
           },
           {
             "campaign": "beta",
@@ -963,7 +1027,9 @@
             "level": "campaign_defining",
             "code_level": "campaign_defining",
             "decided_by": "spread-15",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-15",
+            "decided_by_label": "spread-15"
           },
           {
             "campaign": "alpha",
@@ -974,7 +1040,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "far-high",
-            "decisive": true
+            "decisive": true,
+            "label": "far-high",
+            "decided_by_label": "far-high"
           },
           {
             "campaign": "alpha",
@@ -985,7 +1053,9 @@
             "level": "campaign_defining",
             "code_level": "major",
             "decided_by": "gone-0",
-            "decisive": true
+            "decisive": true,
+            "label": "gone-0",
+            "decided_by_label": "gone-0"
           }
         ],
         "above": []
@@ -1007,7 +1077,9 @@
             "level": "trivial",
             "code_level": "trivial",
             "decided_by": "spread-11",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-11",
+            "decided_by_label": "spread-11"
           },
           {
             "campaign": "beta",
@@ -1018,7 +1090,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "spread-39",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-39",
+            "decided_by_label": "spread-39"
           },
           {
             "campaign": "beta",
@@ -1029,7 +1103,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "spread-20",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-20",
+            "decided_by_label": "spread-20"
           },
           {
             "campaign": "beta",
@@ -1040,7 +1116,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "spread-21",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-21",
+            "decided_by_label": "spread-21"
           },
           {
             "campaign": "beta",
@@ -1051,7 +1129,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "spread-16",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-16",
+            "decided_by_label": "spread-16"
           }
         ]
       },
@@ -1069,7 +1149,9 @@
             "level": "trivial",
             "code_level": "trivial",
             "decided_by": "spread-34",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-34",
+            "decided_by_label": "spread-34"
           },
           {
             "campaign": "beta",
@@ -1080,7 +1162,9 @@
             "level": "trivial",
             "code_level": "trivial",
             "decided_by": "spread-37",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-37",
+            "decided_by_label": "spread-37"
           },
           {
             "campaign": "beta",
@@ -1091,7 +1175,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "spread-46",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-46",
+            "decided_by_label": "spread-46"
           },
           {
             "campaign": "beta",
@@ -1102,7 +1188,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "spread-8",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-8",
+            "decided_by_label": "spread-8"
           },
           {
             "campaign": "beta",
@@ -1113,7 +1201,9 @@
             "level": "major",
             "code_level": "major",
             "decided_by": "spread-24",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-24",
+            "decided_by_label": "spread-24"
           }
         ],
         "above": [
@@ -1126,7 +1216,9 @@
             "level": "trivial",
             "code_level": "trivial",
             "decided_by": "spread-22",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-22",
+            "decided_by_label": "spread-22"
           },
           {
             "campaign": "beta",
@@ -1137,7 +1229,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "spread-40",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-40",
+            "decided_by_label": "spread-40"
           },
           {
             "campaign": "beta",
@@ -1148,7 +1242,9 @@
             "level": "trivial",
             "code_level": "trivial",
             "decided_by": "spread-43",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-43",
+            "decided_by_label": "spread-43"
           },
           {
             "campaign": "beta",
@@ -1159,7 +1255,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "spread-45",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-45",
+            "decided_by_label": "spread-45"
           },
           {
             "campaign": "beta",
@@ -1170,7 +1268,9 @@
             "level": "trivial",
             "code_level": "trivial",
             "decided_by": "spread-18",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-18",
+            "decided_by_label": "spread-18"
           }
         ]
       },
@@ -1188,7 +1288,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "land",
-            "decisive": true
+            "decisive": true,
+            "label": "land",
+            "decided_by_label": "land"
           },
           {
             "campaign": "beta",
@@ -1199,7 +1301,9 @@
             "level": "campaign_defining",
             "code_level": "campaign_defining",
             "decided_by": "spread-33",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-33",
+            "decided_by_label": "spread-33"
           },
           {
             "campaign": "beta",
@@ -1210,7 +1314,9 @@
             "level": "campaign_defining",
             "code_level": "campaign_defining",
             "decided_by": "spread-4",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-4",
+            "decided_by_label": "spread-4"
           },
           {
             "campaign": "beta",
@@ -1221,7 +1327,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "land",
-            "decisive": true
+            "decisive": true,
+            "label": "land",
+            "decided_by_label": "land"
           },
           {
             "campaign": "beta",
@@ -1232,7 +1340,9 @@
             "level": "major",
             "code_level": "major",
             "decided_by": "spread-7",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-7",
+            "decided_by_label": "spread-7"
           }
         ],
         "above": [
@@ -1245,7 +1355,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "spread-27",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-27",
+            "decided_by_label": "spread-27"
           }
         ]
       },
@@ -1263,7 +1375,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "spread-27",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-27",
+            "decided_by_label": "spread-27"
           },
           {
             "campaign": "alpha",
@@ -1274,7 +1388,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "land",
-            "decisive": true
+            "decisive": true,
+            "label": "land",
+            "decided_by_label": "land"
           },
           {
             "campaign": "beta",
@@ -1285,7 +1401,9 @@
             "level": "campaign_defining",
             "code_level": "campaign_defining",
             "decided_by": "spread-33",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-33",
+            "decided_by_label": "spread-33"
           },
           {
             "campaign": "beta",
@@ -1296,7 +1414,9 @@
             "level": "campaign_defining",
             "code_level": "campaign_defining",
             "decided_by": "spread-4",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-4",
+            "decided_by_label": "spread-4"
           },
           {
             "campaign": "beta",
@@ -1307,7 +1427,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "land",
-            "decisive": true
+            "decisive": true,
+            "label": "land",
+            "decided_by_label": "land"
           }
         ],
         "above": []
@@ -1326,7 +1448,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "spread-27",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-27",
+            "decided_by_label": "spread-27"
           },
           {
             "campaign": "alpha",
@@ -1337,7 +1461,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "land",
-            "decisive": true
+            "decisive": true,
+            "label": "land",
+            "decided_by_label": "land"
           },
           {
             "campaign": "beta",
@@ -1348,7 +1474,9 @@
             "level": "campaign_defining",
             "code_level": "campaign_defining",
             "decided_by": "spread-33",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-33",
+            "decided_by_label": "spread-33"
           },
           {
             "campaign": "beta",
@@ -1359,7 +1487,9 @@
             "level": "campaign_defining",
             "code_level": "campaign_defining",
             "decided_by": "spread-4",
-            "decisive": true
+            "decisive": true,
+            "label": "spread-4",
+            "decided_by_label": "spread-4"
           },
           {
             "campaign": "beta",
@@ -1370,7 +1500,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "land",
-            "decisive": true
+            "decisive": true,
+            "label": "land",
+            "decided_by_label": "land"
           }
         ],
         "above": []
@@ -1392,7 +1524,9 @@
             "level": "major",
             "code_level": "major",
             "decided_by": "organized",
-            "decisive": true
+            "decisive": true,
+            "label": "organized",
+            "decided_by_label": "organized"
           }
         ]
       },
@@ -1410,7 +1544,9 @@
             "level": "major",
             "code_level": "major",
             "decided_by": "organized",
-            "decisive": true
+            "decisive": true,
+            "label": "organized",
+            "decided_by_label": "organized"
           }
         ],
         "above": []

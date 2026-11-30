@@ -391,6 +391,7 @@ def render_text(
         "Every group keeps its members.",
     )
     lines += ["", "## Cut-offs", ""]
+    labels = _labels(tables)
     for name, cutoffs in result["cutoffs"].items():
         lines += [f"### {name}", ""]
         if not cutoffs:
@@ -399,8 +400,8 @@ def render_text(
             lines += [f"{_step(cutoff['step'])} at share {cutoff['share']:.3g}:", ""]
             lines += _table(
                 ["Side", "Campaign", "Event", "Type", "Share", "Score", "Level", "Code level", "Decided by"],
-                [_neighbour_row("below", item) for item in cutoff["below"]]
-                + [_neighbour_row("above", item) for item in cutoff["above"]],
+                [_neighbour_row("below", _labelled(item, labels)) for item in cutoff["below"]]
+                + [_neighbour_row("above", _labelled(item, labels)) for item in cutoff["above"]],
                 "No event has this share.",
             )
             lines.append("")
@@ -557,6 +558,7 @@ def render_json(
     levels = list(index["constants"]["level_bands"])
     types = set(result["state"]["types"])
     moved: list[dict[str, Any]] = []
+    every_label = _labels(tables)
     for name, campaign in result["campaigns"].items():
         labels = {row["id"]: row["label"] for row in tables[name]}
         fallen = {member["id"] for member in campaign["members"] if member["verdict"] == "falls_apart"}
@@ -602,8 +604,8 @@ def render_json(
                     "step": cutoff["step"],
                     "offset": cutoff["offset"],
                     "share": cutoff["share"],
-                    "below": [_neighbour(item) for item in cutoff["below"]],
-                    "above": [_neighbour(item) for item in cutoff["above"]],
+                    "below": [_labelled(item, every_label) for item in cutoff["below"]],
+                    "above": [_labelled(item, every_label) for item in cutoff["above"]],
                 }
                 for cutoff in cutoffs
             ]
@@ -641,11 +643,25 @@ def _neighbour(item: Neighbour) -> dict[str, Any]:
     }
 
 
-def _neighbour_row(side: str, item: Neighbour) -> str:
-    decided = "own" if item["decisive"] else f"`{item['decided_by']}`"
+def _labels(tables: Tables) -> dict[tuple[str, str], str]:
+    return {(name, row["id"]): row["label"] for name, rows in tables.items() for row in rows}
+
+
+def _labelled(item: Neighbour, labels: Mapping[tuple[str, str], str]) -> dict[str, Any]:
+    """A cut-off neighbour with the labels of its event and of the event that decided its level beside the ids;
+    an id without a row keeps the id as its label."""
+    return {
+        **_neighbour(item),
+        "label": labels.get((item["campaign"], item["id"]), item["id"]),
+        "decided_by_label": labels.get((item["campaign"], item["decided_by"]), item["decided_by"]),
+    }
+
+
+def _neighbour_row(side: str, item: Mapping[str, Any]) -> str:
+    decided = "own" if item["decisive"] else item["decided_by_label"]
     return (
-        f"| {side} | {item['campaign']} | `{item['id']}` | {item['type']} | {item['share']:.3g} | {item['score']} "
-        f"| {item['level']} | {item['oracle_level']} | {decided} |"
+        f"| {side} | {item['campaign']} | {item['label']} | {item['type']} | {item['share']:.3g} | {item['score']} "
+        f"| {item['level']} | {item['code_level']} | {decided} |"
     )
 
 
