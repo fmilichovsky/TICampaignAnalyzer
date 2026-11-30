@@ -24,7 +24,7 @@ from ..config import DEFAULT_SETTINGS
 from ..grouping import CampaignGroup, group_saves
 from ..io.save_discovery import SaveInput, expand_inputs
 from ..sequence import SaveRef, SkippedSave
-from .manifest import MANIFEST, campaign_entry
+from .manifest import MANIFEST, SAMPLE_SUFFIX, campaign_entry
 
 DEFAULT_MAX_FILE_BYTES = 5_000_000
 CHUNK_BYTES = 1 << 20
@@ -47,6 +47,8 @@ class SampleImportResult:
     files: int
     description: str
     skipped: tuple[SkippedSave, ...]
+    new: bool
+    """Whether the campaign was not in the manifest before: a new campaign is admitted, a refreshed one is not."""
 
 
 CampaignChooser = Callable[[Sequence[CampaignGroup], str | None], CampaignGroup | int]
@@ -107,7 +109,9 @@ def import_sample_campaign(
         except (OSError, lzma.LZMAError) as error:
             raise SampleImportError(f"cannot import samples: {error}", 9) from error
         progress.update("Updating manifest", 1, 1, MANIFEST)
-        return SampleImportResult(name, len(sources), campaign_description, tuple(skipped))
+        return SampleImportResult(
+            name, len(sources), campaign_description, tuple(skipped), new=name not in previous_campaigns
+        )
     finally:
         progress.finish("import")
 
@@ -199,9 +203,14 @@ def _compress_sources(
     progress: ProgressReporter,
     existing_campaign: Path,
 ) -> Path:
-    """Stage saves, reusing same-named compressed files whose content is unchanged."""
+    """Stage saves, reusing same-named compressed files whose content is unchanged, and keep the campaign's other
+    files, such as its must-tell list and as-found report."""
     staged_campaign = temporary_root / "campaign"
     staged_campaign.mkdir()
+    if existing_campaign.is_dir():
+        for kept in existing_campaign.iterdir():
+            if kept.is_file() and not kept.name.endswith(SAMPLE_SUFFIX):
+                shutil.copy2(kept, staged_campaign / kept.name)
     for index, (source, name) in enumerate(zip(sources, names, strict=True), start=1):
         progress.update("Compressing saves", index, len(sources), source.name)
         destination = staged_campaign / name
@@ -244,7 +253,7 @@ def _updated_manifest(
 ) -> dict[str, Any]:
     """Replace one campaign entry while preserving the other manifest entries."""
     campaigns = dict(existing_campaigns)
-    files = sorted(staged_campaign.iterdir())
+    files = sorted(path for path in staged_campaign.iterdir() if path.name.endswith(SAMPLE_SUFFIX))
     campaigns[name] = campaign_entry(description, files, existing_campaigns.get(name))
     return {"max_file_bytes": max_file_bytes, "campaigns": campaigns}
 

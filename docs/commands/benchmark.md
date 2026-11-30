@@ -14,7 +14,16 @@ tinarrative benchmark sample [--description TEXT] [--campaign SELECTOR] name PAT
 
 Adds a campaign to the samples, or replaces it. Afterwards, add a description in `samples.json` if it has none, and
 add runs for the campaign to `benchmarks/matrix.toml` if needed. On refresh, unchanged files with the same name are
-reused without recompression. Every import writes the campaign's [profile](../../benchmarks/README.md#profile).
+reused without recompression, and the campaign's other files, such as its must-tell list, are kept. Every import
+writes the campaign's [profile](../../benchmarks/README.md#profile).
+
+A campaign new to `samples.json` is also admitted
+([Admitting a sample](../../benchmarks/README.md#admitting-a-sample)): the command refreshes the calibration cache in
+`build/calibration`, prints the event types and measures the campaign stops being thin for, and writes its as-found
+report, `benchmarks/samples/<campaign>/as-found.md`, unless one is there already. The report is what
+[`benchmark calibrate report`](#benchmark-calibrate-report) gives for the campaign alone at the code's state, with the
+`period`, `tiers` and `smells` views (and `must-tell` when the campaign has a list), and names the commit it was run
+at. A campaign of one save has no periods, so its report holds the readout only.
 
 ```sh
 # Import one campaign from a save directory.
@@ -36,11 +45,11 @@ tinarrative benchmark sample resist ~/campaign/save1.json ~/campaign/save2.json
 <!-- generated: exit-codes benchmark sample -->
 | Code | When |
 | --- | --- |
-| 0 | The sample and samples.json were updated. |
-| 2 | Usage error, or a campaign selector that cannot be resolved without a terminal. |
+| 0 | The sample and samples.json were updated, and a new campaign was admitted. |
+| 2 | Usage error, a campaign selector that cannot be resolved without a terminal, or a new campaign whose admission failed: a failed extraction or an invalid must-tell list. The sample stays imported. |
 | 4 | A named path cannot be read, or a named directory holds no usable save. |
 | 5 | A named file is not a supported save or has no game time. |
-| 9 | The sample directory or samples.json cannot be written. |
+| 9 | The sample directory or samples.json cannot be written, or a new campaign's calibration cache or as-found report cannot. |
 <!-- end generated -->
 
 ## `benchmark metrics samples`

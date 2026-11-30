@@ -6,9 +6,15 @@ from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
 
+import pytest
+
+from tests.benchmark_support import SAVES, synthetic_samples
 from tests.fixtures import fixture_path
 from tinarrative import cli
 from tinarrative.benchmarking import samples as sample_import
+from tinarrative.benchmarking.calibration.admission import AS_FOUND_FILE
+from tinarrative.benchmarking.calibration.coverage import coverage_delta
+from tinarrative.benchmarking.calibration.replay import load
 from tinarrative.benchmarking.manifest import verify_samples
 
 
@@ -17,6 +23,14 @@ def run_cli(argv: list[str]) -> tuple[int, str, str]:
     with redirect_stdout(out), redirect_stderr(err):
         code = cli.main(argv)
     return code, out.getvalue(), err.getvalue()
+
+
+@pytest.fixture(autouse=True)
+def calibration_out(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """The calibration cache an admission refreshes, kept out of the checkout."""
+    out = tmp_path / "calibration"
+    monkeypatch.setattr(cli, "CALIBRATION_OUT_DIR", out)
+    return out
 
 
 def test_explicit_files_are_compressed_and_manifest_is_updated(tmp_path: Path, monkeypatch) -> None:
@@ -208,3 +222,31 @@ def test_a_directory_without_a_usable_save_fails_through_the_shared_survey(tmp_p
     assert code == cli.EXIT_INPUT_ERROR
     assert f"{saves}: the directory holds no usable save" in err
     assert not (samples / "fixture").exists()
+
+
+def test_a_new_campaign_is_admitted_and_a_re_import_keeps_its_report_and_list(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, calibration_out: Path
+) -> None:
+    samples = synthetic_samples(tmp_path)
+    monkeypatch.setattr(cli, "BENCHMARK_SAMPLES_DIR", samples)
+    saves = [str(fixture_path("io", "terra_invicta_json_v1", name)) for name in SAVES]
+
+    code, out, _ = run_cli(["benchmark", "sample", "again", *saves, "--description", "The same saves again."])
+
+    assert code == cli.EXIT_SUCCESS
+    index, tables, _ = load(calibration_out)
+    delta = coverage_delta(index, tables, "again")
+    assert delta["types"] and all(name in out for name in delta["types"] + delta["measures"])
+    assert f"benchmarks/samples/again/{AS_FOUND_FILE}" in out
+    report = samples / "again" / AS_FOUND_FILE
+    first = report.read_text(encoding="utf-8")
+    assert all(name in first for name in delta["types"])
+    (samples / "again" / "must-tell.toml").write_text("# the dev's list\n", encoding="utf-8")
+
+    code, out, _ = run_cli(["benchmark", "sample", "again", *saves[:2]])
+
+    assert code == cli.EXIT_SUCCESS
+    assert AS_FOUND_FILE not in out, "only a new campaign is admitted"
+    assert report.read_text(encoding="utf-8") == first
+    assert (samples / "again" / "must-tell.toml").read_text(encoding="utf-8") == "# the dev's list\n"
+    assert verify_samples(samples) == []

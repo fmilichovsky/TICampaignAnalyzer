@@ -44,3 +44,18 @@ def _entries(counts: Mapping[str, Counter[str]], tables: Tables) -> dict[str, di
         campaigns = {campaign: counter[campaign] for campaign in tables}
         entries[name] = {"campaigns": campaigns, "total": sum(campaigns.values()), "label": coverage_label(campaigns)}
     return entries
+
+
+def coverage_delta(index: Mapping[str, Any], tables: Tables, campaign: str) -> dict[str, list[str]]:
+    """The event types and measures that ``campaign`` stops being thin for: thin over the other campaigns of
+    ``tables``, covered over all of them; in the index's order."""
+    before = coverage(index, {name: rows for name, rows in tables.items() if name != campaign})
+    after = coverage(index, tables)
+    return {
+        key: [
+            name
+            for name, entry in after[key].items()
+            if entry["label"] == COVERED and before[key].get(name, {"label": THIN})["label"] == THIN
+        ]
+        for key in ("types", "measures")
+    }

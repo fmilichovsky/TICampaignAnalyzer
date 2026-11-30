@@ -150,7 +150,7 @@ Target: agents that judge event kinds, base levels and scalings against the samp
 - [x] Crowding view (#657).
 - [x] Smells view and thresholds (#658).
 - [ ] Must-tell drafting tools (#659).
-- [ ] Sample admission: coverage delta and as-found report (#660).
+- [x] Sample admission: coverage delta and as-found report (#660).
 - [ ] Markdown evidence block (#661).
 - [ ] Calibration evidence CI job (#662).
 - [x] Calibration reviews parent and the first registry members (#663).
