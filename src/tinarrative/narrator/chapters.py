@@ -784,10 +784,8 @@ class _Planner:
         return view
 
     def _end(self, event: Mapping[str, Any]) -> int | None:
-        """The interval position of a narrative event's last interval, the last one when it is open; ``None`` when
-        the package places it nowhere."""
-        if event.get("open") is True:
-            return len(self.intervals) - 1
+        """The interval position of a narrative event's last interval, open or not: its attributes summarise its
+        constituents, so none reaches past the last one. ``None`` when the package places it nowhere."""
         return max(self.placed.get(event["id"]) or (), default=None)
 
     def _inside(self, identifier: str, chapter: Chapter) -> bool:

@@ -554,8 +554,18 @@ def test_whole_span_attributes_reach_only_the_chapter_where_the_episode_ends() -
     assert "attributes" not in _continuing(plan, 2)["arc"]
     assert _continuing(plan, 3)["arc"]["attributes"] == package["narrative"][1]["attributes"]
     assert _continuing(plan, 3)["arc"]["constituents"] == [f"a3@{QUARTERS[4]}"]
-    # An open episode ends at the last save, so the chapter it is active in last before then gets none.
-    assert "attributes" not in _continuing(plan, 2)["running"]
+
+
+def test_an_open_development_carries_its_attributes_in_the_chapter_of_its_last_constituent() -> None:
+    package = _arcs()
+    plan = _plan(package, _budget(30_000))
+
+    running = next(event for event in package["narrative"] if event["id"] == "running")
+    assert _continuing(plan, 2)["running"]["attributes"] == running["attributes"]
+    assert "running" not in _continuing(plan, 3)
+    # An idle open one has its last constituent in the chapter it is filed in, so that chapter tells it in full.
+    idle = next(event for event in package["narrative"] if event["id"] == "idle")
+    assert {event["id"]: event for event in _embedded(plan, 0)["narrative"]}["idle"] == idle
 
 
 def test_an_open_development_active_at_the_last_save_carries_its_attributes_there() -> None:
@@ -848,8 +858,8 @@ def test_a_minimum_interval_cost_sorts_what_is_told_by_how_it_meets_the_span() -
     assert parts["told_here_ends_later"] == _compact([view("later", attributes=False)]) - 2
     # Filed where it starts, so nothing told in an interval began before it.
     assert parts["told_here_began_before"] == 0
-    # Open, so its episode ends at the last save; "before" ends here and keeps its attributes.
-    assert parts["told_earlier"] == _compact([view("open", attributes=False), view("before", attributes=True)]) - 2
+    # Both have their last constituent here, so both keep their attributes, open or not.
+    assert parts["told_earlier"] == _compact([view("open", attributes=True), view("before", attributes=True)]) - 2
     digest = {key: events["defining"][key] for key in ("id", "event_type", "significance", "start", "end", "roles")}
     assert parts["recalled_digest"] == _compact([digest]) - 2
     assert parts["situation_reports"] > 0
