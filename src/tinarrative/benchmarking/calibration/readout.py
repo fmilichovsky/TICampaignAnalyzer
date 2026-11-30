@@ -133,7 +133,7 @@ def shared_paragraph(index: Mapping[str, Any], result: Replay) -> str:
     campaigns and types, the totals, the top moves and every draft share with its issue, so a draft left behind after
     its issue closed still shows."""
     state = result["state"]
-    changed = [_scaling_change(index, result, name) for name in state["rises"] if _scaling_changed(index, result, name)]
+    changed = [_scaling_change(index, result, name) for name in state["rises"] if scaling_changed(index, result, name)]
     if not changed:
         scalings = "every scaling at the code's"
     else:
@@ -206,7 +206,7 @@ def snippet(index: Mapping[str, Any], result: Replay) -> str:
     state = result["state"]
     lines = []
     for name in state["rises"]:
-        if not _scaling_changed(index, result, name):
+        if not scaling_changed(index, result, name):
             continue
         code = code_scaling(index, name)
         rise, drop = state["rises"][name], state["drops"].get(name)
@@ -254,7 +254,7 @@ def _constant(name: str) -> str:
     return name.replace(".", "_").replace("-", "_").upper()
 
 
-def _scaling_changed(index: Mapping[str, Any], result: Replay, name: str) -> bool:
+def scaling_changed(index: Mapping[str, Any], result: Replay, name: str) -> bool:
     """A split scaling always counts as changed: it is a new scaling, even at its copy's shares."""
     if name not in index["scalings"]:
         return True
@@ -310,7 +310,7 @@ def render_text(
     for name, rise in state["rises"].items():
         code = code_scaling(index, name)
         drop = state["drops"].get(name)
-        mark = " (changed)" if _scaling_changed(index, result, name) else ""
+        mark = " (changed)" if scaling_changed(index, result, name) else ""
         coded = f"{number_text(code['rise'])} / {'default' if code['drop'] is None else number_text(code['drop'])}"
         lines.append(
             f"| {name}{mark} | {code['measure']} | {number_text(rise)} "
@@ -405,7 +405,7 @@ def render_text(
             )
             lines.append("")
     lines += ["## Draft shares", ""]
-    lines += _draft_text(index, result, drafts or {})
+    lines += draft_lines(index, result, drafts or {})
     lines += ["## Snippet", "", "```python", snippet(index, result), "```", ""]
     return "\n".join(lines)
 
@@ -430,7 +430,8 @@ def _coverage_text(index: Mapping[str, Any], tables: Tables) -> list[str]:
     return lines[:-1]
 
 
-def _draft_text(index: Mapping[str, Any], result: Replay, drafts: Tables) -> list[str]:
+def draft_lines(index: Mapping[str, Any], result: Replay, drafts: Tables, *, heading: str = "###") -> list[str]:
+    """The draft shares section's body, each draft's cut-offs under a ``heading`` of its own."""
     levels = list(index["constants"]["level_bands"])
     summaries = draft_summaries(index, result, drafts)
     if not summaries:
@@ -459,7 +460,7 @@ def _draft_text(index: Mapping[str, Any], result: Replay, drafts: Tables) -> lis
     lines.append("")
     for item in summaries:
         for name, cutoffs in item["cutoffs"].items():
-            lines += [f"### {item['name']} on {name}", ""]
+            lines += [f"{heading} {item['name']} on {name}", ""]
             if not cutoffs:
                 lines += ["No cut-off.", ""]
             for cutoff in cutoffs:
