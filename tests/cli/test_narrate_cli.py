@@ -60,7 +60,7 @@ def test_saves_a_package_file_and_stdin_give_the_same_bytes(
     out = capsys.readouterr().out
 
     written = _files(tmp_path / "saves")
-    assert list(written) == ["plan.json", "requests/01.json", "requests/02.json"]
+    assert list(written) == ["costs.json", "plan.json", "requests/01.json", "requests/02.json"]
     assert written == _files(tmp_path / "file") == _files(tmp_path / "stdin")
     plan = json.loads(written["plan.json"])
     assert [chapter["part"] for chapter in plan["chapters"]] == ["first", "last"]
@@ -104,7 +104,7 @@ def test_a_rerun_rewrites_the_same_files_and_removes_stale_requests(
     assert main(["narrate", *SAVES, "--output", str(output)]) == EXIT_SUCCESS
 
     assert _files(output) == first
-    assert sorted(first) == ["plan.json", "requests/01.json", "requests/notes.json"]
+    assert sorted(first) == ["costs.json", "plan.json", "requests/01.json", "requests/notes.json"]
     assert json.loads(first["plan.json"])["chapters"][0]["part"] == "whole"
     assert "Wrote plan.json and 1 request to" in capsys.readouterr().out
 
@@ -130,7 +130,7 @@ def test_an_interval_whose_length_needs_more_output_is_a_usage_error(
     assert code == EXIT_USAGE_ERROR
     assert captured.out == ""
     assert "over max_output_tokens 3; raise llm.max_output_tokens or give a smaller --length" in captured.err
-    assert not output.exists()
+    assert list(_files(output)) == ["costs.json"]
 
 
 @pytest.mark.usefixtures("in_fixtures")
@@ -143,7 +143,27 @@ def test_an_interval_over_the_budget_is_a_usage_error(tmp_path: Path, capsys: py
     assert code == EXIT_USAGE_ERROR
     assert captured.out == ""
     assert "needs about" in captured.err and "over max_input_tokens 1000" in captured.err
-    assert not output.exists()
+    assert f"the cost of every interval is in {output / 'costs.json'}" in captured.err
+    assert list(_files(output)) == ["costs.json"]
+
+
+@pytest.mark.usefixtures("in_fixtures")
+def test_over_budget_without_output_names_no_costs_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    code = main(["narrate", *SAVES, "--config", str(_settings(tmp_path, 1000))])
+
+    assert code == EXIT_USAGE_ERROR
+    assert "costs.json" not in capsys.readouterr().err
+
+
+@pytest.mark.usefixtures("in_fixtures")
+def test_costs_json_is_written_with_the_plan(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    output = tmp_path / "narration"
+
+    assert main(["narrate", *SAVES, "--output", str(output)]) == EXIT_SUCCESS
+
+    text = (output / "costs.json").read_text(encoding="utf-8")
+    assert json.loads(text)["intervals"]
+    assert text.endswith("}\n")
 
 
 @pytest.mark.usefixtures("in_fixtures")
