@@ -538,7 +538,8 @@ Each counted event sits in one of five **tiers**, the first that holds:
 | below | Any other narrative event. |
 
 Atomic events count only when the package uses them, as cited only or explained; a group that falls apart is not
-counted. `--type` counts only the named types, or the types of the themes named by `--theme`: both filters narrow, so with both only the types in each count.
+counted. `--type` counts only the named types, or the types of the themes named by `--theme`: both filters narrow, so with
+both only the types in each count.
 
 | View | Prints |
 | --- | --- |

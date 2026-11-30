@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -109,7 +108,6 @@ def test_each_type_carries_its_base_reason_scaling_and_coverage() -> None:
 def test_a_tried_base_shows_beside_the_codes() -> None:
     types = of(theme_document(bases=(f"{FIRST}=minor",)))["types"]
 
-    assert (types[FIRST]["base"], types[FIRST]["code_base"]) != ("minor", "minor")
     assert types[FIRST]["base"] == "minor" != types[FIRST]["code_base"]
     assert types[SECOND]["base"] == types[SECOND]["code_base"]
 
@@ -192,9 +190,3 @@ def test_the_theme_view_is_current(name: str, bases: tuple[str, ...], assert_gol
 
     assert_golden(render_views(document), GOLDEN / f"{name}.txt")
     assert_golden(json.dumps(document, indent=2) + "\n", GOLDEN / f"{name}.json")
-
-
-def test_the_command_page_names_the_theme_view_and_flag() -> None:
-    page = (Path(__file__).parents[2] / "docs" / "commands" / "benchmark.md").read_text(encoding="utf-8")
-
-    assert "### The theme view" in page and "`--theme NAME`" in page

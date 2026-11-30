@@ -348,7 +348,13 @@ def views_document(
                 },
                 periods={
                     theme.name: {
-                        name: _period_view(tables[name], rows, found, frozenset(theme.event_types), chosen)
+                        name: _period_view(
+                            tables[name],
+                            rows,
+                            found,
+                            frozenset(theme.event_types) & types or frozenset(theme.event_types),
+                            chosen,
+                        )
                         for name, (rows, found) in counted.items()
                     }
                     for theme in themes

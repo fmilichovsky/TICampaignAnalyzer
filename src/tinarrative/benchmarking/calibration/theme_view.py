@@ -16,8 +16,6 @@ NOTE: Final = (
     "The event type list is the tool's handle on the theme, not the theme: an event of another type may belong to "
     "it, and a review may report one."
 )
-RELATIONS: Final = ("names", "types", "best")
-"""How an entry reaches a theme: it names the theme, it is narrowed to a type of it, or its best candidate is one."""
 _LEVEL_NAMES: Final = {"campaign_defining": "defining"}
 
 
