@@ -428,7 +428,8 @@ tinarrative benchmark calibrate report [--samples PATH] [--out PATH] [--rebuild]
                                        [--type EVENT_TYPE] [--theme NAME] [--base TYPE=LEVEL]
                                        [--state HASH] [--view VIEW] [--name NAME]
                                        [--period {year,half,quarter}] [--periods KEY]
-                                       [--include-non-standard] [--format {text,json}]
+                                       [--include-non-standard] [--principle ID]
+                                       [--format {text,json,markdown}]
 ```
 <!-- end generated -->
 
@@ -505,14 +506,15 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | `--period year\|half\|quarter` | The periods of a view, as narrate tells them (default: from each campaign's span, as narrate). |
 | `--periods KEY` | Print only these periods of a view, such as 2031 or 2031-H1; comma-separated, repeatable (default: all). |
 | `--include-non-standard` | Keep the samples whose profile is marked non-standard in the distribution view (default: left out). |
-| `--format text\|json` | Report format (default text). |
+| `--principle ID` | The calibration principle the evidence block's reason applies, by its identifier; comma-separated, repeatable (only with --format markdown). |
+| `--format text\|json\|markdown` | Report format (default text). |
 <!-- end generated -->
 
 <!-- generated: exit-codes benchmark calibrate report -->
 | Code | When |
 | --- | --- |
-| 0 | The readout or the views were printed. |
-| 2 | Usage error, a sample that does not match samples.json, an unknown scaling, campaign or type, a share that is not a positive number or a drop share at or above its rise share, a scaling on another measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown period key, --period or --periods without --view, --name without the names view, a table at another schema version (run with --rebuild), an invalid must-tell list (the entry named), or a failed extraction (status.js says failed; the old table stays). |
+| 0 | The readout, the views or the evidence block were printed. |
+| 2 | Usage error, a sample that does not match samples.json, an unknown scaling, campaign or type, a share that is not a positive number or a drop share at or above its rise share, a scaling on another measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown period key, --period or --periods without --view, --name without the names view, --format markdown with --view, an unknown or repeated principle, --principle without --format markdown, a table at another schema version (run with --rebuild), an invalid must-tell list (the entry named), or a failed extraction (status.js says failed; the old table stays). |
 | 4 | --samples is not a directory or its samples.json cannot be read. |
 | 9 | --out cannot be written. |
 <!-- end generated -->
@@ -860,6 +862,115 @@ tinarrative benchmark calibrate report --view names --name Russia --campaign pro
 tinarrative benchmark calibrate report --view must-tell --campaign protectorate
 tinarrative benchmark calibrate report --view blind-spots --campaign protectorate
 ```
+
+### The evidence block
+
+`--format markdown` prints the **evidence block** a value proposal carries in its pull request description. Everything
+in it is generated except the reason, which the agent writes under the principle it names with `--principle`
+(comma-separated, repeatable; the identifiers are the markers on the
+[calibration principles](../calibration-principles.md) page). The block takes every flag the readout does and no
+`--view`.
+
+- The **`Calibration:` and `Touches:` lines** the [calibration registry](../../scripts/calibration_registry.md) reads:
+  the event types the state switches, reassigns or moves by changing their scaling's shares, the scalings it changes
+  or a reassigned type leaves or joins, their measures, the themes of `benchmarks/themes.toml` holding a touched type,
+  and the principles named. A draft share's graduation is a scoring proposal: change the `Calibration:` line by hand.
+- **Reason**: each named principle, then a placeholder for the reason: about the class of events, standing on its
+  own, with the triggering event if there was one.
+- **Change**: the readout's snippet, changed rise and drop shares, reassigned kinds and switched base levels.
+- **State**: the `--state` hash, to open the same state on the calibration page.
+- **Effect**: the top-level count of each campaign and of each period whose count changes; every must-tell verdict
+  change, worsened ones first; the [crowding view](#the-crowding-view) with its caps; the smells raised and cleared,
+  as context and never the reason.
+- **Coverage**: the coverage label of each touched type and measure, `thin, unconfirmed by samples` where thin.
+- **Draft shares**, when any are declared: the readout's [draft shares](#draft-shares) section.
+
+```sh
+tinarrative benchmark calibrate report --format markdown --principle the-ordinary-instance \
+  --base campaign.first_milestone=minor,nation.cession=campaign_defining
+```
+
+A filled block, on a small test campaign `c`:
+
+````markdown
+## Evidence
+
+Calibration: value proposal
+Touches: types=campaign.first_milestone,nation.cession; themes=Milestones; principles=the-ordinary-instance
+
+### Reason
+
+**The ordinary instance** (`the-ordinary-instance` r1)
+
+A first milestone is one step of a programme the reader meets again at its end; the Resistance's first milestone in 2030 reads as noise beside the war it opened.
+
+### Change
+
+```python
+# campaign.first_milestone: base CAMPAIGN_DEFINING -> MINOR
+# nation.cession: base MAJOR -> CAMPAIGN_DEFINING
+```
+
+### State
+
+`base=campaign.first_milestone:minor,nation.cession:campaign_defining`: the calibration page's URL hash; `--state 'base=campaign.first_milestone:minor,nation.cession:campaign_defining'` replays it.
+
+### Effect
+
+#### Period headline
+
+Top-level events, the campaign and each period whose count changes:
+
+| Campaign | Period | Top-level | Code's | Change |
+| --- | --- | --- | --- | --- |
+| c | the campaign | 15 | 16 | -1 |
+| c | 2030-H2 | 10 | 12 | -2 |
+| c | 2033 (low resolution) | 3 | 2 | +1 |
+
+#### Must-tell verdict changes
+
+| Campaign | Entry | Verdict | Code's | Change |
+| --- | --- | --- | --- | --- |
+| c | The Resistance's first milestone | missing | stated | worsened |
+
+#### Crowding
+
+```text
+crowding view - span margin 3 months, few-target cap 3
+
+c - 2030-H2 - entered 1, left 3
+  entered
+    reform - nation.cession - minor>defining - score 87 (code: 37) - top-level
+      crowds 4
+        paris - nation.expansion - major 62 - top-level
+        rally @2031-01-01 - nation.expansion - major 62 - top-level
+        visit - nation.expansion - major 62 - top-level
+        accord - campaign.first_milestone - minor 37 - below - best match of "The French accord" (missing)
+  left
+    milestone - campaign.first_milestone - major>minor - score 37 (code: 62) - below
+      must-tell "The Resistance's first milestone" stated>missing
+    campaign.first_milestone major>minor ×2: Peru, Peru
+
+c - 2033 - entered 1, left 0
+  entered
+    late - nation.cession - trivial>defining - score 87 (code: 12) - top-level
+      crowds 1
+        past - nation.expansion - major 62 - top-level
+```
+
+#### Smells raised and cleared
+
+A smell is context for the dev to look at, never the reason.
+
+No smell raised or cleared.
+
+### Coverage
+
+| Touched | Name | Coverage | Total | c |
+| --- | --- | --- | --- | --- |
+| type | campaign.first_milestone | thin, unconfirmed by samples | 5 | 5 |
+| type | nation.cession | thin, unconfirmed by samples | 3 | 3 |
+````
 
 ### Report settings
 
