@@ -20,9 +20,12 @@ from tinarrative import cli
 from tinarrative.benchmarking import metrics as benchmark_metrics
 from tinarrative.benchmarking.manifest import decompress_samples, update_samples, verify_samples
 from tinarrative.benchmarking.metrics import (
+    BASE_COLOUR,
+    BUDGET_COLOUR,
     CHART_PARTS,
     COMMENT_LIMIT,
     DATED_INTERVALS,
+    HEAD_COLOUR,
     MANIFEST,
     MARKER,
     MAX_KEYS,
@@ -172,10 +175,13 @@ def test_the_report_draws_one_trend_of_both_totals_against_the_default_budget() 
     assert report.index("### Highlights") < charts < report.index("<summary>Detailed package tables</summary>")
     (trend,) = _mermaid(report)
     assert [line.strip() for line in trend if line.strip().startswith(("line", "bar"))] == [
-        f"line [{TOTAL + 5}, {TOTAL}, {TOTAL}]",
-        f"line [{TOTAL}, {TOTAL}, {TOTAL}]",
         "line [200000, 200000, 200000]",
+        f"line [{TOTAL}, {TOTAL}, {TOTAL}]",
+        f"line [{TOTAL + 5}, {TOTAL}, {TOTAL}]",
     ]
+    assert not any(line.strip().startswith("title") for line in trend)
+    key = report[charts : report.index("```mermaid")]
+    assert all(colour in key for colour in (HEAD_COLOUR, BASE_COLOUR, BUDGET_COLOUR))
     assert "Missing" not in report
     assert "Open the charts" not in report
 

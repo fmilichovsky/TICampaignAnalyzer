@@ -46,9 +46,10 @@ BREAKDOWN_ROOM = 600
 """The characters the charts leave for the breakdowns' heading and the note that the rest did not fit."""
 DATED_INTERVALS = 12
 """The most intervals an interval chart labels by date."""
-HEAD_COLOUR = "#2a78d6"  # the cost chart's middle blue
-BASE_COLOUR = "#16202c"  # the cost chart's ink
-BUDGET_COLOUR = "#aeb8bc"  # the cost chart's strong rule
+HEAD_COLOUR = "#4493f8"
+BASE_COLOUR = "#e16f24"
+BUDGET_COLOUR = "#8b949e"
+"""The trend's line colours: mid tones that keep their contrast on GitHub's light and dark themes alike."""
 
 
 def compact(value: Any) -> int:
@@ -913,16 +914,15 @@ def compare_page(base: Mapping[str, Any], head: Mapping[str, Any], *, run_url: s
     return cost_chart.render(page)
 
 
-def _xychart(title: str, x_axis: str, series: Sequence[tuple[str, Sequence[int]]]) -> list[str]:
+def _xychart(x_axis: str, series: Sequence[tuple[str, Sequence[int]]]) -> list[str]:
     """A Mermaid ``xychart-beta`` block of ``(colour, values)`` lines, drawn in that order, along the ``x-axis``
-    statement ``x_axis``."""
+    statement ``x_axis``. It has no title: the campaign heading names it and the key above names the lines."""
     palette = ", ".join(colour for colour, _ in series)
     init = json.dumps({"themeVariables": {"xyChart": {"plotColorPalette": palette}}})
     return [
         "```mermaid",
         f"%%{{init: {init}}}%%",
         "xychart-beta",
-        f"    title {json.dumps(title)}",
         f"    x-axis {x_axis}",
         '    y-axis "Estimated tokens"',
         *(f"    line [{', '.join(str(value) for value in values)}]" for _, values in series),
@@ -954,17 +954,15 @@ def _campaign_trend(campaign: str, base: Mapping[str, Any], head: Mapping[str, A
         missing.append("head interval costs")
     else:
         assert after is not None
-        series: list[tuple[str, Sequence[int]]] = [(HEAD_COLOUR, [cost["total"] for cost in head_costs])]
-        drawn = ["head blue"]
+        # The head is drawn last, so that it stays visible where the base equals it.
+        series: list[tuple[str, Sequence[int]]] = []
+        if "max_input_tokens" in after:
+            series.append((BUDGET_COLOUR, [after["max_input_tokens"]] * len(head_costs)))
         base_costs = _base_costs(before, head_costs, missing)
         if base_costs is not None:
             series.append((BASE_COLOUR, [cost["total"] for cost in base_costs]))
-            drawn.append("base dark")
-        if "max_input_tokens" in after:
-            series.append((BUDGET_COLOUR, [after["max_input_tokens"]] * len(head_costs)))
-            drawn.append(f"{cost_chart.tick(after['max_input_tokens'])} budget grey")
-        title = f"{campaign}: minimum interval totals, {after.get('package')} package ({', '.join(drawn)})"
-        lines += _xychart(title, _interval_axis(head_costs), series)
+        series.append((HEAD_COLOUR, [cost["total"] for cost in head_costs]))
+        lines += _xychart(_interval_axis(head_costs), series)
     if missing:
         lines += [f"Missing: {', '.join(missing)}.", ""]
     return lines
@@ -972,7 +970,14 @@ def _campaign_trend(campaign: str, base: Mapping[str, Any], head: Mapping[str, A
 
 def _charts(base: Mapping[str, Any], head: Mapping[str, Any], campaigns: Sequence[str], room: int) -> list[str]:
     """The collapsed request cost trends, at most about ``room`` characters."""
-    opening = ["<details><summary>Request cost trends</summary>", ""]
+    opening = [
+        "<details><summary>Request cost trends</summary>",
+        "",
+        f"The minimum cost of each interval of the `{CHART_RUN}` run's package: the head `{HEAD_COLOUR}`, the base "
+        f"`{BASE_COLOUR}` and the run's budget `{BUDGET_COLOUR}`. Where the two sides are equal, the head's line hides "
+        "the base's.",
+        "",
+    ]
     closing = ["</details>", ""]
     section = list(opening)
     used = len("\n".join([*opening, *closing]))

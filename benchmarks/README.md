@@ -82,7 +82,9 @@ The report:
   below.
 - **Request cost trends**: one Mermaid line chart per campaign, collapsed: the minimum cost of every interval of the
   `default` run's package, from its `costs.json`, as the head's total, the base's total and the `default` run's budget.
-  The chart's title names each line's colour. A side that wrote no `costs.json`, or whose intervals differ, is named
+  The charts have no titles; one line above them gives each line's colour code, which GitHub shows with a swatch, and
+  the colours are mid tones that read on GitHub's light and dark themes. The head is drawn last, so it stays visible
+  where the base equals it. A side that wrote no `costs.json`, or whose intervals differ, is named
   as missing, never drawn as zeros. Within the comment's size limit the trends come before the member breakdowns.
 - **`events` packages** and **`narrate` plans**: every run, base → head where the two differ.
 - **Member changes**: per changed run, the members holding at least 1% of the package and every changed member. When
