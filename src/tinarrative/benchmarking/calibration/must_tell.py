@@ -674,7 +674,7 @@ def _campaign_text(name: str, campaign: Mapping[str, Any], code_state: bool) -> 
         f"ratio    {now / entries:.2f}{delta} top-level events per entry ({_count(now, then)} up to the cut-off)",
     ]
     for entry in campaign["entries"]:
-        lines += ["", *_entry_text(entry, code_state)]
+        lines += ["", *entry_text(entry, code_state)]
     return lines
 
 
@@ -687,7 +687,8 @@ def _count(now: int, then: int) -> str:
     return str(now) if now == then else f"{now} {now - then:+d}"
 
 
-def _entry_text(entry: Mapping[str, Any], code_state: bool) -> list[str]:
+def entry_text(entry: Mapping[str, Any], code_state: bool) -> list[str]:
+    """One entry as text lines: its verdict, fragmentation, candidates and crowd."""
     first, last = entry["period"]
     period = first if first == last else f"{first}..{last}"
     narrowed = ""

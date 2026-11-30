@@ -28,6 +28,7 @@ from .benchmarking.calibration import timing as calibration_timing
 from .benchmarking.calibration import views as calibration_views
 from .benchmarking.calibration.must_tell import load_inputs as load_must_tell
 from .benchmarking.calibration.table import CalibrationTableError
+from .benchmarking.calibration.themes import THEMES_PATH, Theme, ThemesError, load_themes, select_themes
 from .benchmarking.manifest import (
     MANIFEST,
     non_standard_marks,
@@ -1143,6 +1144,9 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
             bases=cast("list[str] | None", args.base) or [],
         )
         views = calibration_views.parse_views(cast("list[str] | None", args.view) or [])
+        themes = _named_themes(samples, cast("list[str] | None", args.theme) or [])
+        if themes:
+            state = calibration_views.themed_state(state, themes, tables)
         periods = cast("list[str] | None", args.periods) or []
         if not views and (args.period is not None or periods):
             raise calibration_views.ViewError("--period and --periods choose the periods of a --view")
@@ -1161,11 +1165,14 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
                 state_hash=state_hash,
                 non_standard=non_standard_marks(samples),
                 include_non_standard=bool(args.include_non_standard),
-                must_tell=load_must_tell(samples, state.campaigns) if "must-tell" in views else None,
+                must_tell=(
+                    load_must_tell(samples, state.campaigns) if "must-tell" in views or "theme" in views else None
+                ),
+                themes=themes,
             )
         else:
             result = calibration_replay.replay(index, tables, state, drafts)
-    except (calibration_replay.ReplayError, CalibrationTableError) as error:
+    except (calibration_replay.ReplayError, CalibrationTableError, ThemesError) as error:
         print(f"{command}: {error}", file=sys.stderr)
         return EXIT_USAGE_ERROR
     if views:
@@ -1180,6 +1187,19 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
     else:
         sys.stdout.write(calibration_readout.render_text(index, tables, result, state_hash=state_hash, drafts=drafts))
     return EXIT_SUCCESS
+
+
+def _named_themes(samples: Path, names: list[str]) -> tuple[Theme, ...]:
+    """The themes of the comma-separated, repeatable ``--theme`` values, read afresh from ``themes.toml`` beside
+    ``samples``; ``ThemesError`` for an unreadable file or an unknown or repeated name."""
+    chosen = [item.strip() for value in names for item in value.split(",") if item.strip()]
+    if not chosen:
+        return ()
+    try:
+        file = load_themes(samples.parent / THEMES_PATH.name)
+    except OSError as error:
+        raise ThemesError(f"cannot read the themes file: {error}") from error
+    return select_themes(file, chosen)
 
 
 def _run_benchmark_calibrate_time(args: argparse.Namespace) -> int:
@@ -2706,6 +2726,15 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
         action="append",
         metavar="EVENT_TYPE",
         help="Count only these event types; comma-separated, repeatable (default: every type).",
+    )
+    report.add_argument(
+        "--theme",
+        action="append",
+        metavar="NAME",
+        help=(
+            "Count only the event types of these themes of themes.toml, beside --type; comma-separated, repeatable "
+            "(default: every theme)."
+        ),
     )
     report.add_argument(
         "--base",

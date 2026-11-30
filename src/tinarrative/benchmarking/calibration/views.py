@@ -26,6 +26,8 @@ from tinarrative.benchmarking.calibration.replay import (
     replayed_reason,
     type_scaling,
 )
+from tinarrative.benchmarking.calibration.theme_view import render_theme, theme_view
+from tinarrative.benchmarking.calibration.themes import Theme
 from tinarrative.config import NarratorSettings
 from tinarrative.narrative.scalings import decided_outright
 from tinarrative.narrator.chapters import (
@@ -37,9 +39,9 @@ from tinarrative.narrator.chapters import (
     span_period,
 )
 
-VIEWS: Final = ("period", "tiers", "must-tell", "events", "distribution")
+VIEWS: Final = ("period", "tiers", "must-tell", "theme", "events", "distribution")
 """The views ``--view`` takes, in the order they print."""
-PERIOD_VIEWS: Final = ("period", "tiers", "events")
+PERIOD_VIEWS: Final = ("period", "tiers", "theme", "events")
 """The views that count events per period; ``--periods`` filters these."""
 TIERS: Final = ("top-level", "member", "cited only", "explained", "below")
 LOW_RESOLUTION_DAYS: Final = 365
@@ -184,6 +186,22 @@ def campaign_periods(
     )
 
 
+def themed_state(state: ReplayState, themes: Sequence[Theme], tables: Tables) -> ReplayState:
+    """``state`` filtered to the event types of ``themes`` that some row of ``tables`` has, narrowed by the types it
+    already filters to. ``ViewError`` when no event type is left, as an empty filter would count every type."""
+    present = {row["type"] for rows in tables.values() for row in rows}
+    wanted = {event_type for theme in themes for event_type in theme.event_types}
+    types = wanted & present
+    names = ", ".join(theme.name for theme in themes)
+    if not types:
+        raise ViewError(f"no event of the theme(s) {names} in the samples")
+    if state.types:
+        types &= set(state.types)
+        if not types:
+            raise ViewError(f"--type and --theme share no event type (theme(s) {names})")
+    return replace(state, types=tuple(sorted(types)))
+
+
 def row_tiers(
     index: Mapping[str, Any], rows: Sequence[Mapping[str, Any]], campaign: CampaignResult
 ) -> list[tuple[str, str] | None]:
@@ -254,6 +272,7 @@ def views_document(
     non_standard: Mapping[str, Sequence[str]] | None = None,
     include_non_standard: bool = False,
     must_tell: MustTellInputs | None = None,
+    themes: Sequence[Theme] = (),
 ) -> dict[str, Any]:
     """The JSON document of ``views`` at ``state`` against the code's state on the same campaigns and types.
 
@@ -261,8 +280,12 @@ def views_document(
     its full window. ``ViewError`` for a period key no enabled campaign has. ``non_standard`` is each campaign's
     non-standard marks from its profile; the distribution view leaves a marked campaign out unless
     ``include_non_standard``. ``must_tell`` is what the must-tell view reads besides the table; ``ViewError`` when
-    that view is asked for without it.
+    that view or the theme view is asked for without it. ``themes`` are the themes the theme view reads, from
+    ``--theme``; ``ViewError`` when that view is asked for without one. The theme filter on the other views is
+    ``themed_state``'s, applied to ``state`` beforehand.
     """
+    if "theme" in views and not themes:
+        raise ViewError("the theme view needs --theme")
     tried = replace(state, types=(), focus=None)
     code = replace(default_state(index), campaigns=state.campaigns)
     result = replay(index, tables, tried, drafts)
@@ -275,7 +298,7 @@ def views_document(
         if any(view in views for view in PERIOD_VIEWS)
     }
     if keys and not counted:
-        raise ViewError("--periods filters the period, tiers and events views; the other views have no periods")
+        raise ViewError("--periods filters the period, tiers, theme and events views; the other views have no periods")
     known = {key for _, found in counted.values() for key in found.keys}
     unknown = [key for key in keys if key not in known]
     if unknown:
@@ -300,9 +323,9 @@ def views_document(
         }
     if "tiers" in views:
         document["views"]["tiers"] = {"types": _tiers_view(counted, types, chosen)}
-    if "must-tell" in views:
+    if "must-tell" in views or "theme" in views:
         if must_tell is None:
-            raise ViewError("the must-tell view needs the must-tell lists")
+            raise ViewError("the must-tell and theme views need the must-tell lists")
         tiers = {
             name: (
                 row_tiers(index, tables[name], result["campaigns"][name]),
@@ -310,9 +333,28 @@ def views_document(
             )
             for name in state.campaigns
         }
-        document["views"]["must-tell"] = must_tell_view(
-            index, tables, result, baseline, state.campaigns, must_tell, tiers
-        )
+        matched = must_tell_view(index, tables, result, baseline, state.campaigns, must_tell, tiers)
+        if "must-tell" in views:
+            document["views"]["must-tell"] = matched
+        if "theme" in views:
+            document["views"]["theme"] = theme_view(
+                index,
+                tables,
+                tried,
+                themes,
+                campaigns=state.campaigns,
+                reasons={
+                    event_type: _reason(index, event_type) for theme in themes for event_type in theme.event_types
+                },
+                periods={
+                    theme.name: {
+                        name: _period_view(tables[name], rows, found, frozenset(theme.event_types), chosen)
+                        for name, (rows, found) in counted.items()
+                    }
+                    for theme in themes
+                },
+                must_tell=matched["campaigns"],
+            )
     if "events" in views:
         document["views"]["events"] = _events_view(index, tables, state, result, baseline, counted, types, chosen)
     if "distribution" in views:
@@ -558,6 +600,8 @@ def render_views(document: Mapping[str, Any]) -> str:
         lines += ["", *_tiers_text(views["tiers"]["types"], document["periods"])]
     if "must-tell" in views:
         lines += ["", *render_must_tell(views["must-tell"], document["code_state"])]
+    if "theme" in views:
+        lines += ["", *render_theme(views["theme"], document["code_state"])]
     if "events" in views:
         lines += ["", *_events_text(views["events"])]
     if "distribution" in views:
