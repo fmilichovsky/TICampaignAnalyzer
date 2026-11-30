@@ -1,0 +1,216 @@
+---
+name: kind-calibration
+description: Calibrate one event kind's measure, base level, rise and drop shares, and reason against the sample campaigns. Use when a calibration review hands over a kind, on an open calibration item about one kind, in the feature PR that adds an event kind, or when a kind's reason is stale; not for ordinary scoring or code work.
+---
+
+# Kind calibration
+
+Judge **one event kind**: what separates its instances, its measure, its base level with its rise and drop shares,
+and its reason. The result is a **value proposal** (a PR), a **scoring proposal** (an issue, then a draft share),
+or the kind's reason itself.
+
+Read first, every run: [the editorial direction](../../../docs/editorial-direction.md) (what each level means to a
+reader), then [the calibration principles](../../../docs/calibration-principles.md) (how a base level and a scaling
+are judged). `CONTEXT.md` and ADR-0011 are for lookup. The views are documented on
+[the command page](../../../docs/commands/benchmark.md#benchmark-calibrate-report); read a view's section there
+before acting on what it prints.
+
+Every PR description, issue and comment you post ends with this line, in italics and on a line of its own:
+
+```markdown
+_Generated during agent-driven calibration review_
+```
+
+## Entry
+
+You arrive with exactly one of these. Write down the commit you start from before anything else; every output of
+step 5 names it.
+
+- **A smell handed over by `calibration-review`**: the review issue, the kind, the smell and the reason the review
+  wrote about the class of events before any try. Keep that reason; refine it, and never replace it with one fitted
+  to a state you tried. Run the steps.
+- **An existing calibration item**, a registry seed such as a scoring proposal filed earlier: its claim is the
+  smell and its class is given. Run the steps; the output goes on that item (step 5), never in a new issue.
+- **A new kind's feature PR**: the new kind's types, on the PR's branch. Run the steps; the kind merges with a
+  reason, not `unexamined`.
+- **A stale reason**: the kind's reason was judged under an earlier revision of its principle. Go to
+  [Stale reason](#stale-reason).
+
+Then read what is already open on the kind, so you comment on an item instead of duplicating it:
+
+```sh
+python scripts/calibration_registry.py --type <type>
+```
+
+## Steps
+
+`<type>` is the kind's event type. A **tried state** is the flags you are trying, given to every command of step 4:
+`--base <type>=<level>` for a base level; `--scaling <type>=<type>` to split the kind off its shared scaling, then
+`--rise <type>=<share>` and `--drop <type>=<share>` on it. A shared scaling's shares move every kind on it, so a
+kind's own shares are tried on a split-off scaling ("A scaling belongs to the kind"). An unscaled kind skips step 2
+and the shares of step 3.
+
+### 1. The instances and what separates them
+
+```sh
+tinarrative benchmark calibrate report --view events --type <type>
+tinarrative benchmark calibrate report --view tiers --type <type>
+tinarrative benchmark calibrate report --view narrative --format json
+```
+
+The events view lists top-level events only; the tiers view counts the rest by level and tier. The narrative view's
+JSON holds every narrative event with its label, level, score and tier, but it ignores `--type`: keep the events
+whose `type` is the kind. Name what makes one instance deserve more than another (who it happens to, how much
+moved, why) and quote real events for each side.
+
+Where the tiers view shows most instances `cited only`, they are steps of a larger narrative event. Find it with the
+events view of the narrative types in the kind's theme (`benchmarks/themes.toml`), and judge each instance by what
+that event already tells.
+
+Done when that difference is one sentence a game quantity could test, or you can say that nothing separates the
+instances. Instances that deserve different levels with nothing in the event to tell them apart are "No compromise
+level": a scoring proposal or a structural finding, and the base stays where it is.
+
+### 2. The measure
+
+Does a measure the kind reads, or could read, test step 1's sentence?
+
+- **Yes, and the kind reads it**: a value question. Go to step 3.
+- **No, or it reads the wrong quantity**: a scoring question. First write the **quantity sentence**: the share
+  held before, held after or moved, and of which world total, exactly. No number is tried before that sentence is
+  settled; when you cannot settle it, it is the question your proposal asks the dev. Then size the change:
+  - **Straightforward**: a share of one quantity on the kind's own entities, with no context rule involved. Add a
+    **draft share** ([Adding a draft](../../../docs/commands/benchmark.md#adding-a-draft)): a new `Measure` and its
+    share function if needed, a `DraftShare` with custom `ShareReading` selectors where a reading must skip
+    candidates, and the updated golden. This code is yours to write without the dev's go: a draft changes no real
+    score. A draft is tried on existing narrative types only.
+
+    ```sh
+    python -m pytest --update-goldens tests/benchmarking/test_calibration_golden.py
+    ```
+
+  - **Anything more**: it retires or reshapes a context rule, or the quantity sentence is still open. No draft and
+    no code. The proposal asks the dev to implement it in full; calibration resumes on it as a value question once
+    it lands.
+
+Done when the measure is named and, for a scoring question, the quantity sentence is written.
+
+### 3. Base level, rise and drop shares, reason
+
+```sh
+tinarrative benchmark calibrate report --view distribution --type <type>
+```
+
+Judge them together: the **ordinary instance** is the one between the rise and drop shares, so neither is set
+alone. Name the ordinary instance in game terms and judge it against the level meanings; that level is the base.
+State the rise share as the smallest thing in the game whose instance still deserves one level more, and a drop
+share only where the default width is wrong; the fraction is read from how the game distributes the quantity. On a
+minor base nothing drops, so the drop share only sets how far apart the levels above are. Where the view cannot show
+the quantity at the size you state it (a nation's total on a measure the view spreads per region), say where the
+fraction came from; that is an open question for the proposal.
+
+Draft the reasons now as text; they go into the code in step 5, after the evidence block. Each names one principle
+at its current revision (the marker on the principles page):
+
+- the kind's `reason=Reason(Principle.<NAME>, "<what applies it>", revision=<n>)`, under "The ordinary instance" or
+  "No compromise level";
+- the scaling's `reason=` on its `ScalingSpec`, under "A share is a game quantity": the quantity the shares stand
+  for. A split-off scaling becomes a `Scaling` member with its `SCALINGS` entry, as the readout's snippet writes it.
+
+`because` says what applies the principle in game terms: one line, no digit, no issue number, never the
+principle's name or the level.
+
+Done when every share has a game-quantity reason and the base has its reason.
+
+### 4. The check
+
+Replay the tried state on every campaign:
+
+```sh
+tinarrative benchmark calibrate report --type <type> <tried state>
+tinarrative benchmark calibrate report --type <type> --format json <tried state>
+tinarrative benchmark calibrate report --view events,crowding --type <type> <tried state>
+tinarrative benchmark calibrate report --view must-tell <tried state>
+```
+
+Read three things one by one:
+
+- the **movers**: every event that changes level (the JSON readout's `moved`, with labels; the events view marks
+  `(code: …)`; the crowding view adds what each crowds out);
+- the events **nearest each share**: the readout's Cut-offs section;
+- every **must-tell candidate** of the kind: each candidate marked `*` in the must-tell view. A campaign without a
+  must-tell list has none to read, and the evidence block's "no verdict changes" then means nothing was checked.
+
+Everything else you read as counts: the readout's level counts per campaign. A worsened must-tell verdict is listed
+first, never hidden; it may mean the entry is wrong rather than the state. Repeat steps 3 and 4 until the check
+holds, recording each rejected try with its reason.
+
+Done when each event read sits at the level it deserves, or is listed with why not.
+
+### 5. The proposal
+
+- **Value proposal**: one PR, labelled `calibration`. Generate the evidence block from the tried state *before*
+  changing the code, since on the changed code that state is the code's and the block shows no effect:
+
+  ```sh
+  tinarrative benchmark calibrate report --format markdown --principle <id> <tried state>
+  ```
+
+  `--principle` names each principle your reasons apply, comma-separated. Then apply the readout's snippet and the
+  reasons to the code; the snippet leaves a new scaling's `reason=` to you. Regenerate the goldens and read their
+  diff, then run `make check`:
+
+  ```sh
+  python -m pytest --update-goldens
+  ```
+
+  Update the tests that test the kind itself to its new values. A test that still fails uses the kind as a stand-in
+  for something general, which a test should do on a synthetic kind: list it as an open question and leave it.
+
+  The description carries the block with only its Reason written by you, about the class of events, standing on its
+  own; its `Calibration:` and `Touches:` lines, with `principles=`, are generated. Open it as a draft PR with the
+  open question on top when a must-tell verdict worsened, when a sample campaign has no must-tell list, when
+  coverage is thin on everything it touches, or when an open question is left from step 3 or the tests.
+- **Scoring proposal, new**: an issue labelled `calibration` with the reason, the event types, the quantity
+  sentence, the measure, and example events from the events view, and these two lines written by you on lines of
+  their own:
+
+  ```text
+  Calibration: scoring proposal
+  Touches: types=<type>; measures=<measure>; principles=<id>
+  ```
+
+  For a straightforward candidate the add-draft PR follows at once; once a draft is declared, the evidence block
+  carries its section.
+- **Scoring proposal, existing item**: a comment on the item with the reason, the quantity sentence or the question
+  that blocks it, and the draft's numbers if there is a draft; then the add-draft PR. **Stop**: graduating or
+  implementing waits for the dev's go on the item.
+- **New kind's feature PR**: the values and the reasons go into the kind's declaration in the PR itself, and its
+  description gets the reason and what step 4 read. A `/calibration` comment on the PR runs the CI evidence job,
+  which shows the new kind's effect between base and head.
+- **From a review**: link the result on the review issue and record each rejected try there with its reason.
+  Called on its own, record them in the PR or issue.
+
+## Stale reason
+
+The principle's revision rose, so its text may now say something the reason was not judged against. Read the
+principle's current text and the change that raised it (`git log -p docs/calibration-principles.md`), then
+re-judge the kind under the new text:
+
+- **Restated**: the reason still holds. Raise its `revision=` to the principle's current one, rewording `because`
+  only if the new text asks it. This changes no level and needs no evidence block: a PR whose description names the
+  principle, both revisions and why the reason still holds.
+- **Replaced**: another principle or another `because` fits. While the level and shares still stand, the PR is as
+  for a restatement. When they no longer do, run the steps from step 1.
+- **Returned to `unexamined`**: you cannot judge it under the new text. Set `reason=UNEXAMINED` and say what is
+  missing.
+
+## Stops
+
+Whatever the entry, you never:
+
+- merge;
+- edit `docs/editorial-direction.md`; a gap in it is a structural finding ("the direction is missing a rule");
+- turn a `pending` must-tell entry into `added`;
+- graduate a draft share, or write context-rule code, without the dev's go on the issue;
+- change `docs/calibration-principles.md` except by draft PR.

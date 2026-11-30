@@ -154,7 +154,7 @@ Target: agents that judge event kinds, base levels and scalings against the samp
 - [x] Markdown evidence block (#661).
 - [x] Calibration evidence CI job (#662).
 - [x] Calibration reviews parent and the first registry members (#663).
-- [ ] `kind-calibration` skill (#664).
+- [x] `kind-calibration` skill (#664).
 - [ ] `calibration-review` skill (#665).
 - [ ] `recollection-dissection` skill (#666).
 - [ ] Must-tell list for `protectorate` (#667).
