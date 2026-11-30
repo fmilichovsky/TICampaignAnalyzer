@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from tests.benchmarking.calibration_support import row
-from tinarrative.benchmarking.calibration.coverage import THIN_TOTAL, coverage, coverage_label
+from tinarrative.benchmarking.calibration.coverage import THIN_TOTAL, coverage, coverage_delta, coverage_label
 
 INDEX: dict[str, Any] = {
     "kinds": {"a.many": {}, "a.once": {}, "a.few": {}, "a.none": {}},
@@ -51,3 +51,18 @@ def test_a_measure_counts_the_rows_that_carry_a_share_on_it() -> None:
     assert measures["power"] == {"campaigns": {"one": 5, "two": 5}, "total": 10, "label": "covered"}
     assert measures["fleet"] == {"campaigns": {"one": 5, "two": 5}, "total": 10, "label": "covered"}
     assert measures["nuclear"] == {"campaigns": {"one": 0, "two": 0}, "total": 0, "label": "thin"}
+
+
+def test_the_delta_names_what_a_campaign_stops_being_thin_for_in_the_index_order() -> None:
+    tables = {
+        "one": _rows("1", 6, "a.many", ("power", 0.1)) + _rows("1", 3, "a.few", ("fleet", 0.1)),
+        "two": _rows("2", 6, "a.many") + _rows("2", 9, "a.once", ("nuclear", 0.2)),
+        "new": _rows("n", 2, "a.few", ("fleet", 0.1)) + _rows("n", 1, "a.none") + _rows("n", 1, "a.many"),
+    }
+
+    delta = coverage_delta(INDEX, tables, "new")
+
+    assert delta == {"types": ["a.few"], "measures": ["fleet"]}, (
+        "a.none stays thin in one campaign; a.many was covered already"
+    )
+    assert coverage_delta(INDEX, {**tables, "new": []}, "new") == {"types": [], "measures": []}

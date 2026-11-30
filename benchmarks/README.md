@@ -229,6 +229,31 @@ directory and refreshes `samples.json`. To add or refresh a campaign manually:
 A pull request that changes the samples or the matrix measures both sides with the new ones, so its report compares
 code only. The next pull requests measure against the new samples from then on.
 
+### Admitting a sample
+
+Samples arrive one at a time. Admitting a campaign records what it adds to the coverage and how the calibration so
+far carries over to a campaign it was not made on, before any proposal cites it. In order:
+
+1. **Judge that it is ordinary play.** Challenge runs and speedruns are not admitted. The judgement is the dev's and
+   is not recorded.
+2. **Import it** with `tinarrative benchmark sample`, as above. For a campaign new to `samples.json`, the import
+   then refreshes the calibration cache, prints the coverage delta (the event types and measures the campaign stops
+   being thin for) and writes `samples/<campaign>/as-found.md`: what
+   `benchmark calibrate report --campaign <campaign>` gives at the code's state, with the `period`, `tiers` and
+   `smells` views and, if the campaign has a must-tell list, the `must-tell` view, under the commit it was run at.
+   The report is written once and never refreshed; a later import of the campaign keeps it, as it keeps the
+   must-tell list. Commit it with the sample.
+3. **Dissect the recollection**, if there is one, with the `recollection-dissection` skill. A recollection is
+   optional; a campaign without one has no must-tell list.
+4. **Survey the sample**: a calibration review seeded by the new campaign (`calibration-review`'s sample seed).
+
+A campaign whose [profile](#profile) marks it non-standard is admitted like any other. It counts for the must-tell
+checks, the coverage and the as-found report; the distribution view leaves it out unless given
+`--include-non-standard`.
+
+The campaigns that were samples before admission existed have no as-found report: the calibration so far was made on
+them.
+
 A campaign that is a leading slice of another carries `"prefix_of": "<other campaign>"` in `samples.json`. A refresh
 keeps the field, as it keeps the description, and the calibration table extraction skips such a campaign, because its
 events are already in the longer one.
