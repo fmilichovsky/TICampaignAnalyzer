@@ -1,0 +1,12 @@
+state  the code's state
+
+smells view - a smell is a trigger to look, never a reason or a target; thresholds unexamined
+
+flood - c - 2030 major - war.arc 5 of 9 (56%) - threshold 50% of a level of at least 6
+flood - c - 2030 minor - nation.military_buildup 10 of 11 (91%) - threshold 50% of a level of at least 6
+flood - c - 2033 major - war.arc 6 of 6 (100%) - low resolution, saves 366 days apart - threshold 50% of a level of at least 6
+repeats - c - nation.expansion on Nation 90 - 3 at major or above, 2031-01-01..2031-03-01 - threshold 3 within 24 months
+fragmentation - c - "France reforms" - stated by 2 top-level events: again, reform - threshold 2 (fixed)
+outranked entry - c - "Spain rises" - best candidate rise minor 37 outranked by 1: spain-arc 62 - threshold at or above the best candidate (fixed)
+flat scores - c - war.arc - 11 instances, p10 62 to p90 62, span 0 - threshold span 5 over at least 10
+inverted pyramid - c - 2033 - major 6 > minor 0 - low resolution, saves 366 days apart - threshold at least 6 at the higher level

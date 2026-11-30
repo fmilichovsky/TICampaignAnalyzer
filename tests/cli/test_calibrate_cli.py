@@ -390,6 +390,15 @@ def test_the_crowding_view_reads_the_must_tell_lists(paths: tuple[Path, Path]) -
     assert report_json(paths, "--view", "crowding")["views"]["crowding"]["campaigns"]["politics"]["list"] is False
 
 
+def test_the_smells_view_reads_the_must_tell_lists_and_skips_their_smells_without_one(
+    paths: tuple[Path, Path],
+) -> None:
+    code, _, stderr = report(paths, "--view", "smells")
+
+    assert code == cli.EXIT_SUCCESS, stderr
+    assert report_json(paths, "--view", "smells")["views"]["smells"]["skipped"] == ["politics"]
+
+
 def write_themes(paths: tuple[Path, Path], types: list[str]) -> None:
     samples, _ = paths
     listed = ", ".join(f'"{name}"' for name in types)

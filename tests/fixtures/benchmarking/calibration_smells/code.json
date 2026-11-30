@@ -1,0 +1,213 @@
+{
+  "schema_version": 9,
+  "key": "must-tell",
+  "hash": "code",
+  "code_state": true,
+  "state": {
+    "rises": {
+      "power": 0.1778279410038923,
+      "population": 0.1778279410038923,
+      "organization": 0.1778279410038923,
+      "hab": 0.2667419115058384,
+      "fleet": 0.1778279410038923,
+      "battle": 0.058683220531284455,
+      "space_loss": 0.1778279410038923,
+      "faction": 2.540399157198461,
+      "nuclear": 0.1778279410038923
+    },
+    "drops": {},
+    "scalings": {},
+    "campaigns": [
+      "c"
+    ],
+    "types": [],
+    "bases": {},
+    "type_bases": {},
+    "focus": null
+  },
+  "periods": [],
+  "views": {
+    "smells": {
+      "thresholds": {
+        "flood_share": 0.5,
+        "flood_minimum": 6,
+        "repeats_count": 3,
+        "repeats_months": 24,
+        "flat_instances": 10,
+        "flat_span": 5,
+        "pyramid_minimum": 6
+      },
+      "skipped": [],
+      "smells": [
+        {
+          "smell": "flood",
+          "period": "2030",
+          "level": "major",
+          "type": "war.arc",
+          "count": 5,
+          "of": 9,
+          "low_resolution": null,
+          "threshold": {
+            "share": 0.5,
+            "minimum": 6
+          },
+          "campaign": "c",
+          "status": "standing"
+        },
+        {
+          "smell": "flood",
+          "period": "2030",
+          "level": "minor",
+          "type": "nation.military_buildup",
+          "count": 10,
+          "of": 11,
+          "low_resolution": null,
+          "threshold": {
+            "share": 0.5,
+            "minimum": 6
+          },
+          "campaign": "c",
+          "status": "standing"
+        },
+        {
+          "smell": "flood",
+          "period": "2033",
+          "level": "major",
+          "type": "war.arc",
+          "count": 6,
+          "of": 6,
+          "low_resolution": 366,
+          "threshold": {
+            "share": 0.5,
+            "minimum": 6
+          },
+          "campaign": "c",
+          "status": "standing"
+        },
+        {
+          "smell": "repeats",
+          "type": "nation.expansion",
+          "concern": {
+            "id": "nation:90",
+            "name": "Nation 90"
+          },
+          "count": 3,
+          "first": "2031-01-01",
+          "last": "2031-03-01",
+          "events": [
+            {
+              "id": "again-0",
+              "label": "again-0",
+              "type": "nation.expansion",
+              "level": "major",
+              "score": 62,
+              "at": "2031-01-01"
+            },
+            {
+              "id": "again-1",
+              "label": "again-1",
+              "type": "nation.expansion",
+              "level": "major",
+              "score": 62,
+              "at": "2031-02-01"
+            },
+            {
+              "id": "again-2",
+              "label": "again-2",
+              "type": "nation.expansion",
+              "level": "major",
+              "score": 62,
+              "at": "2031-03-01"
+            }
+          ],
+          "threshold": {
+            "count": 3,
+            "months": 24
+          },
+          "campaign": "c",
+          "status": "standing"
+        },
+        {
+          "smell": "fragmentation",
+          "entry": "France reforms",
+          "count": 2,
+          "shared": 0,
+          "events": [
+            {
+              "id": "again",
+              "label": "again",
+              "type": "war.arc",
+              "level": "major",
+              "score": 62,
+              "at": "2030-07-01"
+            },
+            {
+              "id": "reform",
+              "label": "reform",
+              "type": "nation.cession",
+              "level": "major",
+              "score": 62,
+              "at": "2030-07-01"
+            }
+          ],
+          "threshold": null,
+          "campaign": "c",
+          "status": "standing"
+        },
+        {
+          "smell": "outranked entry",
+          "entry": "Spain rises",
+          "best": {
+            "id": "rise",
+            "label": "rise",
+            "type": "nation.expansion",
+            "level": "minor",
+            "score": 37,
+            "at": "2030-07-01"
+          },
+          "outranked_by": [
+            {
+              "id": "spain-arc",
+              "label": "spain-arc",
+              "type": "war.arc",
+              "level": "major",
+              "score": 62,
+              "at": "2030-07-01"
+            }
+          ],
+          "threshold": null,
+          "campaign": "c",
+          "status": "standing"
+        },
+        {
+          "smell": "flat scores",
+          "type": "war.arc",
+          "instances": 11,
+          "p10": 62.0,
+          "p90": 62.0,
+          "span": 0.0,
+          "threshold": {
+            "instances": 10,
+            "span": 5
+          },
+          "campaign": "c",
+          "status": "standing"
+        },
+        {
+          "smell": "inverted pyramid",
+          "period": "2033",
+          "level": "major",
+          "count": 6,
+          "below": "minor",
+          "below_count": 0,
+          "low_resolution": 366,
+          "threshold": {
+            "minimum": 6
+          },
+          "campaign": "c",
+          "status": "standing"
+        }
+      ]
+    }
+  }
+}
