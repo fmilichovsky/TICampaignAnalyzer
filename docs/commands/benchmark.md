@@ -664,8 +664,9 @@ what applies it, marked `(stale r1→r2)` or `unexamined`.
 tinarrative benchmark calibrate report --view events --campaign resist-long --periods 2031 --type faction.takeover
 ```
 
-The `moved` list of the JSON readout and the draft share rows carry the labels of their events beside the ids; the
-draft rows of the text readout show the labels.
+The `moved` list of the JSON readout, the cut-off rows and the draft share rows carry the labels of their events
+beside the ids, and the `moved` and cut-off rows also the label of the event that decided the level
+(`decided_by_label`); the cut-off and draft rows of the text readout show the labels.
 
 The period view of a small test campaign `c` with a base level lowered, so one top-level event drops below:
 

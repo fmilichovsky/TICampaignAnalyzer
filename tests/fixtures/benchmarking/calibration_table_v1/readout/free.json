@@ -262,7 +262,9 @@
             "level": "major",
             "code_level": "major",
             "decided_by": "lean",
-            "decisive": true
+            "decisive": true,
+            "label": "lean",
+            "decided_by_label": "lean"
           },
           {
             "campaign": "beta",
@@ -273,7 +275,9 @@
             "level": "major",
             "code_level": "major",
             "decided_by": "judged",
-            "decisive": true
+            "decisive": true,
+            "label": "judged",
+            "decided_by_label": "judged"
           },
           {
             "campaign": "beta",
@@ -284,7 +288,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "atomic",
-            "decisive": true
+            "decisive": true,
+            "label": "atomic",
+            "decided_by_label": "atomic"
           }
         ]
       },
@@ -302,7 +308,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "atomic",
-            "decisive": true
+            "decisive": true,
+            "label": "atomic",
+            "decided_by_label": "atomic"
           },
           {
             "campaign": "beta",
@@ -313,7 +321,9 @@
             "level": "major",
             "code_level": "major",
             "decided_by": "judged",
-            "decisive": true
+            "decisive": true,
+            "label": "judged",
+            "decided_by_label": "judged"
           },
           {
             "campaign": "beta",
@@ -324,7 +334,9 @@
             "level": "major",
             "code_level": "major",
             "decided_by": "lean",
-            "decisive": true
+            "decisive": true,
+            "label": "lean",
+            "decided_by_label": "lean"
           }
         ],
         "above": []
@@ -343,7 +355,9 @@
             "level": "minor",
             "code_level": "minor",
             "decided_by": "atomic",
-            "decisive": true
+            "decisive": true,
+            "label": "atomic",
+            "decided_by_label": "atomic"
           },
           {
             "campaign": "beta",
@@ -354,7 +368,9 @@
             "level": "major",
             "code_level": "major",
             "decided_by": "judged",
-            "decisive": true
+            "decisive": true,
+            "label": "judged",
+            "decided_by_label": "judged"
           },
           {
             "campaign": "beta",
@@ -365,7 +381,9 @@
             "level": "major",
             "code_level": "major",
             "decided_by": "lean",
-            "decisive": true
+            "decisive": true,
+            "label": "lean",
+            "decided_by_label": "lean"
           }
         ],
         "above": []

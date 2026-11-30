@@ -82,25 +82,25 @@ Drop share at share 0.000562:
 
 | Side | Campaign | Event | Type | Share | Score | Level | Code level | Decided by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| above | beta | `lean` | atomic.thing | 0.00158 | 54 | major | major | own |
-| above | beta | `judged` | atomic.thing | 0.0158 | 64 | major | major | own |
-| above | beta | `atomic` | atomic.thing | 0.02 | 40 | minor | minor | own |
+| above | beta | lean | atomic.thing | 0.00158 | 54 | major | major | own |
+| above | beta | judged | atomic.thing | 0.0158 | 64 | major | major | own |
+| above | beta | atomic | atomic.thing | 0.02 | 40 | minor | minor | own |
 
 Rise share at share 0.178:
 
 | Side | Campaign | Event | Type | Share | Score | Level | Code level | Decided by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| below | beta | `atomic` | atomic.thing | 0.02 | 40 | minor | minor | own |
-| below | beta | `judged` | atomic.thing | 0.0158 | 64 | major | major | own |
-| below | beta | `lean` | atomic.thing | 0.00158 | 54 | major | major | own |
+| below | beta | atomic | atomic.thing | 0.02 | 40 | minor | minor | own |
+| below | beta | judged | atomic.thing | 0.0158 | 64 | major | major | own |
+| below | beta | lean | atomic.thing | 0.00158 | 54 | major | major | own |
 
 Rise 2 levels at share 56.2:
 
 | Side | Campaign | Event | Type | Share | Score | Level | Code level | Decided by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| below | beta | `atomic` | atomic.thing | 0.02 | 40 | minor | minor | own |
-| below | beta | `judged` | atomic.thing | 0.0158 | 64 | major | major | own |
-| below | beta | `lean` | atomic.thing | 0.00158 | 54 | major | major | own |
+| below | beta | atomic | atomic.thing | 0.02 | 40 | minor | minor | own |
+| below | beta | judged | atomic.thing | 0.0158 | 64 | major | major | own |
+| below | beta | lean | atomic.thing | 0.00158 | 54 | major | major | own |
 
 ### population
 

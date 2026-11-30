@@ -107,61 +107,61 @@ Drop 2 levels at share 1.12e-06:
 
 | Side | Campaign | Event | Type | Share | Score | Level | Code level | Decided by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| above | beta | `spread-6` | atomic.spread | 6.15e-06 | 25 | minor | minor | own |
-| above | beta | `spread-1` | atomic.spread | 9.41e-06 | 25 | minor | minor | own |
-| above | beta | `spread-41` | atomic.spread | 1.6e-05 | 0 | trivial | trivial | own |
-| above | beta | `spread-36` | atomic.spread | 2.07e-05 | 37 | minor | minor | own |
-| above | beta | `spread-3` | atomic.spread | 2.69e-05 | 0 | trivial | trivial | own |
+| above | beta | spread-6 | atomic.spread | 6.15e-06 | 25 | minor | minor | own |
+| above | beta | spread-1 | atomic.spread | 9.41e-06 | 25 | minor | minor | own |
+| above | beta | spread-41 | atomic.spread | 1.6e-05 | 0 | trivial | trivial | own |
+| above | beta | spread-36 | atomic.spread | 2.07e-05 | 37 | minor | minor | own |
+| above | beta | spread-3 | atomic.spread | 2.69e-05 | 0 | trivial | trivial | own |
 
 Drop share at share 0.000355:
 
 | Side | Campaign | Event | Type | Share | Score | Level | Code level | Decided by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| below | alpha | `near-6` | atomic.near | 0.000347 | 25 | minor | minor | own |
-| below | beta | `spread-42` | atomic.spread | 0.000256 | 73 | major | major | own |
-| below | beta | `spread-38` | atomic.spread | 0.000161 | 25 | minor | minor | own |
-| below | beta | `spread-44` | atomic.spread | 0.000139 | 25 | minor | minor | own |
-| below | beta | `spread-12` | atomic.spread | 0.000119 | 45 | minor | minor | own |
-| above | alpha | `near-5` | atomic.near | 0.000372 | 25 | minor | minor | own |
-| above | alpha | `near-4` | atomic.near | 0.000398 | 25 | minor | minor | own |
-| above | alpha | `near-3` | atomic.near | 0.000427 | 25 | minor | minor | own |
-| above | alpha | `far-low` | atomic.far | 0.000447 | 25 | minor | minor | own |
-| above | alpha | `near-2` | atomic.near | 0.000457 | 26 | minor | minor | own |
+| below | alpha | near-6 | atomic.near | 0.000347 | 25 | minor | minor | own |
+| below | beta | spread-42 | atomic.spread | 0.000256 | 73 | major | major | own |
+| below | beta | spread-38 | atomic.spread | 0.000161 | 25 | minor | minor | own |
+| below | beta | spread-44 | atomic.spread | 0.000139 | 25 | minor | minor | own |
+| below | beta | spread-12 | atomic.spread | 0.000119 | 45 | minor | minor | own |
+| above | alpha | near-5 | atomic.near | 0.000372 | 25 | minor | minor | own |
+| above | alpha | near-4 | atomic.near | 0.000398 | 25 | minor | minor | own |
+| above | alpha | near-3 | atomic.near | 0.000427 | 25 | minor | minor | own |
+| above | alpha | far-low | atomic.far | 0.000447 | 25 | minor | minor | own |
+| above | alpha | near-2 | atomic.near | 0.000457 | 26 | minor | minor | own |
 
 Rise share at share 0.112:
 
 | Side | Campaign | Event | Type | Share | Score | Level | Code level | Decided by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| below | beta | `spread-13` | atomic.spread | 0.107 | 49 | minor | minor | own |
-| below | beta | `spread-35` | atomic.spread | 0.0912 | 24 | trivial | trivial | own |
-| below | beta | `spread-47` | atomic.spread | 0.0791 | 23 | trivial | trivial | own |
-| below | beta | `spread-17` | atomic.spread | 0.0507 | 21 | trivial | trivial | own |
-| below | beta | `spread-14` | atomic.spread | 0.0455 | 71 | major | major | own |
-| above | beta | `spread-19` | atomic.spread | 0.139 | 100 | campaign_defining | campaign_defining | own |
-| above | alpha | `gone-0` | faction.takeover | 0.158 | 76 | campaign_defining | major | own |
-| above | alpha | `shrunk-0` | faction.takeover | 0.158 | 76 | campaign_defining | major | own |
-| above | alpha | `far-high` | atomic.far | 0.224 | 28 | minor | minor | own |
-| above | beta | `spread-15` | atomic.spread | 0.241 | 78 | campaign_defining | campaign_defining | own |
+| below | beta | spread-13 | atomic.spread | 0.107 | 49 | minor | minor | own |
+| below | beta | spread-35 | atomic.spread | 0.0912 | 24 | trivial | trivial | own |
+| below | beta | spread-47 | atomic.spread | 0.0791 | 23 | trivial | trivial | own |
+| below | beta | spread-17 | atomic.spread | 0.0507 | 21 | trivial | trivial | own |
+| below | beta | spread-14 | atomic.spread | 0.0455 | 71 | major | major | own |
+| above | beta | spread-19 | atomic.spread | 0.139 | 100 | campaign_defining | campaign_defining | own |
+| above | alpha | gone-0 | faction.takeover | 0.158 | 76 | campaign_defining | major | own |
+| above | alpha | shrunk-0 | faction.takeover | 0.158 | 76 | campaign_defining | major | own |
+| above | alpha | far-high | atomic.far | 0.224 | 28 | minor | minor | own |
+| above | beta | spread-15 | atomic.spread | 0.241 | 78 | campaign_defining | campaign_defining | own |
 
 Rise 2 levels at share 35.5:
 
 | Side | Campaign | Event | Type | Share | Score | Level | Code level | Decided by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| below | alpha | `outside` | faction.takeover | 0.316 | 79 | campaign_defining | campaign_defining | own |
-| below | beta | `spread-9` | atomic.spread | 0.295 | 79 | campaign_defining | campaign_defining | own |
-| below | beta | `spread-15` | atomic.spread | 0.241 | 78 | campaign_defining | campaign_defining | own |
-| below | alpha | `far-high` | atomic.far | 0.224 | 28 | minor | minor | own |
-| below | alpha | `gone-0` | faction.takeover | 0.158 | 76 | campaign_defining | major | own |
+| below | alpha | outside | faction.takeover | 0.316 | 79 | campaign_defining | campaign_defining | own |
+| below | beta | spread-9 | atomic.spread | 0.295 | 79 | campaign_defining | campaign_defining | own |
+| below | beta | spread-15 | atomic.spread | 0.241 | 78 | campaign_defining | campaign_defining | own |
+| below | alpha | far-high | atomic.far | 0.224 | 28 | minor | minor | own |
+| below | alpha | gone-0 | faction.takeover | 0.158 | 76 | campaign_defining | major | own |
 
 Rise 3 levels at share 1.12e+04:
 
 | Side | Campaign | Event | Type | Share | Score | Level | Code level | Decided by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| below | alpha | `outside` | faction.takeover | 0.316 | 79 | campaign_defining | campaign_defining | own |
-| below | beta | `spread-9` | atomic.spread | 0.295 | 79 | campaign_defining | campaign_defining | own |
-| below | beta | `spread-15` | atomic.spread | 0.241 | 78 | campaign_defining | campaign_defining | own |
-| below | alpha | `far-high` | atomic.far | 0.224 | 28 | minor | minor | own |
-| below | alpha | `gone-0` | faction.takeover | 0.158 | 76 | campaign_defining | major | own |
+| below | alpha | outside | faction.takeover | 0.316 | 79 | campaign_defining | campaign_defining | own |
+| below | beta | spread-9 | atomic.spread | 0.295 | 79 | campaign_defining | campaign_defining | own |
+| below | beta | spread-15 | atomic.spread | 0.241 | 78 | campaign_defining | campaign_defining | own |
+| below | alpha | far-high | atomic.far | 0.224 | 28 | minor | minor | own |
+| below | alpha | gone-0 | faction.takeover | 0.158 | 76 | campaign_defining | major | own |
 
 ### population
 
@@ -169,57 +169,57 @@ Drop 2 levels at share 1.78e-06:
 
 | Side | Campaign | Event | Type | Share | Score | Level | Code level | Decided by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| above | beta | `spread-11` | atomic.scatter | 3.65e-06 | 0 | trivial | trivial | own |
-| above | beta | `spread-39` | atomic.scatter | 1.45e-05 | 25 | minor | minor | own |
-| above | beta | `spread-20` | atomic.scatter | 1.46e-05 | 34 | minor | minor | own |
-| above | beta | `spread-21` | atomic.scatter | 1.66e-05 | 25 | minor | minor | own |
-| above | beta | `spread-16` | atomic.scatter | 2.05e-05 | 25 | minor | minor | own |
+| above | beta | spread-11 | atomic.scatter | 3.65e-06 | 0 | trivial | trivial | own |
+| above | beta | spread-39 | atomic.scatter | 1.45e-05 | 25 | minor | minor | own |
+| above | beta | spread-20 | atomic.scatter | 1.46e-05 | 34 | minor | minor | own |
+| above | beta | spread-21 | atomic.scatter | 1.66e-05 | 25 | minor | minor | own |
+| above | beta | spread-16 | atomic.scatter | 2.05e-05 | 25 | minor | minor | own |
 
 Drop share at share 0.000562:
 
 | Side | Campaign | Event | Type | Share | Score | Level | Code level | Decided by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| below | beta | `spread-34` | atomic.scatter | 0.000501 | 0 | trivial | trivial | own |
-| below | beta | `spread-37` | atomic.scatter | 0.000417 | 0 | trivial | trivial | own |
-| below | beta | `spread-46` | atomic.scatter | 0.000393 | 25 | minor | minor | own |
-| below | beta | `spread-8` | atomic.scatter | 0.000202 | 45 | minor | minor | own |
-| below | beta | `spread-24` | atomic.scatter | 7.27e-05 | 66 | major | major | own |
-| above | beta | `spread-22` | atomic.scatter | 0.000648 | 0 | trivial | trivial | own |
-| above | beta | `spread-40` | atomic.scatter | 0.000919 | 27 | minor | minor | own |
-| above | beta | `spread-43` | atomic.scatter | 0.00323 | 7 | trivial | trivial | own |
-| above | beta | `spread-45` | atomic.scatter | 0.00361 | 33 | minor | minor | own |
-| above | beta | `spread-18` | atomic.scatter | 0.0038 | 8 | trivial | trivial | own |
+| below | beta | spread-34 | atomic.scatter | 0.000501 | 0 | trivial | trivial | own |
+| below | beta | spread-37 | atomic.scatter | 0.000417 | 0 | trivial | trivial | own |
+| below | beta | spread-46 | atomic.scatter | 0.000393 | 25 | minor | minor | own |
+| below | beta | spread-8 | atomic.scatter | 0.000202 | 45 | minor | minor | own |
+| below | beta | spread-24 | atomic.scatter | 7.27e-05 | 66 | major | major | own |
+| above | beta | spread-22 | atomic.scatter | 0.000648 | 0 | trivial | trivial | own |
+| above | beta | spread-40 | atomic.scatter | 0.000919 | 27 | minor | minor | own |
+| above | beta | spread-43 | atomic.scatter | 0.00323 | 7 | trivial | trivial | own |
+| above | beta | spread-45 | atomic.scatter | 0.00361 | 33 | minor | minor | own |
+| above | beta | spread-18 | atomic.scatter | 0.0038 | 8 | trivial | trivial | own |
 
 Rise share at share 0.178:
 
 | Side | Campaign | Event | Type | Share | Score | Level | Code level | Decided by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| below | alpha | `land` | atomic.land | 0.1 | 47 | minor | minor | own |
-| below | beta | `spread-33` | atomic.scatter | 0.0569 | 95 | campaign_defining | campaign_defining | own |
-| below | beta | `spread-4` | atomic.scatter | 0.0462 | 94 | campaign_defining | campaign_defining | own |
-| below | beta | `land` | atomic.land | 0.03 | 42 | minor | minor | own |
-| below | beta | `spread-7` | atomic.scatter | 0.0227 | 66 | major | major | own |
-| above | beta | `spread-27` | atomic.scatter | 0.259 | 26 | minor | minor | own |
+| below | alpha | land | atomic.land | 0.1 | 47 | minor | minor | own |
+| below | beta | spread-33 | atomic.scatter | 0.0569 | 95 | campaign_defining | campaign_defining | own |
+| below | beta | spread-4 | atomic.scatter | 0.0462 | 94 | campaign_defining | campaign_defining | own |
+| below | beta | land | atomic.land | 0.03 | 42 | minor | minor | own |
+| below | beta | spread-7 | atomic.scatter | 0.0227 | 66 | major | major | own |
+| above | beta | spread-27 | atomic.scatter | 0.259 | 26 | minor | minor | own |
 
 Rise 2 levels at share 56.2:
 
 | Side | Campaign | Event | Type | Share | Score | Level | Code level | Decided by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| below | beta | `spread-27` | atomic.scatter | 0.259 | 26 | minor | minor | own |
-| below | alpha | `land` | atomic.land | 0.1 | 47 | minor | minor | own |
-| below | beta | `spread-33` | atomic.scatter | 0.0569 | 95 | campaign_defining | campaign_defining | own |
-| below | beta | `spread-4` | atomic.scatter | 0.0462 | 94 | campaign_defining | campaign_defining | own |
-| below | beta | `land` | atomic.land | 0.03 | 42 | minor | minor | own |
+| below | beta | spread-27 | atomic.scatter | 0.259 | 26 | minor | minor | own |
+| below | alpha | land | atomic.land | 0.1 | 47 | minor | minor | own |
+| below | beta | spread-33 | atomic.scatter | 0.0569 | 95 | campaign_defining | campaign_defining | own |
+| below | beta | spread-4 | atomic.scatter | 0.0462 | 94 | campaign_defining | campaign_defining | own |
+| below | beta | land | atomic.land | 0.03 | 42 | minor | minor | own |
 
 Rise 3 levels at share 1.78e+04:
 
 | Side | Campaign | Event | Type | Share | Score | Level | Code level | Decided by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| below | beta | `spread-27` | atomic.scatter | 0.259 | 26 | minor | minor | own |
-| below | alpha | `land` | atomic.land | 0.1 | 47 | minor | minor | own |
-| below | beta | `spread-33` | atomic.scatter | 0.0569 | 95 | campaign_defining | campaign_defining | own |
-| below | beta | `spread-4` | atomic.scatter | 0.0462 | 94 | campaign_defining | campaign_defining | own |
-| below | beta | `land` | atomic.land | 0.03 | 42 | minor | minor | own |
+| below | beta | spread-27 | atomic.scatter | 0.259 | 26 | minor | minor | own |
+| below | alpha | land | atomic.land | 0.1 | 47 | minor | minor | own |
+| below | beta | spread-33 | atomic.scatter | 0.0569 | 95 | campaign_defining | campaign_defining | own |
+| below | beta | spread-4 | atomic.scatter | 0.0462 | 94 | campaign_defining | campaign_defining | own |
+| below | beta | land | atomic.land | 0.03 | 42 | minor | minor | own |
 
 ### organization
 
@@ -227,13 +227,13 @@ Drop share at share 0.000562:
 
 | Side | Campaign | Event | Type | Share | Score | Level | Code level | Decided by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| above | alpha | `organized` | atomic.other | 0.004 | 58 | major | major | own |
+| above | alpha | organized | atomic.other | 0.004 | 58 | major | major | own |
 
 Rise share at share 0.178:
 
 | Side | Campaign | Event | Type | Share | Score | Level | Code level | Decided by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| below | alpha | `organized` | atomic.other | 0.004 | 58 | major | major | own |
+| below | alpha | organized | atomic.other | 0.004 | 58 | major | major | own |
 
 ### hab
 
