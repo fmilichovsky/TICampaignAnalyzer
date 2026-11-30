@@ -29,8 +29,9 @@ the practical level for a whole campaign; `minor` adds narrative events such as
 fleet buildups and technology milestones, and their constituents with them.
 Citations are one footnote per entry, so a sentence is audited through the entry
 it belongs to. A package too large for one request is cut into chapters by
-[`tinarrative narrate`](commands/narrate.md)
-([ADR-0015](adr/0015-chapters-are-independent-requests.md)). The prompt reads
+[`tinarrative narrate`](commands/narrate.md), by size and not by calendar
+([ADR-0025](adr/0025-a-chapter-carries-only-what-it-tells.md)).
+The prompt reads
 the chapter's `chapter`, `part` and `covers` keys and its `continuity` member
 with a few rules: only a `whole` or `first` part introduces the history, and
 only a `whole` or `last` part ends with where things stood. A period cut by

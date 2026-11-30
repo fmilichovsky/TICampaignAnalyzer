@@ -199,7 +199,7 @@ def test_estimate_uses_fractional_chars_per_token_and_rounds_up() -> None:
     assert estimate({"system": "", "messages": [{"content": "abcdef"}]}, 2.4) == 3
 
 
-def test_chapters_are_runs_of_whole_periods_within_the_budget() -> None:
+def test_chapters_are_runs_of_whole_intervals_within_the_budget() -> None:
     package = _quarterly({position: 20_000 for position in range(4)})
     settings = _budget(30_000)
 
@@ -218,7 +218,7 @@ def test_chapters_are_runs_of_whole_periods_within_the_budget() -> None:
     assert _block(plan, 1).startswith("chapter: 2 of 4\npart: middle\ncovers: 2032-04-01 to 2032-07-01\n")
 
 
-def test_periods_that_fit_together_share_a_chapter() -> None:
+def test_intervals_that_fit_together_share_a_chapter() -> None:
     package = _quarterly({0: 10_000, 1: 10_000, 2: 20_000, 3: 5_000})
 
     plan = _plan(package, _budget(30_000))
@@ -226,7 +226,41 @@ def test_periods_that_fit_together_share_a_chapter() -> None:
     assert [chapter.periods for chapter in plan.chapters] == [("2032-Q2", "2032-Q3"), ("2032-Q4", "2033-Q1")]
 
 
-def test_a_period_over_budget_loses_its_atomic_stream_first() -> None:
+def test_the_fewest_chapters_are_cut_where_their_estimates_are_most_even() -> None:
+    package = _quarterly({position: 6_000 for position in range(4)})
+    settings = _budget(22_000)  # three intervals fit, four do not
+
+    plan = _plan(package, settings)
+
+    # Filling from the start would give three intervals and one.
+    assert [chapter.covers for chapter in plan.chapters] == [(QUARTERS[0], QUARTERS[2]), (QUARTERS[2], QUARTERS[4])]
+    assert all(chapter.chapter.reduction is None and chapter.chapter.atomic for chapter in plan.chapters)
+    assert all(chapter.estimate <= settings.max_input_tokens for chapter in plan.chapters)
+
+
+def test_chapter_bounds_ignore_calendar_periods() -> None:
+    package = _monthly(8_000)
+    settings = _budget(22_000)  # two months fit, the quarter does not
+
+    plan = _plan(package, settings)
+
+    assert len(plan.chapters) == 2
+    assert [chapter.periods for chapter in plan.chapters] == [("2032-Q1",), ("2032-Q1",)]
+    assert all(chapter.chapter.reduction is None and chapter.chapter.atomic for chapter in plan.chapters)
+
+
+def test_a_stretch_over_budget_is_split_at_saves_and_keeps_its_atomic_stream() -> None:
+    package = _quarterly({position: 12_000 for position in range(4)})
+    settings = _budget(30_000)
+
+    plan = _plan(package, settings)
+
+    assert [chapter.covers for chapter in plan.chapters] == [(QUARTERS[0], QUARTERS[2]), (QUARTERS[2], QUARTERS[4])]
+    assert all(chapter.chapter.atomic and chapter.chapter.reduction is None for chapter in plan.chapters)
+    assert all(chapter.estimate <= settings.max_input_tokens for chapter in plan.chapters)
+
+
+def test_only_a_single_interval_that_does_not_fit_with_its_atomic_stream_loses_it() -> None:
     package = _quarterly({1: 50_000})
 
     plan = _plan(package, _budget(30_000))
@@ -253,18 +287,18 @@ def _monthly(padding: int) -> dict[str, Any]:
     return _package(MONTHS, narrative)
 
 
-def test_a_period_still_over_budget_is_split_at_saves() -> None:
+def test_a_quarter_over_budget_is_split_at_saves() -> None:
     package = _monthly(12_000)
     settings = _budget(30_000)
 
     plan = _plan(package, settings)
 
-    assert [chapter.covers for chapter in plan.chapters] == [(MONTHS[0], MONTHS[2]), (MONTHS[2], MONTHS[3])]
+    assert [chapter.covers for chapter in plan.chapters] == [(MONTHS[0], MONTHS[1]), (MONTHS[1], MONTHS[3])]
     assert [chapter.periods for chapter in plan.chapters] == [("2032-Q1",), ("2032-Q1",)]
-    assert [chapter.chapter.reduction for chapter in plan.chapters] == ["split", "split"]
+    assert [chapter.chapter.reduction for chapter in plan.chapters] == [None, None]
     assert sum(chapter.narrative_events for chapter in plan.chapters) == len(package["narrative"])
     assert all(chapter.estimate <= settings.max_input_tokens for chapter in plan.chapters)
-    assert "covers: 2032-02-01 to 2032-03-01" in _block(plan, 1)
+    assert "covers: 2032-01-01 to 2032-03-01" in _block(plan, 1)
 
 
 def test_an_interval_is_labelled_by_its_closing_save() -> None:
@@ -673,7 +707,7 @@ def test_a_package_of_trivial_narrative_events_asks_for_no_length() -> None:
     assert "length:" not in _block(plan, 0)
 
 
-def test_periods_whose_length_needs_more_output_than_the_budget_go_to_separate_chapters() -> None:
+def test_intervals_whose_length_needs_more_output_than_the_budget_go_to_separate_chapters() -> None:
     package = _quarterly()  # 12 words a quarter; 60 output tokens leave room for 20
 
     plan = _plan(package, replace(NarratorSettings(), max_output_tokens=60))
@@ -683,7 +717,16 @@ def test_periods_whose_length_needs_more_output_than_the_budget_go_to_separate_c
     assert plan.to_dict()["settings"]["max_output_tokens"] == 60
 
 
-def test_a_period_whose_length_needs_more_output_is_split_at_saves_with_its_atomic_stream() -> None:
+def test_the_output_budget_splits_a_chapter_that_fits_the_input() -> None:
+    package = _quarterly()  # 12 words a quarter; 72 output tokens leave room for 24
+
+    plan = _plan(package, replace(NarratorSettings(), max_output_tokens=72))
+
+    assert [chapter.covers for chapter in plan.chapters] == [(QUARTERS[0], QUARTERS[2]), (QUARTERS[2], QUARTERS[4])]
+    assert all(chapter.chapter.reduction is None and chapter.chapter.atomic for chapter in plan.chapters)
+
+
+def test_a_quarter_whose_length_needs_more_output_is_split_at_saves_with_its_atomic_stream() -> None:
     package = _monthly(0)
     package["intervals"][1]["events"] = [_atomic("atom")]
     package["narrative"][1]["constituents"] = ["atom"]
@@ -691,7 +734,7 @@ def test_a_period_whose_length_needs_more_output_is_split_at_saves_with_its_atom
     plan = _plan(package, replace(NarratorSettings(), max_output_tokens=60))
 
     assert [chapter.covers for chapter in plan.chapters] == list(zip(MONTHS, MONTHS[1:], strict=False))
-    assert [(chapter.chapter.reduction, chapter.chapter.atomic) for chapter in plan.chapters] == [("split", True)] * 3
+    assert [(chapter.chapter.reduction, chapter.chapter.atomic) for chapter in plan.chapters] == [(None, True)] * 3
     assert [interval["events"] for interval in _embedded(plan, 1)["intervals"]] == [[_atomic("atom")]]
     assert [entry["atomic"] for entry in plan.to_dict()["chapters"]] == [True] * 3
 
@@ -744,22 +787,29 @@ SPARSE_2033 = [f"2032-{month:02d}-01T00:00:00" for month in range(1, 11)] + [
 ]
 
 
-def test_a_period_the_saves_are_too_sparse_for_is_told_coarser_in_its_own_chapter() -> None:
+def test_a_period_the_saves_are_too_sparse_for_tells_its_chapter_coarser_without_cutting_it() -> None:
     plan = _plan(_dated(SPARSE_2033), NarratorSettings())
+
+    assert [(chapter.periods, chapter.period, chapter.period_basis) for chapter in plan.chapters] == [
+        (("2032", "2033"), "year", "save_spacing"),
+    ]
+    assert plan.sparse == ()
+    assert "period: year" in _block(plan, 0).splitlines()
+    assert plan.to_dict()["request"]["period"] == "quarter"
+
+
+def test_a_chapter_without_sparse_saves_keeps_the_period() -> None:
+    package = _dated(SPARSE_2033)
+    for event in package["narrative"][9:]:
+        event["attributes"]["note"] = "x" * 35_000
+
+    plan = _plan(package, _budget(40_000))  # each 2033 interval needs a chapter of its own
 
     assert [(chapter.periods, chapter.period, chapter.period_basis) for chapter in plan.chapters] == [
         (("2032-Q1", "2032-Q2", "2032-Q3", "2032-Q4"), "quarter", "campaign_span"),
         (("2033",), "year", "save_spacing"),
+        (("2033",), "year", "save_spacing"),
     ]
-    assert plan.sparse == ()
-    assert "period: quarter" in _block(plan, 0).splitlines()
-    assert "period: year" in _block(plan, 1).splitlines()
-    entries = plan.to_dict()["chapters"]
-    assert [(entry["period"], entry["period_basis"]) for entry in entries] == [
-        ("quarter", "campaign_span"),
-        ("year", "save_spacing"),
-    ]
-    assert plan.to_dict()["request"]["period"] == "quarter"
 
 
 def test_a_quarter_with_one_long_interval_among_short_ones_stays_a_quarter() -> None:

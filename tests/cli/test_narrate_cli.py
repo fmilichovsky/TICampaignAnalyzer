@@ -73,7 +73,7 @@ def test_saves_a_package_file_and_stdin_give_the_same_bytes(
     assert request["messages"][0]["content"].startswith(
         "chapter: 2 of 2\npart: last\ncovers: 2032-04-01 to 2032-07-01\n"
     )
-    assert out.startswith("2 chapters by quarter, max_input_tokens 11000 at 3 characters per token:\n- 1 (first) ")
+    assert out.startswith("2 chapters told by quarter, max_input_tokens 11000 at 3 characters per token:\n- 1 (first) ")
 
 
 @pytest.mark.usefixtures("in_fixtures")
@@ -114,7 +114,9 @@ def test_without_output_only_the_plan_is_printed(capsys: pytest.CaptureFixture[s
     assert main(["narrate", *SAVES]) == EXIT_SUCCESS
 
     out = capsys.readouterr().out
-    assert out.startswith("1 chapter by quarter, max_input_tokens 200000 at 2.4 characters per token:\n- 1 (whole) ")
+    assert out.startswith(
+        "1 chapter told by quarter, max_input_tokens 200000 at 2.4 characters per token:\n- 1 (whole) "
+    )
     assert out.endswith("Nothing written; give --output DIR for the plan and the requests.\n")
 
 
