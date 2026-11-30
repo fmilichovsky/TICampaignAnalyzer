@@ -11,8 +11,14 @@ from datetime import datetime
 from typing import Any, Final, NamedTuple
 
 from tinarrative.benchmarking.calibration.coverage import Tables
+from tinarrative.benchmarking.calibration.crowding import Placement, crowding_view, render_crowding
 from tinarrative.benchmarking.calibration.distribution import distribution_view, render_distribution
-from tinarrative.benchmarking.calibration.must_tell import MustTellInputs, must_tell_view, render_must_tell
+from tinarrative.benchmarking.calibration.must_tell import (
+    MustTellInputs,
+    event_date,
+    must_tell_view,
+    render_must_tell,
+)
 from tinarrative.benchmarking.calibration.readout import reason_text
 from tinarrative.benchmarking.calibration.replay import (
     LEVELS,
@@ -39,10 +45,12 @@ from tinarrative.narrator.chapters import (
     span_period,
 )
 
-VIEWS: Final = ("period", "tiers", "must-tell", "theme", "events", "distribution")
+VIEWS: Final = ("period", "tiers", "must-tell", "theme", "crowding", "events", "distribution")
 """The views ``--view`` takes, in the order they print."""
-PERIOD_VIEWS: Final = ("period", "tiers", "theme", "events")
+PERIOD_VIEWS: Final = ("period", "tiers", "theme", "crowding", "events")
 """The views that count events per period; ``--periods`` filters these."""
+MUST_TELL_VIEWS: Final = ("must-tell", "theme", "crowding")
+"""The views that read the must-tell lists."""
 TIERS: Final = ("top-level", "member", "cited only", "explained", "below")
 LOW_RESOLUTION_DAYS: Final = 365
 """Saves further apart than this make every period between them low-resolution: no density conclusion is drawn."""
@@ -113,6 +121,10 @@ def parse_views(values: Sequence[str]) -> tuple[str, ...]:
     if repeated:
         raise ViewError(f"view(s) given twice: {', '.join(repeated)}")
     return tuple(name for name in VIEWS if name in names)
+
+
+def _names(views: Sequence[str]) -> str:
+    return f"{', '.join(views[:-1])} and {views[-1]}"
 
 
 def _items(values: Sequence[str]) -> list[str]:
@@ -280,7 +292,7 @@ def views_document(
     its full window. ``ViewError`` for a period key no enabled campaign has. ``non_standard`` is each campaign's
     non-standard marks from its profile; the distribution view leaves a marked campaign out unless
     ``include_non_standard``. ``must_tell`` is what the must-tell view reads besides the table; ``ViewError`` when
-    that view or the theme view is asked for without it. ``themes`` are the themes the theme view reads, from
+    one of ``MUST_TELL_VIEWS`` is asked for without it. ``themes`` are the themes the theme view reads, from
     ``--theme``; ``ViewError`` when that view is asked for without one. The theme filter on the other views is
     ``themed_state``'s, applied to ``state`` beforehand.
     """
@@ -298,7 +310,7 @@ def views_document(
         if any(view in views for view in PERIOD_VIEWS)
     }
     if keys and not counted:
-        raise ViewError("--periods filters the period, tiers, theme and events views; the other views have no periods")
+        raise ViewError(f"--periods filters the {_names(PERIOD_VIEWS)} views; the other views have no periods")
     known = {key for _, found in counted.values() for key in found.keys}
     unknown = [key for key in keys if key not in known]
     if unknown:
@@ -323,9 +335,9 @@ def views_document(
         }
     if "tiers" in views:
         document["views"]["tiers"] = {"types": _tiers_view(counted, types, chosen)}
-    if "must-tell" in views or "theme" in views:
+    if any(view in views for view in MUST_TELL_VIEWS):
         if must_tell is None:
-            raise ViewError("the must-tell and theme views need the must-tell lists")
+            raise ViewError(f"the {_names(MUST_TELL_VIEWS)} views need the must-tell lists")
         tiers = {
             name: (
                 row_tiers(index, tables[name], result["campaigns"][name]),
@@ -360,6 +372,24 @@ def views_document(
                     for theme in themes
                 },
                 must_tell=matched["campaigns"],
+            )
+        if "crowding" in views:
+            document["views"]["crowding"] = crowding_view(
+                index,
+                tables,
+                result,
+                baseline,
+                {
+                    name: Placement(
+                        periods={item.id: item.period for item in rows},
+                        keys=found.keys,
+                        replayed={item.id: item.replayed for item in rows},
+                    )
+                    for name, (rows, found) in counted.items()
+                },
+                matched["campaigns"],
+                types=types,
+                chosen=chosen,
             )
     if "events" in views:
         document["views"]["events"] = _events_view(index, tables, state, result, baseline, counted, types, chosen)
@@ -480,12 +510,6 @@ def _tiers_view(
     return found
 
 
-def _when(row: Mapping[str, Any]) -> str | None:
-    """The date an event is at, for the ``@date`` marker: its own, else its start, else its last interval's end."""
-    found = row["date"] or row["start"] or (row["intervals"][-1]["end"] if row["intervals"] else None)
-    return None if found is None else str(found)[:10]
-
-
 class _Named(NamedTuple):
     """Resolves a row id to a name and, outside the printed period, a date."""
 
@@ -539,7 +563,7 @@ def _events_view(
         named = _Named(
             {identifier: row["label"] for identifier, row in rows.items()},
             {item.id: item.period for item in placed},
-            {identifier: _when(row) for identifier, row in rows.items()},
+            {identifier: event_date(row) for identifier, row in rows.items()},
         )
         now = {event["id"]: event for event in result["campaigns"][name]["events"]}
         then = {event["id"]: event for event in baseline["campaigns"][name]["events"]}
@@ -608,6 +632,8 @@ def render_views(document: Mapping[str, Any]) -> str:
         lines += ["", *render_must_tell(views["must-tell"], document["code_state"])]
     if "theme" in views:
         lines += ["", *render_theme(views["theme"], document["code_state"])]
+    if "crowding" in views:
+        lines += ["", *render_crowding(views["crowding"], document["code_state"])]
     if "events" in views:
         lines += ["", *_events_text(views["events"])]
     if "distribution" in views:

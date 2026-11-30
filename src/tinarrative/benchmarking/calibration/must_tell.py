@@ -289,6 +289,22 @@ def row_span(row: Mapping[str, Any]) -> tuple[str, str] | None:
     )
 
 
+def event_date(row: Mapping[str, Any]) -> str | None:
+    """The date an event is at, for an ``@date`` marker: its own, else its start, else its last interval's end."""
+    found = row["date"] or row["start"] or (row["intervals"][-1]["end"] if row["intervals"] else None)
+    return None if found is None else str(found)[:10]
+
+
+def widen(span: tuple[str, str], settings: ReportSettings) -> tuple[str, str]:
+    """``span`` (ISO dates) widened by the span margin on each side."""
+    return shift_months(span[0], -settings.span_margin_months), shift_months(span[1], settings.span_margin_months)
+
+
+def meets(span: tuple[str, str] | None, window: tuple[str, str]) -> bool:
+    """Whether ``span`` overlaps ``window``; never for a row without dates."""
+    return span is not None and span[0] <= window[1] and span[1] >= window[0]
+
+
 def shift_months(day: str, months: int) -> str:
     """``day`` (an ISO date) moved by ``months``, its day of month clamped to the target month."""
     moment = date.fromisoformat(day)
@@ -421,7 +437,7 @@ def _campaign(
         [
             row["id"]
             for row in narrative
-            if _meets(spans[row["id"]], item.window)
+            if meets(spans[row["id"]], item.window)
             and (item.types is None or row["type"] in item.types)
             and all(roles[row["id"]] & set(ids) for _, ids in item.concerns)
         ]
@@ -441,7 +457,7 @@ def _campaign(
                 identifier
                 for identifier in now.top - listed
                 if roles.get(identifier, frozenset()) & item.ids
-                and _meets(spans[identifier], item.window)
+                and meets(spans[identifier], item.window)
                 and _starts_by(spans[identifier], chosen.cutoff)
             ),
             key=lambda identifier: (-now.scores[identifier], identifier),
@@ -497,10 +513,6 @@ def _starts_by(span: tuple[str, str] | None, cutoff: str) -> bool:
     return span is not None and span[0] <= cutoff
 
 
-def _meets(span: tuple[str, str] | None, window: tuple[str, str]) -> bool:
-    return span is not None and span[0] <= window[1] and span[1] >= window[0]
-
-
 def _check_save(saves: Sequence[str], day: str, where: str) -> None:
     if day in saves:
         return
@@ -520,10 +532,7 @@ def _match(
     where = f"{chosen.campaign}/{MUST_TELL_FILE}: entry {entry.title!r}"
     for day in entry.period:
         _check_save(saves, day, f"{where}: period")
-    window = (
-        shift_months(entry.period[0], -settings.span_margin_months),
-        shift_months(entry.period[1], settings.span_margin_months),
-    )
+    window = widen(entry.period, settings)
     concerns = []
     for concern in entry.concerns:
         try:

@@ -382,6 +382,14 @@ note = "Why."
     assert view["entries"][0]["crowd"]
 
 
+def test_the_crowding_view_reads_the_must_tell_lists(paths: tuple[Path, Path]) -> None:
+    code, _, stderr = report(paths, "--view", "crowding")
+
+    assert code == cli.EXIT_SUCCESS, stderr
+    # The lists were read: the campaign has none, and the view says which.
+    assert report_json(paths, "--view", "crowding")["views"]["crowding"]["campaigns"]["politics"]["list"] is False
+
+
 def write_themes(paths: tuple[Path, Path], types: list[str]) -> None:
     samples, _ = paths
     listed = ", ".join(f'"{name}"' for name in types)

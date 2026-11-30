@@ -494,7 +494,7 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | `--theme NAME` | Count only the event types of these themes of themes.toml, beside --type; comma-separated, repeatable (default: every theme). |
 | `--base TYPE=LEVEL` | Try a base level on an event type; comma-separated, repeatable (default: the code's). |
 | `--state HASH` | A calibration page's URL hash; the other flags override what it sets. |
-| `--view VIEW` | Print these views of the narrator package instead of the readout (period, tiers, must-tell, theme, events, distribution); comma-separated, repeatable. |
+| `--view VIEW` | Print these views of the narrator package instead of the readout (period, tiers, must-tell, theme, crowding, events, distribution); comma-separated, repeatable. |
 | `--period year\|half\|quarter` | The periods of a view, as narrate tells them (default: from each campaign's span, as narrate). |
 | `--periods KEY` | Print only these periods of a view, such as 2031 or 2031-H1; comma-separated, repeatable (default: all). |
 | `--include-non-standard` | Keep the samples whose profile is marked non-standard in the distribution view (default: left out). |
@@ -547,6 +547,7 @@ both only the types in each count.
 | `tiers` | Per event type, over the enabled campaigns and the printed periods, the top-level count and a level by tier grid. JSON adds each type's grid per campaign and period. |
 | `must-tell` | Per campaign with a [must-tell list](../../benchmarks/README.md#must-tell-lists), each entry's verdict, candidates, fragmentation and crowd: see [The must-tell view](#the-must-tell-view). |
 | `theme` | Per theme named by `--theme`, its event types, its events per level per period and the must-tell entries that name or match it: see [The theme view](#the-theme-view). |
+| `crowding` | Per campaign and period, the events the tried state moves across major and what each crowds out: see [The crowding view](#the-crowding-view). |
 | `events` | The top-level events behind a count, per campaign and period, filtered by `--campaign`, `--type`, `--theme` and `--periods`. |
 | `distribution` | Per scaling, how each kind's shares are spread, per campaign: see [The distribution view](#the-distribution-view). |
 
@@ -629,6 +630,35 @@ Per theme it prints:
 
 ```sh
 tinarrative benchmark calibrate report --view theme --theme "Blocs and unions" --campaign resist-long
+```
+
+### The crowding view
+
+`--view crowding` lists what a tried state moves across major and what that crowds out. Per campaign and per period
+something moved in, as the [period view](#views) places events, it lists:
+
+- **entered**: the narrative events that rose to major or above, each with what it **crowds**: the events whose score is now at or
+  below its own, whatever their level, that share a concern with it, by the role rule of the [must-tell view](#the-must-tell-view) (the
+  actor, or a target of an event with no more targets than the few-target cap), and whose spans meet its own once
+  each is widened by the span margin ([report settings](#report-settings)). Those are the top-level events and the
+  must-tell entries' best matches, a best match marked with its entry and verdict. An event built from the entered
+  one, or one it is built from, holds it rather than crowds it and is left out;
+- **left**: the narrative events that fell below major, each with any must-tell entry whose verdict changed and that
+  it was matched to, as a candidate or through a shared constituent (`must-tell "Germany unites" stated>missing`).
+
+At the code's state nothing moves, and the view says so. `--type` and `--theme` narrow the moved events, never the
+crowd, and `--periods` the periods printed; a crowded event outside the printed period carries `@date`, as in the
+[events view](#the-events-view). A campaign without a must-tell list says so: it lists crowds without best matches
+and no verdicts.
+
+The text prints at most 15 moved events of a list one per line and 5 events of each crowd, saying what it cut. Moved
+events of one type and one move with nothing listed under them share a line instead, naming the first 5 by their
+actors and counting the rest, as in
+`nation.diplomatic_realignment major>minor ×10: Australia, Congo, Angola, Morocco, United Arab Emirates… (5 cut)`.
+`--format json` carries every event, with its id, label, actor, levels, scores and tier at the replayed state.
+
+```sh
+tinarrative benchmark calibrate report --view crowding --campaign resist-long --base nation.diplomatic_realignment=minor
 ```
 
 ### The distribution view

@@ -1,0 +1,3 @@
+state  the code's state
+
+crowding view - the code's state: no event moves across the package level, nothing is crowded
