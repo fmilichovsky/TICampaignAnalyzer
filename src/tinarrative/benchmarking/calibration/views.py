@@ -16,8 +16,12 @@ from tinarrative.benchmarking.calibration.distribution import distribution_view,
 from tinarrative.benchmarking.calibration.must_tell import (
     MustTellInputs,
     event_date,
+    must_tell_reading,
     must_tell_view,
+    names_view,
+    render_blind_spots,
     render_must_tell,
+    render_names,
 )
 from tinarrative.benchmarking.calibration.readout import reason_text
 from tinarrative.benchmarking.calibration.replay import (
@@ -47,13 +51,24 @@ from tinarrative.narrator.chapters import (
     span_period,
 )
 
-VIEWS: Final = ("period", "tiers", "must-tell", "theme", "crowding", "smells", "events", "distribution")
+VIEWS: Final = (
+    "period",
+    "tiers",
+    "must-tell",
+    "blind-spots",
+    "names",
+    "theme",
+    "crowding",
+    "smells",
+    "events",
+    "distribution",
+)
 """The views ``--view`` takes, in the order they print."""
 PERIOD_VIEWS: Final = ("period", "tiers", "theme", "crowding", "events")
 """The views that count events per period; ``--periods`` filters these."""
 PLACED_VIEWS: Final = (*PERIOD_VIEWS, "smells")
 """The views that place events in periods; ``--period`` applies to these."""
-MUST_TELL_VIEWS: Final = ("must-tell", "theme", "crowding", "smells")
+MUST_TELL_VIEWS: Final = ("must-tell", "blind-spots", "theme", "crowding", "smells")
 """The views that read the must-tell lists."""
 TIERS: Final = ("top-level", "member", "cited only", "explained", "below")
 LOW_RESOLUTION_DAYS: Final = 365
@@ -289,6 +304,7 @@ def views_document(
     include_non_standard: bool = False,
     must_tell: MustTellInputs | None = None,
     themes: Sequence[Theme] = (),
+    names: Sequence[str] = (),
 ) -> dict[str, Any]:
     """The JSON document of ``views`` at ``state`` against the code's state on the same campaigns and types.
 
@@ -298,10 +314,13 @@ def views_document(
     ``include_non_standard``. ``must_tell`` is what the must-tell view reads besides the table; ``ViewError`` when
     one of ``MUST_TELL_VIEWS`` is asked for without it. ``themes`` are the themes the theme view reads, from
     ``--theme``; ``ViewError`` when that view is asked for without one. The theme filter on the other views is
-    ``themed_state``'s, applied to ``state`` beforehand.
+    ``themed_state``'s, applied to ``state`` beforehand. ``names`` are the names the names view looks up, from
+    ``--name``; ``ViewError`` when they come without it.
     """
     if "theme" in views and not themes:
         raise ViewError("the theme view needs --theme")
+    if names and "names" not in views:
+        raise ViewError("--name belongs to the names view")
     tried = replace(state, types=(), focus=None)
     code = replace(default_state(index), campaigns=state.campaigns)
     result = replay(index, tables, tried, drafts)
@@ -349,9 +368,12 @@ def views_document(
             )
             for name in state.campaigns
         }
-        matched = must_tell_view(index, tables, result, baseline, state.campaigns, must_tell, tiers)
+        reading = must_tell_reading(index, tables, result, baseline, state.campaigns, must_tell, tiers)
+        matched = reading.view
         if "must-tell" in views:
             document["views"]["must-tell"] = matched
+        if "blind-spots" in views:
+            document["views"]["blind-spots"] = reading.blind_spots
         if "theme" in views:
             document["views"]["theme"] = theme_view(
                 index,
@@ -399,6 +421,8 @@ def views_document(
             document["views"]["smells"] = _smells_view(
                 index, tables, state.campaigns, result, baseline, counted, tiers, matched, must_tell, types
             )
+    if "names" in views:
+        document["views"]["names"] = names_view(index, tables, state.campaigns, _items(names))
     if "events" in views:
         document["views"]["events"] = _events_view(index, tables, state, result, baseline, counted, types, chosen)
     if "distribution" in views:
@@ -677,6 +701,10 @@ def render_views(document: Mapping[str, Any]) -> str:
         lines += ["", *_tiers_text(views["tiers"]["types"], document["periods"])]
     if "must-tell" in views:
         lines += ["", *render_must_tell(views["must-tell"], document["code_state"])]
+    if "blind-spots" in views:
+        lines += ["", *render_blind_spots(views["blind-spots"])]
+    if "names" in views:
+        lines += ["", *render_names(views["names"])]
     if "theme" in views:
         lines += ["", *render_theme(views["theme"], document["code_state"])]
     if "crowding" in views:

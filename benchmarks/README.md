@@ -312,6 +312,11 @@ types = ["faction.takeover"]           # optional: only these event types state 
 | `note` | Why it matters; may link the recollection passage. |
 | `types`, `theme` | Optional, one or the other: narrow the candidates to these event types. |
 
+While a list is drafted, an entry may carry `recalled_dates` (a date, or `[first, last]`; any day, not a save) in
+place of `period`, and `judged`, the ids of the candidates that state it: a **draft**, which the must-tell view reads
+as [the command page](../docs/commands/benchmark.md#drafting-a-must-tell-list) describes. A finished list has no
+draft: its periods are written from what the drafts printed.
+
 An entry pins no event id: it is a selector, matched as [the must-tell view](../docs/commands/benchmark.md#the-must-tell-view)
 describes. A list that departs from this format, or a date that is no save of the campaign, stops the report with
 exit code 2, naming the entry. Verdicts are recorded on the review, never in the list.

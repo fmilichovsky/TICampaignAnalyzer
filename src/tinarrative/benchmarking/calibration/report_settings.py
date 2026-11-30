@@ -13,6 +13,7 @@ class ReportSettings:
     """The report's settings table; each setting's meaning and status is on the command page."""
 
     span_margin_months: int = 3
+    draft_window_months: int = 24
     few_targets: int = 3
     flood_share: float = 0.5
     flood_minimum: int = 6

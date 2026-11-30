@@ -1,0 +1,10 @@
+state  the code's state
+
+blind-spots view - top-level events no entry or judged draft matches
+
+c - cut-off 2031-01-01
+  up to the cut-off: 2 (defining 0, major 2)
+    academy academy @2030-10-01 - faction.takeover - major 62 - the Academy, Japan - Blocs, Factions
+    summit summit @2030-10-01 - nation.expansion - major 62 - Korea - Blocs
+  past the cut-off: 1 (defining 0, major 1)
+    past past @2033-01-01 - nation.expansion - major 62 - Greater Germany - Blocs

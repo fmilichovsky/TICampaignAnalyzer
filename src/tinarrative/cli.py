@@ -270,9 +270,9 @@ EXIT_CODES: dict[str, ExitCodes] = {
             "share that is not a positive number or a drop share at or above its rise share, a scaling on another "
             "measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was "
             "made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown "
-            "period key, --period or --periods without --view, a table at another schema version (run with "
-            "--rebuild), an invalid must-tell list (the entry named), or a failed extraction (status.js says failed; "
-            "the old table stays).",
+            "period key, --period or --periods without --view, --name without the names view, a table at another "
+            "schema version (run with --rebuild), an invalid must-tell list (the entry named), or a failed "
+            "extraction (status.js says failed; the old table stays).",
         ),
         (EXIT_INPUT_ERROR, f"--samples is not a directory or its {MANIFEST} cannot be read."),
         (EXIT_OUTPUT_ERROR, "--out cannot be written."),
@@ -1166,6 +1166,9 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
         periods = cast("list[str] | None", args.periods) or []
         if not views and (args.period is not None or periods):
             raise calibration_views.ViewError("--period and --periods choose the periods of a --view")
+        names = cast("list[str] | None", args.name) or []
+        if names and not views:
+            raise calibration_views.ViewError("--name belongs to the names view")
         if args.include_non_standard and "distribution" not in views:
             raise calibration_views.ViewError("--include-non-standard belongs to the distribution view")
         state_hash = calibration_replay.encode_state(state, index)
@@ -1187,6 +1190,7 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
                     else None
                 ),
                 themes=themes,
+                names=names,
             )
         else:
             result = calibration_replay.replay(index, tables, state, drafts)
@@ -2799,6 +2803,15 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
         help=(
             f"Print these views of the narrator package instead of the readout ({', '.join(calibration_views.VIEWS)}); "
             "comma-separated, repeatable."
+        ),
+    )
+    report.add_argument(
+        "--name",
+        action="append",
+        metavar="NAME",
+        help=(
+            "Look these nation or faction names up in the names view; comma-separated, repeatable (default: list the "
+            "renamed entities)."
         ),
     )
     report.add_argument(

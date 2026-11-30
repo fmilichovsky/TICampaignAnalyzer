@@ -426,9 +426,9 @@ tinarrative benchmark calibrate report [--samples PATH] [--out PATH] [--rebuild]
                                        [--rise SCALING=VALUE] [--drop SCALING=VALUE]
                                        [--scaling TYPE=SCALING] [--campaign NAME]
                                        [--type EVENT_TYPE] [--theme NAME] [--base TYPE=LEVEL]
-                                       [--state HASH] [--view VIEW] [--period {year,half,quarter}]
-                                       [--periods KEY] [--include-non-standard]
-                                       [--format {text,json}]
+                                       [--state HASH] [--view VIEW] [--name NAME]
+                                       [--period {year,half,quarter}] [--periods KEY]
+                                       [--include-non-standard] [--format {text,json}]
 ```
 <!-- end generated -->
 
@@ -500,7 +500,8 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | `--theme NAME` | Count only the event types of these themes of themes.toml, beside --type; comma-separated, repeatable (default: every theme). |
 | `--base TYPE=LEVEL` | Try a base level on an event type; comma-separated, repeatable (default: the code's). |
 | `--state HASH` | A calibration page's URL hash; the other flags override what it sets. |
-| `--view VIEW` | Print these views of the narrator package instead of the readout (period, tiers, must-tell, theme, crowding, smells, events, distribution); comma-separated, repeatable. |
+| `--view VIEW` | Print these views of the narrator package instead of the readout (period, tiers, must-tell, blind-spots, names, theme, crowding, smells, events, distribution); comma-separated, repeatable. |
+| `--name NAME` | Look these nation or faction names up in the names view; comma-separated, repeatable (default: list the renamed entities). |
 | `--period year\|half\|quarter` | The periods of a view, as narrate tells them (default: from each campaign's span, as narrate). |
 | `--periods KEY` | Print only these periods of a view, such as 2031 or 2031-H1; comma-separated, repeatable (default: all). |
 | `--include-non-standard` | Keep the samples whose profile is marked non-standard in the distribution view (default: left out). |
@@ -511,7 +512,7 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | Code | When |
 | --- | --- |
 | 0 | The readout or the views were printed. |
-| 2 | Usage error, a sample that does not match samples.json, an unknown scaling, campaign or type, a share that is not a positive number or a drop share at or above its rise share, a scaling on another measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown period key, --period or --periods without --view, a table at another schema version (run with --rebuild), an invalid must-tell list (the entry named), or a failed extraction (status.js says failed; the old table stays). |
+| 2 | Usage error, a sample that does not match samples.json, an unknown scaling, campaign or type, a share that is not a positive number or a drop share at or above its rise share, a scaling on another measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown period key, --period or --periods without --view, --name without the names view, a table at another schema version (run with --rebuild), an invalid must-tell list (the entry named), or a failed extraction (status.js says failed; the old table stays). |
 | 4 | --samples is not a directory or its samples.json cannot be read. |
 | 9 | --out cannot be written. |
 <!-- end generated -->
@@ -552,6 +553,8 @@ both only the types in each count.
 | `period` | Per campaign, the top-level count, then per period a headline and a level by tier grid. |
 | `tiers` | Per event type, over the enabled campaigns and the printed periods, the top-level count and a level by tier grid. JSON adds each type's grid per campaign and period. |
 | `must-tell` | Per campaign with a [must-tell list](../../benchmarks/README.md#must-tell-lists), each entry's verdict, candidates, fragmentation and crowd: see [The must-tell view](#the-must-tell-view). |
+| `blind-spots` | Per campaign with a must-tell list, the top-level events no entry matches, over the whole campaign: see [Drafting a must-tell list](#drafting-a-must-tell-list). |
+| `names` | Per campaign, the entities each `--name` stands for, with every name each held and when: see [Drafting a must-tell list](#drafting-a-must-tell-list). |
 | `theme` | Per theme named by `--theme`, its event types, its events per level per period and the must-tell entries that name or match it: see [The theme view](#the-theme-view). |
 | `crowding` | Per campaign and period, the events the tried state moves across major and what each crowds out: see [The crowding view](#the-crowding-view). |
 | `smells` | One line per calibration smell raised, with where, its numbers and its threshold; raised and cleared at a tried state: see [The smells view](#the-smells-view). |
@@ -796,10 +799,66 @@ readout only: the list is incomplete by design, and no bound follows from it.
 
 At a tried state each verdict prints with the code's beside it (`missing (code: stated)`), and the fragmentation and
 the ratio with their change. The text caps each entry's candidates at 8 and its crowd at 5, saying what it cut;
-`--format json` carries everything, with each entry's resolved entity ids and widened period.
+`--format json` carries everything, with each entry's resolved entity ids and widened period. Draft entries print
+after the entries: see [Drafting a must-tell list](#drafting-a-must-tell-list).
 
 ```sh
 tinarrative benchmark calibrate report --view must-tell --campaign resist-long
+```
+
+### Drafting a must-tell list
+
+Three tools help turn a prose recollection of a campaign into a must-tell list: draft entries in the must-tell view,
+the `names` view and the `blind-spots` view. They read the list
+afresh, like the must-tell view, and `--campaign` picks the campaigns.
+
+**The flow**, one campaign at a time:
+
+1. Write each recalled episode, one outcome each, as a **draft entry**: `recalled_dates` in place of a `period`
+   ([format](../../benchmarks/README.md#must-tell-lists)), and a proposed `cutoff`, the last save the recollection
+   clearly covers.
+2. Look up each name the recollection uses with `--view names --name NAME`, and write the entry's concerns by a name
+   the entity held.
+3. Run `--view must-tell` and read each draft's candidates. Write the ones that state the episode as the draft's
+   `judged` event ids and run it again: the draft prints the **period** they span. Write it as the entry's `period`,
+   and drop `recalled_dates` and `judged`.
+4. Run `--view blind-spots` and group what it lists by theme into candidate episodes, one outcome each, citing their
+   events; those past the cut-off refresh the dev's memory.
+
+**Draft entries.** A draft's candidates are the narrative events within its recalled dates widened by the draft
+window ([report settings](#report-settings)) on each side and snapped outward to the saves, concerning every concern
+that resolves, by the must-tell view's role rule. They print best first, each with its id and the first and last save
+showing it; the text caps them at 15. The draft's **period**:
+
+| Status | Period |
+| --- | --- |
+| `unjudged` | None yet: the draft has candidates and no `judged`. |
+| `judged` | From the first to the last save showing the judged candidates. |
+| `no candidate` | No candidate, or `judged = []`: the recalled dates snapped outward to the saves, flagged. |
+
+A draft is flagged `no candidate` as above, `unresolved name` when a concern stands for no entity within its window
+(it matches on the others, where the must-tell view stops), and `far from recalled` when its period lies over a year
+from its recalled dates. A judged event that is no candidate stops the report with exit code 2, naming the entry. A
+draft takes no verdict, stays out of the balance and ratio lines, and its judged events count as matched for the
+crowd and the blind spots.
+
+**The names view** looks up each `--name` (comma-separated, repeatable) through the resolver the must-tell view
+matches with: every entity that ever held the name, then every entity holding a name that contains it, marked as one
+the matcher would not find by it. Each prints with every name it held and the saves it held each from and to.
+Without `--name`, the view lists the renamed entities.
+
+**The blind-spots view** lists, over the whole campaign and not only up to the cut-off, the top-level events at the
+replayed state that match no entry, in the crowd's sense, nor a draft's judged candidate, campaign-defining first,
+each with its event themes from `themes.toml` and the names it concerns by the role rule. Those starting past the
+cut-off are a block of their own. A campaign without a list says so.
+
+```sh
+# Who has been called Russia, and when?
+tinarrative benchmark calibrate report --view names --name Russia --campaign protectorate
+
+# The drafts' candidates and periods, then what no entry tells.
+tinarrative benchmark calibrate report --view must-tell --campaign protectorate
+tinarrative benchmark calibrate report --view blind-spots --campaign protectorate
 ```
 
 ### Report settings
@@ -812,6 +871,7 @@ its reason. The smell thresholds change only with a reason about noise, never be
 | Setting | Default | Status | Meaning |
 | --- | --- | --- | --- |
 | `span_margin_months` | 3 | decided | How far an entry's period is widened on each side before events are compared with it: saves are months apart, and an event is only known to fall between two of them. |
+| `draft_window_months` | 24 | decided | How far a [draft entry](#drafting-a-must-tell-list)'s recalled dates are widened on each side before its candidates are searched: memory places an episode within a couple of years. |
 | `few_targets` | 3 | unexamined | The most targets an event may have for a target to count as concerned by it; the actor always counts. A war arc or a merger names few targets; a diplomatic realignment or a takeover wave often names dozens and is about its actor. |
 | `flood_share` | 0.5 | unexamined | The [smells view](#the-smells-view)'s flood threshold: the share of a level one event type must reach. |
 | `flood_minimum` | 6 | unexamined | The flood threshold: the fewest events a level may hold for a flood in it. |
