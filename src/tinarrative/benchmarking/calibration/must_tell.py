@@ -49,6 +49,8 @@ DRAFT_FLAGS: Final = ("no candidate", "unresolved name", "far from recalled")
 """The flags a draft entry may carry, in the order they print."""
 FAR_DAYS: Final = 365
 """How far a draft's period may lie from its recalled dates before it is flagged."""
+WORLD: Final = "the world"
+"""How the text names what an entry with no concerns is about."""
 
 
 class MustTellError(ReplayError):
@@ -159,8 +161,8 @@ def _entry(item: Any, where: str) -> Entry | Draft:
             where,
         )
     concerns = item.get("concerns")
-    if not isinstance(concerns, list) or not concerns or not all(isinstance(n, str) and n.strip() for n in concerns):
-        raise MustTellError(f"{where}: concerns must name at least one nation or faction")
+    if not isinstance(concerns, list) or not all(isinstance(n, str) and n.strip() for n in concerns):
+        raise MustTellError(f"{where}: concerns must be a list of nation and faction names")
     floor = item.get("floor", "major")
     if floor not in FLOORS:
         raise MustTellError(f"{where}: floor {floor!r} is not one of {', '.join(FLOORS)}")
@@ -180,6 +182,9 @@ def _entry(item: Any, where: str) -> Entry | Draft:
         raise MustTellError(f"{where}: theme must be a theme's name")
     if theme is not None and types:
         raise MustTellError(f"{where}: narrow by types or by a theme, not both")
+    if not concerns and not types and theme is None:
+        # An entry about the whole world, such as a global technology, names no one: only its types select it.
+        raise MustTellError(f"{where}: concerns must name a nation or faction, or be empty beside types or a theme")
     shared = {
         "title": title.strip(),
         "concerns": tuple(name.strip() for name in concerns),
@@ -756,7 +761,7 @@ def _draft(
     candidates = [
         row["id"]
         for row in context.narrative
-        if concerns
+        if (concerns or not draft.concerns)
         and meets(context.spans[row["id"]], window)
         and (types is None or row["type"] in types)
         and all(context.roles[row["id"]] & set(ids) for _, ids in concerns)
@@ -997,8 +1002,9 @@ def _draft_text(draft: Mapping[str, Any]) -> list[str]:
     first, last = draft["recalled"]
     recalled = first if first == last else f"{first}..{last}"
     window = "..".join(draft["window"])
-    concerns = ", ".join(
-        [item["name"] for item in draft["concerns"]] + [f"{n} (unresolved)" for n in draft["unresolved"]]
+    concerns = (
+        ", ".join([item["name"] for item in draft["concerns"]] + [f"{n} (unresolved)" for n in draft["unresolved"]])
+        or WORLD
     )
     narrowed = ""
     if draft["theme"] is not None:
@@ -1113,7 +1119,7 @@ def entry_text(entry: Mapping[str, Any], code_state: bool) -> list[str]:
     fragmentation = _count(fragments["replay"], fragments["code"])
     if fragments["shared"]:
         fragmentation += f" ({fragments['shared']} through a shared constituent)"
-    concerns = ", ".join(item["name"] for item in entry["concerns"])
+    concerns = ", ".join(item["name"] for item in entry["concerns"]) or WORLD
     lines = [
         f"{entry['title']}",
         f"  {entry['source']} - floor {_level(entry['floor'])} - {period} - {concerns}{narrowed}",

@@ -64,12 +64,15 @@ Done when every sentence of the dev's account sits in a draft, a process held fo
 An event counts for a draft only when **every** concern is its actor or one of its few targets (the role rule of
 the must-tell view). Write the fewest concerns that name the outcome: its actor, and its target where the outcome
 has one. A bloc is no entity: name the member that acts. A federation's members and a released or absorbed nation
-are often no concern of the event that states them; the names view and step 3 show which.
+are often no concern of the event that states them; the names view and step 3 show which. An episode about the
+**whole world**, such as a global technology no nation or faction holds, has `concerns = []` and `types` naming the
+kinds that state it.
 
 Look up every name in one names-view run. Write each concern by a name the entity held, never by one marked
 "contains it". Follow no rename yourself: the matcher finds a renamed entity by any name it held.
 
-Done when every concern is a name the names view lists as held, or the draft carries `unresolved name`.
+Done when every concern is a name the names view lists as held, or the draft carries `unresolved name`; a world
+episode has none.
 
 ### 3. Find each period
 
@@ -77,8 +80,7 @@ Run the must-tell view. For each draft, read its candidates and **judge** the on
 not merely the same actors in the same years; never a stand-in from the same save. An event may be judged for two
 drafts. Write their ids as `judged` and run again: the draft prints its period. Where no candidate states it, try
 fewer concerns first; still none, it gets `judged = []`, and its period is its snapped recalled dates, flagged
-`no candidate`. An outcome stated only by events that concern no nation or faction (a global technology) is
-`no candidate` too: say so on its row.
+`no candidate`.
 
 Done when every draft prints a period.
 

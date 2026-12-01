@@ -190,6 +190,24 @@ def test_an_unresolved_name_in_a_draft_is_flagged_not_an_error() -> None:
     assert [item["id"] for item in late["candidates"]] == ["past", "late"]
 
 
+def test_a_draft_about_the_whole_world_lists_the_events_of_its_types() -> None:
+    world = f"""
+[[entries]]
+title = "A global first"
+recalled_dates = 2031-06-01
+concerns = []
+types = ["{SECOND}"]
+source = "recalled"
+note = "A global technology."
+"""
+    found = drafts(document(LIST + DRAFTS + world))["A global first"]
+
+    assert {item["id"] for item in found["candidates"]} == {"cover", "summit", "past"}
+    # Concerns that all fail to resolve are no world draft: it still finds nothing.
+    lost = drafts(document(LIST + DRAFTS + world.replace("concerns = []", 'concerns = ["Atlantis"]')))
+    assert lost["A global first"]["candidates"] == []
+
+
 def test_drafts_take_no_verdict_and_stay_out_of_the_campaign_lines() -> None:
     campaign = document()["views"]["must-tell"]["campaigns"]["c"]
 
