@@ -540,43 +540,56 @@ class FederationLifecycleRule:
                 event.event_type == FEDERATION_APPEARED.event_type for event in events
             ):
                 continue
-            listed = [
-                item
-                for report in situations
-                for item in report.federations
-                if item.federation.entity_id == federation_id
-            ]
-            initial = unique_refs(_refs(listed[0].members)) if listed else ()
-            final = unique_refs(_refs(listed[-1].members)) if listed else ()
-            changes = tuple(
-                _member_change(event, parties)
-                for event in events
-                if event.event_type == FEDERATION_MEMBERS_CHANGED.event_type
-                and ref_attribute(event, "member") is not None
-            )
-            members = {ref.entity_id for ref in initial} | {ref.entity_id for ref in final}
-            members |= {ref.entity_id for event in events for ref in event.entities[1:]}
-            windows = _membership_windows(reports, federation_id, members)
-            federation = events[0].entities[0]
-            roles = [(Role.ACTOR, federation)]
-            shifts = metric_shifts(stream, members, intervals_of(events), windows)
             built.append(
-                build.event(
+                build.summarized(
                     FEDERATION_LIFECYCLE_KIND,
+                    partial(self._summary, stream, reports, parties, events[0].entities[0]),
                     id_parts=[federation_id],
                     constituents=events,
-                    roles=roles,
                     join=Join.ENTITY,
-                    attributes=(
-                        ("members_initial", initial),
-                        ("member_changes", changes),
-                        ("members_final", final),
-                        *bounded_shifts(shifts, roles, self.settings.metric_shifts_max),
-                    ),
-                    anchor=federation,
                 )
             )
         return built
+
+    def _summary(
+        self,
+        stream: EventStream,
+        reports: Mapping[str, tuple[SituationReport, SituationReport]],
+        parties: MergerParties,
+        federation: EntityRef,
+        as_of: AsOf,
+    ) -> Summary:
+        """The members listed by the last report up to the save, and the changes and shifts dated up to it."""
+        events = sorted(as_of.constituents, key=event_order)
+        listed = [
+            item
+            for report in as_of.situations
+            for item in report.federations
+            if item.federation.entity_id == federation.entity_id
+        ]
+        initial = unique_refs(_refs(listed[0].members)) if listed else ()
+        final = unique_refs(_refs(listed[-1].members)) if listed else ()
+        changes = tuple(
+            _member_change(event, parties)
+            for event in events
+            if event.event_type == FEDERATION_MEMBERS_CHANGED.event_type and ref_attribute(event, "member") is not None
+        )
+        members = {ref.entity_id for ref in initial} | {ref.entity_id for ref in final}
+        members |= {ref.entity_id for event in events for ref in event.entities[1:]}
+        windows = _membership_windows(reports, federation.entity_id, members)
+        roles = ((Role.ACTOR, federation),)
+        shifts = metric_shifts(stream, members, intervals_of(events), windows)
+        last = as_of.situations[-1] if as_of.situations else None
+        return Summary(
+            roles=roles,
+            attributes=(
+                ("members_initial", initial),
+                ("member_changes", changes),
+                ("members_final", final),
+                *bounded_shifts(shifts, roles, self.settings.metric_shifts_max),
+            ),
+            open=last is not None and present_in(last, federation),
+        )
 
 
 def _member_change(event: Event, parties: MergerParties) -> FrozenMap:

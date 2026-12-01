@@ -913,6 +913,26 @@ def test_a_federation_lifecycle_lists_its_member_timeline_and_is_objective() -> 
     )
 
 
+def test_a_federation_lifecycle_standing_takes_the_members_listed_at_its_save() -> None:
+    situations = [
+        situation(K0, federations=[federation_row(UNION, [NORTH])]),
+        situation(K1, federations=[federation_row(UNION, [NORTH])]),
+        situation(K2, federations=[federation_row(UNION, [NORTH, SOUTH])]),
+    ]
+    renamed = federation_event("federation.renamed", K1)
+    joined = federation_event("federation.members_changed", K2, SOUTH)
+
+    lifecycle = only(built([renamed, joined], situations), "federation.lifecycle")
+
+    assert lifecycle.attribute("members_final") == (NORTH, SOUTH)
+    [standing] = lifecycle.standings
+    assert standing.interval == K1
+    attributes = dict(standing.attributes)
+    assert attributes["members_final"] == (NORTH,)
+    assert attributes["member_changes"] == ()
+    assert standing.open
+
+
 def test_a_federation_lifecycle_scales_with_every_nation_that_was_a_member() -> None:
     situations = [
         powers(K0, (NORTH, 100.0), (SOUTH, 50.0), federations=[federation_row(UNION, [NORTH])]),
