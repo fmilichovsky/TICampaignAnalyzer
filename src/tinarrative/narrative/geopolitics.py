@@ -1026,6 +1026,20 @@ def _closed_before(event: Event, started: str | None) -> bool:
 
 
 @dataclass(frozen=True)
+class _WarFacts:
+    """What ``WarArcRule`` knows of one war before judging any save: the evidence a summary reads up to its save."""
+
+    stream: EventStream
+    situations: Sequence[SituationReport]
+    reports: Mapping[str, tuple[SituationReport, SituationReport]]
+    keys: tuple[str, ...]
+    war: EntityRef
+    started: str | None
+    events: tuple[Event, ...]
+    annexations: tuple[Event, ...]
+
+
+@dataclass(frozen=True)
 class WarArcRule:
     """``war.arc``: a war from its start (or the first save) to its end (or the last save), joined by the war's ID.
 
@@ -1111,7 +1125,10 @@ class WarArcRule:
         constituents = [event for event in constituents if not _closed_before(event, started)]
         if not constituents:
             return None
-        summarize = partial(self._summary, stream, situations, reports, keys, war, started, events, annexations)
+        summarize = partial(
+            self._summary,
+            _WarFacts(stream, situations, reports, tuple(keys), war, started, tuple(events), tuple(annexations)),
+        )
         return build.summarized(
             WAR_ARC_KIND,
             summarize,
@@ -1121,26 +1138,13 @@ class WarArcRule:
             starts_on=started,
         )
 
-    def _summary(
-        self,
-        stream: EventStream,
-        situations: Sequence[SituationReport],
-        reports: Mapping[str, tuple[SituationReport, SituationReport]],
-        keys: Sequence[str],
-        war: EntityRef,
-        started: str | None,
-        events: Sequence[Event],
-        annexations: Sequence[Event],
-        as_of: AsOf,
-    ) -> Summary:
-        """The arc as judged by the events and reports up to ``as_of``.
-
-        The sides are the union over the reports listing the war up to there and the alliance changes begun by then.
-        The regions are the annexations of those dates, nested ones included. The strikes are the world counter's
-        difference up to there. The war has not ended in a standing, so it has no duration.
-        """
+    def _summary(self, facts: _WarFacts, as_of: AsOf) -> Summary:
+        """The arc as judged up to ``as_of`` (ADR-0025): a standing sees only what was begun by its interval, and the
+        war has not ended in it, so it has no duration."""
+        stream, reports, war, started, events = facts.stream, facts.reports, facts.war, facts.started, facts.events
         upto = None if as_of.interval is None else interval_sort_key(as_of.interval)
-        final = len(as_of.situations) == len(situations)
+        # The whole event judges every report; a standing stops at its interval's later save, before the last.
+        whole = as_of.situations[-1] is facts.situations[-1] if as_of.situations else True
         attackers, defenders = self._sides(as_of.situations, war.entity_id, _begun_by(events, upto))
         nested_annexations = [
             event
@@ -1151,19 +1155,21 @@ class WarArcRule:
         ]
         regions = unique_refs(
             region
-            for event in (*_begun_by(annexations, upto), *nested_annexations)
+            for event in (*_begun_by(facts.annexations, upto), *nested_annexations)
             for region in refs_attribute(event, "regions")
         )
         disappeared = next((event for event in events if event.event_type == WAR_DISAPPEARED.event_type), None)
         duration = None
         recorded = False
-        if final:
+        if whole:
             duration = days_between(started, None if disappeared is None else latest(disappeared))
             # An interval-dated end is the save by which the war had ended, so the span is only an upper bound; an
             # open war has no length yet.
             recorded = disappeared is not None and disappeared.date_basis is DateBasis.RECORD
         measured = None if duration is None else round(duration, 1)
-        ordered = sorted((key for key in keys if upto is None or interval_sort_key(key) <= upto), key=interval_sort_key)
+        ordered = sorted(
+            (key for key in facts.keys if upto is None or interval_sort_key(key) <= upto), key=interval_sort_key
+        )
         strikes = None
         if ordered:
             strikes = _counter_delta(reports[ordered[0]][0], reports[ordered[-1]][1], "nuclearStrikes")
