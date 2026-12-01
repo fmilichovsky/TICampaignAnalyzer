@@ -434,6 +434,8 @@ def _seen(event: Event, interval: str | None) -> tuple[tuple[Role, EntityRef], .
     standing = next((s for s in reversed(event.standings) if interval_sort_key(s.interval) <= upto), None)
     if standing is not None:
         return standing.roles
+    # No standing by then: the loser is judged from the whole event, which may run past ``interval``, so it is left
+    # unknown here and the link reads as ambiguous rather than ordered on evidence from after the save.
     return tuple((role, ref) for role, ref in event.roles if role is Role.ACTOR)
 
 
