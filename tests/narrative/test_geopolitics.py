@@ -828,6 +828,47 @@ def test_annexations_between_belligerents_join_the_arc_and_an_expansion_nests_in
     assert only(alone, "war.arc").constituents == (first[0].id,)
 
 
+def test_a_war_arcs_standing_names_only_the_belligerents_regions_and_strikes_of_its_save() -> None:
+    early = war_row(WAR, [NORTH], [SOUTH], start_date="2032-02-01T00:00:00")
+    later = war_row(WAR, [NORTH, WEST], [SOUTH, EAST], start_date="2032-02-01T00:00:00")
+    situations = [
+        situation(K0, nuclear_strikes=2),
+        situation(K1, wars=[early], nuclear_strikes=3),
+        situation(K2, wars=[later], nuclear_strikes=7),
+        situation(K3, nuclear_strikes=8),
+    ]
+    appeared = war_event(
+        "war.appeared",
+        K1,
+        entities=[NORTH, SOUTH],
+        started_on="2032-02-01T00:00:00",
+        date="2032-02-01T00:00:00",
+        date_basis=DateBasis.RECORD,
+    )  # type: ignore[arg-type]
+    joined = war_event("war.alliance_changed", K2, entities=[WEST], side="attacking", member=WEST, _parts=("west",))
+    ended = replace(war_event("war.disappeared", K3), date="2032-05-01T00:00:00", date_basis=DateBasis.RECORD)
+    first = annexation(K1, NORTH, SOUTH, SOUTH_REGION)
+    second = annexation(K2, NORTH, EAST, EAST_REGION)
+
+    arc = only(built([appeared, joined, ended, *first, *second], situations), "war.arc")
+
+    # The whole war has everything, and an end.
+    assert arc.attribute("duration_days") == 90.0
+    assert set(arc.attribute("regions_transferred")) == {SOUTH_REGION, EAST_REGION}  # type: ignore[arg-type]
+    assert set(arc.attribute("attackers")) == {NORTH, WEST} and EAST in arc.attribute("defenders")  # type: ignore[operator]
+    standings = {standing.interval: dict(standing.attributes) for standing in arc.standings}
+    assert list(standings) == [K1, K2]
+    # At K1 the war has a single belligerent per side, one annexation and the strikes of its own save.
+    early_told = standings[K1]
+    assert early_told["regions_transferred"] == (SOUTH_REGION,)
+    assert early_told["attackers"] == (NORTH,) and early_told["defenders"] == (SOUTH,)
+    assert early_told["nuclear_strikes"] < arc.attribute("nuclear_strikes")  # type: ignore[operator]
+    assert WEST not in [ref for _, ref in arc.standings[0].roles] and arc.standings[0].open
+    # At K2 it has widened, yet it has not ended: no standing has a duration.
+    assert set(standings[K2]["attackers"]) == {NORTH, WEST}  # type: ignore[arg-type]
+    assert all(told["duration_days"] is None and told["duration_days_at_most"] is None for told in standings.values())
+
+
 # --- federation.lifecycle ----------------------------------------------------------------------------------------
 
 
