@@ -397,28 +397,33 @@ def _with_succession(built: Sequence[tuple[list[Event], Event]]) -> list[Event]:
     anchor_intervals = [set(intervals_of(anchors)) for anchors, _ in built]
     result = []
     for index, (_, event) in enumerate(built):
-        rivals = [
-            other
-            for other_index, (_, other) in enumerate(built)
-            if other_index != index and anchor_intervals[index] & anchor_intervals[other_index]
-        ]
+        shared = {
+            other_index: anchor_intervals[index] & anchor_intervals[other_index]
+            for other_index in range(len(built))
+            if other_index != index
+        }
+        rivals = [built[other_index][1] for other_index, keys in shared.items() if keys]
         links = _links(event, rivals, None)
         standings = tuple(
             replace(
                 standing,
                 attributes=(
                     *standing.attributes,
-                    *_links(event, [r for r in rivals if _begun_by(r, standing.interval)], standing.interval),
+                    *_links(
+                        event,
+                        [
+                            built[other_index][1]
+                            for other_index, keys in shared.items()
+                            if any(interval_sort_key(key) <= interval_sort_key(standing.interval) for key in keys)
+                        ],
+                        standing.interval,
+                    ),
                 ),
             )
             for standing in event.standings
         )
         result.append(replace(event, attributes=(*event.attributes, *links), standings=standings))
     return result
-
-
-def _begun_by(event: Event, interval: str) -> bool:
-    return bool(event.intervals) and interval_sort_key(event.intervals[0]) <= interval_sort_key(interval)
 
 
 def _seen(event: Event, interval: str | None) -> tuple[tuple[Role, EntityRef], ...]:
