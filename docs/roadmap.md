@@ -126,8 +126,8 @@ Target: the [narrator package](commands/events.md#narrator-package).
   - [ ] Episode quiet gap: 180 against 365 days (#728).
   - [x] Narrator sections follow arcs, not calendar periods (#729).
   - [x] Chapters carry developments as their standing (#765).
-  - [ ] War arc standings (#766).
-  - [ ] Federation lifecycle standings (#767).
+  - [x] War arc standings (#766).
+  - [x] Federation lifecycle standings (#767).
   - [x] Takeover succession in standings (#768).
 
 ## Agent calibration framework

@@ -32,7 +32,7 @@ from ..kinds.wars import DISAPPEARED as WAR_DISAPPEARED
 from ..model.entities import EntityDomain, EntityId, EntityRef
 from ..model.events import DateBasis, Event, Role, Significance
 from ..model.values import FieldValue, FrozenMap, Observed
-from .aggregation import AsOf, Join, MemberGate, NarrativeBuilder, Summary, days_between, interval_reports
+from .aggregation import AsOf, Join, MemberGate, NarrativeBuilder, Summary, days_between, interval_reports, present_in
 from .chronology import TIE_SEPARATOR, interval_of, interval_sort_key
 from .rulekit import (
     NATION_ARMIES_CHANGED,
@@ -585,43 +585,56 @@ class FederationLifecycleRule:
                 event.event_type == FEDERATION_APPEARED.event_type for event in events
             ):
                 continue
-            listed = [
-                item
-                for report in situations
-                for item in report.federations
-                if item.federation.entity_id == federation_id
-            ]
-            initial = unique_refs(_refs(listed[0].members)) if listed else ()
-            final = unique_refs(_refs(listed[-1].members)) if listed else ()
-            changes = tuple(
-                _member_change(event, parties)
-                for event in events
-                if event.event_type == FEDERATION_MEMBERS_CHANGED.event_type
-                and ref_attribute(event, "member") is not None
-            )
-            members = {ref.entity_id for ref in initial} | {ref.entity_id for ref in final}
-            members |= {ref.entity_id for event in events for ref in event.entities[1:]}
-            windows = _membership_windows(reports, federation_id, members)
-            federation = events[0].entities[0]
-            roles = [(Role.ACTOR, federation)]
-            shifts = metric_shifts(stream, members, intervals_of(events), windows)
             built.append(
-                build.event(
+                build.summarized(
                     FEDERATION_LIFECYCLE_KIND,
+                    partial(self._summary, stream, reports, parties, events[0].entities[0]),
                     id_parts=[federation_id],
                     constituents=events,
-                    roles=roles,
                     join=Join.ENTITY,
-                    attributes=(
-                        ("members_initial", initial),
-                        ("member_changes", changes),
-                        ("members_final", final),
-                        *bounded_shifts(shifts, roles, self.settings.metric_shifts_max),
-                    ),
-                    anchor=federation,
                 )
             )
         return built
+
+    def _summary(
+        self,
+        stream: EventStream,
+        reports: Mapping[str, tuple[SituationReport, SituationReport]],
+        parties: MergerParties,
+        federation: EntityRef,
+        as_of: AsOf,
+    ) -> Summary:
+        """The members listed by the last report up to the save, and the changes and shifts dated up to it."""
+        events = sorted(as_of.constituents, key=event_order)
+        listed = [
+            item
+            for report in as_of.situations
+            for item in report.federations
+            if item.federation.entity_id == federation.entity_id
+        ]
+        initial = unique_refs(_refs(listed[0].members)) if listed else ()
+        final = unique_refs(_refs(listed[-1].members)) if listed else ()
+        changes = tuple(
+            _member_change(event, parties)
+            for event in events
+            if event.event_type == FEDERATION_MEMBERS_CHANGED.event_type and ref_attribute(event, "member") is not None
+        )
+        members = {ref.entity_id for ref in initial} | {ref.entity_id for ref in final}
+        members |= {ref.entity_id for event in events for ref in event.entities[1:]}
+        windows = _membership_windows(reports, federation.entity_id, members)
+        roles = ((Role.ACTOR, federation),)
+        shifts = metric_shifts(stream, members, intervals_of(events), windows)
+        last = as_of.situations[-1] if as_of.situations else None
+        return Summary(
+            roles=roles,
+            attributes=(
+                ("members_initial", initial),
+                ("member_changes", changes),
+                ("members_final", final),
+                *bounded_shifts(shifts, roles, self.settings.metric_shifts_max),
+            ),
+            open=last is not None and present_in(last, federation),
+        )
 
 
 def _member_change(event: Event, parties: MergerParties) -> FrozenMap:
@@ -1071,6 +1084,20 @@ def _closed_before(event: Event, started: str | None) -> bool:
 
 
 @dataclass(frozen=True)
+class _WarFacts:
+    """What ``WarArcRule`` knows of one war before judging any save: the evidence a summary reads up to its save."""
+
+    stream: EventStream
+    situations: Sequence[SituationReport]
+    reports: Mapping[str, tuple[SituationReport, SituationReport]]
+    keys: tuple[str, ...]
+    war: EntityRef
+    started: str | None
+    events: tuple[Event, ...]
+    annexations: tuple[Event, ...]
+
+
+@dataclass(frozen=True)
 class WarArcRule:
     """``war.arc``: a war from its start (or the first save) to its end (or the last save), joined by the war's ID.
 
@@ -1131,7 +1158,6 @@ class WarArcRule:
                 if role is Role.TARGET
             )
         ]
-        nested = {constituent for expansion in expansions for constituent in expansion.constituents}
         annexations = [
             event
             for event in by_type(stream, ANNEXATION)
@@ -1142,13 +1168,6 @@ class WarArcRule:
         constituents = [*events, *(event for event in annexations if stream.citable(event)), *expansions]
         if not constituents:
             return None
-        attackers, defenders = self._sides(situations, war.entity_id, events)
-        nested_annexations = [
-            event for event in map(stream.get, nested) if event is not None and event.event_type == ANNEXATION
-        ]
-        regions = unique_refs(
-            region for event in (*annexations, *nested_annexations) for region in refs_attribute(event, "regions")
-        )
         appeared = next((event for event in events if event.event_type == WAR_APPEARED.event_type), None)
         started = appeared.attribute("started_on") if appeared is not None else None
         if not isinstance(started, str):
@@ -1164,25 +1183,59 @@ class WarArcRule:
         constituents = [event for event in constituents if not _closed_before(event, started)]
         if not constituents:
             return None
+        summarize = partial(
+            self._summary,
+            _WarFacts(stream, situations, reports, tuple(keys), war, started, tuple(events), tuple(annexations)),
+        )
+        return build.summarized(
+            WAR_ARC_KIND,
+            summarize,
+            id_parts=[war.entity_id],
+            constituents=constituents,
+            join=Join.ENTITY,
+            starts_on=started,
+        )
+
+    def _summary(self, facts: _WarFacts, as_of: AsOf) -> Summary:
+        """The arc as judged up to ``as_of`` (ADR-0025): a standing sees only what was begun by its interval, and the
+        war has not ended in it, so it has no duration."""
+        stream, reports, war, started, events = facts.stream, facts.reports, facts.war, facts.started, facts.events
+        upto = None if as_of.interval is None else interval_sort_key(as_of.interval)
+        # The whole event judges every report; a standing stops at its interval's later save, before the last.
+        whole = as_of.situations[-1] is facts.situations[-1] if as_of.situations else True
+        attackers, defenders = self._sides(as_of.situations, war.entity_id, _begun_by(events, upto))
+        nested_annexations = [
+            event
+            for expansion in as_of.constituents
+            if expansion.event_type == EXPANSION
+            for event in map(stream.get, expansion.constituents)
+            if event is not None and event.event_type == ANNEXATION and _begun_by([event], upto)
+        ]
+        regions = unique_refs(
+            region
+            for event in (*_begun_by(facts.annexations, upto), *nested_annexations)
+            for region in refs_attribute(event, "regions")
+        )
         disappeared = next((event for event in events if event.event_type == WAR_DISAPPEARED.event_type), None)
-        duration = days_between(started, None if disappeared is None else latest(disappeared))
-        # An interval-dated end is the save by which the war had ended, so the span is only an upper bound; an open war
-        # has no length yet.
-        recorded = disappeared is not None and disappeared.date_basis is DateBasis.RECORD
+        duration = None
+        recorded = False
+        if whole:
+            duration = days_between(started, None if disappeared is None else latest(disappeared))
+            # An interval-dated end is the save by which the war had ended, so the span is only an upper bound; an
+            # open war has no length yet.
+            recorded = disappeared is not None and disappeared.date_basis is DateBasis.RECORD
         measured = None if duration is None else round(duration, 1)
-        ordered = sorted(keys, key=interval_sort_key)
+        ordered = sorted(
+            (key for key in facts.keys if upto is None or interval_sort_key(key) <= upto), key=interval_sort_key
+        )
         strikes = None
         if ordered:
             strikes = _counter_delta(reports[ordered[0]][0], reports[ordered[-1]][1], "nuclearStrikes")
         sides = {ref.entity_id for ref in (*attackers, *defenders)}
-        roles = [*((Role.ACTOR, ref) for ref in attackers), *((Role.TARGET, ref) for ref in defenders)]
-        shifts = metric_shifts(stream, sides, _since(intervals_of(constituents), started))
-        return build.event(
-            WAR_ARC_KIND,
-            id_parts=[war.entity_id],
-            constituents=constituents,
+        roles = tuple((*((Role.ACTOR, ref) for ref in attackers), *((Role.TARGET, ref) for ref in defenders)))
+        shifts = metric_shifts(stream, sides, _since(intervals_of(as_of.constituents), started))
+        return Summary(
             roles=roles,
-            join=Join.ENTITY,
             attributes=(
                 ("war", war),
                 ("started_on", started),
@@ -1194,8 +1247,7 @@ class WarArcRule:
                 ("nuclear_strikes", strikes),
                 *bounded_shifts(shifts, roles, self.settings.metric_shifts_max),
             ),
-            anchor=war,
-            starts_on=started,
+            open=bool(as_of.situations) and present_in(as_of.situations[-1], war),
         )
 
     @staticmethod
@@ -1214,6 +1266,15 @@ class WarArcRule:
             if event.event_type == ALLIANCE_CHANGED.event_type and member is not None:
                 (attackers if event.attribute("side") == "attacking" else defenders).append(member)
         return unique_refs(attackers), unique_refs(defenders)
+
+
+def _begun_by(events: Iterable[Event], upto: tuple[str, int] | None) -> list[Event]:
+    """The events with an interval at or before ``upto``; all of them without one."""
+    return [
+        event
+        for event in events
+        if upto is None or not (keys := intervals_of([event])) or min(map(interval_sort_key, keys)) <= upto
+    ]
 
 
 def _war_in(report: SituationReport, war_id: EntityId) -> bool:
