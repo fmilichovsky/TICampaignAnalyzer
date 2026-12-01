@@ -328,6 +328,29 @@ def test_takeovers_of_one_interval_without_a_derivable_order_are_ambiguous() -> 
             assert {"succeeds", "succeeded_by"}.isdisjoint(dict(item.attributes))
 
 
+def test_a_takeover_standing_names_no_takeover_that_starts_after_its_save() -> None:
+    guild = faction("18", "Guild")
+    stream = [
+        control(K1, "executive", None, ACADEMY, tag="a"),
+        control(K1, "executive", ACADEMY, SERVANTS, tag="b"),
+        control(K3, "sole", None, SERVANTS, tag="c"),
+        control(K3, "sole", RESISTANCE, guild, tag="z"),
+    ]
+
+    found = {
+        str(item.roles[0][1].entity_id): item
+        for item in of_type(built(stream, plain(K0, K1, K2, K3)), "faction.takeover")
+    }
+
+    predecessor, wave, successor = found["faction:17"], found["faction:16"], found["faction:18"]
+    assert wave.attribute("ambiguous") is True
+    assert wave.attribute("alternatives") == tuple(sorted((predecessor.id, successor.id)))
+    [standing] = wave.standings
+    assert standing.interval == K1
+    assert dict(standing.attributes)["succeeds"] == predecessor.id
+    assert {"ambiguous", "alternatives", "succeeded_by"}.isdisjoint(dict(standing.attributes))
+
+
 def test_takeovers_of_one_nation_in_different_intervals_are_not_linked() -> None:
     stream = [control(K1, "executive", SERVANTS, RESISTANCE), control(K2, "executive", RESISTANCE, ACADEMY)]
 

@@ -128,7 +128,7 @@ Target: the [narrator package](commands/events.md#narrator-package).
   - [x] Chapters carry developments as their standing (#765).
   - [ ] War arc standings (#766).
   - [ ] Federation lifecycle standings (#767).
-  - [ ] Takeover succession in standings (#768).
+  - [x] Takeover succession in standings (#768).
 
 ## Agent calibration framework
 

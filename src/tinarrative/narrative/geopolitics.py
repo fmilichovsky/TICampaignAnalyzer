@@ -392,7 +392,8 @@ def _role(event: Event, role: Role) -> EntityId | None:
 
 def _with_succession(built: Sequence[tuple[list[Event], Event]]) -> list[Event]:
     """Takeovers sharing an anchor interval have no date order: derive one from actor and loser, else mark both
-    ``ambiguous``."""
+    ``ambiguous``. A standing links only takeovers that start by its interval, and judges ``ambiguous`` and
+    ``alternatives`` over those alone (ADR-0025)."""
     anchor_intervals = [set(intervals_of(anchors)) for anchors, _ in built]
     result = []
     for index, (_, event) in enumerate(built):
@@ -401,20 +402,57 @@ def _with_succession(built: Sequence[tuple[list[Event], Event]]) -> list[Event]:
             for other_index, (_, other) in enumerate(built)
             if other_index != index and anchor_intervals[index] & anchor_intervals[other_index]
         ]
-        if not rivals:
-            result.append(event)
-            continue
-        actor, loser = _role(event, Role.ACTOR), _role(event, Role.LOSER)
-        earlier = [r for r in rivals if _role(r, Role.ACTOR) == loser and loser is not None]
-        later = [r for r in rivals if _role(r, Role.LOSER) == actor and actor is not None]
-        # An order is derived only when every rival agrees and none names the other direction too.
-        if len(rivals) == 1 and (earlier == rivals) != (later == rivals):
-            key = "succeeds" if earlier else "succeeded_by"
-            result.append(replace(event, attributes=(*event.attributes, (key, rivals[0].id))))
-        else:
-            ids = tuple(sorted(r.id for r in rivals))
-            result.append(replace(event, attributes=(*event.attributes, ("ambiguous", True), ("alternatives", ids))))
+        links = _links(event, rivals, None)
+        standings = tuple(
+            replace(
+                standing,
+                attributes=(
+                    *standing.attributes,
+                    *_links(event, [r for r in rivals if _begun_by(r, standing.interval)], standing.interval),
+                ),
+            )
+            for standing in event.standings
+        )
+        result.append(replace(event, attributes=(*event.attributes, *links), standings=standings))
     return result
+
+
+def _begun_by(event: Event, interval: str) -> bool:
+    return bool(event.intervals) and interval_sort_key(event.intervals[0]) <= interval_sort_key(interval)
+
+
+def _seen(event: Event, interval: str | None) -> tuple[tuple[Role, EntityRef], ...]:
+    """The roles of ``event`` as they stood at ``interval``: its latest standing by then, else the actor alone."""
+    if interval is None or interval_sort_key(event.intervals[-1]) <= interval_sort_key(interval):
+        return event.roles
+    upto = interval_sort_key(interval)
+    standing = next((s for s in reversed(event.standings) if interval_sort_key(s.interval) <= upto), None)
+    if standing is not None:
+        return standing.roles
+    return tuple((role, ref) for role, ref in event.roles if role is Role.ACTOR)
+
+
+def _links(
+    event: Event, rivals: Sequence[Event], interval: str | None
+) -> tuple[tuple[str, tuple[str, ...] | str | bool], ...]:
+    """The succession attributes of ``event`` among ``rivals``, as of ``interval`` (``None``: the whole event)."""
+    if not rivals:
+        return ()
+    actor, loser = _role(event, Role.ACTOR), _role(event, Role.LOSER)
+    if interval is not None:
+        roles = _seen(event, interval)
+        actor = next((ref.entity_id for role, ref in roles if role is Role.ACTOR), None)
+        loser = next((ref.entity_id for role, ref in roles if role is Role.LOSER), None)
+
+    def of(other: Event, role: Role) -> EntityId | None:
+        return next((ref.entity_id for found, ref in _seen(other, interval) if found is role), None)
+
+    earlier = [r for r in rivals if of(r, Role.ACTOR) == loser and loser is not None]
+    later = [r for r in rivals if of(r, Role.LOSER) == actor and actor is not None]
+    # An order is derived only when every rival agrees and none names the other direction too.
+    if len(rivals) == 1 and (earlier == rivals) != (later == rivals):
+        return (("succeeds" if earlier else "succeeded_by", rivals[0].id),)
+    return (("ambiguous", True), ("alternatives", tuple(sorted(r.id for r in rivals))))
 
 
 def _holds_executive_only(situations: Sequence[SituationReport], nation_id: EntityId, faction_id: EntityId) -> bool:
