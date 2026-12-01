@@ -828,6 +828,43 @@ def test_annexations_between_belligerents_join_the_arc_and_an_expansion_nests_in
     assert only(alone, "war.arc").constituents == (first[0].id,)
 
 
+def test_a_war_arcs_standing_names_only_the_belligerents_regions_and_strikes_of_its_save() -> None:
+    early = war_row(WAR, [NORTH], [SOUTH, EAST], start_date="2032-02-01T00:00:00")
+    later = war_row(WAR, [NORTH, WEST], [SOUTH, EAST], start_date="2032-02-01T00:00:00")
+    situations = [
+        situation(K0, nuclear_strikes=2),
+        situation(K1, wars=[early], nuclear_strikes=3),
+        situation(K2, wars=[later], nuclear_strikes=7),
+    ]
+    appeared = war_event(
+        "war.appeared",
+        K1,
+        entities=[NORTH, SOUTH],
+        started_on="2032-02-01T00:00:00",
+        date="2032-02-01T00:00:00",
+        date_basis=DateBasis.RECORD,
+    )  # type: ignore[arg-type]
+    joined = war_event("war.alliance_changed", K2, entities=[WEST], side="attacking", member=WEST, _parts=("west",))
+    first = annexation(K1, NORTH, SOUTH, SOUTH_REGION)
+    second = annexation(K2, NORTH, EAST, EAST_REGION)
+
+    arc = only(built([appeared, joined, *first, *second], situations), "war.arc")
+
+    assert arc.attribute("regions_transferred") == (EAST_REGION, SOUTH_REGION)
+    assert arc.attribute("attackers") == (NORTH, WEST)
+    assert arc.attribute("nuclear_strikes") == 5
+    [standing] = arc.standings
+    assert standing.interval == K1
+    told = dict(standing.attributes)
+    assert told["regions_transferred"] == (SOUTH_REGION,)
+    assert told["attackers"] == (NORTH,)
+    assert told["defenders"] == (SOUTH, EAST)
+    assert told["nuclear_strikes"] == 1
+    assert told["duration_days"] is None and told["duration_days_at_most"] is None
+    assert WEST not in [ref for _, ref in standing.roles]
+    assert standing.open
+
+
 # --- federation.lifecycle ----------------------------------------------------------------------------------------
 
 
