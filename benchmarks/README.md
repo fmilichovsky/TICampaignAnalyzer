@@ -343,7 +343,7 @@ types = ["faction.takeover"]           # optional: only these event types state 
 | `cutoff` | A save date (`YYYY-MM-DD`) of the campaign. The dev keeps the list complete up to it. |
 | `title` | The episode, as a reader would name it. An entry is always an episode with an outcome; a process with none belongs to a theme's description. |
 | `period` | The first and last save the episode spans **in the data**, both save dates of the campaign. A recalled date goes in the note. |
-| `concerns` | The nations and factions, by any name they held: case does not matter, nor a leading "the", and a renamed entity is found by its old or new name. |
+| `concerns` | The nations and factions, by any name they held: case does not matter, nor a leading "the", and a renamed entity is found by its old or new name. Empty (`[]`) for an episode about the whole world, such as a global technology, which then needs `types` or `theme`. |
 | `floor` | `major` (default) or `campaign_defining`. |
 | `source` | `recalled` (the dev's memory), `added` (one the dev accepted after drafting or a review showed it), `pending` (proposed by an agent; only the dev turns it into `added`). |
 | `note` | Why it matters; may link the recollection passage. |

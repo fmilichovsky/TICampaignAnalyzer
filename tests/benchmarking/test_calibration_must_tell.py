@@ -310,6 +310,30 @@ def test_an_entry_no_event_names_every_concern_of_points_at_its_crowd() -> None:
     assert entries(view())["The Resistance takes Japan"]["no_candidate_hint"] is False
 
 
+WORLD_ENTRY = f"""
+[[entries]]
+title = "The world's first milestone"
+period = [2030-10-01, 2030-10-01]
+concerns = []
+types = ["{THIRD}"]
+source = "recalled"
+note = "A global first: no nation or faction holds it."
+"""
+
+
+def test_an_entry_about_the_whole_world_matches_on_its_types_alone() -> None:
+    document = view(LIST + WORLD_ENTRY)
+    world = entries(document)["The world's first milestone"]
+
+    # Every event of its type within its window, whoever it concerns: the Resistance's milestone and Spain's
+    # event alike. Nothing shares a concern with it, so it has no crowd.
+    assert world["concerns"] == []
+    assert [candidate["id"] for candidate in world["candidates"]] == ["milestone", "wider"]
+    assert world["verdict"] == "stated" and world["crowd"] == []
+    assert document["views"]["must-tell"]["campaigns"]["c"]["balance"]["rest"]["entries"] == 5
+    assert "the world" in render_views(document)
+
+
 def test_fragmentation_counts_top_level_events_through_a_shared_constituent() -> None:
     france = entries(view())["France reforms"]
 

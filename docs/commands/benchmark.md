@@ -839,6 +839,10 @@ A name stands for the entities that held it within the widened period, else for 
 time and still exists then (a rename: `Russia` finds the Eurasian Union); a name that stands for none stops the
 report with exit code 2, naming the entry.
 
+An entry with no concerns is about the **whole world**, such as a global technology no nation or faction holds: its
+candidates are every narrative event of its types or theme within its widened period, whoever it concerns. It prints
+`the world` in place of its concerns, has no crowd, and counts with the rest on the balance line. A draft is the same.
+
 Each candidate sits in a [tier](#views), and the best one, ranked by verdict and then by score, gives the entry's
 **verdict**:
 
