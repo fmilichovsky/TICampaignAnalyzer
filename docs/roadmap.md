@@ -127,7 +127,7 @@ Target: the [narrator package](commands/events.md#narrator-package).
   - [x] Narrator sections follow arcs, not calendar periods (#729).
   - [x] Chapters carry developments as their standing (#765).
   - [ ] War arc standings (#766).
-  - [ ] Federation lifecycle standings (#767).
+  - [x] Federation lifecycle standings (#767).
   - [ ] Takeover succession in standings (#768).
 
 ## Agent calibration framework
