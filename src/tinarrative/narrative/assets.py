@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 
 from ..analyzers.military.armies import APPEARED, DEPLOYMENT_TYPE_CHANGED, DISAPPEARED
 from ..analyzers.politics.nation_assets import (
@@ -27,10 +28,10 @@ from ..config import NarrativeSettings, NationMetricsSettings
 from ..kinds import military as military_kinds
 from ..kinds import nations as nation_kinds
 from ..kinds.nations import RANK_CHANGED, SPACE_ASSETS_CHANGED
-from ..model.entities import EntityId
+from ..model.entities import EntityId, EntityRef
 from ..model.events import Event, Role
 from ..model.values import FrozenMap, Observed, number
-from .aggregation import Join, NarrativeBuilder, interval_reports
+from .aggregation import AsOf, Join, NarrativeBuilder, Summary, interval_reports
 from .chronology import interval_of
 from .rulekit import NATION_ARMIES_CHANGED, army_home, by_subject, by_type, chained, intervals_of, sorted_keys, subject
 from .situation import Place, SituationReport
@@ -80,7 +81,7 @@ class MilitaryBuildupRule:
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         reports = interval_reports(situations)
-        last_key = next(reversed(reports), None)
+        summarize = partial(_armies, reports)
         candidates = [
             event
             for event in by_type(stream, APPEARED, DISAPPEARED, DEPLOYMENT_TYPE_CHANGED, NATION_ARMIES_CHANGED)
@@ -90,35 +91,56 @@ class MilitaryBuildupRule:
         built = []
         for nation_id in sorted_keys(grouped):
             for run in chained(grouped[nation_id], BUILDUP_WINDOW_DAYS):
-                keys = intervals_of(run)
-                first, last = reports.get(keys[0]), reports.get(keys[-1])
-                start = first[0].nation(nation_id) if first is not None else None
-                end = last[1].nation(nation_id) if last is not None else None
-                if last is None or start is None or end is None:
+                before, after = _army_counts(reports, nation_id, run)
+                if before is None or after is None or abs(after - before) < self.settings.buildup_min_armies:
                     continue
-                before, after = start.armies, end.armies
-                if not isinstance(before, int) or not isinstance(after, int):
-                    continue
-                if abs(after - before) < self.settings.buildup_min_armies:
-                    continue
-                nation = end.nation
                 built.append(
-                    build.event(
+                    build.summarized(
                         military_kinds.MILITARY_BUILDUP if after > before else military_kinds.DEMOBILIZATION,
+                        summarize,
                         id_parts=[nation_id, *run.discriminator],
                         constituents=run,
-                        roles=[(Role.ACTOR, nation)],
                         join=Join.ENTITY,
-                        attributes=(
-                            ("before", before),
-                            ("after", after),
-                            ("gdp_rank", last[1].rank(nation_id, GDP)),
-                            ("strength_rank", last[1].rank(nation_id, STRENGTH)),
-                        ),
-                        open=keys[-1] == last_key,
                     )
                 )
         return built
+
+
+def _army_counts(
+    reports: Mapping[str, tuple[SituationReport, SituationReport]], nation_id: EntityId, run: Sequence[Event]
+) -> tuple[int | None, int | None]:
+    """The nation's standard armies before the run's first interval and after its last."""
+    keys = intervals_of(run)
+    first, last = reports.get(keys[0]), reports.get(keys[-1])
+    start = first[0].nation(nation_id) if first is not None else None
+    end = last[1].nation(nation_id) if last is not None else None
+    before = start.armies if start is not None and isinstance(start.armies, int) else None
+    after = end.armies if end is not None and isinstance(end.armies, int) else None
+    return before, after
+
+
+def _armies(reports: Mapping[str, tuple[SituationReport, SituationReport]], as_of: AsOf) -> Summary:
+    """The size of the move comes from the reports around the run, not from counting its events."""
+    run = as_of.constituents
+    home = army_home(run[0])
+    assert home is not None
+    nation_id = home.entity_id
+    keys = intervals_of(run)
+    last = reports.get(keys[-1])
+    end = last[1].nation(nation_id) if last is not None else None
+    before, after = _army_counts(reports, nation_id, run)
+    report = last[1] if last is not None else None
+    nation: EntityRef = end.nation if end is not None else home
+    return Summary(
+        roles=((Role.ACTOR, nation),),
+        attributes=(
+            ("before", before),
+            ("after", after),
+            ("gdp_rank", report.rank(nation_id, GDP) if report is not None else None),
+            ("strength_rank", report.rank(nation_id, STRENGTH) if report is not None else None),
+        ),
+        open=keys[-1] == as_of.interval,
+    )
 
 
 @dataclass(frozen=True)
@@ -182,7 +204,7 @@ class SpaceProgramGrowthRule:
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         reports = interval_reports(situations)
-        last_key = next(reversed(reports), None)
+        summarize = partial(self._growth, reports)
         growth = [
             event
             for event in by_type(stream, SPACE_ASSETS_CHANGED.event_type)
@@ -191,43 +213,49 @@ class SpaceProgramGrowthRule:
             and stream.citable(event)
         ]
         grouped = by_subject(growth)
-        top = min(self.settings.ranking_top_n, RANKED_PLACES)
         built = []
         for nation_id in sorted_keys(grouped):
             for run in chained(grouped[nation_id], self.settings.space_assets_window_days):
-                nation = subject(run[0])
                 keys = intervals_of(run)
-                first, last = reports.get(keys[0]), reports.get(keys[-1])
-                if nation is None or first is None or last is None:
+                if subject(run[0]) is None or keys[0] not in reports or keys[-1] not in reports:
                     continue
-                attributes: list[tuple[str, Observed]] = []
-                entered = False
-                for statistic, metric in SPACE_METRICS:
-                    moves = [event for event in run if event.attribute("statistic") == statistic]
-                    after_rank = last[1].rank(nation_id, metric)
-                    entered = entered or (
-                        nation_id in last[1].top(metric, top) and nation_id not in first[0].top(metric, top)
-                    )
-                    attributes.extend(
-                        (
-                            (f"{metric}_before", moves[0].attribute("before") if moves else None),
-                            (f"{metric}_after", moves[-1].attribute("after") if moves else None),
-                            (f"{metric}_territory_share", _territory_share(moves)),
-                            (f"{metric}_rank", after_rank),
-                        )
-                    )
                 built.append(
-                    build.event(
+                    build.summarized(
                         nation_kinds.SPACE_PROGRAM_GROWTH,
+                        summarize,
                         id_parts=[nation_id, *run.discriminator],
                         constituents=run,
-                        roles=[(Role.ACTOR, nation)],
                         join=Join.ENTITY,
-                        attributes=(*attributes, ("entered_top", entered)),
-                        open=keys[-1] == last_key,
                     )
                 )
         return built
+
+    def _growth(self, reports: Mapping[str, tuple[SituationReport, SituationReport]], as_of: AsOf) -> Summary:
+        run = as_of.constituents
+        nation = subject(run[0])
+        assert nation is not None
+        nation_id = nation.entity_id
+        keys = intervals_of(run)
+        first, last = reports[keys[0]], reports[keys[-1]]
+        top = min(self.settings.ranking_top_n, RANKED_PLACES)
+        attributes: list[tuple[str, Observed]] = []
+        entered = False
+        for statistic, metric in SPACE_METRICS:
+            moves = [event for event in run if event.attribute("statistic") == statistic]
+            entered = entered or (nation_id in last[1].top(metric, top) and nation_id not in first[0].top(metric, top))
+            attributes.extend(
+                (
+                    (f"{metric}_before", moves[0].attribute("before") if moves else None),
+                    (f"{metric}_after", moves[-1].attribute("after") if moves else None),
+                    (f"{metric}_territory_share", _territory_share(moves)),
+                    (f"{metric}_rank", last[1].rank(nation_id, metric)),
+                )
+            )
+        return Summary(
+            roles=((Role.ACTOR, nation),),
+            attributes=(*attributes, ("entered_top", entered)),
+            open=keys[-1] == as_of.interval,
+        )
 
 
 def _territory_share(moves: Sequence[Event]) -> float | None:

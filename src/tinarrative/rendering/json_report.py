@@ -129,8 +129,10 @@ def _referenced(node: Any) -> set[str]:
 def _drop_shift_events(narrative: list[dict[str, Any]]) -> None:
     """They name shift events the package does not list."""
     for event in narrative:
-        for entry in (event.get("attributes") or {}).get("metric_shifts") or ():
-            entry.pop("events", None)
+        summaries = [event, *(event.get("standings") or {}).values()]
+        for summary in summaries:
+            for entry in (summary.get("attributes") or {}).get("metric_shifts") or ():
+                entry.pop("events", None)
 
 
 def _prune_nations(saves: list[dict[str, Any]], referenced: set[str]) -> None:

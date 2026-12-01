@@ -17,6 +17,7 @@ from tinarrative.config import NarratorSettings
 from tinarrative.narrator.chapters import (
     ATOMIC_PART,
     COST_PARTS,
+    STANDING_KEYS,
     VIEW_KEYS,
     ChapterPlan,
     OverBudget,
@@ -844,3 +845,129 @@ def test_a_planned_chapter_cost_splits_its_request_into_parts_that_add_up_to_its
     for each, chapter in zip(costs, planned, strict=True):
         assert list(each["parts"]) == [*COST_PARTS, ATOMIC_PART]
         assert sum(each["parts"].values()) == chapter["estimate"]
+
+
+IDENTITY_KEYS = tuple(key for key in VIEW_KEYS if key not in STANDING_KEYS)
+NORTHLAND = {"ref": "nation:1", "name": "Northland"}
+
+
+def _standing(position: int, targets: int) -> dict[str, Any]:
+    """The standing of an ``_arcs`` development at the save closing ``position``, naming ``targets`` targets."""
+    return {
+        "attributes": {"note": f"as of {position}"},
+        "roles": [
+            {"role": "actor", "entity": RESISTANCE},
+            *({"role": "target", "entity": NORTHLAND} for _ in range(targets)),
+        ],
+        "end": QUARTERS[position + 1],
+        "end_basis": "interval",
+        "open": True,
+    }
+
+
+def _standing_arcs() -> dict[str, Any]:
+    """``_arcs`` with a standing for ``arc`` and ``running`` at each of their intervals but the last."""
+    package = _arcs()
+    for event in package["narrative"]:
+        if event["id"] in ("arc", "running"):
+            event["end_basis"] = "interval"
+            event["roles"] = [*event["roles"], {"role": "target", "entity": NORTHLAND}]
+            event["standings"] = {key: _standing(QUARTERS.index(key) - 1, targets=0) for key in event["intervals"][:-1]}
+    return package
+
+
+def _filed_view(plan: ChapterPlan, index: int, identifier: str) -> dict[str, Any]:
+    return {event["id"]: event for event in _embedded(plan, index)["narrative"]}[identifier]
+
+
+def test_a_development_running_past_its_chapter_carries_its_standing_at_the_chapters_closing_save() -> None:
+    package = _standing_arcs()
+    plan = _plan(package, _budget(30_000))
+
+    arc = _filed_view(plan, 0, "arc")
+    entry = package["narrative"][1]
+    assert arc == {
+        **{key: entry[key] for key in IDENTITY_KEYS if key in entry},
+        **entry["standings"][QUARTERS[1]],
+        "as_of": QUARTERS[1],
+        "constituents": [f"a0@{QUARTERS[1]}"],
+    }
+    assert arc["significance"] == entry["significance"] and arc["start"] == entry["start"]
+
+
+def test_a_continuing_development_carries_its_standing_at_the_chapters_closing_save() -> None:
+    package = _standing_arcs()
+    plan = _plan(package, _budget(30_000))
+
+    arc = _continuing(plan, 2)["arc"]
+    assert arc["attributes"] == {"note": "as of 2"}
+    assert arc["as_of"] == QUARTERS[3] and arc["end"] == QUARTERS[3]
+    assert arc["constituents"] == [f"a2@{QUARTERS[3]}"]
+    assert "standings" not in arc
+
+
+def test_the_chapter_where_a_development_ends_carries_its_entry_without_as_of() -> None:
+    package = _standing_arcs()
+    plan = _plan(package, _budget(30_000))
+
+    arc = _continuing(plan, 3)["arc"]
+    entry = package["narrative"][1]
+    assert "as_of" not in arc and "standings" not in arc
+    assert arc["attributes"] == entry["attributes"] and arc["roles"] == entry["roles"]
+    assert arc["end"] == entry["end"]
+
+
+def test_a_digest_takes_its_end_and_roles_from_the_standing_at_the_chapters_closing_save() -> None:
+    package = _standing_arcs()
+    plan = _plan(package, _budget(30_000))
+
+    earlier = {event["id"]: event for event in _embedded(plan, 1)["continuity"]["earlier"]}
+    standing = package["narrative"][1]["standings"][QUARTERS[1]]
+    assert (earlier["arc"]["end"], earlier["arc"]["roles"]) == (standing["end"], standing["roles"])
+    assert earlier["arc"]["start"] == package["narrative"][1]["start"]
+
+
+def test_no_view_dates_past_its_chapter_or_names_a_role_its_standing_does_not() -> None:
+    package = _standing_arcs()
+    plan = _plan(package, _budget(30_000))
+    ends = {event["id"]: event["end"] for event in package["narrative"] if "standings" in event}
+
+    for index, planned in enumerate(plan.chapters):
+        embedded = _embedded(plan, index)
+        closing = planned.covers[1]
+        views = [*embedded["narrative"], *embedded["continuity"]["continuing"], *embedded["continuity"]["earlier"]]
+        for view in (view for view in views if view["id"] in ends and ends[view["id"]] > closing):
+            assert view["end"] <= closing
+            assert NORTHLAND not in [role["entity"] for role in view["roles"]]
+
+
+def test_standings_change_neither_the_narrative_weight_nor_the_lengths_asked() -> None:
+    package, plain = _standing_arcs(), _arcs()
+    with_standings, without = _plan(package, _budget(30_000)), _plan(plain, _budget(30_000))
+
+    assert narrative_weight(package["narrative"]) == narrative_weight(plain["narrative"])
+    assert [planned.covers for planned in with_standings.chapters] == [planned.covers for planned in without.chapters]
+    assert [_block(with_standings, index).rpartition("length: ")[2] for index in range(4)] == [
+        _block(without, index).rpartition("length: ")[2] for index in range(4)
+    ]
+
+
+def test_an_entry_told_in_full_leaves_its_standings_out() -> None:
+    package = _standing_arcs()
+    package["narrative"][2]["intervals"] = package["narrative"][2]["intervals"][:1]
+    package["narrative"][2]["standings"] = {QUARTERS[1]: _standing(0, targets=0)}
+
+    running = _filed_view(_plan(package, _budget(30_000)), 0, "running")
+
+    assert "standings" not in running and "as_of" not in running
+
+
+def test_a_development_with_no_standing_by_its_chapters_close_carries_only_what_never_changes() -> None:
+    package = _standing_arcs()
+    del package["narrative"][1]["standings"][QUARTERS[1]]
+    plan = _plan(package, _budget(30_000))
+
+    arc = _filed_view(plan, 0, "arc")
+    assert arc["as_of"] == QUARTERS[1]
+    assert set(STANDING_KEYS).isdisjoint(arc)
+    assert arc["id"] == "arc" and arc["start"] == package["narrative"][1]["start"]

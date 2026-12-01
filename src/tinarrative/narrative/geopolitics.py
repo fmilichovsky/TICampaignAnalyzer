@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from functools import partial
 
 from ..analyzers.military.armies import APPEARED as ARMY_APPEARED
 from ..analyzers.military.armies import DEPLOYMENT_TYPE_CHANGED
@@ -31,7 +32,7 @@ from ..kinds.wars import DISAPPEARED as WAR_DISAPPEARED
 from ..model.entities import EntityDomain, EntityId, EntityRef
 from ..model.events import DateBasis, Event, Role, Significance
 from ..model.values import FieldValue, FrozenMap, Observed
-from .aggregation import Join, MemberGate, NarrativeBuilder, days_between, interval_reports
+from .aggregation import AsOf, Join, MemberGate, NarrativeBuilder, Summary, days_between, interval_reports
 from .chronology import TIE_SEPARATOR, interval_of, interval_sort_key
 from .rulekit import (
     NATION_ARMIES_CHANGED,
@@ -226,8 +227,7 @@ class TakeoverRule:
         built: list[Event] = []
         for nation_id in sorted_keys(by_nation):
             nation_built = [
-                (run, self._takeover(stream, charges, situations, reports, build, run))
-                for run in self._runs(by_nation[nation_id])
+                (run, self._takeover(stream, charges, reports, build, run)) for run in self._runs(by_nation[nation_id])
             ]
             built.extend(_with_succession(nation_built))
         return built
@@ -258,7 +258,6 @@ class TakeoverRule:
         self,
         stream: EventStream,
         charges: DatedEvents,
-        situations: Sequence[SituationReport],
         reports: Mapping[str, tuple[SituationReport, SituationReport]],
         build: NarrativeBuilder,
         anchors: list[Event],
@@ -316,15 +315,39 @@ class TakeoverRule:
                     and overlaps(event, before_start, end)
                 ):
                     attached.append(event)
-        corroborating = self._ledger(charges, anchors, actor)
+        constituents = [*anchors, *attached]
+        return build.summarized(
+            control_kinds.TAKEOVER,
+            partial(self._summary, stream, reports, nation, actor),
+            id_parts=[nation.entity_id, actor.entity_id],
+            id_interval=intervals_of(anchors[:1])[0],
+            constituents=constituents,
+            corroborating=self._ledger(charges, anchors, actor),
+            join=Join.HEURISTIC,
+        )
+
+    def _summary(
+        self,
+        stream: EventStream,
+        reports: Mapping[str, tuple[SituationReport, SituationReport]],
+        nation: EntityRef,
+        actor: EntityRef,
+        as_of: AsOf,
+    ) -> Summary:
+        """The actor and nation are the takeover's own: an earlier standing may cite only its precursors."""
+        anchors = [event for event in as_of.constituents if event.event_type == NATION_CONTROL]
+        executive = [anchor for anchor in anchors if anchor.attribute("scope") == "executive"]
+        loser = next(
+            (ref for ref in (ref_attribute(anchor, "before") for anchor in (*executive, *anchors)) if ref is not None),
+            None,
+        )
         record = min(
-            (event for event in attached if event.event_type == EXECUTIVE_RECORDED), key=event_order, default=None
+            (event for event in as_of.constituents if event.event_type == EXECUTIVE_RECORDED),
+            key=event_order,
+            default=None,
         )
         recorded = {} if record is None else dict(record.attributes)
-        constituents = [*anchors, *attached]
-        intervals = intervals_of([*constituents, *corroborating])
-        anchored = intervals_of(anchors[:1])[0]
-        first_after = reports.get(anchored)
+        first_after = reports.get(intervals_of(anchors[:1])[0]) if anchors else None
         rank = first_after[1].rank(nation.entity_id, GDP) if first_after is not None else None
         cause = next(
             (value for value in (anchor.attribute("cause") for anchor in anchors) if isinstance(value, str)), None
@@ -332,14 +355,9 @@ class TakeoverRule:
         roles = [(Role.ACTOR, actor), (Role.TARGET, nation)]
         if loser is not None:
             roles.append((Role.LOSER, loser))
-        return build.event(
-            control_kinds.TAKEOVER,
-            id_parts=[nation.entity_id, actor.entity_id],
-            id_interval=anchored,
-            constituents=constituents,
-            corroborating=corroborating,
-            roles=roles,
-            join=Join.HEURISTIC,
+        intervals = intervals_of([*as_of.constituents, *as_of.corroborating])
+        return Summary(
+            roles=tuple(roles),
             attributes=(
                 ("scopes", tuple(sorted({str(anchor.attribute("scope")) for anchor in anchors}))),
                 ("cause", cause),
@@ -348,10 +366,10 @@ class TakeoverRule:
                 ("consolidated", any(anchor.attribute("scope") == "sole" for anchor in anchors)),
                 ("gdp_rank", rank),
                 *bounded_shifts(
-                    metric_shifts(stream, [nation.entity_id], intervals), roles, settings.metric_shifts_max
+                    metric_shifts(stream, [nation.entity_id], intervals), roles, self.settings.metric_shifts_max
                 ),
             ),
-            open=_holds_executive_only(situations, nation.entity_id, actor.entity_id),
+            open=_holds_executive_only(as_of.situations, nation.entity_id, actor.entity_id),
         )
 
     def _ledger(self, charges: DatedEvents, anchors: Sequence[Event], actor: EntityRef) -> list[Event]:
@@ -442,27 +460,34 @@ class TakeoverWaveRule:
             actor = _role(takeover, Role.ACTOR)
             if actor is not None and gate.admits(takeover):
                 by_actor[actor].append(takeover)
-        last = last_date(situations)
         built = []
         for faction_id in sorted_keys(by_actor):
             for run in anchored(by_actor[faction_id], days):
                 nations = unique_refs(ref for event in run for role, ref in event.roles if role is Role.TARGET)
                 if len(nations) < gate.minimum:
                     continue
-                faction = next(ref for role, ref in run[0].roles if role is Role.ACTOR)
                 built.append(
-                    build.event(
+                    build.summarized(
                         control_kinds.TAKEOVER_WAVE,
+                        self._summary,
                         id_parts=[faction_id, *run.discriminator],
                         id_interval=interval_of(run[0].id),
                         constituents=run,
-                        roles=[(Role.ACTOR, faction), *((Role.TARGET, nation) for nation in nations)],
                         join=Join.ENTITY,
-                        attributes=(("nations", nations), ("count", len(run))),
-                        open=within(latest(run[0]), last, days),
                     )
                 )
         return built
+
+    def _summary(self, as_of: AsOf) -> Summary:
+        """Each takeover as it stood by then."""
+        run = as_of.constituents
+        nations = unique_refs(ref for event in run for role, ref in event.roles if role is Role.TARGET)
+        faction = next(ref for role, ref in run[0].roles if role is Role.ACTOR)
+        return Summary(
+            roles=((Role.ACTOR, faction), *((Role.TARGET, nation) for nation in nations)),
+            attributes=(("nations", nations), ("count", len(run))),
+            open=within(latest(run[0]), last_date(as_of.situations), self.settings.takeover_wave_window_days),
+        )
 
 
 def _membership_windows(
@@ -897,12 +922,11 @@ class ExpansionRule:
                 if (gainer_id, interval_of(event.id)) not in explained and stream.citable(event):
                     gains[gainer_id].append(event)
         days = self.settings.expansion_gap_days
-        last = last_date(situations)
         built = []
         for gainer_id in sorted_keys(gains):
             for run in chained(gains[gainer_id], days):
                 if len(run) >= 2:
-                    built.append(self._expansion(stream, build, run, aggregates.get(gainer_id, []), last))
+                    built.append(self._expansion(stream, build, run, aggregates.get(gainer_id, [])))
         return built
 
     def _expansion(
@@ -911,7 +935,6 @@ class ExpansionRule:
         build: NarrativeBuilder,
         run: Run,
         aggregates: Sequence[Event],
-        last: str | None,
     ) -> Event:
         gainer = _gainer(run[0])
         losers = unique_refs(loser for gain in run for loser in _losers(gain))
@@ -934,7 +957,21 @@ class ExpansionRule:
             and stream.citable(event)
         ]
         constituents = [*run, *(event for event in territory if event not in run), *attached]
-        regions = unique_refs(region for event in (*run, *territory) for region in refs_attribute(event, "regions"))
+        return build.summarized(
+            nation_kinds.EXPANSION,
+            partial(self._summary, stream, gainer, frozenset(event.id for event in run)),
+            id_parts=[gainer.entity_id, *run.discriminator],
+            constituents=constituents,
+            join=Join.HEURISTIC,
+        )
+
+    def _summary(self, stream: EventStream, gainer: EntityRef, gain_ids: frozenset[str], as_of: AsOf) -> Summary:
+        """``gain_ids`` are the run's gains; the other constituents are the territory and the nations they ended."""
+        constituents = as_of.constituents
+        run = [event for event in constituents if event.id in gain_ids]
+        territory = [event for event in constituents if event.id in gain_ids or event.event_type == TERRITORY_GAINED]
+        losers = unique_refs(loser for gain in run for loser in _losers(gain))
+        regions = unique_refs(region for event in territory for region in refs_attribute(event, "regions"))
         kinds = {gain.event_type for gain in run}
         readings = kinds & {MERGER, ANNEXATION}
         mode = None
@@ -944,14 +981,12 @@ class ExpansionRule:
                 if kinds == readings and len(readings) == 1
                 else "mixed"
             )
-        roles = [(Role.ACTOR, gainer), *((Role.TARGET, loser) for loser in losers)]
+        roles = ((Role.ACTOR, gainer), *((Role.TARGET, loser) for loser in losers))
+        loser_ids = [ref.entity_id for ref in losers]
         shifts = metric_shifts(stream, [gainer.entity_id, *loser_ids], intervals_of(constituents))
-        return build.event(
-            nation_kinds.EXPANSION,
-            id_parts=[gainer.entity_id, *run.discriminator],
-            constituents=constituents,
+        end = max((date for date in map(latest, run) if date is not None), default=None)
+        return Summary(
             roles=roles,
-            join=Join.HEURISTIC,
             attributes=(
                 ("losers", losers),
                 ("regions", regions),
@@ -959,7 +994,7 @@ class ExpansionRule:
                 ("mode", mode),
                 *bounded_shifts(shifts, roles, self.settings.metric_shifts_max),
             ),
-            open=within(end, last, self.settings.expansion_gap_days),
+            open=within(end, last_date(as_of.situations), self.settings.expansion_gap_days),
         )
 
 

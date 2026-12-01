@@ -57,7 +57,12 @@ VIEW_KEYS = (
     "open",
     "roles",
 )
-"""What a continuing development keeps of its package entry in every chapter it continues in (ADR-0025)."""
+"""What a view keeps of its package entry (ADR-0025); a view of a development running past its chapter takes
+``STANDING_KEYS`` from its standing instead."""
+STANDING_KEYS = ("attributes", "roles", "end", "end_basis", "open")
+"""What a standing in an entry's ``standings`` holds, and what a view takes from it."""
+DIGEST_KEYS = ("id", "event_type", "significance", "start", "end", "roles")
+"""What a digest in ``continuity.earlier`` keeps of its package entry."""
 ATOMIC_PART = "atomic_stream"
 """The part a planned chapter adds to ``COST_PARTS``: the atomic events and inferences of its intervals."""
 
@@ -347,7 +352,8 @@ class _Planner:
         self.prose_words = settings.max_output_tokens * PROSE_SHARE / TOKENS_PER_WORD
         self.intervals: list[dict[str, Any]] = package["intervals"]
         self.save_position = {save["key"]: position for position, save in enumerate(package["saves"])}
-        interval_position = {interval["key"]: position for position, interval in enumerate(self.intervals)}
+        self.interval_position = {interval["key"]: position for position, interval in enumerate(self.intervals)}
+        interval_position = self.interval_position
         self.starts = [filing_position(event, self.intervals, interval_position) for event in package["narrative"]]
         self.events: dict[str, Mapping[str, Any]] = {event["id"]: event for event in package["narrative"]}
         self.placed: dict[str, set[int]] = {
@@ -612,7 +618,7 @@ class _Planner:
         an event the package places nowhere: there is no later part to leave out.
         """
         return [
-            self._view(event, chapter) if self._runs_past(event, chapter) else event
+            self._view(event, chapter) if self._runs_past(event, chapter) else _told(event)
             for event, start in zip(self.package["narrative"], self.starts, strict=True)
             if chapter.first <= start <= chapter.last
         ]
@@ -646,22 +652,58 @@ class _Planner:
         narrative = self.package["narrative"]
         return {
             "continuing": continuing,
-            "earlier": [_digest(narrative[position]) for position in recalled],
+            "earlier": [self._digest(narrative[position], chapter) for position in recalled],
             "earlier_omitted": len(candidates) - len(recalled),
         }
 
     def _view(self, event: Mapping[str, Any], chapter: Chapter) -> dict[str, Any]:
         """A narrative event as ``chapter`` carries its own part of it, selected from its entry (ADR-0025):
-        ``VIEW_KEYS``, the constituents inside the chapter, and the attributes in the chapter of ``_end``.
+        ``VIEW_KEYS`` and the constituents inside the chapter.
+
+        Running past the chapter, it is its standing at the chapter's closing save: ``STANDING_KEYS`` from the latest
+        standing by the chapter's last interval and ``as_of``, the date of that standing's save. One with no standing
+        by then had nothing judged yet: it keeps only what never changes, and ``as_of`` is the chapter's closing save.
+        An entry without ``standings`` keeps its own keys and has its attributes only in the chapter of ``_end``.
         """
         view: dict[str, Any] = {key: event[key] for key in VIEW_KEYS if key in event}
         view["constituents"] = [
             identifier for identifier in event.get("constituents") or () if self._inside(identifier, chapter)
         ]
+        if self._stands(event, chapter):
+            for key in STANDING_KEYS:
+                view.pop(key, None)
+            standing = self._standing(event, chapter)
+            position, values = standing if standing is not None else (chapter.last, {})
+            view.update({key: values[key] for key in STANDING_KEYS if key in values})
+            view["as_of"] = self.intervals[position]["date"]
+            return view
         end = self._end(event)
         if end is not None and chapter.first <= end <= chapter.last and "attributes" in event:
             view["attributes"] = event["attributes"]
         return view
+
+    def _stands(self, event: Mapping[str, Any], chapter: Chapter) -> bool:
+        """Whether ``chapter`` carries the event as a standing: it runs past the chapter and has standings."""
+        end = self._end(event)
+        return end is not None and end > chapter.last and isinstance(event.get("standings"), dict)
+
+    def _standing(self, event: Mapping[str, Any], chapter: Chapter) -> tuple[int, Mapping[str, Any]] | None:
+        """The latest of the event's standings by the chapter's last interval, with that interval's position."""
+        found = [
+            (self.interval_position[key], standing)
+            for key, standing in event["standings"].items()
+            if self.interval_position.get(key, chapter.last + 1) <= chapter.last
+        ]
+        return max(found, key=lambda item: item[0], default=None)
+
+    def _digest(self, event: Mapping[str, Any], chapter: Chapter) -> dict[str, Any]:
+        """An earlier development as the recall lists it; running past the chapter, its ``end`` and ``roles`` are
+        those of its standing at the chapter's closing save."""
+        digest = {key: event.get(key) for key in DIGEST_KEYS}
+        if self._stands(event, chapter):
+            standing = self._standing(event, chapter)
+            digest.update({key: None if standing is None else standing[1].get(key) for key in ("end", "roles")})
+        return digest
 
     def _end(self, event: Mapping[str, Any]) -> int | None:
         """The interval position of a narrative event's last interval, open or not: its attributes summarise its
@@ -744,8 +786,11 @@ def _sort_text(value: Any) -> str:
     return value if isinstance(value, str) else ""
 
 
-def _digest(event: Mapping[str, Any]) -> dict[str, Any]:
-    return {key: event.get(key) for key in ("id", "event_type", "significance", "start", "end", "roles")}
+def _told(event: Mapping[str, Any]) -> Mapping[str, Any]:
+    """An entry told in full: its standings are for the chapters it runs past."""
+    if "standings" not in event:
+        return event
+    return {key: value for key, value in event.items() if key != "standings"}
 
 
 def _landless(nation: Mapping[str, Any]) -> bool:

@@ -69,12 +69,17 @@ The user message may carry a request block.  Defaults in brackets.
 - `continuity` (chapters only): `continuing` holds developments that began
   in an earlier chapter and have something happen in this one; they were
   already told, so pick them up briefly without introducing them again.
-  Each carries only its part in this chapter: its `constituents` here, and
-  `attributes` only in the chapter of its last constituent, even when it is
-  still `open`.  Tell what happens to it
-  here, not its whole course.  `earlier` is a short list of earlier
-  chapters' developments, for referring back only.  Both may be cited like
-  any other ID.
+  Each carries only its part in this chapter: its `constituents` here.  Tell
+  what happens to it here, not its whole course.  `earlier` is a short list
+  of earlier chapters' developments, for referring back only.  Both may be
+  cited like any other ID.
+- `as_of`: a development that runs past this chapter, whether it begins here
+  or continues, comes as it stood at the save of that date.  Its
+  `attributes`, `roles`, `end` and `open` are as of then; its `id`,
+  `significance` and `start` are the whole development's.  Tell how it stood
+  by then, from those figures, without closing it or saying how it will go
+  on; one with no `attributes` had not yet begun by then.  A development
+  without `as_of` ends in this chapter.
 - Seats of government, capitals and official names of institutions are not
   in the package.  A region name is a region, not a capital.
 - Counts such as `omitted`, `skipped`, `duplicates`, hashes and `settings`
