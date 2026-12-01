@@ -182,3 +182,25 @@ def test_the_basis_names_the_nuclear_measure_and_the_acting_nation() -> None:
 def test_without_any_known_count_the_arc_is_not_scaled() -> None:
     (arc,) = built([weapons(K1, 8, 4)])
     assert arc.significance_basis is None and arc.significance is Significance.MAJOR
+
+
+def test_a_disarmament_carries_its_standing_even_where_its_prefix_lost_less_than_half() -> None:
+    (arc,) = built([weapons(K1, 10, 8), weapons(K2, 8, 2)])
+
+    assert arc.event_type == NUCLEAR_DISARMAMENT
+    [standing] = arc.standings
+    assert standing.interval == K1
+    assert {key: value for key, value in standing.attributes if key in ("before", "after")} == {
+        "before": 10.0,
+        "after": 8.0,
+    }
+    assert standing.end == K1 and standing.open
+
+
+def test_a_standing_keeps_the_entrys_type_where_its_prefix_moved_the_other_way() -> None:
+    (arc,) = built([weapons(K1, 10, 14), weapons(K2, 14, 2)])
+
+    assert arc.event_type == NUCLEAR_DISARMAMENT
+    [standing] = arc.standings
+    assert dict(standing.attributes)["after"] == 14.0
+    assert arc.to_dict()["standings"][K1]["attributes"]["before"] == 10.0

@@ -72,7 +72,8 @@ planned by size, not by calendar: the plan uses the fewest chapters that fit bot
 their estimated input tokens are most even. A development is
 told in the chapter where it starts; a chapter carries a development that began earlier or runs on past it only as its
 own part there, a chapter view, and the others only through a capped digest
-([ADR-0025](../adr/0025-a-chapter-carries-only-what-it-tells.md)). A single interval between two saves that does not
+([ADR-0025](../adr/0025-a-chapter-carries-only-what-it-tells.md)). A development that runs past a chapter is shown
+there as it stood at the chapter's closing save. A single interval between two saves that does not
 fit with its atomic events becomes a chapter of its own without them; the plan marks it `atomic_dropped`. When it does
 not fit even so, the command stops before writing the plan or the requests (exit 2): raise
 `llm.max_input_tokens` or `--max-input-tokens`. With `--output DIR` the message names `DIR/costs.json` and its chart

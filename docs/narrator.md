@@ -43,8 +43,13 @@ counts from the chapter's opening save. A narrative event is filed in the
 chapter where it starts, and a chapter carries only its own part of an event
 that runs past it: a chapter view in `narrative`, and in `continuity` for
 earlier developments
-([ADR-0025](adr/0025-a-chapter-carries-only-what-it-tells.md)). A view keeps its
-entry's ID, so `continuity` IDs are citable. These rules keep chapters
+([ADR-0025](adr/0025-a-chapter-carries-only-what-it-tells.md)). A view of a
+development that runs past its chapter is its standing at the chapter's closing
+save: the package entry's `standings` hold one per interval but the last, and
+the view takes the attributes, roles, end and `open` of the latest one by then,
+with `as_of`, the date of its save. A digest in `continuity.earlier` takes its
+end and roles from the same standing. A view keeps its entry's ID, so
+`continuity` IDs are citable. These rules keep chapters
 independent, because no chapter's prose is input to another: the model learns
 the earlier story only from `continuity`, so an error in one chapter cannot
 become a premise of the next.

@@ -26,6 +26,7 @@ from ..model.events import (
     EventStatus,
     Role,
     Significance,
+    Standing,
 )
 from ..model.kinds import EventKind
 from ..model.values import Observed, Unknown
@@ -104,6 +105,34 @@ class NarrativeRule(Protocol):
 
 
 @dataclass(frozen=True)
+class AsOf:
+    """What a rule's summary of a narrative event judges: its cited events up to ``interval`` and the situation reports
+    up to that interval's later save (ADR-0025).
+
+    For the whole event (``NarrativeBuilder.whole``) ``interval`` is the sequence's last, ``None`` without one. Up to an
+    earlier interval, a cited narrative event that runs past it is its standing there.
+    """
+
+    constituents: tuple[Event, ...]
+    corroborating: tuple[Event, ...]
+    situations: Sequence[SituationReport]
+    interval: str | None
+
+
+@dataclass(frozen=True)
+class Summary:
+    """What a rule's summary says of a narrative event: who it concerns, its attributes and whether it is open."""
+
+    roles: tuple[tuple[Role, EntityRef], ...]
+    attributes: tuple[tuple[str, Observed], ...]
+    open: bool
+
+
+Summarize = Callable[[AsOf], Summary]
+"""A rule's own summary: the one that gives the whole event its roles, attributes and ``open``, and its standings."""
+
+
+@dataclass(frozen=True)
 class _Dated:
     date: str
     basis: DateBasis
@@ -125,6 +154,48 @@ def _end(event: Event) -> _Dated | None:
     if event.is_narrative:
         return _dated(event.end, event.end_basis)
     return _dated(event.date, event.date_basis)
+
+
+def _last_end(constituents: Iterable[Event]) -> _Dated | None:
+    ends = [dated for dated in map(_end, constituents) if dated is not None]
+    return max(ends, key=lambda dated: (dated.date, -dated.key[1])) if ends else None
+
+
+def _up_to(events: Iterable[Event], key: str) -> tuple[Event, ...]:
+    """The events begun by the interval ``key``, each as it stood there; a narrative event running past ``key`` with
+    no standing by then is left out, since nothing of it can be judged without its later part."""
+    upto = interval_sort_key(key)
+    stood = (_as_of(event, key) for event in events if min(map(interval_sort_key, _intervals(event))) <= upto)
+    return tuple(event for event in stood if event is not None)
+
+
+def _as_of(event: Event, key: str) -> Event | None:
+    """``event`` as it stood at the later save of the interval ``key``: a narrative event running past it is its
+    latest standing by then, with its intervals up to ``key``; ``None`` without such a standing."""
+    if not event.is_narrative:
+        return event
+    upto = interval_sort_key(key)
+    intervals = tuple(interval for interval in event.intervals if interval_sort_key(interval) <= upto)
+    if len(intervals) == len(event.intervals):
+        return event
+    standing = next(
+        (standing for standing in reversed(event.standings) if interval_sort_key(standing.interval) <= upto), None
+    )
+    if standing is None:
+        return None
+    return replace(
+        event,
+        attributes=standing.attributes,
+        roles=standing.roles,
+        entities=tuple(ref for _, ref in standing.roles),
+        date=standing.end,
+        date_basis=standing.end_basis or DateBasis.INTERVAL,
+        end=standing.end,
+        end_basis=standing.end_basis,
+        open=standing.open,
+        intervals=intervals,
+        standings=(),
+    )
 
 
 def _dated(value: Observed, basis: DateBasis | None) -> _Dated | None:
@@ -194,6 +265,13 @@ class NarrativeBuilder:
         self._situations = tuple(situations)
         self._last = self._situations[-1] if self._situations else None
         self._shares = {} if shares is None else interval_shares(self._situations, shares)
+        keys = interval_keys([str(report.date) for report in self._situations])
+        self._closing = {key: position for position, key in enumerate(keys) if position > 0}
+        self._last_key = keys[-1] if len(keys) > 1 else None
+
+    def whole(self, constituents: Iterable[Event], corroborating: Iterable[Event] = ()) -> AsOf:
+        """What a summary judges of the whole event: every cited event and every situation report."""
+        return AsOf(tuple(constituents), tuple(corroborating), self._situations, self._last_key)
 
     def event(
         self,
@@ -210,6 +288,7 @@ class NarrativeBuilder:
         starts_on: str | None = None,
         corroborating: Sequence[Event] = (),
         id_interval: str | None = None,
+        standing: Summarize | None = None,
     ) -> Event:
         """The ID is qualified by ``id_interval``, else by the first interval.
 
@@ -219,6 +298,10 @@ class NarrativeBuilder:
 
         A rule that overrides ``confidence``, ``open`` or ``starts_on`` documents why. ``corroborating`` events date
         only a start: they precede the effect they corroborate. A kind's attributes are checked by its constructor.
+
+        ``standing`` is the rule's own summary, the one that gave ``roles``, ``attributes`` and ``open``: with it, the
+        event carries its standing at each of its intervals but the last (ADR-0025). A standing applies no minimum and
+        chooses no type: the summary is called on whatever was cited by then.
         """
         attributes = kind_attributes(kind, attributes)
         event_type = kind.event_type
@@ -226,14 +309,14 @@ class NarrativeBuilder:
             raise ValueError(f"narrative event {event_type} has no constituents")
         if not kind.narrative:
             raise ValueError(f"event type {event_type} is not a narrative-event kind")
-        cited = [*constituents, *(event for event in corroborating if event not in constituents)]
+        supporting = [event for event in corroborating if event not in constituents]
+        cited = [*constituents, *supporting]
         intervals = tuple(sorted({key for event in cited for key in _intervals(event)}, key=interval_sort_key))
         starts = [dated for dated in map(_start, cited) if dated is not None]
-        ends = [dated for dated in map(_end, constituents) if dated is not None]
         start = min(starts, key=lambda dated: dated.key) if starts else None
         if starts_on is not None:
             start = _Dated(starts_on, DateBasis.RECORD)
-        end = max(ends, key=lambda dated: (dated.date, -dated.key[1])) if ends else None
+        end = _last_end(constituents)
         bounds = [event.not_before for event in cited if isinstance(event.not_before, str)]
         role_list = tuple(roles)
         event = Event(
@@ -257,6 +340,7 @@ class NarrativeBuilder:
             open=self._open(anchor) if open is None else open,
             intervals=intervals,
             roles=role_list,
+            standings=() if standing is None else self._standings(kind, constituents, supporting, intervals, standing),
         )
         scored = score_event(
             kind, event, cited, shares=self._shares.get(intervals[0]), last=self._shares.get(intervals[-1])
@@ -268,6 +352,64 @@ class NarrativeBuilder:
             significance_basis=scored.basis,
             context_rule=scored.rule,
         )
+
+    def summarized(
+        self,
+        kind: EventKind,
+        summarize: Summarize,
+        *,
+        id_parts: Sequence[object],
+        constituents: Sequence[Event],
+        join: Join,
+        corroborating: Sequence[Event] = (),
+        starts_on: str | None = None,
+        id_interval: str | None = None,
+    ) -> Event:
+        """``event`` with the roles, attributes and ``open`` that ``summarize`` gives the whole event, and the
+        standings it gives each earlier interval."""
+        told = summarize(self.whole(constituents, corroborating))
+        return self.event(
+            kind,
+            id_parts=id_parts,
+            constituents=constituents,
+            roles=told.roles,
+            join=join,
+            attributes=told.attributes,
+            open=told.open,
+            starts_on=starts_on,
+            corroborating=corroborating,
+            id_interval=id_interval,
+            standing=summarize,
+        )
+
+    def _standings(
+        self,
+        kind: EventKind,
+        constituents: Sequence[Event],
+        corroborating: Sequence[Event],
+        intervals: Sequence[str],
+        summarize: Summarize,
+    ) -> tuple[Standing, ...]:
+        """One per interval but the last that closes on a save and by which a constituent had begun."""
+        standings = []
+        for key in intervals[:-1]:
+            closing = self._closing.get(key)
+            prefix = _up_to(constituents, key)
+            if closing is None or not prefix:
+                continue
+            told = summarize(AsOf(prefix, _up_to(corroborating, key), self._situations[: closing + 1], key))
+            end = _last_end(prefix)
+            standings.append(
+                Standing(
+                    interval=key,
+                    attributes=kind_attributes(kind, told.attributes),
+                    roles=told.roles,
+                    end=end.date if end else Unknown(),
+                    end_basis=end.basis if end else None,
+                    open=told.open,
+                )
+            )
+        return tuple(standings)
 
     def _open(self, anchor: EntityRef | None) -> bool:
         return anchor is not None and self._last is not None and present_in(self._last, anchor)

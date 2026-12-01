@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 
 from ..analyzers.politics.bands import BANDS, COHESION_EXTREMES, crossed, crosses, rest_value_delta
 from ..analyzers.politics.nation_assets import GDP, STRENGTH
@@ -15,11 +16,11 @@ from ..analyzers.politics.nation_population import DROP
 from ..config import GeopoliticsSettings, NarrativeSettings, NationMetricsSettings
 from ..kinds import nations as nation_kinds
 from ..kinds.campaign import NUCLEAR_STRIKES_CHANGED as NUCLEAR_STRIKES_CHANGED_KIND
-from ..model.entities import EntityId
+from ..model.entities import EntityId, EntityRef
 from ..model.events import Event, Role
 from ..model.kinds import EventKind
-from ..model.values import FrozenMap, number
-from .aggregation import Join, NarrativeBuilder, interval_reports
+from ..model.values import FrozenMap, Observed, number
+from .aggregation import AsOf, Join, NarrativeBuilder, Summary, interval_reports
 from .chronology import interval_of
 from .geopolitics import (
     BREAKAWAY,
@@ -269,43 +270,58 @@ class EconomicTrajectoryRule:
     window_days: int | None = TREND_WINDOW_DAYS
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
-        reports = interval_reports(situations)
-        last_key = next(reversed(reports), None)
+        summarize = partial(_trajectory, interval_reports(situations))
         trends = [event for event in by_type(stream, nation_kinds.PCGDP_TREND.event_type) if stream.citable(event)]
         grouped = by_subject(trends)
         built = []
         for nation_id in sorted_keys(grouped):
             for run in _trend_runs(grouped[nation_id]):
                 first, last = run[0], run[-1]
-                nation = subject(first)
                 start, end = number(first.attribute("before")), number(last.attribute("after"))
-                if nation is None or start is None or end is None or start == 0:
+                if subject(first) is None or start is None or end is None or start == 0:
                     continue
-                pair = reports.get(interval_of(last.id))
-                rank = pair[1].rank(nation_id, GDP) if pair is not None else None
                 window_start = first.attribute("window_start")
                 built.append(
-                    build.event(
+                    build.summarized(
                         nation_kinds.ECONOMIC_TRAJECTORY,
+                        summarize,
                         id_parts=[nation_id, first.attribute("quarter")],
                         constituents=run,
-                        roles=[(Role.ACTOR, nation)],
                         join=Join.ENTITY,
-                        attributes=(
-                            ("direction", first.attribute("direction")),
-                            ("start_quarter", _quarter(first) - TREND_QUARTERS),
-                            ("end_quarter", _quarter(last)),
-                            ("first_value", start),
-                            ("last_value", end),
-                            ("ratio", end / start),
-                            ("before_sequence", any(event.attribute("before_sequence") is True for event in run)),
-                            ("gdp_rank", rank),
-                        ),
-                        open=interval_of(last.id) == last_key,
                         starts_on=window_start if isinstance(window_start, str) else None,
                     )
                 )
         return built
+
+
+def _trajectory(reports: Mapping[str, tuple[SituationReport, SituationReport]], as_of: AsOf) -> Summary:
+    """The run's first value to its latest, ranked at its latest trend's save."""
+    run = as_of.constituents
+    first, last = run[0], run[-1]
+    nation = _actor(first)
+    start, end = number(first.attribute("before")), number(last.attribute("after"))
+    pair = reports.get(interval_of(last.id))
+    return Summary(
+        roles=((Role.ACTOR, nation),),
+        attributes=(
+            ("direction", first.attribute("direction")),
+            ("start_quarter", _quarter(first) - TREND_QUARTERS),
+            ("end_quarter", _quarter(last)),
+            ("first_value", start),
+            ("last_value", end),
+            ("ratio", end / start if start and end is not None else None),
+            ("before_sequence", any(event.attribute("before_sequence") is True for event in run)),
+            ("gdp_rank", pair[1].rank(nation.entity_id, GDP) if pair is not None else None),
+        ),
+        open=interval_of(last.id) == as_of.interval,
+    )
+
+
+def _actor(event: Event) -> EntityRef:
+    """The subject of a constituent the rule has already found one in."""
+    nation = subject(event)
+    assert nation is not None
+    return nation
 
 
 def _quarter(event: Event) -> int:
@@ -359,16 +375,14 @@ class NuclearArcRule:
             if event.attribute("after") is True
         )
         grouped = by_subject(shifts)
+        summarize = partial(self._arsenal, reports)
         built = []
         for nation_id in sorted_keys(grouped):
             for run in chained(grouped[nation_id], days):
                 first, last = run[0], run[-1]
-                nation = subject(first)
                 start, end = number(first.attribute("before")), number(last.attribute("after"))
-                pair = reports.get(intervals_of(run)[-1])
-                if nation is None or start is None or end is None or pair is None:
+                if subject(first) is None or start is None or end is None or intervals_of(run)[-1] not in reports:
                     continue
-                report = pair[1]
                 corroborating: list[Event] = []
                 if start == 0 < end:
                     kind = nation_kinds.NUCLEAR_ARMAMENT
@@ -385,23 +399,36 @@ class NuclearArcRule:
                 else:
                     continue
                 built.append(
-                    build.event(
+                    build.summarized(
                         kind,
+                        summarize,
                         id_parts=[nation_id, *run.discriminator],
                         constituents=run,
                         corroborating=corroborating,
-                        roles=[(Role.ACTOR, nation)],
                         join=Join.ENTITY,
-                        attributes=(
-                            ("before", start),
-                            ("after", end),
-                            ("gdp_rank", report.rank(nation_id, GDP)),
-                            ("strength_rank", report.rank(nation_id, STRENGTH)),
-                        ),
-                        open=within(latest(last), last_date(situations), days),
                     )
                 )
         return built
+
+    def _arsenal(self, reports: Mapping[str, tuple[SituationReport, SituationReport]], as_of: AsOf) -> Summary:
+        """The run's first ``before`` to its latest ``after``, ranked at its latest shift's save."""
+        run = as_of.constituents
+        nation = _actor(run[0])
+        pair = reports.get(intervals_of(run)[-1])
+        report = pair[1] if pair is not None else None
+        ranks: tuple[tuple[str, Observed], ...] = (
+            ("gdp_rank", report.rank(nation.entity_id, GDP) if report is not None else None),
+            ("strength_rank", report.rank(nation.entity_id, STRENGTH) if report is not None else None),
+        )
+        return Summary(
+            roles=((Role.ACTOR, nation),),
+            attributes=(
+                ("before", number(run[0].attribute("before"))),
+                ("after", number(run[-1].attribute("after"))),
+                *ranks,
+            ),
+            open=within(latest(run[-1]), last_date(as_of.situations), self.settings.nuclear_window_days),
+        )
 
 
 def nation_metric_rules(

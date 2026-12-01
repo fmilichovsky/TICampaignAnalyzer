@@ -197,6 +197,32 @@ def _member_key(member: FieldValue | None) -> str:
 
 
 @dataclass(frozen=True)
+class Standing:
+    """A narrative event as it stood at the later save of ``interval``, one of its intervals but the last (glossary:
+    Standing; ADR-0025). Its ID, type, level and start are the event's."""
+
+    interval: str
+    attributes: tuple[tuple[str, Observed], ...]
+    roles: tuple[tuple[Role, EntityRef], ...]
+    end: Observed
+    end_basis: DateBasis | None
+    open: bool
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "attributes", tuple(sorted(self.attributes, key=lambda item: item[0])))
+        object.__setattr__(self, "roles", _sorted_roles(self.roles))
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "attributes": {key: to_jsonable(value) for key, value in self.attributes},
+            "roles": _roles_dict(self.roles),
+            "end": to_jsonable(self.end),
+            "end_basis": None if self.end_basis is None else self.end_basis.value,
+            "open": self.open,
+        }
+
+
+@dataclass(frozen=True)
 class Event:
     """A categorized, evidence-backed narrative event; sorted deterministically on construction.
 
@@ -204,8 +230,8 @@ class Event:
     ``significance`` and ``score`` are set by the narrative stage; analyzers leave the defaults. A score left
     ``UNSCORED`` becomes the level's base, and one outside the level's band raises ``ValueError``. The stage also sets
     ``context_rule``, the kind's context rule when it decided the level (``None`` when the base level stood); it is not
-    part of ``to_dict``. Only a narrative event has non-empty ``intervals``; for every other event the span, ``open``
-    and ``roles`` fields keep their defaults.
+    part of ``to_dict``. Only a narrative event has non-empty ``intervals``; for every other event the span, ``open``,
+    ``roles`` and ``standings`` fields keep their defaults. ``standings`` are in interval order.
     """
 
     id: str
@@ -230,6 +256,7 @@ class Event:
     open: bool = False
     intervals: tuple[str, ...] = ()
     roles: tuple[tuple[Role, EntityRef], ...] = ()
+    standings: tuple[Standing, ...] = ()
 
     def __post_init__(self) -> None:
         if self.score == UNSCORED:
@@ -240,8 +267,7 @@ class Event:
         object.__setattr__(self, "constituents", tuple(sorted(set(self.constituents))))
         object.__setattr__(self, "entities", _unique(self.entities))
         object.__setattr__(self, "attributes", tuple(sorted(self.attributes, key=lambda item: item[0])))
-        roles = sorted(set(self.roles), key=lambda item: (item[0].rank, item[1].entity_id.sort_key))
-        object.__setattr__(self, "roles", tuple(roles))
+        object.__setattr__(self, "roles", _sorted_roles(self.roles))
 
     @property
     def is_narrative(self) -> bool:
@@ -288,10 +314,20 @@ class Event:
                     "end_basis": None if self.end_basis is None else self.end_basis.value,
                     "open": self.open,
                     "intervals": list(self.intervals),
-                    "roles": [{"role": role.value, "entity": to_jsonable(ref)} for role, ref in self.roles],
+                    "roles": _roles_dict(self.roles),
                 }
             )
+            if self.standings:
+                document["standings"] = {standing.interval: standing.to_dict() for standing in self.standings}
         return document
+
+
+def _sorted_roles(roles: tuple[tuple[Role, EntityRef], ...]) -> tuple[tuple[Role, EntityRef], ...]:
+    return tuple(sorted(set(roles), key=lambda item: (item[0].rank, item[1].entity_id.sort_key)))
+
+
+def _roles_dict(roles: tuple[tuple[Role, EntityRef], ...]) -> list[dict[str, Any]]:
+    return [{"role": role.value, "entity": to_jsonable(ref)} for role, ref in roles]
 
 
 def _unique(refs: tuple[EntityRef, ...]) -> tuple[EntityRef, ...]:

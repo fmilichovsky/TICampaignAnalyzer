@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from functools import partial
 from itertools import combinations
 
 from ..config import SpaceSettings
@@ -31,7 +32,7 @@ from ..kinds.technology import MILESTONE as TECHNOLOGY_MILESTONE_KIND
 from ..model.entities import EntityId, EntityRef
 from ..model.events import DateBasis, Event, Role
 from ..model.values import FrozenMap
-from .aggregation import Join, NarrativeBuilder
+from .aggregation import AsOf, Join, NarrativeBuilder, Summary
 from .chronology import interval_of
 from .milestones import PROJECT_COMPLETED, TECHNOLOGY_COMPLETED, completed_template, milestone_of
 from .rulekit import (
@@ -132,21 +133,30 @@ class SpaceCampaignRule:
         built = []
         for pair in sorted(pairs, key=lambda item: (item[0].sort_key, item[1].sort_key)):
             for run in chained(pairs[pair], self.settings.campaign_gap_days):
-                built.append(self._campaign(stream, situations, build, pair, run, refs))
+                built.append(self._campaign(stream, build, pair, run, refs))
         return built
 
     def _campaign(
         self,
         stream: EventStream,
-        situations: Sequence[SituationReport],
         build: NarrativeBuilder,
         pair: tuple[EntityId, EntityId],
         run: Run,
         refs: dict[EntityId, EntityRef],
     ) -> Event:
+        return build.summarized(
+            space_kinds.SPACE_CAMPAIGN,
+            partial(self._summary, stream, (refs[pair[0]], refs[pair[1]])),
+            id_parts=[*pair, *run.discriminator],
+            constituents=list(run),
+            join=Join.HEURISTIC,
+        )
+
+    def _summary(self, stream: EventStream, sides: tuple[EntityRef, EntityRef], as_of: AsOf) -> Summary:
+        run = as_of.constituents
+        pair = tuple(side.entity_id for side in sides)
         losses = [event for event in run if event.event_type == SPACE_LOSSES]
         combats = [event for event in run if event.event_type == COMBAT_RECORDED]
-        sides = tuple(refs[entity_id] for entity_id in pair)
         lost = [[event for event in losses if _victim_id(event) == entity_id] for entity_id in pair]
         tied = {ref.entity_id for event in losses for ref in refs_attribute(event, "habs")}
         keys = set(intervals_of(run))
@@ -157,12 +167,8 @@ class SpaceCampaignRule:
         ]
         bodies = unique_refs(ref for ref in located if ref is not None)
         start, end = earliest(run[0]), max((date for date in map(latest, run) if date), default=None)
-        return build.event(
-            space_kinds.SPACE_CAMPAIGN,
-            id_parts=[*pair, *run.discriminator],
-            constituents=list(run),
-            roles=[*((Role.SIDE, side) for side in sides), *((Role.BODY, body) for body in bodies)],
-            join=Join.HEURISTIC,
+        return Summary(
+            roles=(*((Role.SIDE, side) for side in sides), *((Role.BODY, body) for body in bodies)),
             attributes=(
                 ("sides", sides),
                 ("alien", tuple(_alien(run, side) for side in sides)),
@@ -174,7 +180,7 @@ class SpaceCampaignRule:
                 ("span_from", start),
                 ("span_to", end),
             ),
-            open=within(end, last_date(situations), self.settings.campaign_gap_days),
+            open=within(end, last_date(as_of.situations), self.settings.campaign_gap_days),
         )
 
 

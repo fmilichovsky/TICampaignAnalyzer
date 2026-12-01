@@ -24,7 +24,15 @@ from tinarrative.model.entities import EntityRef
 from tinarrative.model.events import Confidence, DateBasis, Event, EventSource, EventStatus, Role, Significance
 from tinarrative.model.kinds import UNEXAMINED, EventKind
 from tinarrative.model.values import Unknown
-from tinarrative.narrative.aggregation import Join, NarrativeBuilder, aggregate, days_between, present_in
+from tinarrative.narrative.aggregation import (
+    AsOf,
+    Join,
+    NarrativeBuilder,
+    Summary,
+    aggregate,
+    days_between,
+    present_in,
+)
 from tinarrative.narrative.situation import SituationReport
 from tinarrative.narrative.stream import EventStream
 
@@ -520,3 +528,122 @@ def test_days_between_measures_game_days() -> None:
     assert days_between(K1, K2) == 91
     assert days_between(K1, Unknown()) is None
     assert days_between("not a date", K1) is None
+
+
+TALLIED_ARC = narrative_kind(
+    "nation.tallied.arc", lambda event: event.id, frozenset({"count"}), base=Significance.TRIVIAL, reason=UNEXAMINED
+)
+
+
+@dataclass(frozen=True)
+class TallyRule:
+    """One arc over every ``nation.changed`` event, summarised by its count and the nations it names; the whole arc
+    needs ``minimum`` events, and is open while its last event is in the last interval it is judged at."""
+
+    minimum: int = 1
+    name: str = "tally"
+    emitted_types: frozenset[str] = frozenset({TALLIED_ARC.event_type})
+    reads: frozenset[str] = frozenset()
+    explains: frozenset[str] = frozenset()
+    window_days: int | None = None
+
+    def apply(
+        self, stream: Sequence[Event], situations: Sequence[SituationReport], build: NarrativeBuilder
+    ) -> list[Event]:
+        events = [event for event in stream if event.event_type == "nation.changed"]
+        if len(events) < self.minimum:
+            return []
+        return [build.summarized(TALLIED_ARC, self.summary, id_parts=["tally"], constituents=events, join=Join.ENTITY)]
+
+    @staticmethod
+    def summary(as_of: AsOf) -> Summary:
+        last = max((event.id.rpartition("@")[2] for event in as_of.constituents), default=None)
+        return Summary(
+            roles=tuple((Role.ACTOR, ref) for event in as_of.constituents for ref in event.entities),
+            attributes=(("count", len(as_of.constituents)),),
+            open=last == as_of.interval,
+        )
+
+
+def test_a_narrative_event_carries_its_standing_at_each_interval_but_its_last() -> None:
+    reports = [situation(key) for key in ("2032-01-01T00:00:00", K1, K2, K3)]
+    stream = [changed(K1, GERMANY), changed(K3, FRANCE)]
+
+    [arc] = aggregate(stream, reports, [TallyRule()])
+
+    assert [standing.interval for standing in arc.standings] == [K1]
+    [standing] = arc.standings
+    assert dict(standing.attributes) == {"count": 1}
+    assert standing.roles == ((Role.ACTOR, GERMANY),)
+    assert (standing.end, standing.end_basis, standing.open) == (K1, DateBasis.INTERVAL, True)
+    assert dict(arc.attributes) == {"count": 2}
+    assert arc.to_dict()["standings"] == {K1: standing.to_dict()}
+
+
+def test_a_standing_is_built_even_below_the_rules_minimum() -> None:
+    reports = [situation(key) for key in ("2032-01-01T00:00:00", K1, K2, K3)]
+
+    [arc] = aggregate([changed(K1), changed(K2), changed(K3)], reports, [TallyRule(minimum=3)])
+
+    assert [dict(standing.attributes)["count"] for standing in arc.standings] == [1, 2]
+
+
+def test_a_standing_sees_only_the_situations_up_to_its_save() -> None:
+    reports = [situation(key) for key in ("2032-01-01T00:00:00", K1, K2, K3)]
+    seen: list[object] = []
+
+    def summary(as_of: AsOf) -> Summary:
+        seen.append((as_of.interval, as_of.situations[-1].date))
+        return TallyRule.summary(as_of)
+
+    build = NarrativeBuilder(reports)
+    build.event(
+        TALLIED_ARC,
+        id_parts=["tally"],
+        constituents=[changed(K1), changed(K3)],
+        roles=(),
+        join=Join.ENTITY,
+        attributes=(("count", 2),),
+        standing=summary,
+    )
+
+    assert seen == [(K1, K1)]
+
+
+def test_a_single_interval_event_carries_no_standings() -> None:
+    reports = [situation(key) for key in ("2032-01-01T00:00:00", K1)]
+
+    [arc] = aggregate([changed(K1)], reports, [TallyRule()])
+
+    assert arc.standings == () and "standings" not in arc.to_dict()
+
+
+def test_a_standing_leaves_out_a_cited_development_that_had_no_standing_by_then() -> None:
+    reports = [situation(key) for key in ("2032-01-01T00:00:00", K1, K2, K3)]
+    build = NarrativeBuilder(reports)
+    precursor = atomic(f"nation.precursor/{FRANCE.entity_id}", K1, entities=(FRANCE,))
+    cited = build.event(
+        TALLIED_ARC,
+        id_parts=["cited"],
+        constituents=[changed(K2, FRANCE)],
+        corroborating=[precursor],
+        roles=[(Role.ACTOR, FRANCE)],
+        join=Join.ENTITY,
+        attributes=(("count", 1),),
+        standing=TallyRule.summary,
+    )
+    assert cited.intervals == (K1, K2) and cited.standings == ()
+
+    citing = build.event(
+        TALLIED_ARC,
+        id_parts=["citing"],
+        constituents=[changed(K1), cited, changed(K3)],
+        roles=(),
+        join=Join.ENTITY,
+        attributes=(("count", 3),),
+        standing=TallyRule.summary,
+    )
+
+    first = next(standing for standing in citing.standings if standing.interval == K1)
+    assert dict(first.attributes) == {"count": 1} and first.roles == ((Role.ACTOR, GERMANY),)
+    assert first.end == K1

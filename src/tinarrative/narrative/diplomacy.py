@@ -4,8 +4,9 @@ period."""
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 
 from ..analyzers.politics.nation_assets import GDP, STRENGTH
 from ..config import GeopoliticsSettings
@@ -14,7 +15,7 @@ from ..kinds.nations import RELATION_CHANGED
 from ..model.entities import EntityId, EntityRef
 from ..model.events import Event, Role
 from ..model.values import Observed
-from .aggregation import Join, NarrativeBuilder, interval_reports
+from .aggregation import AsOf, Join, NarrativeBuilder, Summary, interval_reports
 from .geopolitics import TAKEOVER
 from .rulekit import (
     bounded_shifts,
@@ -75,46 +76,59 @@ class DiplomaticRealignmentRule:
             for ref in pair:
                 by_nation[ref.entity_id].append(event)
         takeovers = by_type(stream, TAKEOVER)
-        last = last_date(situations)
         built = []
         for nation_id in sorted_keys(by_nation):
+            summarize = partial(self._realignment, stream, reports, nation_id)
             for run in chained(by_nation[nation_id], days):
                 partners = unique_refs(_partner(nation_id, event) for event in run)
                 if len(partners) < self.settings.realignment_min_partners:
                     continue
-                bounds = reports.get(intervals_of(run)[-1])
-                if bounds is None:
+                if intervals_of(run)[-1] not in reports:
                     continue
-                report = bounds[1]
-                nation = next(ref for ref in run[0].entities[:2] if ref.entity_id == nation_id)
                 low, high = shifted(earliest(run[0]), -days), latest(run[-1])
                 context = sorted(
                     (t for t in takeovers if _targets(t, nation_id) and overlaps(t, low, high)), key=event_order
                 )
-                executive = _actor(context[0]) if context else None
-                roles = [(Role.ACTOR, nation), *((Role.TARGET, partner) for partner in partners)]
-                rank = report.rank(nation_id, GDP)
-                shifts = metric_shifts(stream, [nation_id], intervals_of(run))
                 built.append(
-                    build.event(
+                    build.summarized(
                         nation_kinds.DIPLOMATIC_REALIGNMENT,
+                        summarize,
                         id_parts=[nation_id, *run.discriminator],
                         constituents=run,
                         corroborating=context,
-                        roles=roles,
                         join=Join.ENTITY,
-                        attributes=(
-                            *_lists(nation_id, run),
-                            ("partner_count", len(partners)),
-                            ("executive", executive),
-                            ("gdp_rank", rank),
-                            ("strength_rank", report.rank(nation_id, STRENGTH)),
-                            *bounded_shifts(shifts, roles, self.settings.metric_shifts_max),
-                        ),
-                        open=within(high, last, days),
                     )
                 )
         return built
+
+    def _realignment(
+        self,
+        stream: EventStream,
+        reports: Mapping[str, tuple[SituationReport, SituationReport]],
+        nation_id: EntityId,
+        as_of: AsOf,
+    ) -> Summary:
+        run = as_of.constituents
+        partners = unique_refs(_partner(nation_id, event) for event in run)
+        bounds = reports.get(intervals_of(run)[-1])
+        report = bounds[1] if bounds is not None else None
+        nation = next(ref for ref in run[0].entities[:2] if ref.entity_id == nation_id)
+        context = sorted(as_of.corroborating, key=event_order)
+        executive = _actor(context[0]) if context else None
+        roles = ((Role.ACTOR, nation), *((Role.TARGET, partner) for partner in partners))
+        shifts = metric_shifts(stream, [nation_id], intervals_of(run))
+        return Summary(
+            roles=roles,
+            attributes=(
+                *_lists(nation_id, run),
+                ("partner_count", len(partners)),
+                ("executive", executive),
+                ("gdp_rank", report.rank(nation_id, GDP) if report is not None else None),
+                ("strength_rank", report.rank(nation_id, STRENGTH) if report is not None else None),
+                *bounded_shifts(shifts, roles, self.settings.metric_shifts_max),
+            ),
+            open=within(latest(run[-1]), last_date(as_of.situations), self.settings.realignment_window_days),
+        )
 
 
 def _partner(nation_id: EntityId, event: Event) -> EntityRef:
