@@ -324,10 +324,17 @@ planned chapter's request, split into their parts against the input budgets. A c
 the head's parts and the base's total.
 _Avoid_: size chart, budget chart, report (the report is the comparison's Markdown)
 
+**Standing**:
+What a narrative event shows at one save inside its span: its attributes, who it concerns and whether it is still
+open, judged only from what happened up to that save. It is not an event of its own; its ID, type, level and start
+are the event's. A chapter carries any development that runs past it as its standing at the chapter's closing save.
+_Avoid_: snapshot (the parsed save), partial event, interim state
+
 **Continuing development**:
 A narrative event told in an earlier chapter that has something happen inside this one. The chapter carries it as
-already told, with only what happened to it within the chapter's span. An open development with nothing in the
-chapter is not continuing there; a chapter carries only what it is expected to tell.
+already told: its standing at the chapter's closing save, with only its own constituents inside the chapter. An
+open development with nothing in the chapter is not continuing there; a chapter carries only what it is expected
+to tell.
 _Avoid_: carried-over event, running event, open event (open means still running at the last save)
 
 **Councilor article**:

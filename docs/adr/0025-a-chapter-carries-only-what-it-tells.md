@@ -15,12 +15,27 @@ little that was new.
 - **A development is filed where it starts.** Every narrative event belongs to the chapter holding the interval in
   which it starts.
 - **A chapter carries only what it is expected to tell.** An earlier development continues in a chapter only when
-  something of it happens there. The chapter carries it as already told: its identity, its dates and its roles,
-  plus its constituents inside the chapter's span. An earlier development that is still open but has nothing in the
-  chapter appears only in the capped digest of earlier chapters.
-- **No chapter sees past its own span.** The chapter an episode starts in also gets only its own part of it.
-  Attributes that summarise the whole span, such as a statistic's first and last value, reach only the chapter
-  where the episode ends.
+  something of it happens there. The chapter carries it as already told, with its constituents inside the
+  chapter's span. An earlier development that is still open but has nothing in the chapter appears only in the
+  capped digest of earlier chapters.
+- **A development that runs past a chapter is carried as its standing at the chapter's closing save.** This holds
+  whether the development starts in the chapter or continues there. The standing holds its attributes, who it
+  concerns, its end and whether it is open, judged only from its own constituents and the saves up to that one.
+  It counts from the development's start, not from the chapter's, because a chapter's cut is a budget's, not the
+  story's. The chapter says the view is a standing and as of which save. Only the chapter where a development
+  ends gets the whole entry. A digest of an earlier development takes its dates and roles from the same standing.
+  So no chapter sees past its own span, and the chapter that first tells a development still has its figures.
+- **A standing keeps the whole event's identity.** Its ID, type, significance and start are the whole
+  development's. Significance is how much room the history gives a development where it begins, a judgement made
+  in hindsight, and the planner needs it to stay fixed. A type chosen from part of a development could differ from
+  the whole one's, and the type is part of the ID.
+- **A standing is computed from the development's own constituents.** It applies no minimum size and chooses no
+  type. A sealed installment ran the narrative rules at its seal instead, so the two can still differ at the
+  margins: a development that had not yet reached its minimum size, or that had another type then.
+- **The narrator package carries the standings.** The package is built before any chapter is planned, and a
+  package is narrated without its saves. So a development carries its standing at every save inside its span, and
+  a chapter takes the one at its closing save. A chapter's view is still a selection from its package entry. It
+  keeps that entry's ID and never adds to it, so an ID still means the same event everywhere.
 - **Kept from ADR-0015.** Continuity comes from the package, never from earlier prose. So chapters can be re-run,
   resumed, reused or sent in parallel. A plan comes from a local, deterministic estimate of request size, never a
   provider's token count.
@@ -30,9 +45,6 @@ little that was new.
   3. stop before sending and report the budget needed.
 
   Narrative events are never dropped, and the significance cut is never raised behind the user's back.
-
-A chapter's view of a development is a selection from the package entry it is drawn from. It keeps that entry's ID
-and never adds to it, so an ID still means the same event everywhere. The full entry stays in the narrator package.
 
 ## Considered options
 
@@ -45,6 +57,26 @@ and never adds to it, so an ID still means the same event everywhere. The full e
   earlier development would then reach no chapter, and the model would introduce it again as new.
 - **Chapter views without roles.** It was rejected because the model would then have to piece together who a
   development is about from the glossary and the constituents.
+- **A development's attributes only in the chapter where it ends.** It was rejected because a development filed by
+  its start is often first told in the chapter that knows least about it. A campaign-defining disarmament would
+  reach it without figures, a realignment without partners, a boom without direction. A sealed installment would
+  have had them, since an open development ends at the seal. So the same span would read differently depending on
+  how the campaign was narrated.
+- **Only the facts fixed at a development's opening in every chapter.** It was rejected because almost every
+  attribute is a running summary: partners gained, a latest value, a total. A boom or a slump would still have no
+  direction.
+- **The whole development's attributes in every chapter.** It was rejected because a chapter would then see how its
+  developments end.
+- **Running the narrative rules again over the saves up to a chapter's close.** It was rejected because a
+  development that is below its minimum size there, or of another type, then gets no figures at all. That is
+  exactly the most significant case: a disarmament not yet past its threshold.
+- **Deriving standings in the narrator.** It was rejected for two reasons. Re-deriving from the package would rebuild
+  history in rendering ([ADR-0003](0003-pipeline-stages-keep-the-evidence-below-them.md)), and re-deriving from the
+  saves would not work for a package narrated on its own.
+- **A standing counted from the chapter's opening.** It was rejected because chapter cuts follow the budget. What
+  changed since one has no meaning to a reader.
+- **Significance as of each chapter's close.** It was rejected because a development's weight would change from
+  chapter to chapter, and the plan's narrative weight with it.
 - **Capping an episode's span while it is still active.** It was rejected because it cuts episodes by the calendar
   again. An episode ends when it goes quiet; that threshold belongs to the narrative rules, not the planner.
 - **Dropping the atomic stream before splitting.** It was rejected now that a split costs only cheap continuity:
