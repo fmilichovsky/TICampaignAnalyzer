@@ -61,6 +61,8 @@ Repo skills live in `.agents/skills/`; `.claude/skills/` contains symlinks to th
 
 - [`kind-calibration`](.agents/skills/kind-calibration/SKILL.md): calibrating one event kind's measure, base level,
   shares or reason, including a new kind in its feature PR.
+- [`recollection-dissection`](.agents/skills/recollection-dissection/SKILL.md): turning a dev's prose recollection
+  of a sample campaign into its must-tell list.
 
 ### Issue tracker
 
