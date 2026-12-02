@@ -483,6 +483,12 @@ trade, transfers, `Effect.*`, org trades, rewards and hashed labels are counted 
     which the base's core completed, not the one in which it was launched (`FirstBaseOnMars`, Protectorate).
     `TIHabSiteState.pendingHab` stayed true after completion, so it marks no stage. `LogHabFounded`
     notifications (player faction only) carry the launch day, before the core's arrival.
+  - *Staked site* (observed 2026-12-02, every save of the Protectorate (00087–00119) and Resist (00021–00083)
+    benchmark samples, counts only; the reading behind the established hab of `CONTEXT.md`). A hab without a
+    completed core is a staked site: the module is still in flight and nothing is established. Counted from launch, the snapshots listed habs on the body of 77 of 81 (Protectorate) and 159 of 179 (Resist)
+    `faction.first_hab_on_body` events that are the first of any faction, as completed cores alone key that rule;
+    counted from completion, none. 150 of 214 and 287 of 375 `hab.appeared` had no completed core. 2 and 17 habs
+    tied to a destruction log entry vanished before their core completed.
 - **Nuclear.** `numNuclearWeapons` went from 0 to 1 on two nations in the last older interval while
   `nuclearProgram` changed on two; `nuclearDetonations` stayed 0 everywhere.
 - **Nation control** (observed 2026-10-18, the five older saves, counts only; evidence for the

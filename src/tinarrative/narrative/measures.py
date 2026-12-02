@@ -42,7 +42,7 @@ MEASURES: Mapping[Measure, MeasureSpec] = {
     ),
     Measure.HAB: MeasureSpec(
         label="Hab",
-        description="A hab's tier² over the human habs' total, which has a floor.",
+        description="An established hab's tier² over the human established habs' total, which has a floor.",
     ),
     Measure.FLEET: MeasureSpec(
         label="Fleet",

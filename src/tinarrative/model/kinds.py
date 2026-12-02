@@ -23,6 +23,10 @@ class Rule(StrEnum):
     SPACE_ASSETS_CHANGED = "space_assets_changed"
     ARMY_PRESENCE = "army_presence"
     COMPLETION = "completion"
+    STAKED_HAB = "staked_hab"
+    """An event of a hab whose core is not known to be complete, a staked site not yet established: trivial."""
+    STAKED_HAB_DESTROYED = "staked_hab_destroyed"
+    """A destruction entry tied to a hab whose core was not known to be complete records no loss: trivial."""
     BAND_SHIFT = "band_shift"
     """A narrative-event kind's rule: statistics that are always major, severe unrest, cohesion extremes and two bands
     crossed are major, others minor."""

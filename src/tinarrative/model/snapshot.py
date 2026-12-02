@@ -13,6 +13,15 @@ from .evidence import SourceLocation
 from .records import RecordSet
 from .values import FieldValue, Observed, Unknown, to_jsonable
 
+CORE_COMPLETED = "anyCoreCompleted"
+"""The hab field telling whether its core module ever completed (copied from the core by ``parsing``)."""
+
+
+def is_established(hab: EntityState | None) -> bool:
+    """The hab's core is known to be complete; until then the hab is a staked site, and an unknown core is not
+    counted either (unclear data is not used)."""
+    return hab is not None and hab.get(CORE_COMPLETED) is True
+
 
 @dataclass(frozen=True)
 class EntityState:
@@ -179,6 +188,11 @@ class SaveSnapshot:
     def state_index(self) -> Mapping[EntityId, EntityState]:
         """Every entity state by ID, over all collections."""
         return {entity_id: state for states in self.collection_index.values() for entity_id, state in states.items()}
+
+    @cached_property
+    def established_habs(self) -> tuple[EntityState, ...]:
+        """The habs ``is_established`` keeps; a staked site is counted nowhere in the history."""
+        return tuple(hab for hab in self.habs if is_established(hab))
 
     @cached_property
     def record_index(self) -> Mapping[tuple[EntityId, str], RecordSet]:

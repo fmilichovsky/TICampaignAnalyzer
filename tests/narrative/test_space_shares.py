@@ -129,14 +129,26 @@ def test_space_counts_in_proportion_to_how_far_humans_have_reached_the_saturatio
 
 def test_an_early_world_leaves_the_faction_shares_to_earth() -> None:
     habs = [
-        state(HAB, "1", AFTER, faction=ALIEN, tier=3),
-        state(HAB, "2", AFTER, faction=ALIEN, tier=2),
-        state(HAB, "3", AFTER, faction=HUMAN, tier=1),
-        state(HAB, "4", AFTER, faction=HUMAN, tier=1),
+        state(HAB, "1", AFTER, faction=ALIEN, anyCoreCompleted=True, tier=3),
+        state(HAB, "2", AFTER, faction=ALIEN, anyCoreCompleted=True, tier=2),
+        state(HAB, "3", AFTER, faction=HUMAN, anyCoreCompleted=True, tier=1),
+        state(HAB, "4", AFTER, faction=HUMAN, anyCoreCompleted=True, tier=1),
     ]
     shares = build_shares(snapshot(AFTER, *factions(AFTER), *habs), DEFAULT_SETTINGS.narrative.significance).faction
     assert shares[ALIEN.entity_id] == 0.0  # the backdrop: Earth share alone, and it holds none
     assert 0 < shares[HUMAN.entity_id] < 0.001  # two tier-1 stations hardly count
+
+
+def test_a_hab_without_a_completed_core_holds_no_share() -> None:
+    habs = [state(HAB, "1", AFTER, faction=HUMAN, anyCoreCompleted=True, tier=2)]
+    staked = [
+        state(HAB, "2", AFTER, faction=HUMAN, anyCoreCompleted=False, tier=3),
+        state(HAB, "3", AFTER, faction=ALIEN, tier=3),
+    ]
+    settings = DEFAULT_SETTINGS.narrative.significance
+    expected = build_shares(snapshot(AFTER, *factions(AFTER), *habs), settings)
+    shares = build_shares(snapshot(AFTER, *factions(AFTER), *habs, *staked), settings)
+    assert (shares.hab, shares.faction) == (expected.hab, expected.faction)
 
 
 def appeared(*habs: EntityState) -> dict[str, Event]:
@@ -147,7 +159,10 @@ def appeared(*habs: EntityState) -> dict[str, Event]:
 
 
 def test_one_tier_three_hab_outweighs_a_tier_one_hab() -> None:
-    found = appeared(state(HAB, "141", AFTER, faction=HUMAN, tier=3), state(HAB, "142", AFTER, faction=HUMAN, tier=1))
+    found = appeared(
+        state(HAB, "141", AFTER, faction=HUMAN, anyCoreCompleted=True, tier=3),
+        state(HAB, "142", AFTER, faction=HUMAN, anyCoreCompleted=True, tier=1),
+    )
     big, small = found["space object:141"], found["space object:142"]
     assert big.score > small.score
     assert big.significance_basis is not None and big.significance_basis.measure == "hab"
@@ -155,7 +170,10 @@ def test_one_tier_three_hab_outweighs_a_tier_one_hab() -> None:
 
 
 def test_alien_habs_are_measured_against_the_human_total() -> None:
-    found = appeared(state(HAB, "143", AFTER, faction=ALIEN, tier=3), state(HAB, "144", AFTER, faction=HUMAN, tier=1))
+    found = appeared(
+        state(HAB, "143", AFTER, faction=ALIEN, anyCoreCompleted=True, tier=3),
+        state(HAB, "144", AFTER, faction=HUMAN, anyCoreCompleted=True, tier=1),
+    )
     assert found["space object:143"].significance_basis is not None
     assert found["space object:143"].significance_basis.share == pytest.approx(9 / HAB_FLOOR)
 
@@ -292,8 +310,8 @@ def loss_world() -> tuple[SaveSnapshot, SaveSnapshot]:
         ship("60", BEFORE, "50", "HumanDesign", 500),
         ship("61", BEFORE, "51", "AlienDesign", 5),
         ship("62", BEFORE, "51", "AlienDesign", 50),
-        state(HAB, "70", BEFORE, faction=HUMAN, tier=3),
-        state(HAB, "71", BEFORE, faction=ALIEN, tier=2),
+        state(HAB, "70", BEFORE, faction=HUMAN, anyCoreCompleted=True, tier=3),
+        state(HAB, "71", BEFORE, faction=ALIEN, anyCoreCompleted=True, tier=2),
     )
     return before, snapshot(AFTER, *factions(AFTER), state(FLEET, "50", AFTER, faction=HUMAN, ships=()))
 

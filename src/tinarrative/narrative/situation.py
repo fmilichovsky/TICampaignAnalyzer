@@ -186,7 +186,7 @@ class BodyHabs:
 
 @dataclass(frozen=True)
 class FactionSituation:
-    """``habs`` counts every hab it owns, ``habs_by_body`` only those with a known body."""
+    """``habs`` counts every established hab it owns, ``habs_by_body`` only those with a known body."""
 
     faction: EntityRef
     kind: str | None
@@ -495,7 +495,7 @@ def _factions(reader: _Reader) -> tuple[tuple[FactionSituation, ...], Unattribut
     habs: Counter[EntityId] = Counter()
     bodies: dict[EntityId, Counter[EntityId]] = defaultdict(Counter)
     body_refs: dict[EntityId, EntityRef] = {}
-    for hab in snapshot.habs:
+    for hab in snapshot.established_habs:
         owner = reader.owner(hab)
         if owner is None:
             continue
@@ -536,7 +536,7 @@ def _factions(reader: _Reader) -> tuple[tuple[FactionSituation, ...], Unattribut
         for state in snapshot.factions
     )
     unattributed = Unattributed(
-        habs=len(snapshot.habs) - sum(habs.values()),
+        habs=len(snapshot.established_habs) - sum(habs.values()),
         fleets=len(snapshot.fleets) - sum(fleets.values()),
         ships=len(snapshot.ships) - sum(ships.values()),
     )

@@ -149,7 +149,7 @@ def _prune_nations(saves: list[dict[str, Any]], referenced: set[str]) -> None:
 
 
 def _slim_situations(saves: list[dict[str, Any]]) -> None:
-    """Reduce every report to what a reader narrates from; a faction's ``habs`` still counts every hab.
+    """Reduce every report to what a reader narrates from; a faction's ``habs`` still counts every established hab.
 
     Allies stay in the full report only.
     """
