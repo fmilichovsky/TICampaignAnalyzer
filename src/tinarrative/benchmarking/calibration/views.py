@@ -27,6 +27,7 @@ from tinarrative.benchmarking.calibration.must_tell import (
     must_tell_reading,
     must_tell_view,
     names_view,
+    only_entry,
     render_blind_spots,
     render_must_tell,
     render_names,
@@ -349,6 +350,7 @@ def views_document(
     themes: Sequence[Theme] = (),
     names: Sequence[str] = (),
     concerns: Sequence[str] = (),
+    entry: str | None = None,
     tiers: Sequence[str] = ("top-level",),
 ) -> dict[str, Any]:
     """The JSON document of ``views`` at ``state`` against the code's state on the same campaigns and types.
@@ -363,6 +365,8 @@ def views_document(
     ``--name``; ``ViewError`` when they come without it. ``concerns`` are the names the events view keeps the events
     of, from ``--concern``; ``ViewError`` when they come without that view or one stands for no entity. ``tiers``
     are the tiers the events view lists, from ``--tier``; ``ViewError`` when other than top-level without that view.
+    ``entry`` keeps only the must-tell view's entry or draft of that title, from ``--entry``; ``ViewError`` without
+    that view.
     """
     if "theme" in views and not themes:
         raise ViewError("the theme view needs --theme")
@@ -372,6 +376,8 @@ def views_document(
         raise ViewError("--concern belongs to the events view")
     if tuple(tiers) != ("top-level",) and "events" not in views:
         raise ViewError("--tier belongs to the events view")
+    if entry is not None and "must-tell" not in views:
+        raise ViewError("--entry belongs to the must-tell view")
     tried = replace(state, types=(), focus=None)
     code = replace(default_state(index), campaigns=state.campaigns)
     result = replay(index, tables, tried, drafts)
@@ -422,7 +428,7 @@ def views_document(
         reading = must_tell_reading(index, tables, result, baseline, state.campaigns, must_tell, tiers_by_campaign)
         matched = reading.view
         if "must-tell" in views:
-            document["views"]["must-tell"] = matched
+            document["views"]["must-tell"] = matched if entry is None else only_entry(matched, entry)
         if "blind-spots" in views:
             document["views"]["blind-spots"] = reading.blind_spots
         if "theme" in views:

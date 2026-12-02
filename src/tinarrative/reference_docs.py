@@ -31,7 +31,7 @@ KINDS = ("synopsis", "options", "exit-codes")
 USAGE_WIDTH = 100
 ROOT = "tinarrative"
 _REGION = re.compile(
-    r"<!-- generated: (?P<kind>[a-z-]+) (?P<command>[a-z ]+) -->\n(?P<body>.*?)<!-- end generated -->",
+    r"<!-- generated: (?P<kind>[a-z-]+) (?P<command>[a-z -]+?) -->\n(?P<body>.*?)<!-- end generated -->",
     re.DOTALL,
 )
 _MARKER = re.compile(r"<!-- (?:generated:|end generated)")

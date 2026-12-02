@@ -8,6 +8,7 @@ version = "0.1.0"
 description = "Reconstruct readable Terra Invicta campaign history from save files."
 readme = "README.md"
 requires-python = ">=3.11"
+dependencies = ["tomlkit==0.15.3"]
 license = { file = "LICENSE" }
 authors = [{ name = "Filip Milichovsky" }]
 classifiers = [

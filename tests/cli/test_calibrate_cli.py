@@ -517,3 +517,78 @@ def test_tier_lists_the_events_below_top_level_and_a_view_that_ignores_types_ref
         code, stdout, stderr = report(paths, *flags)
         assert (code, stdout) == (cli.EXIT_USAGE_ERROR, "")
         assert flags[-2] in stderr
+
+
+DRAFTED = """
+# The dev's list.
+cutoff = 2032-07-01
+
+[[entries]]
+title = "The Resistance takes Northland"
+recalled_dates = 2032-04-01
+concerns = ["Fixture Resistance", "Fixture Northland"]
+source = "recalled"
+note = "Why."
+"""
+FINALIZE = ["benchmark", "calibrate", "must-tell", "finalize"]
+
+
+def write_list(paths: tuple[Path, Path], text: str) -> Path:
+    samples, _ = paths
+    path = samples / "politics" / "must-tell.toml"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def finalize(paths: tuple[Path, Path], *flags: str) -> tuple[int, str, str]:
+    samples, out = paths
+    return run_cli([*FINALIZE, "--samples", str(samples), "--out", str(out), *flags])
+
+
+def test_entry_prints_one_must_tell_entry_or_draft(paths: tuple[Path, Path]) -> None:
+    write_list(paths, DRAFTED)
+
+    view = report_json(paths, "--view", "must-tell", "--entry", "The Resistance takes Northland")["views"]["must-tell"]
+
+    assert [draft["title"] for draft in view["campaigns"]["politics"]["drafts"]] == ["The Resistance takes Northland"]
+    for flags in (("--entry", "Nothing"), ("--view", "tiers", "--entry", "The Resistance takes Northland")):
+        code, stdout, stderr = report(paths, *(() if "--view" in flags else ("--view", "must-tell")), *flags)
+        assert (code, stdout) == (cli.EXIT_USAGE_ERROR, ""), stderr
+    code, _, stderr = report(paths, "--entry", "The Resistance takes Northland")
+    assert code == cli.EXIT_USAGE_ERROR, "without --view"
+
+
+def test_finalize_writes_the_list_and_reports_its_borrowed_verdicts(paths: tuple[Path, Path]) -> None:
+    path = write_list(paths, DRAFTED)
+    draft = report_json(paths, "--view", "must-tell")["views"]["must-tell"]["campaigns"]["politics"]["drafts"][0]
+    # Judged by id: a real extraction's labels may repeat among the candidates.
+    judged = draft["candidates"][-1]["id"]
+    write_list(
+        paths, DRAFTED.replace("recalled_dates = 2032-04-01\n", f'recalled_dates = 2032-04-01\njudged = ["{judged}"]\n')
+    )
+
+    code, stdout, stderr = finalize(paths, "--campaign", "politics")
+
+    assert code == cli.EXIT_SUCCESS, stderr
+    text = path.read_text(encoding="utf-8")
+    assert text.startswith("\n# The dev's list.\n")
+    assert "period = " in text and "recalled_dates" not in text and "judged" not in text
+    # The finished list reads.
+    assert report_json(paths, "--view", "must-tell")["views"]["must-tell"]["campaigns"]["politics"]["drafts"] == []
+
+
+def test_finalize_refuses_an_unjudged_draft_and_writes_nothing(paths: tuple[Path, Path]) -> None:
+    path = write_list(paths, DRAFTED)
+
+    code, stdout, stderr = finalize(paths, "--campaign", "politics")
+
+    assert (code, stdout) == (cli.EXIT_USAGE_ERROR, "")
+    assert "The Resistance takes Northland" in stderr
+    assert path.read_text(encoding="utf-8") == DRAFTED
+
+
+def test_finalize_needs_a_campaign_with_a_list(paths: tuple[Path, Path]) -> None:
+    code, _, stderr = finalize(paths, "--campaign", "politics")
+
+    assert code == cli.EXIT_USAGE_ERROR
+    assert "must-tell.toml" in stderr
