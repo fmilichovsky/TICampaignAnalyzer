@@ -1,5 +1,5 @@
 """Finalizing a must-tell list: each judged or candidate-less draft becomes an entry, edited into the file's own
-text so its comments and layout survive (ADR-0027), and the verdicts the finished entries borrow are named."""
+text so its comments and layout survive, and the verdicts the finished entries borrow are named."""
 
 from __future__ import annotations
 
@@ -66,7 +66,7 @@ def finalize_list(text: str, drafts: Sequence[Mapping[str, Any]]) -> str:
 
 
 def _finalize(table: Table, draft: Mapping[str, Any]) -> None:
-    # The container's own replace and insert keep a key where it stands; the pin covers them (ADR-0027).
+    # The container's own replace and insert keep a key where it stands; tomlkit is pinned to one version for them.
     body = table.value
     body._replace("recalled_dates", "period", _array(date.fromisoformat(day) for day in draft["period"]))
     if draft["status"] == "judged":
