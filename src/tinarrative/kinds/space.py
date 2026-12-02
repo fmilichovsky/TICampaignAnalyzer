@@ -6,7 +6,7 @@ from __future__ import annotations
 from ..diff.render import render_value
 from ..model.entities import EntityDomain, EntityId, EntityRef
 from ..model.events import Event, Role, Significance
-from ..model.kinds import UNEXAMINED, EventKind, EvidenceRole, Reason, Scaling, ShareOf, Template
+from ..model.kinds import UNEXAMINED, EventKind, EvidenceRole, Reason, Rule, Scaling, ShareOf, Template
 from ..model.principles import Principle
 from ..model.values import FrozenMap, Observed, Unknown
 from .narrative import count as _count
@@ -328,6 +328,7 @@ HAB_FACTION_CHANGED = EventKind(
     share=ShareOf.HAB,
     scaling=Scaling.HAB,
     base=Significance.MINOR,
+    rule=Rule.STAKED_HAB,
     reason=UNEXAMINED,
 )
 HAB_TYPE_CHANGED = EventKind(
@@ -336,6 +337,7 @@ HAB_TYPE_CHANGED = EventKind(
     EvidenceRole.BOOKKEEPING,
     TRANSITION,
     base=Significance.MINOR,
+    rule=Rule.STAKED_HAB,
     reason=UNEXAMINED,
 )
 HAB_TIER_CHANGED = EventKind(
@@ -344,6 +346,7 @@ HAB_TIER_CHANGED = EventKind(
     EvidenceRole.BOOKKEEPING,
     TRANSITION,
     base=Significance.MINOR,
+    rule=Rule.STAKED_HAB,
     reason=Reason(Principle.THE_ORDINARY_INSTANCE, "hab upgrades are regular space economic activity", 1),
 )
 HAB_IN_COMBAT_CHANGED = EventKind(
@@ -360,6 +363,7 @@ HAB_UNDER_ASSAULT_CHANGED = EventKind(
     EvidenceRole.BOOKKEEPING,
     TRANSITION,
     base=Significance.MINOR,
+    rule=Rule.STAKED_HAB,
     reason=Reason(Principle.TRIVIAL_IS_A_ROLE, "combat events bookkeeping; churn", 1),
 )
 HAB_UNDER_BOMBARDMENT_CHANGED = EventKind(
@@ -368,6 +372,7 @@ HAB_UNDER_BOMBARDMENT_CHANGED = EventKind(
     EvidenceRole.BOOKKEEPING,
     TRANSITION,
     base=Significance.MINOR,
+    rule=Rule.STAKED_HAB,
     reason=Reason(Principle.TRIVIAL_IS_A_ROLE, "combat events bookkeeping; churn", 1),
 )
 HAB_CORE_COMPLETED_CHANGED = EventKind(
@@ -389,6 +394,7 @@ HAB_APPEARED = EventKind(
     share=ShareOf.HAB,
     scaling=Scaling.HAB,
     base=Significance.MINOR,
+    rule=Rule.STAKED_HAB,
     reason=Reason(Principle.THE_ORDINARY_INSTANCE, "hab construction is regular space economic activity", 1),
 )
 HAB_DISAPPEARED = EventKind(
@@ -410,6 +416,7 @@ FACTION_HAB_DESTRUCTION_RECORDED = EventKind(
     frozenset({"hab_type", "space_body", "destroyer", "recorded_on"}),
     frozenset({"hab", "owner"}),
     base=Significance.MINOR,
+    rule=Rule.STAKED_HAB_DESTROYED,
     reason=Reason(Principle.THE_ORDINARY_INSTANCE, "hab losses are background events", 1),
 )
 FACTION_COMBAT_RECORDED = EventKind(

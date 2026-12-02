@@ -48,7 +48,7 @@ jobs:
           name: ${{ inputs.artifact_name }}
           path: .bench
       - name: Post comment
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           PR_NUMBER: ${{ inputs.pr_number }}
           BENCHMARK_NAME: ${{ inputs.benchmark_name }}

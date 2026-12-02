@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from tests.benchmarking.calibration_support import SECOND
-from tests.benchmarking.test_calibration_must_tell import LIST, SAVES, index_of, table
+from tests.benchmarking.test_calibration_must_tell import LIST, SAVES, event, index_of, table
 from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
 from tinarrative.benchmarking.calibration.must_tell import (
@@ -190,7 +190,7 @@ def test_an_unresolved_name_in_a_draft_is_flagged_not_an_error() -> None:
     assert [item["id"] for item in late["candidates"]] == ["past", "late"]
 
 
-def test_a_draft_about_the_whole_world_lists_the_events_of_its_types() -> None:
+def test_a_draft_about_the_whole_world_lists_the_events_of_its_types_that_concern_nobody() -> None:
     world = f"""
 [[entries]]
 title = "A global first"
@@ -202,7 +202,8 @@ note = "A global technology."
 """
     found = drafts(document(LIST + DRAFTS + world))["A global first"]
 
-    assert {item["id"] for item in found["candidates"]} == {"cover", "summit", "past"}
+    # Every SECOND event of the table has an actor: none concerns nobody.
+    assert found["candidates"] == []
     # Concerns that all fail to resolve are no world draft: it still finds nothing.
     lost = drafts(document(LIST + DRAFTS + world.replace("concerns = []", 'concerns = ["Atlantis"]')))
     assert lost["A global first"]["candidates"] == []
@@ -346,3 +347,29 @@ def test_the_drafting_views_are_current(
 
     assert_golden(render_views(found), GOLDEN / f"{name}.txt")
     assert_golden(json.dumps(found, indent=2) + "\n", GOLDEN / f"{name}.json")
+
+
+def test_an_exact_name_lists_no_entity_that_only_contains_it() -> None:
+    rows = [*table(), event("north", SECOND, "major", 3, ("nation:20", "North Korea", "actor"))]
+    index = index_of(rows)
+    found = views_document(
+        index, {"c": rows}, None, default_state(index), views=("names",), must_tell=inputs(LIST), names=("Korea",)
+    )
+    lookups = found["views"]["names"]["campaigns"]["c"]["lookups"]
+
+    assert [(entity["id"], entity["exact"]) for entity in lookups[0]["entities"]] == [
+        ("nation:10", True),
+        ("nation:5", True),
+    ]
+
+
+def test_every_must_tell_and_blind_spot_event_has_its_first_save() -> None:
+    must_tell = document()["views"]["must-tell"]["campaigns"]["c"]
+    spots = blind(document(views=("blind-spots",)))
+    events = [spot for block in ("within", "past") for spot in spots[block]]
+    for entry in must_tell["entries"]:
+        events += [*entry["candidates"], *entry["shared"], *entry["crowd"]]
+    for draft in must_tell["drafts"]:
+        events += draft["candidates"]
+
+    assert events and all("first" in item and item["first"] <= (item["at"] or item["first"]) for item in events)

@@ -352,10 +352,10 @@ class CampaignNames:
 
     def lookup(self, name: str) -> list[tuple[str, bool]]:
         """The entities that ever held ``name`` as ``resolve`` reads it (exact), and those that held a name containing
-        it (not exact: ``resolve`` would not find them by it), by id."""
+        it (not exact: ``resolve`` would not find them by it) only when none held it exactly, by id."""
         key = name_key(name)
         exact = {item.entity for item in self._by_key.get(key, [])}
-        partial = {item.entity for item in self.held if key in name_key(item.name)} - exact
+        partial = set() if exact else {item.entity for item in self.held if key in name_key(item.name)}
         return sorted([(entity, True) for entity in exact] + [(entity, False) for entity in partial])
 
     def names_of(self, entity: str) -> tuple[Held, ...]:
@@ -438,6 +438,14 @@ class MustTellReading:
 
     view: dict[str, Any]
     blind_spots: dict[str, Any]
+
+
+def concerns_match(roles: frozenset[str], concerns: Sequence[tuple[str, tuple[str, ...]]]) -> bool:
+    """Whether an event concerning ``roles`` is a candidate for resolved ``concerns``: it concerns each of them, or,
+    with none, it concerns nobody (an entry about the whole world)."""
+    if not concerns:
+        return not roles
+    return all(roles & set(ids) for _, ids in concerns)
 
 
 def must_tell_view(
@@ -556,7 +564,7 @@ def _campaign(
             for row in narrative
             if meets(spans[row["id"]], item.window)
             and (item.types is None or row["type"] in item.types)
-            and all(roles[row["id"]] & set(ids) for _, ids in item.concerns)
+            and concerns_match(roles[row["id"]], item.concerns)
         ]
         for item in matched
     ]
@@ -764,7 +772,7 @@ def _draft(
         if (concerns or not draft.concerns)
         and meets(context.spans[row["id"]], window)
         and (types is None or row["type"] in types)
-        and all(context.roles[row["id"]] & set(ids) for _, ids in concerns)
+        and concerns_match(context.roles[row["id"]], concerns)
     ]
     ranked = _read(context.state, draft.floor, candidates).ranked
     if draft.judged is not None and (strays := [item for item in draft.judged if item not in ranked]):
@@ -881,6 +889,7 @@ def _event(
         "level": level,
         "score": state.scores[identifier],
         "tier": tier,
+        "first": _shown(row)[0] if row["intervals"] else None,
         "at": (row_span(row) or ("", ""))[1] or None,
     }
     if marked is not None:

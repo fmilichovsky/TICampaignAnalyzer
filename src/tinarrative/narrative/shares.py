@@ -170,10 +170,10 @@ def contested_mass(first: float, second: float) -> float:
 
 
 def hab_weights(snapshot: SaveSnapshot) -> dict[EntityId, float]:
-    """Each hab's ``tier²``, over the habs with a known tier."""
+    """Each established hab's ``tier²``, over those with a known tier."""
     return {
         state.ref.entity_id: max(tier, 0.0) ** 2
-        for state in snapshot.habs
+        for state in snapshot.established_habs
         if (tier := number(state.get("tier"))) is not None
     }
 
@@ -274,9 +274,9 @@ def build_shares(snapshot: SaveSnapshot, settings: SignificanceSettings) -> Save
 
 
 def _faction_hab_weights(snapshot: SaveSnapshot, lookup: Lookup) -> dict[EntityId, float]:
-    """Σ tier² of the habs each faction owns; a hab without a faction of the snapshot counts for no one."""
+    """Σ tier² of the established habs each faction owns; a hab without a faction of the snapshot counts for no one."""
     held: defaultdict[EntityId, float] = defaultdict(float)
-    for hab in snapshot.habs:
+    for hab in snapshot.established_habs:
         owner = hab.get("faction")
         tier = number(hab.get("tier"))
         if isinstance(owner, EntityRef) and lookup.state(owner.entity_id, Side.AFTER) is not None and tier is not None:

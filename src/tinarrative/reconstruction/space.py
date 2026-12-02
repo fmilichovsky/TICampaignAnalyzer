@@ -9,7 +9,8 @@ evidence are in ``docs/game-data-notes/higher-level-event-sources.md`` (space jo
   ``First*Base*`` milestone is cited only when it is unambiguous (labels name places, not body IDs).
 - ``hab.destroyed``: a vanished hab joined to destruction log entries by faction, hab type and body and tied to
   the one destroyer they name, or that alone gained its name in ``Kills``; else medium (``ambiguous``) or low. A
-  ``LogHabDestroyed`` dated like an entry is only cited.
+  ``LogHabDestroyed`` dated like an entry is only cited. A hab whose core never completed was never established
+  and is dropped once the entries are matched.
 - ``faction.space_losses``: the victim's vanished ships whose names its destroyer's ``Kills`` gained, and the habs
   of non-ambiguous ``hab.destroyed``; high (ADR-0023).
 """
@@ -28,7 +29,7 @@ from ..model.changes import ChangeKind, RecordsDetail, StateDiff
 from ..model.entities import EntityDomain, EntityId, EntityRef
 from ..model.events import Confidence, Event, EventSource, SourceRole
 from ..model.records import KeyedEntry
-from ..model.snapshot import SaveSnapshot
+from ..model.snapshot import SaveSnapshot, is_established
 from ..model.values import Observed
 from .common import ObjectiveIndex, Support, inferred
 
@@ -39,7 +40,6 @@ SPACE_LOSSES = space.FACTION_SPACE_LOSSES.event_type
 RULE_TYPES = (HAB_ESTABLISHED, FIRST_HAB_ON_BODY, HAB_DESTROYED, SPACE_LOSSES)
 __all__ = ["FIRST_HAB_ON_BODY", "HAB_DESTROYED", "HAB_ESTABLISHED", "RULE_TYPES", "SPACE_LOSSES", "space_events"]
 
-CORE_COMPLETED = "anyCoreCompleted"
 CORE_DATES = ("corePriorCompletionDate", "coreCompletionDate")
 """Candidate completion dates; the prior one is the first core's when an upgrade began in the same interval."""
 
@@ -117,8 +117,7 @@ def _foundings(context: SpaceContext) -> list[_Founding]:
         if event.attribute("before") is False and event.attribute("after") is True
     ]
     for event in context.of_type(space.HAB_APPEARED.event_type):
-        state = context.lookup.state(_subject(event).entity_id, Side.AFTER)
-        if state is not None and state.get(CORE_COMPLETED) is True:
+        if is_established(context.lookup.state(_subject(event).entity_id, Side.AFTER)):
             evidence.append(event)
     return [_Founding(event, _completion_date(context, _subject(event).entity_id)) for event in evidence]
 
@@ -163,9 +162,9 @@ def _first_habs(context: SpaceContext, foundings: Sequence[_Founding]) -> list[E
     """Keyed on working habs: a hab still in transit or under construction is no presence."""
     held: set[tuple[EntityId, EntityId]] = set()
     occupied: set[EntityId] = set()
-    for hab in context.before.habs:
+    for hab in context.before.established_habs:
         owner, place = hab.get("faction"), hab.get("barycenter")
-        if isinstance(place, EntityRef) and hab.get(CORE_COMPLETED) is True:
+        if isinstance(place, EntityRef):
             occupied.add(place.entity_id)
             if isinstance(owner, EntityRef):
                 held.add((owner.entity_id, place.entity_id))
@@ -278,12 +277,21 @@ def _destroyed_habs(context: SpaceContext, gained: Sequence[_Gained]) -> list[Ev
             tied_entries = by_destroyer[destroyer]
             notes = _corroborating(tied_entries, notifications)
             for hab in tied_habs:
-                inferred_events.append(_destroyed(context, key, hab, tied_entries, len(tied_habs), notes, kills))
+                if _was_established(context, hab):
+                    inferred_events.append(_destroyed(context, key, hab, tied_entries, len(tied_habs), notes, kills))
         rest = [hab for hab in habs if not any(hab in tied_habs for tied_habs, _ in tied.values())]
         notes = _corroborating(entries, notifications)
         for hab in rest:
-            inferred_events.append(_ambiguous_destroyed(context, key, hab, entries, len(rest), notes))
+            if _was_established(context, hab):
+                inferred_events.append(_ambiguous_destroyed(context, key, hab, entries, len(rest), notes))
     return inferred_events
+
+
+def _was_established(context: SpaceContext, vanished_hab: Event) -> bool:
+    """The vanished hab's core had completed by the earlier save: a staked site destroyed is no loss to the history.
+
+    Checked after matching, so the staked site still takes its own log entry and no other hab is tied to it."""
+    return is_established(context.lookup.state(_subject(vanished_hab).entity_id, Side.BEFORE))
 
 
 def _by_destroyer(entries: Sequence[Event]) -> dict[EntityId, list[Event]]:

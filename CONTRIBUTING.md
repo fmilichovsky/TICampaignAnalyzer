@@ -55,6 +55,9 @@ Each fact has exactly one home. Point to it; do not restate it.
   in code and ADRs. Behavior shared by several commands is described once, in `docs/commands/README.md`. The synopsis,
   options and exit codes are generated from `cli.py` (help strings and `EXIT_CODES`); edit them there and run
   `make docs` (`tests/test_reference_docs.py`). Update the page when a command's behavior changes.
+- **The calibration request form's lists are generated.** Its Event types come from the kind registry and its Theme
+  options from `benchmarks/themes.toml`; run `make docs` after adding, renaming or removing a kind or a theme
+  (`tests/test_reference_docs.py`).
 - **Settings have one example.** `docs/configuration.example.toml` is exactly the defaults
   (`tests/test_config.py::test_example_is_the_defaults`).
 - **The narrator's system prompts exist once,** as `prompt.md` and `councilor_prompt.md` in the package; docs point

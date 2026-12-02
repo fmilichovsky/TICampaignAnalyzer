@@ -259,7 +259,8 @@ class PopulationCollapseRule:
 class EconomicTrajectoryRule:
     """``nation.economic_trajectory``: a nation's per-capita GDP boomed or slumped over years.
 
-    The span starts on the first trend's ``window_start``, which can lie before the first save
+    The span starts at the quarter the first trend crosses its threshold, where the boom or slump is established;
+    the date its window is measured from is ``window_start``. Either can lie before the first save
     (``before_sequence``).
     """
 
@@ -280,7 +281,6 @@ class EconomicTrajectoryRule:
                 start, end = number(first.attribute("before")), number(last.attribute("after"))
                 if subject(first) is None or start is None or end is None or start == 0:
                     continue
-                window_start = first.attribute("window_start")
                 built.append(
                     build.summarized(
                         nation_kinds.ECONOMIC_TRAJECTORY,
@@ -288,7 +288,6 @@ class EconomicTrajectoryRule:
                         id_parts=[nation_id, first.attribute("quarter")],
                         constituents=run,
                         join=Join.ENTITY,
-                        starts_on=window_start if isinstance(window_start, str) else None,
                     )
                 )
         return built
@@ -306,6 +305,7 @@ def _trajectory(reports: Mapping[str, tuple[SituationReport, SituationReport]], 
         attributes=(
             ("direction", first.attribute("direction")),
             ("start_quarter", _quarter(first) - TREND_QUARTERS),
+            ("window_start", first.attribute("window_start")),
             ("end_quarter", _quarter(last)),
             ("first_value", start),
             ("last_value", end),

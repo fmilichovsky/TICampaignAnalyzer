@@ -22,7 +22,7 @@ from ..log import get_logger
 from ..model.entities import EntityDomain, EntityId, EntityRef
 from ..model.events import SIGNIFICANCE_ORDER, Event, Role, Significance, SignificanceBasis
 from ..model.kinds import EventKind, Measure, Rule, Scaling, ShareOf
-from ..model.snapshot import SaveSnapshot
+from ..model.snapshot import SaveSnapshot, is_established
 from ..model.values import FrozenMap, Observed, number
 from .milestones import MILESTONE_TEMPLATES, milestone_of
 from .scalings import SCALINGS, ScalingSpec, decided_outright, own_score, scale
@@ -145,6 +145,25 @@ def _completion(event: Event) -> Significance | None:
     return milestone.significance if milestone is not None else Significance.MINOR
 
 
+def _staked_hab(event: Event, lookup: Lookup) -> Significance | None:
+    """An event of a hab not known to be established (its later state, else its earlier) is trivial: a staked site
+    enters the history once its core completes."""
+    subject = _subject(event)
+    if subject is None:
+        return None
+    state = lookup.state(subject.entity_id, Side.AFTER) or lookup.state(subject.entity_id, Side.BEFORE)
+    return None if is_established(state) else Significance.TRIVIAL
+
+
+def _staked_hab_destroyed(event: Event, lookup: Lookup) -> Significance | None:
+    """An entry tied to a hab not known to be established in the earlier save records no loss; an entry tied to no
+    single hab keeps its base level."""
+    hab = event.attribute("hab")
+    if not isinstance(hab, EntityRef):
+        return None
+    return None if is_established(lookup.state(hab.entity_id, Side.BEFORE)) else Significance.TRIVIAL
+
+
 def _claims_changed(event: Event, lookup: Lookup) -> Significance | None:
     """The alien administration's claims cover every region implicitly, so its changes are minor; a human
     nation's claims are major."""
@@ -208,6 +227,8 @@ RULE_IMPLEMENTATIONS: Mapping[Rule, ContextRule] = {
     Rule.SPACE_ASSETS_CHANGED: _from_event(_space_assets_changed),
     Rule.ARMY_PRESENCE: _from_event(_army_presence),
     Rule.COMPLETION: _from_event(_completion),
+    Rule.STAKED_HAB: _from_snapshots(_staked_hab),
+    Rule.STAKED_HAB_DESTROYED: _from_snapshots(_staked_hab_destroyed),
     Rule.BAND_SHIFT: _from_event(_band_shift),
     Rule.COLLAPSE_AFTER_STRIKES: _from_event(_collapse_after_strikes),
     Rule.ENTERED_TOP: _from_event(_entered_top),

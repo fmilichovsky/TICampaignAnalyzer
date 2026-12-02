@@ -54,5 +54,21 @@
     "closedAt": null,
     "url": "https://github.com/example/repo/issues/706",
     "body": "Calibration: structural finding\nTouches: types=colonization_wave; stakes=power\n"
+  },
+  {
+    "number": 714,
+    "title": "Something about the early game reads oddly",
+    "state": "OPEN",
+    "closedAt": null,
+    "url": "https://github.com/example/repo/issues/714",
+    "body": "A reader's note.\n\nCalibration: request\nTouches: unknown\n"
+  },
+  {
+    "number": 715,
+    "title": "Alien landings read as routine",
+    "state": "OPEN",
+    "closedAt": null,
+    "url": "https://github.com/example/repo/issues/715",
+    "body": "Left by an implementor.\n\n- **Calibration:** Request\n- **Touches:** themes=Alien spread\n"
   }
 ]

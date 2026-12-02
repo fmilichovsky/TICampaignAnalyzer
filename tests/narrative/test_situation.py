@@ -103,11 +103,32 @@ def campaign() -> SaveSnapshot:
         state(EntityDomain.FEDERATION, "60", AFTER, federationName="Fixture Union", members=(nation_ref("20"),)),
         state(EntityDomain.SPACE_BODY, "70", AFTER),
         state(EntityDomain.SPACE_BODY, "71", AFTER),
-        state(EntityDomain.SPACE_OBJECT, "80", AFTER, faction=faction_ref("1"), barycenter=body_ref("70")),
-        state(EntityDomain.SPACE_OBJECT, "81", AFTER, faction=faction_ref("1"), barycenter=body_ref("70")),
-        state(EntityDomain.SPACE_OBJECT, "82", AFTER, faction=faction_ref("1"), barycenter=None),
-        state(EntityDomain.SPACE_OBJECT, "83", AFTER, faction=None, barycenter=body_ref("70")),
-        state(EntityDomain.SPACE_OBJECT, "84", AFTER, faction=faction_ref("2"), barycenter=body_ref("71")),
+        state(
+            EntityDomain.SPACE_OBJECT,
+            "80",
+            AFTER,
+            anyCoreCompleted=True,
+            faction=faction_ref("1"),
+            barycenter=body_ref("70"),
+        ),
+        state(
+            EntityDomain.SPACE_OBJECT,
+            "81",
+            AFTER,
+            anyCoreCompleted=True,
+            faction=faction_ref("1"),
+            barycenter=body_ref("70"),
+        ),
+        state(EntityDomain.SPACE_OBJECT, "82", AFTER, anyCoreCompleted=True, faction=faction_ref("1"), barycenter=None),
+        state(EntityDomain.SPACE_OBJECT, "83", AFTER, anyCoreCompleted=True, faction=None, barycenter=body_ref("70")),
+        state(
+            EntityDomain.SPACE_OBJECT,
+            "84",
+            AFTER,
+            anyCoreCompleted=True,
+            faction=faction_ref("2"),
+            barycenter=body_ref("71"),
+        ),
         state(EntityDomain.FLEET, "90", AFTER, faction=faction_ref("1")),
         state(EntityDomain.FLEET, "91", AFTER, faction=UNRESOLVED),
         state(EntityDomain.SHIP, "95", AFTER, fleet=fleet_ref("90")),
@@ -239,6 +260,25 @@ def test_factions_count_habs_per_body_fleets_ships_and_projects() -> None:
     assert aliens.finished_projects == Unknown()
     assert (unnamed.habs, unnamed.fleets, unnamed.ships) == (0, 0, 0)
     assert report.unattributed == Unattributed(habs=1, fleets=1, ships=2)
+
+
+def test_a_hab_without_a_completed_core_is_counted_nowhere() -> None:
+    built = campaign()
+    staked = (
+        state(
+            EntityDomain.SPACE_OBJECT,
+            "85",
+            AFTER,
+            anyCoreCompleted=False,
+            faction=faction_ref("1"),
+            barycenter=body_ref("70"),
+        ),
+        state(EntityDomain.SPACE_OBJECT, "86", AFTER, faction=faction_ref("2"), barycenter=body_ref("71")),
+        state(EntityDomain.SPACE_OBJECT, "87", AFTER, anyCoreCompleted=False, faction=None, barycenter=body_ref("70")),
+    )
+    expected = build_situation(built)
+    report = build_situation(replace(built, habs=built.habs + staked))
+    assert (report.factions, report.unattributed) == (expected.factions, expected.unattributed)
 
 
 def test_world_counters_milestones_and_player() -> None:

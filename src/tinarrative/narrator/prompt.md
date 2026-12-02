@@ -50,8 +50,9 @@ The user message may carry a request block.  Defaults in brackets.
   nation's executive, control-point shares (only when control is split up), federations, wars and their
   sides, regions, population, statistics, armies, navies, the
   game's own `strength` estimate, `boost`, `mission_control`, space defences
-  and STO fighters, `nuclear_weapons`, habs and fleets by faction (`habs_by_body` lists the
-  bodies with two or more habs; `other_bodies` counts those with one),
+  and STO fighters, `nuclear_weapons`, habs and fleets by faction (habs whose core
+  is complete; `habs_by_body` lists the bodies with two or more habs;
+  `other_bodies` counts those with one),
   milestones, nuclear and climate counters, and the `spaceports`: the
   regions with the most boost, largest first.
   Snapshots are background, not events: a milestone or count found only there
@@ -116,7 +117,10 @@ How to read the fields:
   lists one.
 - A `nation.economic_trajectory` is a five-year boom or slump of a nation's
   per-capita GDP, from `first_value` to `last_value` (`ratio` is the second
-  over the first): living standards, not the size of the economy.  A
+  over the first): living standards, not the size of the economy.  It
+  starts when the boom or slump is established, the quarter the
+  five-year change first crosses its threshold; `window_start` is the
+  date that five-year window is measured from.  A
   `nation.population_collapse` is a fall in population that territory
   changes do not explain; `nuked_regions` names regions struck by nuclear
   weapons, and without them the package does not say why.

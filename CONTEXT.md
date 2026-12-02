@@ -173,9 +173,15 @@ The warheads a nuclear arc built or dismantled, net, as a share of the world's w
 the arc's two ends, so a share never exceeds one.
 _Avoid_: arsenal share (an arsenal can mean every military asset), arsenal size
 
+**Established hab**:
+A hab whose core is known to have completed. Before that it is a staked site: no snapshot count or share counts
+it, and its own events are trivial evidence.
+_Avoid_: founded hab (the game's founding notice is dated at launch), launched hab
+
 **Space share**:
-A faction's share of human space holdings: the mean of its share of human habs, weighted by tier squared, and its
-share of human ship dry mass. Each total has a floor, so a share stays defined before humans hold anything there.
+A faction's share of human space holdings: the mean of its share of human established habs, weighted by tier
+squared, and its share of human ship dry mass. Each total has a floor, so a share stays defined before humans hold
+anything there.
 
 **Saturation**:
 The human space holdings at which space counts fully in a faction share; below it, space counts in proportion.
@@ -242,8 +248,8 @@ _Avoid_: ground truth, expected events
 
 **Must-tell entry**:
 One item of a must-tell list: an episode with an outcome, however long it runs. It names the period it spans in the
-data, the nations and factions it concerns (none for an episode about the whole world) and the lowest level it
-must reach. A sustained process with no outcome is not an entry; it belongs to a theme's description.
+data, the nations and factions it concerns (none for an episode about the whole world, which only events concerning
+no nation or faction can state) and the lowest level it must reach. A sustained process with no outcome is not an entry; it belongs to a theme's description.
 _Avoid_: expected event (an entry is an episode, which events state), must-tell event, thread
 
 **Theme**:
@@ -259,7 +265,8 @@ and left alone.
 _Avoid_: audit, calibration pass, tuning session
 
 **Seed**:
-What one calibration review sets out from: a theme, an open calibration item, or a newly admitted sample campaign.
+What one calibration review sets out from: a theme, an open calibration item such as a calibration request, or a
+newly admitted sample campaign.
 A sample seed makes the review a survey, which proposes nothing and names the themes and items to review next.
 _Avoid_: trigger (what prompts a review, not what it reads), focus, target
 
@@ -289,6 +296,12 @@ _Avoid_: tier (b) proposal, rule change (a narrative rule is not scoring)
 A fault a calibration review reports and proposes no change for, because fixing it means changing what exists to
 be scored: an event kind, a narrative rule or the content of the narrator package. The dev judges it.
 _Avoid_: tier (c) proposal, structural proposal, modelling issue
+
+**Calibration request**:
+An observation raised outside any calibration review that something scores oddly, by whoever noticed it: an
+implementor leaving a follow-up, or a reader of a narration. It proposes nothing and asks for the event kinds or
+themes it names to be calibrated; a calibration review can take it as its seed.
+_Avoid_: follow-up, calibration ticket, calibration bug, open question
 
 **Draft share**:
 A share tried on the events of an existing event type before its kind declares one, so its scaling can be chosen

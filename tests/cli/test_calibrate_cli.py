@@ -485,3 +485,18 @@ def test_invalid_evidence_flags_are_usage_errors(paths: tuple[Path, Path], flags
 
     assert code == cli.EXIT_USAGE_ERROR
     assert message in stderr
+
+
+def test_concern_and_one_line_belong_to_the_events_view(paths: tuple[Path, Path]) -> None:
+    for flags in (("--concern", "Nowhere"), ("--one-line",)):
+        code, stdout, stderr = report(paths, "--view", "tiers", *flags)
+        assert (code, stdout) == (cli.EXIT_USAGE_ERROR, "")
+        assert flags[0] in stderr
+
+    code, stdout, stderr = report(paths, "--view", "events", "--concern", "No Such Entity")
+    assert (code, stdout) == (cli.EXIT_USAGE_ERROR, "")
+    assert "No Such Entity" in stderr
+
+    code, stdout, stderr = report(paths, "--view", "events", "--one-line")
+    assert code == cli.EXIT_SUCCESS, stderr
+    assert "decided by" not in stdout
