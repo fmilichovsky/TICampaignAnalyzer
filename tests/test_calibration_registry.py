@@ -349,6 +349,13 @@ def test_a_fixed_item_loses_its_mark_and_its_comment(capsys: pytest.CaptureFixtu
     assert tracker.writes() == [("DELETE", f"900/labels/{MALFORMED_LABEL}", ""), ("DELETE", "comments/55", "")]
 
 
+def test_a_mark_this_check_did_not_set_is_left_alone(capsys: pytest.CaptureFixture[str]) -> None:
+    body = "Calibration: scoring proposal\nTouches: types=a.b"
+    tracker = FakeTracker(body, labels=(LABEL, MALFORMED_LABEL), parent=REVIEW_NUMBER)
+    assert _check(tracker, "--apply") == EXIT_OK
+    assert tracker.writes() == []
+
+
 def test_an_unknown_value_is_raised_in_the_comment_without_the_mark(capsys: pytest.CaptureFixture[str]) -> None:
     tracker = FakeTracker(f"Calibration: {REQUEST}\nTouches: themes=No such theme", parent=ROOT_NUMBER)
     tracker.comment_ids = ["55"]
