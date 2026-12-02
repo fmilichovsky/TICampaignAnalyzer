@@ -188,8 +188,27 @@ def referenced(node: Any) -> set[str]:
     return set()
 
 
-def glossary_for(glossary: Sequence[Mapping[str, Any]], refs: set[str]) -> list[Mapping[str, Any]]:
-    return [entry for entry in glossary if entry["ref"] in refs]
+def glossary_for(glossary: Sequence[Mapping[str, Any]], refs: set[str], closing: str) -> list[Mapping[str, Any]]:
+    """The entries of ``refs``, each as of the ``closing`` save (the glossary module documents the dated shape).
+
+    ``name`` is the one borne at that save, ``former_names`` the earlier ones, and ``same_name_as`` the entities of
+    ``refs`` that had shared a name with it by then. An entity named only after that save keeps its first name."""
+    return [_glossary_entry(entry, refs, closing) for entry in glossary if entry["ref"] in refs]
+
+
+def _glossary_entry(entry: Mapping[str, Any], refs: set[str], closing: str) -> Mapping[str, Any]:
+    view = {key: value for key, value in entry.items() if key not in ("since", "former_names", "same_name_as")}
+    if entry.get("former_names"):
+        runs = [*entry["former_names"], {"name": entry["name"], "from": entry["since"]}]
+        borne = [run for run in runs if run["from"] <= closing] or runs[:1]
+        view["name"] = borne[-1]["name"]
+        if len(borne) > 1:
+            view["since"] = borne[-1]["from"]
+            view["former_names"] = borne[:-1]
+    shared = [other for other in entry.get("same_name_as", ()) if other["ref"] in refs and other["from"] <= closing]
+    if shared:
+        view["same_name_as"] = shared
+    return view
 
 
 def plan_chapters(
@@ -607,7 +626,9 @@ class _Planner:
         }
         restricted["continuity"] = continuity
         restricted["glossary"] = glossary_for(
-            self.package["glossary"], referenced({key: value for key, value in restricted.items() if key != "glossary"})
+            self.package["glossary"],
+            referenced({key: value for key, value in restricted.items() if key != "glossary"}),
+            covers[1],
         )
         return restricted
 

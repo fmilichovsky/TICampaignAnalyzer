@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 
 from tinarrative.config import NarratorSettings
+from tinarrative.narrative.glossary import build_glossary
 from tinarrative.narrator.chapters import (
     ATOMIC_PART,
     COST_PARTS,
@@ -24,6 +25,7 @@ from tinarrative.narrator.chapters import (
     base_options,
     chapter_costs,
     estimate,
+    glossary_for,
     minimum_interval_costs,
     narrative_weight,
     plan_chapters,
@@ -971,3 +973,111 @@ def test_a_development_with_no_standing_by_its_chapters_close_carries_only_what_
     assert arc["as_of"] == QUARTERS[1]
     assert set(STANDING_KEYS).isdisjoint(arc)
     assert arc["id"] == "arc" and arc["start"] == package["narrative"][1]["start"]
+
+
+# The glossary_for tests call it directly: the narrator_prompt script shares it, and dating needs no planner.
+FRANCE = {
+    "ref": "nation:1",
+    "domain": "nation",
+    "name": "European Union",
+    "since": QUARTERS[2],
+    "former_names": [{"name": "France", "from": QUARTERS[0], "until": QUARTERS[1]}],
+    "same_name_as": [{"ref": "federation:2", "from": QUARTERS[2]}],
+}
+UNION = {
+    "ref": "federation:2",
+    "domain": "federation",
+    "name": "European Union",
+    "same_name_as": [{"ref": "nation:1", "from": QUARTERS[2]}],
+}
+
+
+def test_a_chapter_before_a_rename_has_the_old_name_and_no_former_names() -> None:
+    assert glossary_for([FRANCE], {"nation:1"}, QUARTERS[1]) == [
+        {"ref": "nation:1", "domain": "nation", "name": "France"}
+    ]
+
+
+def test_a_chapter_after_a_rename_has_the_new_name_and_the_old_one_with_when_it_was_last_borne() -> None:
+    (entry,) = glossary_for([FRANCE], {"nation:1"}, QUARTERS[3])
+
+    assert entry["name"] == "European Union"
+    assert entry["since"] == QUARTERS[2]
+    assert entry["former_names"] == [{"name": "France", "from": QUARTERS[0], "until": QUARTERS[1]}]
+
+
+def test_a_name_another_entity_bears_in_the_chapter_is_not_a_former_name_before_it_is_taken() -> None:
+    australia = {
+        "ref": "nation:3",
+        "domain": "nation",
+        "name": "Republic of the Southern Cross",
+        "since": QUARTERS[3],
+        "former_names": [{"name": "Australia", "from": QUARTERS[0], "until": QUARTERS[2]}],
+        "same_name_as": [{"ref": "federation:4", "from": QUARTERS[3]}],
+    }
+    federation = {
+        "ref": "federation:4",
+        "domain": "federation",
+        "name": "Republic of the Southern Cross",
+        "same_name_as": [{"ref": "nation:3", "from": QUARTERS[3]}],
+    }
+
+    chapter = glossary_for([australia, federation], {"nation:3", "federation:4"}, QUARTERS[2])
+
+    assert chapter == [
+        {"ref": "nation:3", "domain": "nation", "name": "Australia"},
+        {"ref": "federation:4", "domain": "federation", "name": "Republic of the Southern Cross"},
+    ]
+
+
+def test_a_shared_name_is_named_once_both_bear_it_and_both_are_referenced() -> None:
+    both = {"nation:1", "federation:2"}
+
+    assert [entry.get("same_name_as") for entry in glossary_for([FRANCE, UNION], both, QUARTERS[1])] == [None, None]
+    assert [entry["same_name_as"] for entry in glossary_for([FRANCE, UNION], both, QUARTERS[2])] == [
+        [{"ref": "federation:2", "from": QUARTERS[2]}],
+        [{"ref": "nation:1", "from": QUARTERS[2]}],
+    ]
+    assert "same_name_as" not in glossary_for([FRANCE, UNION], {"nation:1"}, QUARTERS[3])[0]
+
+
+def test_a_chapter_glossary_is_dated_to_its_closing_save() -> None:
+    package = _quarterly({position: 20_000 for position in range(4)})
+    renamed = {
+        **FRANCE,
+        "name": "Northland",
+        "former_names": [{"name": "Westland", "from": QUARTERS[0], "until": QUARTERS[0]}],
+    }
+    package["glossary"] = [renamed if entry["ref"] == "nation:1" else entry for entry in GLOSSARY]
+    plan = _plan(package, _budget(30_000))
+
+    first, last = _embedded(plan, 0), _embedded(plan, len(plan.chapters) - 1)
+
+    assert next(entry for entry in first["glossary"] if entry["ref"] == "nation:1")["name"] == "Westland"
+    assert next(entry for entry in last["glossary"] if entry["ref"] == "nation:1")["name"] == "Northland"
+
+
+def test_a_name_another_entity_bears_at_the_time_is_never_offered_from_saves_to_chapter() -> None:
+    saves = [
+        {"nation:3": "Australia"},
+        {"nation:3": "Australia", "federation:4": "Republic of the Southern Cross"},
+        {"nation:3": "Republic of the Southern Cross", "federation:4": "Republic of the Southern Cross"},
+    ]
+    document = {
+        "narrative": [],
+        "saves": [
+            {
+                "date": QUARTERS[position],
+                "situation": {"nations": [{"nation": {"ref": ref, "name": name}} for ref, name in step.items()]},
+            }
+            for position, step in enumerate(saves)
+        ],
+    }
+
+    chapter = glossary_for(build_glossary(document), {"nation:3", "federation:4"}, QUARTERS[1])
+
+    assert {entry["ref"]: entry for entry in chapter}["nation:3"] == {
+        "ref": "nation:3",
+        "domain": "nation",
+        "name": "Australia",
+    }
