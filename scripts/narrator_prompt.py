@@ -57,7 +57,8 @@ def sample(package: dict[str, Any], label: str) -> dict[str, Any]:
     dates = {interval[key] for interval in trimmed["intervals"] for key in ("not_before", "date")}
     trimmed["saves"] = [save for save in package["saves"] if save["date"] in dates]
     refs = referenced({key: trimmed[key] for key in ("saves", "intervals", "narrative")})
-    trimmed["glossary"] = glossary_for(package["glossary"], refs)
+    closing = max((interval["date"] for interval in trimmed["intervals"]), default=end)
+    trimmed["glossary"] = glossary_for(package["glossary"], refs, closing)
     return trimmed
 
 

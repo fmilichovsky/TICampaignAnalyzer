@@ -504,7 +504,7 @@ def _references(node: Any, *, bare: bool = False) -> set[str]:
         ["--constituents", "evidence", "--min-significance", "major"],
     ],
 )
-def test_the_glossary_holds_only_ids_referenced_without_a_name_and_renamed_entities(
+def test_the_glossary_holds_only_ids_referenced_without_a_name_and_renamed_or_same_named_entities(
     flags: list[str], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.chdir(FIXTURE_DIR)
@@ -517,9 +517,9 @@ def test_the_glossary_holds_only_ids_referenced_without_a_name_and_renamed_entit
     without = {key: value for key, value in document.items() if key != "glossary"}
     bare = _references(without, bare=True)
     assert set(listed) <= _references(without)
-    assert all("former_names" in entry or entry["ref"] in bare for entry in glossary)
+    assert all({"former_names", "same_name_as"} & set(entry) or entry["ref"] in bare for entry in glossary)
     assert all(entry["domain"] == entry["ref"].partition(":")[0] for entry in glossary)
-    assert all(set(entry) <= {"ref", "domain", "name", "former_names"} for entry in glossary)
+    assert all(set(entry) <= {"ref", "domain", "name", "since", "former_names", "same_name_as"} for entry in glossary)
 
 
 def test_the_glossary_names_share_holders_and_leaves_out_entities_named_inline(

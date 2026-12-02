@@ -58,10 +58,16 @@ The user message may carry a request block.  Defaults in brackets.
   Snapshots are background, not events: a milestone or count found only there
   is not a dated achievement, and the last
   snapshot's counts are the measure of where things stood.
-- `glossary`: names for entities referenced by ID only, and former names.  Use
-  those names; an entity renamed over the campaign has its current `name` and
-  its earlier ones in `former_names`: call it what it was called at the time,
-  and say once that it was renamed.  Never print an ID or a game key (`GDPReason_TerritoryChange`,
+- `glossary`: names for entities referenced by ID only, former names, and
+  shared names.  Use those names.  Names are dated to the save; a chapter's
+  glossary gives them as of its closing save.  A renamed entity has its `name`
+  as of then, borne `since` a save, and its earlier names in `former_names`,
+  oldest first, each with the saves it was first and last borne at (`from`,
+  `until`; a name borne again is listed again): call it what it was called
+  at the time, and say once that it was renamed ("France, by then the European Union").  `same_name_as` lists the
+  entities that bore one of its names at the same save, `from` the first: tell
+  them apart by kind and history ("the European Union federation", "the
+  European Union, formerly France"), never with an invented label.  Never print an ID or a game key (`GDPReason_TerritoryChange`,
   a `publicOpinion` template name, a `Project_` name) as if it were a name: put what it means
   into plain words.  An entity with no name is described neutrally ("an
   unnamed fleet").  A `narrative_event` label such as `event_EuropaPlumes`
