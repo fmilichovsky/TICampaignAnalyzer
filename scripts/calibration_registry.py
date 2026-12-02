@@ -529,13 +529,12 @@ def judge(record: Mapping[str, Any], root: int | None, known: Mapping[str, froze
 
 
 def render_comment(verdict: Verdict) -> str | None:
-    """The sticky comment for a verdict; ``None`` when there is nothing to say."""
-    if not (verdict.problems or verdict.repairs or verdict.notes):
+    """The sticky comment for a verdict's faults and notes; ``None`` when it has neither."""
+    if not (verdict.problems or verdict.notes):
         return None
     lines = [COMMENT_MARKER, "**Calibration registry check**"]
     sections = (
         (f"The registry cannot read this item until these are fixed (`{MALFORMED_LABEL}`):", verdict.problems),
-        ("Filled in automatically:", verdict.repairs),
         ("Worth a look, and fine to leave if intended:", verdict.notes),
     )
     for heading, entries in sections:
@@ -557,6 +556,19 @@ def apply_verdict(run: Runner, repo: str | None, record: Mapping[str, Any], verd
     wanted = {TRIAGE_LABEL} if verdict.triage else set()
     if verdict.problems:
         wanted.add(MALFORMED_LABEL)
+    if verdict.repairs:
+        # A note of its own: the events that follow an issue's opening would clear it from the sticky comment.
+        entries = "\n".join(f"- {repair}" for repair in verdict.repairs)
+        run(
+            [
+                "api",
+                "-X",
+                "POST",
+                f"{issue}/comments",
+                "-f",
+                f"body=**Calibration registry check** filled in:\n{entries}",
+            ]
+        )
     for label in sorted(wanted - labels):
         run(["api", "-X", "POST", f"{issue}/labels", "-f", f"labels[]={label}"])
 
