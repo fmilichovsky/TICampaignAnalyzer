@@ -281,7 +281,8 @@ _Avoid_: tier (b) proposal, rule change (a narrative rule is not scoring)
 
 **Structural finding**:
 A fault a calibration review reports and proposes no change for, because fixing it means changing what exists to
-be scored: an event kind, a narrative rule or the content of the narrator package. The dev judges it.
+be scored: an event kind, a narrative rule or the content of the narrator package. It is a fault against the
+editorial direction; one that a hard rule could forbid is friction instead. The dev judges it.
 _Avoid_: tier (c) proposal, structural proposal, modelling issue
 
 **Calibration request**:
@@ -289,6 +290,15 @@ An observation raised outside any calibration review that something scores oddly
 implementor leaving a follow-up, or a reader of a narration. It proposes nothing and asks for the event kinds or
 themes it names to be calibrated; a calibration review can take it as its seed.
 _Avoid_: follow-up, calibration ticket, calibration bug, open question
+
+**Friction**:
+Something that made an agent's run of a skill slower or its result less trustworthy, and is not what the run set
+out to produce. It is one of three classes: tooling (a command failed, misled, or was missing, so the agent built
+its own or extracted by hand), instructions (the skill or a doc was unclear, contradictory or silent, so the agent
+chose), or package defect (an event that is wrong, incomplete or missing in a way a hard rule could forbid, whether
+or not the run was judging that event). The agent notes it with the workaround it took and carries on. A fault
+that takes the editorial direction to call a fault is a calibration item, never friction.
+_Avoid_: pain point, feedback, retrospective, structural finding (a fault judged against the editorial direction)
 
 **Draft share**:
 A share tried on the events of an existing event type before its kind declares one, so its scaling can be chosen
