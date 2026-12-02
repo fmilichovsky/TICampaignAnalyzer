@@ -1240,6 +1240,9 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
         names = cast("list[str] | None", args.name) or []
         if names and not views:
             raise calibration_views.ViewError("--name belongs to the names view")
+        concerns = cast("list[str] | None", args.concern) or []
+        if args.one_line and "events" not in views:
+            raise calibration_views.ViewError("--one-line belongs to the events view")
         if args.include_non_standard and "distribution" not in views:
             raise calibration_views.ViewError("--include-non-standard belongs to the distribution view")
         markdown = args.format == "markdown"
@@ -1280,6 +1283,7 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
                 ),
                 themes=themes,
                 names=names,
+                concerns=concerns,
             )
         else:
             result = calibration_replay.replay(index, tables, state, drafts)
@@ -1293,7 +1297,7 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
         if args.format == "json":
             sys.stdout.write(json.dumps(document, indent=2) + "\n")
         else:
-            sys.stdout.write(calibration_views.render_views(document))
+            sys.stdout.write(calibration_views.render_views(document, one_line=args.one_line))
         return EXIT_SUCCESS
     if args.format == "json":
         document = calibration_readout.render_json(index, tables, result, state_hash=state_hash, drafts=drafts)
@@ -2945,6 +2949,20 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
             "Look these nation or faction names up in the names view; comma-separated, repeatable (default: list the "
             "renamed entities)."
         ),
+    )
+    report.add_argument(
+        "--concern",
+        action="append",
+        metavar="NAME",
+        help=(
+            "Keep only the events view's events that concern every one of these nation or faction names, as the "
+            "must-tell view's role rule reads concern; comma-separated, repeatable."
+        ),
+    )
+    report.add_argument(
+        "--one-line",
+        action="store_true",
+        help="Print the events view as one line per event, uncut, for scanning (default: three lines and a cap).",
     )
     report.add_argument(
         "--period",

@@ -86,11 +86,15 @@ Done when every draft prints a period.
 
 ### 4. Process prose against the package
 
-For each process held from step 1, look for its events in the theme it belongs to (`benchmarks/themes.toml`):
+For each process held from step 1, look for its events in the theme it belongs to (`benchmarks/themes.toml`),
+narrowed to the nations and factions it concerns, one line per event:
 
 ```sh
-tinarrative benchmark calibrate report --view events --theme "<theme>" --campaign <campaign> --format json
+tinarrative benchmark calibrate report --view events --theme "<theme>" --concern "<name>,<name>" --campaign <campaign> --one-line
 ```
+
+`--concern` keeps the events that concern every named entity under the role rule, by any name it held; drop it, or
+`--one-line` for `--format json`, when you need what set an event's level.
 
 - **Traceable, ending in an outcome**: an episode. Draft it as in step 1 and run steps 2 and 3 on it. Orbital
   skirmishes may be a battle chain ending in "the Protectorate wins control of Earth orbit".
