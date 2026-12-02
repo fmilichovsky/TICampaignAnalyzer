@@ -71,3 +71,12 @@ def test_a_notification_drops_the_timestamp_time_and_the_queue_id() -> None:
     assert describe_event(event).endswith("(in notification queue:5771)")
     plain = describe_event(event, plain=True)
     assert plain == "ResearchCompleted logged, dated 2032-01-01"
+
+
+def test_a_plain_line_keeps_non_ascii_characters_and_the_default_form_escapes_them() -> None:
+    turkiye = nation("30", "Türkiye")
+    event = nation_line("nation.appeared", ("side", "after"), who=turkiye)
+
+    assert describe_event(event, plain=True) == "Türkiye appeared"
+    assert describe_event(event).isascii()
+    assert describe_event(event) == "T\\u00fcrkiye (nation:30) appeared"

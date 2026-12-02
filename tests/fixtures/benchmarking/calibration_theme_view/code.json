@@ -255,6 +255,7 @@
                       "level": "major",
                       "score": 62,
                       "tier": "top-level",
+                      "first": "2030-04-01",
                       "at": "2030-04-01",
                       "judge": true
                     },
@@ -271,6 +272,7 @@
                         "level": "major",
                         "score": 62,
                         "tier": "top-level",
+                        "first": "2030-04-01",
                         "at": "2030-04-01",
                         "judge": true
                       }
@@ -317,6 +319,7 @@
                       "level": "major",
                       "score": 62,
                       "tier": "top-level",
+                      "first": "2030-07-01",
                       "at": "2030-07-01",
                       "judge": true
                     },
@@ -333,6 +336,7 @@
                         "level": "major",
                         "score": 62,
                         "tier": "top-level",
+                        "first": "2030-07-01",
                         "at": "2030-07-01",
                         "judge": true
                       }
@@ -380,6 +384,7 @@
                       "level": "major",
                       "score": 62,
                       "tier": "member",
+                      "first": "2030-10-01",
                       "at": "2030-10-01",
                       "judge": true
                     },
@@ -396,6 +401,7 @@
                         "level": "major",
                         "score": 62,
                         "tier": "member",
+                        "first": "2030-10-01",
                         "at": "2030-10-01",
                         "judge": true
                       }
@@ -409,6 +415,7 @@
                         "level": "major",
                         "score": 62,
                         "tier": "top-level",
+                        "first": "2030-10-01",
                         "at": "2030-10-01"
                       }
                     ],
@@ -447,6 +454,7 @@
                       "level": "minor",
                       "score": 37,
                       "tier": "cited only",
+                      "first": "2030-07-01",
                       "at": "2030-07-01",
                       "judge": true
                     },
@@ -463,6 +471,7 @@
                         "level": "minor",
                         "score": 37,
                         "tier": "cited only",
+                        "first": "2030-07-01",
                         "at": "2030-07-01",
                         "judge": true
                       }
@@ -475,6 +484,7 @@
                         "level": "major",
                         "score": 62,
                         "tier": "top-level",
+                        "first": "2030-07-01",
                         "at": "2030-07-01",
                         "judge": true
                       },
@@ -485,6 +495,7 @@
                         "level": "major",
                         "score": 62,
                         "tier": "top-level",
+                        "first": "2030-07-01",
                         "at": "2030-07-01",
                         "judge": true
                       }
@@ -527,6 +538,7 @@
                       "level": "trivial",
                       "score": 12,
                       "tier": "below",
+                      "first": "2033-01-01",
                       "at": "2033-01-01",
                       "judge": false
                     },
@@ -543,6 +555,7 @@
                         "level": "trivial",
                         "score": 12,
                         "tier": "below",
+                        "first": "2033-01-01",
                         "at": "2033-01-01",
                         "judge": false
                       }
