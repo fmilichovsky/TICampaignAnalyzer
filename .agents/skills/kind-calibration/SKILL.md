@@ -53,14 +53,13 @@ and the shares of step 3.
 ### 1. The instances and what separates them
 
 ```sh
-tinarrative benchmark calibrate report --view events --type <type>
 tinarrative benchmark calibrate report --view tiers --type <type>
-tinarrative benchmark calibrate report --view narrative --format json
+tinarrative benchmark calibrate report --view events --type <type> --tier all --one-line
 ```
 
-The events view lists top-level events only; the tiers view counts the rest by level and tier. The narrative view's
-JSON holds every narrative event with its label, level, score and tier, but it ignores `--type`: keep the events
-whose `type` is the kind. Name what makes one instance deserve more than another (who it happens to, how much
+The tiers view counts the kind's instances by level and tier; the events view with `--tier all` lists every one it
+counts, atomic and reconstructed ones included, with its label, level, tier and score. Drop `--one-line` to see what
+decided each level. Name what makes one instance deserve more than another (who it happens to, how much
 moved, why) and quote real events for each side.
 
 Where the tiers view shows most instances `cited only`, they are steps of a larger narrative event. Find it with the

@@ -492,8 +492,8 @@ tinarrative benchmark calibrate report [--samples PATH] [--out PATH] [--rebuild]
                                        [--scaling TYPE=SCALING] [--campaign NAME]
                                        [--type EVENT_TYPE] [--theme NAME] [--base TYPE=LEVEL]
                                        [--state HASH] [--view VIEW] [--name NAME] [--concern NAME]
-                                       [--one-line] [--period {year,half,quarter}] [--periods KEY]
-                                       [--include-non-standard] [--principle ID]
+                                       [--tier TIER] [--one-line] [--period {year,half,quarter}]
+                                       [--periods KEY] [--include-non-standard] [--principle ID]
                                        [--format {text,json,markdown}]
 ```
 <!-- end generated -->
@@ -562,13 +562,14 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | `--drop SCALING=VALUE` | A scaling's drop share, below its rise share; comma-separated, repeatable (default: the code's). |
 | `--scaling TYPE=SCALING` | Move an event type to another scaling on its measure, or to its own name to split it off into a scaling of its own, starting as a copy; comma-separated, repeatable (default: the code's). |
 | `--campaign NAME` | Replay only these sample campaigns; comma-separated, repeatable (default: every one). |
-| `--type EVENT_TYPE` | Count only these event types; comma-separated, repeatable (default: every type). |
-| `--theme NAME` | Count only the event types of these themes of themes.toml, beside --type; comma-separated, repeatable (default: every theme). |
+| `--type EVENT_TYPE` | Count only these event types in the readout and the period, tiers, theme, crowding, smells, events and distribution views; comma-separated, repeatable (default: every type). The must-tell, blind-spots, names and narrative views read every type and refuse it. |
+| `--theme NAME` | Count only the event types of these themes of themes.toml, beside --type; comma-separated, repeatable (default: every theme). Refused where --type is. |
 | `--base TYPE=LEVEL` | Try a base level on an event type; comma-separated, repeatable (default: the code's). |
 | `--state HASH` | A calibration page's URL hash; the other flags override what it sets. |
 | `--view VIEW` | Print these views of the narrator package instead of the readout (period, tiers, must-tell, blind-spots, names, theme, crowding, smells, events, distribution, narrative); comma-separated, repeatable. |
 | `--name NAME` | Look these nation or faction names up in the names view; comma-separated, repeatable (default: list the renamed entities). |
-| `--concern NAME` | Keep only the events view's events that concern every one of these nation or faction names, as the must-tell view's role rule reads concern; comma-separated, repeatable. |
+| `--concern NAME` | Keep only the events view's events that concern every one of these nation or faction names, as the must-tell view's role rule reads concern; comma-separated, repeatable. Keeps narrative events only. |
+| `--tier TIER` | List the events view's events in these tiers, as the tiers view counts them, atomic and reconstructed rows included (top-level, member, cited-only, explained, below, or all); comma-separated, repeatable (default: top-level). |
 | `--one-line` | Print the events view as one line per event, uncut, for scanning (default: three lines and a cap). |
 | `--period year\|half\|quarter` | The periods a view counts by (default: from each campaign's span). |
 | `--periods KEY` | Print only these periods of a view, such as 2031 or 2031-H1; comma-separated, repeatable (default: all). |
@@ -581,7 +582,7 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | Code | When |
 | --- | --- |
 | 0 | The readout, the views or the evidence block were printed. |
-| 2 | Usage error, a sample that does not match samples.json, an unknown scaling, campaign or type, a share that is not a positive number or a drop share at or above its rise share, a scaling on another measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown period key, --period or --periods without --view, --name without the names view, --format markdown with --view, an unknown or repeated principle, --principle without --format markdown, a table at another schema version (run with --rebuild), an invalid must-tell list (the entry named), or a failed extraction (status.js says failed; the old table stays). |
+| 2 | Usage error, a sample that does not match samples.json, an unknown scaling, campaign or type, a share that is not a positive number or a drop share at or above its rise share, a scaling on another measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown period or tier, --period or --periods without --view, --name without the names view, --tier, --concern or --one-line without the events view, --type or --theme with a view that reads every type, --format markdown with --view, an unknown or repeated principle, --principle without --format markdown, a table at another schema version (run with --rebuild), an invalid must-tell list (the entry named), or a failed extraction (status.js says failed; the old table stays). |
 | 4 | --samples is not a directory or its samples.json cannot be read. |
 | 9 | --out cannot be written. |
 <!-- end generated -->
@@ -618,7 +619,8 @@ Each counted event sits in one of five **tiers**, the first that holds:
 
 Atomic events count only when the package uses them, as cited only or explained; a group that falls apart is not
 counted. `--type` counts only the named types, or the types of the themes named by `--theme`: both filters narrow, so with
-both only the types in each count.
+both only the types in each count. The must-tell, blind-spots, names and narrative views read every type, so they refuse
+`--type` and `--theme` (exit code 2) rather than ignore them.
 
 | View | Prints |
 | --- | --- |
@@ -630,7 +632,7 @@ both only the types in each count.
 | `theme` | Per theme named by `--theme`, its event types, its events per level per period and the must-tell entries that name or match it: see [The theme view](#the-theme-view). |
 | `crowding` | Per campaign and period, the events the tried state moves across major and what each crowds out: see [The crowding view](#the-crowding-view). |
 | `smells` | One line per calibration smell raised, with where, its numbers and its threshold; raised and cleared at a tried state: see [The smells view](#the-smells-view). |
-| `events` | The top-level events behind a count, per campaign and period, filtered by `--campaign`, `--type`, `--theme`, `--periods` and `--concern`; `--one-line` prints one line each. |
+| `events` | The events behind a count, top-level or in the tiers `--tier` names, per campaign and period, filtered by `--campaign`, `--type`, `--theme`, `--periods` and `--concern`; `--one-line` prints one line each. |
 | `distribution` | Per scaling, how each kind's shares are spread, per campaign: see [The distribution view](#the-distribution-view). |
 | `narrative` | Per campaign, every narrative event with its stable key (type, concerns, span and widened span), period, level, score, tier and, at the package level or above, its crowd; what [`benchmark calibrate compare`](#benchmark-calibrate-compare) matches base and head by. The text prints counts only. |
 
@@ -645,10 +647,14 @@ tinarrative benchmark calibrate report --view tiers --periods 2031 \
 
 ### The events view
 
-`--view events` lists the top-level events at the replayed state, and those that were top-level at the code's state
-and no longer are (marked `no longer top-level`; `newly top-level` for the reverse). Each event shows its label, type,
-level (with `(code: major)` where the tried state changed it), score, how many events it cites, and a digest of its
-members. Every event says what set its level, in `decided by`:
+`--view events` lists the top-level events at the replayed state or at the code's state. `--tier` (comma-separated,
+repeatable) lists the events of other tiers instead, as the tiers view counts them: `top-level`, `member`,
+`cited-only`, `explained`, `below`, or `all`. Atomic and reconstructed events are listed in the tiers they hold, so
+`--tier all --type TYPE` names every instance the tiers view counts for the type, trivial ones included. An event is
+listed when its tier at either state is asked for. Each event shows its label, type, level (with `(code: major)` where
+the tried state changed it), tier (with `(code: top-level)` where the tried state moved it; `none` where a state does
+not count it), score, how many events it cites, and a digest of its members. Every event says what set its level, in
+`decided by`:
 
 | Decided by | Meaning |
 | --- | --- |
@@ -664,14 +670,17 @@ what applies it, marked `(stale r1→r2)` or `unexamined`.
 
 ```sh
 tinarrative benchmark calibrate report --view events --campaign resist-long --periods 2031 --type faction.takeover
+
+# Every instance of a type, at its own level and tier.
+tinarrative benchmark calibrate report --view events --type nation.cession --tier all --one-line
 ```
 
 `--concern NAME` (comma-separated, repeatable) keeps only the events that concern **every** named entity under the
 [must-tell view's](#the-must-tell-view) role rule: the actor, and the targets of an event with no more than the few-target cap.
 A name resolves through the [names view's](#drafting-a-must-tell-list) resolver, by any name the entity ever held, so
 an old and a new name find the same events; a name that stands for no entity stops the report with exit code 2. In
-a campaign without that entity no event is kept. `--one-line` prints the events view as one line per event, uncut and
-without the reasons, for scanning: label, `@date`, type, level and score.
+a campaign without that entity no event is kept. `--concern` keeps narrative events only. `--one-line` prints the events view as one line per event, uncut and without the reasons, for scanning:
+label, `@date`, type, level, tier and score.
 
 ```sh
 tinarrative benchmark calibrate report --view events --campaign resist-long --concern Russia,Germany --one-line

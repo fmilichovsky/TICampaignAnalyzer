@@ -23,7 +23,7 @@ from tinarrative.benchmarking.calibration.readout import override_state
 from tinarrative.benchmarking.calibration.replay import default_state
 from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS, UNEXAMINED_SETTINGS, ReportSettings
 from tinarrative.benchmarking.calibration.table import build_index
-from tinarrative.benchmarking.calibration.views import ViewError, render_views, views_document
+from tinarrative.benchmarking.calibration.views import TIERS, ViewError, render_views, views_document
 
 GOLDEN = FIXTURES_ROOT / "benchmarking" / "calibration_must_tell"
 SAVES = [
@@ -460,6 +460,20 @@ def test_the_events_concern_filter_keeps_the_events_concerning_every_name_under_
     assert "wave" not in events_listed(events_document(rows, concerns=["Philippines"]))
 
 
+def test_the_concern_filter_keeps_narrative_events_only_as_atomic_rows_have_no_roles() -> None:
+    step = {
+        **event("step", "atomic.thing", "minor", 1, ("nation:1", "Germany", "actor")),
+        "tier": "atomic",
+        "targets": None,
+    }
+    step["entities"] = [{**entity, "role": None} for entity in step["entities"]]
+    rows = [{**item, "cited": ["step"]} if item["id"] == "unites" else item for item in table()] + [step]
+
+    assert "step" in events_listed(events_document(rows, tiers=TIERS))
+    germany = events_listed(events_document(rows, concerns=["Germany"], tiers=TIERS))
+    assert "unites" in germany and "step" not in germany
+
+
 def test_a_concern_that_stands_for_no_entity_stops_the_report() -> None:
     with pytest.raises(ViewError, match="Atlantis"):
         events_document(table(), concerns=["Atlantis"])
@@ -479,3 +493,18 @@ def test_the_one_line_layout_prints_one_line_per_event() -> None:
     lines = [line for line in text.splitlines() if line.startswith("  ")]
 
     assert len(lines) == len(found)
+
+
+def test_the_events_view_lists_the_tiers_asked_for_beside_the_must_tell_views() -> None:
+    rows = table()
+    index = index_of(rows)
+    absent = MustTellInputs(lists={"c": None}, theme_types={}, players={"c": None})
+
+    def listed(*views: str) -> set[str]:
+        state = default_state(index)
+        return events_listed(
+            views_document(index, {"c": rows}, None, state, views=views, must_tell=absent, tiers=TIERS)
+        )
+
+    assert "late" in listed("events")
+    assert listed("must-tell", "events") == listed("events")
