@@ -18,23 +18,26 @@ NOTIFICATION_PREFIX = "notification."
 
 
 def describe_event(event: Event, *, plain: bool = False) -> str:
-    """Deterministic ASCII text from the type's kind; a type no kind declares falls back to the type and its entities.
+    """Deterministic text from the type's kind; a type no kind declares falls back to the type and its entities.
 
     ``notification.<template>`` types share one template, since the log template set is open-ended.
 
     ``plain`` renders for a reader instead of an audit: entities by name only, dates without a time, an unresolved
-    reference as ``unknown`` and the notification queue left out. The default form is the one the Markdown outputs use.
+    reference as ``unknown`` and the notification queue left out. The plain form keeps non-ASCII characters so names
+    such as Türkiye read as written. The default form is ASCII, the one the Markdown outputs use: non-ASCII
+    characters are escaped as ``\\uXXXX``.
     """
     with plain_rendering(plain):
-        return _describe(event)
+        text = _describe(event)
+    return text if plain else _ascii(text)
 
 
 def _describe(event: Event) -> str:
     kind = kind_for(event.event_type)
     if kind is None:
         entities = ", ".join(ref.label() for ref in event.entities)
-        return _ascii(f"{event.event_type}: {entities}")
-    return _ascii(kind.template(event))
+        return f"{event.event_type}: {entities}"
+    return kind.template(event)
 
 
 def known_event_types() -> frozenset[str]:
