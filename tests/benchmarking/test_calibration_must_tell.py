@@ -321,17 +321,24 @@ note = "A global first: no nation or faction holds it."
 """
 
 
-def test_an_entry_about_the_whole_world_matches_on_its_types_alone() -> None:
-    document = view(LIST + WORLD_ENTRY)
+def test_an_entry_about_the_whole_world_matches_only_events_that_concern_nobody() -> None:
+    rows = [*table(), event("global", THIRD, "major", 3)]
+    document = view(LIST + WORLD_ENTRY, rows=rows)
     world = entries(document)["The world's first milestone"]
 
-    # Every event of its type within its window, whoever it concerns: the Resistance's milestone and Spain's
-    # event alike. Nothing shares a concern with it, so it has no crowd.
+    # The Resistance's milestone (an actor) and Spain's event (an actor) share the type but concern someone: only
+    # the event with no actor and no counted target is a candidate. Nothing shares a concern, so no crowd.
     assert world["concerns"] == []
-    assert [candidate["id"] for candidate in world["candidates"]] == ["milestone", "wider"]
+    assert [candidate["id"] for candidate in world["candidates"]] == ["global"]
     assert world["verdict"] == "stated" and world["crowd"] == []
     assert document["views"]["must-tell"]["campaigns"]["c"]["balance"]["rest"]["entries"] == 5
     assert "the world" in render_views(document)
+
+
+def test_an_entry_about_the_whole_world_reads_missing_when_only_actor_events_state_it() -> None:
+    world = entries(view(LIST + WORLD_ENTRY))["The world's first milestone"]
+
+    assert world["candidates"] == [] and world["verdict"] == "missing"
 
 
 def test_fragmentation_counts_top_level_events_through_a_shared_constituent() -> None:
