@@ -50,6 +50,7 @@ the takeovers that hand whole nations to a faction, whatever front or proxy the 
 event_types = [
   "control_point.controller_changed",
   "control_point.loss_recorded",
+  "faction.consolidation",
   "faction.control_points_changed",
   "faction.nation_control_changed",
   "faction.takeover",

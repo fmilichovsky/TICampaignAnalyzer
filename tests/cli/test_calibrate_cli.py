@@ -502,6 +502,23 @@ def test_concern_and_one_line_belong_to_the_events_view(paths: tuple[Path, Path]
     assert "decided by" not in stdout
 
 
+def test_tier_lists_the_events_below_top_level_and_a_view_that_ignores_types_refuses_them(
+    paths: tuple[Path, Path],
+) -> None:
+    chosen = sorted(report_json(paths, "--view", "tiers")["views"]["tiers"]["types"])[0]
+    document = report_json(paths, "--view", "events", "--tier", "cited-only,below")
+    assert document["views"]["events"]["tiers"] == ["cited only", "below"]
+
+    for flags in (
+        ("--view", "narrative", "--type", chosen),
+        ("--view", "tiers", "--tier", "member"),
+        ("--tier", "all"),
+    ):
+        code, stdout, stderr = report(paths, *flags)
+        assert (code, stdout) == (cli.EXIT_USAGE_ERROR, "")
+        assert flags[-2] in stderr
+
+
 DRAFTED = """
 # The dev's list.
 cutoff = 2032-07-01

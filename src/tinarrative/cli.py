@@ -283,11 +283,12 @@ EXIT_CODES: dict[str, ExitCodes] = {
             "share that is not a positive number or a drop share at or above its rise share, a scaling on another "
             "measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was "
             "made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown "
-            "period key, --period or --periods without --view, --name without the names view, --entry without the "
-            "must-tell view or naming no entry or draft, --format markdown "
-            "with --view, an unknown or repeated principle, --principle without --format markdown, a table at "
-            "another schema version (run with --rebuild), an invalid must-tell list (the entry named), or a failed "
-            "extraction (status.js says failed; the old table stays).",
+            "period or tier, --period or --periods without --view, --name without the names view, --entry without "
+            "the must-tell view or naming no entry or draft, --tier, "
+            "--concern or --one-line without the events view, --type or --theme with a view that reads every type, "
+            "--format markdown with --view, an unknown or repeated principle, --principle without --format "
+            "markdown, a table at another schema version (run with --rebuild), an invalid must-tell list (the entry "
+            "named), or a failed extraction (status.js says failed; the old table stays).",
         ),
         (EXIT_INPUT_ERROR, f"--samples is not a directory or its {MANIFEST} cannot be read."),
         (EXIT_OUTPUT_ERROR, "--out cannot be written."),
@@ -1251,6 +1252,8 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
         themes = _named_themes(samples, cast("list[str] | None", args.theme) or [])
         if themes:
             state = calibration_views.themed_state(state, themes, tables)
+        calibration_views.refuse_type_filter(views, state)
+        tiers = calibration_views.parse_tiers(cast("list[str] | None", args.tier) or [])
         periods = cast("list[str] | None", args.periods) or []
         if not views and (args.period is not None or periods):
             raise calibration_views.ViewError("--period and --periods choose the periods of a --view")
@@ -1260,6 +1263,8 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
         if args.entry is not None and not views:
             raise calibration_views.ViewError("--entry belongs to the must-tell view")
         concerns = cast("list[str] | None", args.concern) or []
+        if args.tier and not views:
+            raise calibration_views.ViewError("--tier belongs to the events view")
         if args.one_line and "events" not in views:
             raise calibration_views.ViewError("--one-line belongs to the events view")
         if args.include_non_standard and "distribution" not in views:
@@ -1304,6 +1309,7 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
                 names=names,
                 concerns=concerns,
                 entry=cast("str | None", args.entry),
+                tiers=tiers,
             )
         else:
             result = calibration_replay.replay(index, tables, state, drafts)
@@ -1380,6 +1386,11 @@ def _themes_file(samples: Path) -> ThemeFile:
         return load_themes(samples.parent / THEMES_PATH.name)
     except OSError as error:
         raise ThemesError(f"cannot read the themes file: {error}") from error
+
+
+def _and_list(names: Sequence[str]) -> str:
+    """``names`` as prose: commas, and ``and`` before the last."""
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
 def _named_themes(samples: Path, names: list[str]) -> tuple[Theme, ...]:
@@ -2972,7 +2983,12 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
         "--type",
         action="append",
         metavar="EVENT_TYPE",
-        help="Count only these event types; comma-separated, repeatable (default: every type).",
+        help=(
+            "Count only these event types in the readout and the "
+            f"{_and_list([v for v in calibration_views.VIEWS if v not in calibration_views.UNTYPED_VIEWS])} views; "
+            "comma-separated, repeatable (default: every type). The "
+            f"{_and_list(calibration_views.UNTYPED_VIEWS)} views read every type and refuse it."
+        ),
     )
     report.add_argument(
         "--theme",
@@ -2980,7 +2996,7 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
         metavar="NAME",
         help=(
             "Count only the event types of these themes of themes.toml, beside --type; comma-separated, repeatable "
-            "(default: every theme)."
+            "(default: every theme). Refused where --type is."
         ),
     )
     report.add_argument(
@@ -3021,7 +3037,17 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
         metavar="NAME",
         help=(
             "Keep only the events view's events that concern every one of these nation or faction names, as the "
-            "must-tell view's role rule reads concern; comma-separated, repeatable."
+            "must-tell view's role rule reads concern; comma-separated, repeatable. Keeps narrative events only."
+        ),
+    )
+    report.add_argument(
+        "--tier",
+        action="append",
+        metavar="TIER",
+        help=(
+            "List the events view's events in these tiers, as the tiers view counts them, atomic and reconstructed "
+            f"rows included ({', '.join(calibration_views.TIER_FLAGS)}, or all); "
+            "comma-separated, repeatable (default: top-level)."
         ),
     )
     report.add_argument(

@@ -68,6 +68,7 @@ from .situation import SituationReport
 from .stream import EventStream
 
 TAKEOVER = control_kinds.TAKEOVER.event_type
+CONSOLIDATION = control_kinds.CONSOLIDATION.event_type
 TAKEOVER_WAVE = control_kinds.TAKEOVER_WAVE.event_type
 WAR_ARC = WAR_ARC_KIND.event_type
 FEDERATION_LIFECYCLE = FEDERATION_LIFECYCLE_KIND.event_type
@@ -205,12 +206,14 @@ class TakeoverRule:
 
     Executive, then sole control within the consolidation window is one takeover. Ledger charges corroborate only
     when no other faction carries the label in the window (ADR-0010, bound 4). Open while the faction holds
-    the executive but not every point.
+    the executive but not every point. A run of sole control alone, taken by the faction that held the executive at the
+    save before, is a ``faction.consolidation``: no takeover label was checked against that effect, so no charge
+    corroborates it (ADR-0010, bound 1).
     """
 
     settings: GeopoliticsSettings
     name: str = TAKEOVER
-    emitted_types: frozenset[str] = frozenset({TAKEOVER})
+    emitted_types: frozenset[str] = frozenset({TAKEOVER, CONSOLIDATION})
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
 
@@ -226,9 +229,12 @@ class TakeoverRule:
         )
         built: list[Event] = []
         for nation_id in sorted_keys(by_nation):
-            nation_built = [
-                (run, self._takeover(stream, charges, reports, build, run)) for run in self._runs(by_nation[nation_id])
-            ]
+            nation_built = []
+            for run in self._runs(by_nation[nation_id]):
+                if _consolidates(run, reports):
+                    built.append(self._consolidation(stream, build, run))
+                else:
+                    nation_built.append((run, self._takeover(stream, charges, reports, build, run)))
             built.extend(_with_succession(nation_built))
         return built
 
@@ -283,14 +289,8 @@ class TakeoverRule:
         )
         for event in candidates:
             if event.event_type == CONTROLLER_CHANGED:
-                point_nation = entity_of(event, EntityDomain.NATION)
-                gained = ref_attribute(event, "after")
-                if (
-                    point_nation is not None
-                    and point_nation.entity_id == nation.entity_id
-                    and gained is not None
-                    and gained.entity_id == actor.entity_id
-                    and overlaps(event, before_start, shifted(end, settings.takeover_consolidation_days))
+                if _gained_by(event, nation, actor) and overlaps(
+                    event, before_start, shifted(end, settings.takeover_consolidation_days)
                 ):
                     attached.append(event)
             elif event.event_type == EXECUTIVE_RECORDED:
@@ -324,6 +324,27 @@ class TakeoverRule:
             constituents=constituents,
             corroborating=self._ledger(charges, anchors, actor),
             join=Join.HEURISTIC,
+        )
+
+    @staticmethod
+    def _consolidation(stream: EventStream, build: NarrativeBuilder, anchors: list[Event]) -> Event:
+        """Joined by the nation and the faction within the anchors' intervals, so no join lowers its confidence."""
+        nation = anchors[0].entities[0]
+        actor = ref_attribute(anchors[0], "after")
+        assert actor is not None
+        intervals = set(intervals_of(anchors))
+        gained = [
+            event
+            for event in stream.mentioning(nation.entity_id, CONTROLLER_CHANGED)
+            if interval_of(event.id) in intervals and _gained_by(event, nation, actor)
+        ]
+        return build.event(
+            control_kinds.CONSOLIDATION,
+            id_parts=[nation.entity_id, actor.entity_id],
+            constituents=[*anchors, *gained],
+            roles=[(Role.ACTOR, actor), (Role.TARGET, nation)],
+            join=Join.ENTITY,
+            attributes=[("point_count", anchors[-1].attribute("point_count_after"))],
         )
 
     def _summary(
@@ -384,6 +405,32 @@ class TakeoverRule:
                 if candidates == {actor.entity_id}:
                     found.update((charge.id, charge) for charge in labelled)
         return list(found.values())
+
+
+def _gained_by(point: Event, nation: EntityRef, actor: EntityRef) -> bool:
+    """A control point of ``nation`` passed to ``actor``."""
+    point_nation, gained = entity_of(point, EntityDomain.NATION), ref_attribute(point, "after")
+    return (
+        point_nation is not None
+        and point_nation.entity_id == nation.entity_id
+        and gained is not None
+        and gained.entity_id == actor.entity_id
+    )
+
+
+def _consolidates(anchors: Sequence[Event], reports: Mapping[str, tuple[SituationReport, SituationReport]]) -> bool:
+    """Sole control taken by the faction that held the executive at the save before the run."""
+    if any(anchor.attribute("scope") != "sole" for anchor in anchors):
+        return False
+    pair = reports.get(interval_of(anchors[0].id))
+    nation = pair[0].nation(anchors[0].entities[0].entity_id) if pair is not None else None
+    actor = ref_attribute(anchors[0], "after")
+    return (
+        nation is not None
+        and actor is not None
+        and isinstance(nation.executive, EntityRef)
+        and nation.executive.entity_id == actor.entity_id
+    )
 
 
 def _role(event: Event, role: Role) -> EntityId | None:

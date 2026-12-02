@@ -33,7 +33,9 @@ from tinarrative.benchmarking.calibration.views import (
     TIERS,
     ViewError,
     campaign_periods,
+    parse_tiers,
     parse_views,
+    refuse_type_filter,
     render_views,
     row_tiers,
     views_document,
@@ -284,8 +286,8 @@ def test_the_events_view_shows_the_code_level_beside_the_tried_one_and_filters()
     found = events_of(document)
 
     assert (found["own"]["level"], found["own"]["code_level"]) == ("minor", "major")
-    assert found["own"]["top_level"] == {"replay": False, "code": True}
-    assert "(code: major)" in render_views(document) and "no longer top-level" in render_views(document)
+    assert found["own"]["tier"] == {"replay": "below", "code": "top-level"}
+    assert "(code: major)" in render_views(document) and "(code: top-level)" in render_views(document)
     only = views_document(
         index, tables, None, replace(default_state(index), types=(FIRST,)), views=("events",), settings=SETTINGS
     )
@@ -331,3 +333,52 @@ def test_the_events_view_reads_each_types_reason_from_the_index(status: str) -> 
     else:
         assert found["text"].startswith(f"{title} — a role")
         assert ("(stale r" in found["text"]) is (status == "stale")
+
+
+def test_the_events_view_lists_the_events_of_the_tiers_asked_for_as_the_tiers_view_counts_them() -> None:
+    tables = {"c": table()}
+    index = index_of(tables)
+    state = default_state(index)
+    top = views_document(index, tables, None, state, views=("events",), settings=SETTINGS)
+    every = views_document(index, tables, None, state, views=("events", "tiers"), tiers=TIERS, settings=SETTINGS)
+    cited = views_document(index, tables, None, state, views=("events",), tiers=("cited only",), settings=SETTINGS)
+
+    assert set(events_of(top)) == {"headline", "kept-group"}
+    # Every counted row, atomic evidence and trivial narrative rows alike; the unused atomic row is counted nowhere.
+    listed = events_of(every)
+    assert set(listed) == {item["id"] for item in table()} - {"unused"}
+    counted = sum(
+        cell["replay"]
+        for entry in every["views"]["tiers"]["types"].values()
+        for cells in entry["grid"].values()
+        for cell in cells.values()
+    )
+    assert len(listed) == counted
+    assert set(events_of(cited)) == {"step", "evidence"}
+    assert events_of(cited)["evidence"]["tier"] == {"replay": "cited only", "code": "cited only"}
+    assert cited["views"]["events"]["tiers"] == ["cited only"]
+
+
+def test_tiers_parse_from_the_command_line_spelling_and_belong_to_the_events_view() -> None:
+    assert parse_tiers([]) == ("top-level",)
+    assert parse_tiers(["member,cited-only"]) == ("member", "cited only")
+    assert parse_tiers(["all"]) == parse_tiers(["below,all"]) == TIERS
+    with pytest.raises(ViewError, match="unknown tier"):
+        parse_tiers(["hidden"])
+    with pytest.raises(ViewError, match="twice"):
+        parse_tiers(["below", "below"])
+    tables = {"c": table()}
+    index = index_of(tables)
+    with pytest.raises(ViewError, match="--tier"):
+        views_document(index, tables, None, default_state(index), views=("tiers",), tiers=("below",))
+
+
+@pytest.mark.parametrize("view", ["must-tell", "blind-spots", "names", "narrative"])
+def test_a_view_that_cannot_filter_by_type_refuses_a_type_filter(view: str) -> None:
+    tables = {"c": table()}
+    index = index_of(tables)
+
+    refuse_type_filter(("events", "tiers"), replace(default_state(index), types=(FIRST,)))
+    refuse_type_filter((view,), default_state(index))
+    with pytest.raises(ViewError, match=view):
+        refuse_type_filter(("events", view), replace(default_state(index), types=(FIRST,)))
