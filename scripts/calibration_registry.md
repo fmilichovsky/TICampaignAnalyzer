@@ -105,7 +105,7 @@ python scripts/calibration_registry.py --since 365             # a year of close
 It prints four sections:
 
 - **Items**: open and recently closed members with both lines, their kind and Touches.
-- **Open reviews**: the parent's open sub-issues whose scope overlaps the filter. A review with no usable Touches
+- **Open reviews**: the reviews among the parent's open sub-issues whose scope overlaps the filter. A review with no usable Touches
   line is always listed.
 - **Unsorted requests**: requests whose Touches line says `unknown`, listed whatever the filter until someone
   names what they are about.

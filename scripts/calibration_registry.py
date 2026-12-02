@@ -280,7 +280,9 @@ def build_registry(
             (
                 item
                 for item in sub_issues
-                if item.state == "open" and (item.touches is None or matches(item.touches, filters))
+                if item.state == "open"
+                and item.kind in (REVIEW, None)
+                and (item.touches is None or matches(item.touches, filters))
             ),
             key=lambda item: item.number,
         )

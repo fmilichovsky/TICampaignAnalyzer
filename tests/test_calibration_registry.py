@@ -140,7 +140,7 @@ def test_the_parent_is_found_by_exact_title_and_is_no_item(capsys: pytest.Captur
     assert parent not in _numbers(registry["items"]) | _numbers(registry["needs_lines"])
 
 
-def test_open_reviews_come_from_the_parents_sub_issues(capsys: pytest.CaptureFixture[str]) -> None:
+def test_open_reviews_are_the_reviews_among_the_parents_sub_issues(capsys: pytest.CaptureFixture[str]) -> None:
     assert _numbers(_run(capsys)["reviews"]) == {701, 711}
 
 
