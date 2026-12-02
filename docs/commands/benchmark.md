@@ -840,8 +840,10 @@ time and still exists then (a rename: `Russia` finds the Eurasian Union); a name
 report with exit code 2, naming the entry.
 
 An entry with no concerns is about the **whole world**, such as a global technology no nation or faction holds: its
-candidates are every narrative event of its types or theme within its widened period, whoever it concerns. It prints
-`the world` in place of its concerns, has no crowd, and counts with the rest on the balance line. A draft is the same.
+candidates are the narrative events of its types or theme within its widened period that concern **no** nation or
+faction (no actor, and no target counted under the few-target cap), so a faction's project of the same type is not a
+candidate. It prints `the world` in place of its concerns, has no crowd, and counts with the rest on the balance
+line. A draft is the same. An episode that only actor-bearing events state therefore reads `missing`.
 
 Each candidate sits in a [tier](#views), and the best one, ranked by verdict and then by score, gives the entry's
 **verdict**:
