@@ -160,6 +160,7 @@ def test_a_backstory_trajectory_is_closed_before_the_last_interval_and_scales_wi
     (micro,) = built(stream, power_reports(0.1), ECONOMIC_TRAJECTORY)
 
     assert great.attribute("before_sequence") is True and great.attribute("ratio") == 0.6 and not great.open
+    assert (great.start, great.attribute("window_start")) == ("2031-07-01T00:00:00", "2026-07-01T00:00:00")
     assert great.significance is Significance.CAMPAIGN_DEFINING
     assert great.significance_basis == SignificanceBasis(
         base=Significance.MAJOR.base,
