@@ -2,9 +2,11 @@
 
 The control-point analyzer reports each point's controller only; this rule says a faction's hold changed, per scope
 (``executive`` seat, ``plurality``, ``sole``). Evidence: ``docs/game-data-notes/higher-level-event-sources.md``
-(nation control). High only when ``lastExecutiveChange`` names the new holder of an ``Executive``-typed seat (a
-position-0 stand-in is never cross-checked); low when a point is unresolved. Points that changed nation are
-territory, not control: they are left out and lower every confidence. The cause stays an attribute; reading it
+(nation control). The executive and plurality scopes are high only when ``lastExecutiveChange`` names the new
+holder of an ``Executive``-typed seat (a position-0 stand-in is never cross-checked). The sole scope is read from
+every control point's owner in both snapshots, so it is high without that record. Every scope is low when a point
+is unresolved. Points that changed nation are territory, not control: they are left out and lower every
+confidence. The cause stays an attribute; reading it
 (coup, purge) is the narrative layer's work.
 """
 
@@ -227,7 +229,7 @@ def _nation_control(
         if unresolved:
             confidence = Confidence.LOW
         else:
-            confidence = Confidence.HIGH if agrees else Confidence.MEDIUM
+            confidence = Confidence.HIGH if agrees or scope == SOLE else Confidence.MEDIUM
             if moved:
                 confidence = lower(confidence)
         attributes: list[tuple[str, Observed]] = [
