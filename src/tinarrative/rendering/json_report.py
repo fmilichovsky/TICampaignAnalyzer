@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence, Set
 from dataclasses import replace
 from typing import Any
 
@@ -83,7 +83,8 @@ def build_document(
 def _narrator_package(document: dict[str, Any]) -> dict[str, Any]:
     """The narrator package (ADR-0014): the report without provenance and paths, for a reader that cites IDs.
 
-    Every ID here still resolves in the full report. The glossary is built before references are slimmed.
+    Every ID here still resolves in the full report, and every constituent here in the package. The glossary is
+    built before references are slimmed.
     """
     document["campaign"] = {key: value for key, value in document["campaign"].items() if key != "sources"}
     document["skipped"] = [{"error_class": skipped["error_class"]} for skipped in document["skipped"]]
@@ -99,6 +100,7 @@ def _narrator_package(document: dict[str, Any]) -> dict[str, Any]:
         event.pop("sources", None)
         event.pop("significance_basis", None)
     _drop_shift_events(document["narrative"])
+    _strip_constituents(document["narrative"], {event["id"] for event in events})
     _prune_nations(document["saves"], _referenced(events))
     _slim_situations(document["saves"])
     glossary = build_glossary(document)
@@ -113,6 +115,19 @@ def _entry(event: Event, digested: Mapping[str, str]) -> dict[str, Any]:
     if member_of is None:
         return entry
     return {**{key: entry[key] for key in DIGEST_KEYS}, "member_of": member_of}
+
+
+def _strip_constituents(narrative: Iterable[dict[str, Any]], listed: Set[str]) -> None:
+    """Drop from each narrative event the constituents ``listed`` lacks, and the list when nothing remains: an ID
+    the package does not list is bookkeeping its development already sums up."""
+    for event in narrative:
+        if "constituents" not in event:
+            continue
+        kept = [identifier for identifier in event["constituents"] if identifier in listed]
+        if kept:
+            event["constituents"] = kept
+        else:
+            del event["constituents"]
 
 
 def _referenced(node: Any) -> set[str]:

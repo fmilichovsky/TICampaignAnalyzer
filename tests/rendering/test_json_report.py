@@ -193,3 +193,20 @@ def test_a_digested_member_keeps_its_headline_and_names_its_wave() -> None:
     }  # fmt: skip
     assert digest["member_of"] == wave_id
     assert _entry(member, {}) == member.to_dict()
+
+
+def test_the_narrator_package_strips_constituents_it_does_not_list_and_drops_an_emptied_list() -> None:
+    document = {
+        "campaign": {},
+        "skipped": [],
+        "saves": [],
+        "narrative": [
+            {"id": "wave", "constituents": ["member", "listed", "bookkeeping"]},
+            {"id": "member", "constituents": ["bookkeeping"]},
+        ],
+        "intervals": [{"before": {}, "after": {}, "events": [{"id": "listed"}], "inferred": None}],
+    }
+
+    package = _narrator_package(document)
+
+    assert package["narrative"] == [{"id": "wave", "constituents": ["member", "listed"]}, {"id": "member"}]
