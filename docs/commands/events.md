@@ -23,7 +23,7 @@ described in [saves and campaigns](README.md#saves-and-campaigns); one usable sa
 # Everything that happened in the campaign being played.
 tinarrative events ~/saves --campaign latest > report.md
 
-# A digest: the major narrative events, each with the evidence behind it.
+# The major narrative events only, each with the evidence behind it.
 tinarrative events ~/saves --narrative --min-significance major --constituents evidence
 
 # The narrator package, for narrate --package or your own model.
@@ -32,7 +32,7 @@ tinarrative events ~/saves --narrative --format json > package.json
 # Audit a package: every ID in it resolves here, with its sources.
 tinarrative events ~/saves --inferred --format json > audit.json
 
-# Two narrator packages from one analysis: a major digest and the full package.
+# Two narrator packages from one analysis: a major-only one and the full package.
 tinarrative events ~/saves --narrative --format json \
   --output major:evidence:major.json --output trivial:all:full.json
 ```
