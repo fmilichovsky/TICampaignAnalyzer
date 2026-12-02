@@ -297,7 +297,8 @@ class NarrativeBuilder:
         ``id_parts``: two runs of one group may start in one interval.
 
         A rule that overrides ``confidence``, ``open`` or ``starts_on`` documents why. ``corroborating`` events date
-        only a start: they precede the effect they corroborate. A kind's attributes are checked by its constructor.
+        only a start and never lower confidence: they precede the effect they corroborate. A kind's attributes are
+        checked by its constructor.
 
         ``standing`` is the rule's own summary, the one that gave ``roles``, ``attributes`` and ``open``: with it, the
         event carries its standing at each of its intervals but the last (ADR-0025). A standing applies no minimum and
@@ -323,7 +324,7 @@ class NarrativeBuilder:
             id=qualified_id(event_id(event_type, *id_parts), id_interval or intervals[0]),
             event_type=event_type,
             status=self._status(cited, join),
-            confidence=confidence or self._confidence(cited, join),
+            confidence=confidence or self._confidence(constituents, join),
             date=end.date if end else Unknown(),
             date_basis=end.basis if end else DateBasis.INTERVAL,
             not_before=min(bounds) if bounds else Unknown(),

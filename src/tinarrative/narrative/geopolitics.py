@@ -999,6 +999,10 @@ class ExpansionRule:
     """``nation.expansion``: one nation gained from others two or more times, each gain soon after the previous.
 
     A territory aggregate in an interval with a reading is part of that reading, not a gain of its own.
+
+    The join is by entity: the chain is one gainer's own gains within a window and adds no inference beyond the gains
+    it cites, which are already inferred (and lowered by their own joins where they need it). Its confidence is
+    therefore its constituents' minimum, as for ``TakeoverWaveRule``; a heuristic join would lower it twice.
     """
 
     settings: GeopoliticsSettings
@@ -1067,7 +1071,7 @@ class ExpansionRule:
             partial(self._summary, stream, gainer, frozenset(event.id for event in run)),
             id_parts=[gainer.entity_id, *run.discriminator],
             constituents=constituents,
-            join=Join.HEURISTIC,
+            join=Join.ENTITY,
         )
 
     def _summary(self, stream: EventStream, gainer: EntityRef, gain_ids: frozenset[str], as_of: AsOf) -> Summary:

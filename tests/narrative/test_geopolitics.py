@@ -167,7 +167,9 @@ def transfer(key: str, gainer: EntityRef, loser: EntityRef, region: EntityRef) -
     ]
 
 
-def annexation(key: str, gainer: EntityRef, loser: EntityRef, region: EntityRef) -> list[Event]:
+def annexation(
+    key: str, gainer: EntityRef, loser: EntityRef, region: EntityRef, confidence: Confidence = Confidence.MEDIUM
+) -> list[Event]:
     reading = event(
         "nation.annexation",
         key,
@@ -176,7 +178,7 @@ def annexation(key: str, gainer: EntityRef, loser: EntityRef, region: EntityRef)
         entities=[loser, region],
         attributes=(("regions", (region,)), ("region_count", 1), ("signals", ("war",))),
         status=EventStatus.INFERRED,
-        confidence=Confidence.MEDIUM,
+        confidence=confidence,
         significance=Significance.MAJOR,
     )
     return [reading, *transfer(key, gainer, loser, region)]
@@ -1157,6 +1159,25 @@ def test_gains_chained_within_the_gap_are_one_expansion_with_cessions_nested() -
     assert describe_event(expansion) == (
         "Northland (nation:20) expanded over Southland (nation:21), Eastland (nation:22): 2 regions (mixed)"
     )
+
+
+def test_an_expansion_of_medium_gains_is_medium_and_inferred() -> None:
+    stream = [*annexation(K1, NORTH, SOUTH, SOUTH_REGION), *annexation(K2, NORTH, EAST, EAST_REGION)]
+
+    expansion = only(built(stream, plain(K0, K1, K2, K3)), "nation.expansion")
+
+    assert (expansion.confidence, expansion.status) == (Confidence.MEDIUM, EventStatus.INFERRED)
+
+
+def test_an_expansion_citing_a_low_gain_stays_low() -> None:
+    stream = [
+        *annexation(K1, NORTH, SOUTH, SOUTH_REGION),
+        *annexation(K2, NORTH, EAST, EAST_REGION, confidence=Confidence.LOW),
+    ]
+
+    expansion = only(built(stream, plain(K0, K1, K2, K3)), "nation.expansion")
+
+    assert (expansion.confidence, expansion.status) == (Confidence.LOW, EventStatus.INFERRED)
 
 
 def test_an_expansion_scales_with_the_population_share_of_every_region_it_gained() -> None:

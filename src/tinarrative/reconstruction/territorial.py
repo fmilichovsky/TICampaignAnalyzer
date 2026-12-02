@@ -2,8 +2,8 @@
 
 The evidence each rule reads (tracker reasons, records, the game's unification conditions) is in
 ``docs/game-data-notes/higher-level-event-sources.md``. Territory events aggregate a nation's region transfers; the
-interpretations of one gainer compete, and when more than one fits, every candidate is lowered one level, marked
-``ambiguous`` and names the others in ``alternatives``.
+interpretations of one gainer compete only where they explain a common region transfer; a candidate with such
+rivals is lowered one level, marked ``ambiguous`` and names them in ``alternatives``, one without keeps its level.
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ from ..model.values import FrozenMap, Observed, Unknown
 from .common import Support, control_points, executive_seat, inferred, lower
 
 INTERPRETATIONS = (INDEPENDENCE, UNIFICATION, ANNEXATION)
-"""Competing readings of one gainer's territory; two of them on one gainer make every candidate ambiguous."""
+"""Competing readings of one gainer's territory; two of them are rivals when they explain a common transfer."""
 RULE_TYPES = tuple(kind.event_type for kind in (TERRITORY_GAINED, TERRITORY_LOST, *INTERPRETATIONS))
 ID_ATTRIBUTES = (ALTERNATIVES,)
 """Attributes whose value is a tuple of event IDs (rewritten with the IDs when a sequence qualifies them)."""
@@ -86,6 +86,18 @@ class Transfer:
     region: EntityRef
     loser: EntityId
     gainer: EntityId
+
+
+@dataclass(frozen=True)
+class Candidate:
+    """An interpretation and the regions whose transfers it explains."""
+
+    event: Event
+    regions: frozenset[EntityId]
+
+    @property
+    def gainer(self) -> EntityId:
+        return self.event.entities[0].entity_id
 
 
 class Context:
@@ -239,7 +251,7 @@ def territorial_events(
     for nation, transfers in sorted(losses.items(), key=lambda item: item[0].sort_key):
         inferred.append(_territory(context, TERRITORY_LOST, nation, transfers, lambda t: t.gainer))
 
-    candidates: list[Event] = []
+    candidates: list[Candidate] = []
     for gainer, transfers in sorted(gains.items(), key=lambda item: item[0].sort_key):
         candidates.extend(_independence(context, gainer, transfers))
         candidates.extend(_unification(context, gainer, transfers))
@@ -278,7 +290,7 @@ def _territory(
     )
 
 
-def _independence(context: Context, gainer: EntityId, transfers: Sequence[Transfer]) -> list[Event]:
+def _independence(context: Context, gainer: EntityId, transfers: Sequence[Transfer]) -> list[Candidate]:
     parents = _unique_refs(context, (transfer.loser for transfer in transfers))
     executive = tuple(
         event
@@ -324,7 +336,7 @@ def _independence(context: Context, gainer: EntityId, transfers: Sequence[Transf
             *_releaser(context, gainer, transfers),
         ]
     return [
-        _inferred(
+        _candidate(
             context,
             INDEPENDENCE,
             id_parts=(gainer,),
@@ -360,7 +372,7 @@ def _releaser(context: Context, gainer: EntityId, transfers: Sequence[Transfer])
     ]
 
 
-def _unification(context: Context, gainer: EntityId, transfers: Sequence[Transfer]) -> list[Event]:
+def _unification(context: Context, gainer: EntityId, transfers: Sequence[Transfer]) -> list[Candidate]:
     """The game's conditions, read from the earlier snapshot: one faction holds every control point of the absorbed
     nation and the gainer's executive seat, and the two share a federation or the absorbed nation broke away from the
     gainer. Every region of the absorbed nation went to the gainer.
@@ -385,7 +397,7 @@ def _unification(context: Context, gainer: EntityId, transfers: Sequence[Transfe
         return []
     unified = _unique_refs(context, whole)
     return [
-        _inferred(
+        _candidate(
             context,
             UNIFICATION,
             id_parts=(gainer,),
@@ -478,11 +490,11 @@ def _executive_since(context: Context, nation: EntityId, faction: EntityRef) -> 
     return date if isinstance(date, str) else None
 
 
-def _annexations(context: Context, gainer: EntityId, transfers: Sequence[Transfer]) -> list[Event]:
+def _annexations(context: Context, gainer: EntityId, transfers: Sequence[Transfer]) -> list[Candidate]:
     by_loser: dict[EntityId, list[Transfer]] = defaultdict(list)
     for transfer in transfers:
         by_loser[transfer.loser].append(transfer)
-    events: list[Event] = []
+    candidates: list[Candidate] = []
     for loser, pair_transfers in sorted(by_loser.items(), key=lambda item: item[0].sort_key):
         flags = tuple(
             change
@@ -495,8 +507,8 @@ def _annexations(context: Context, gainer: EntityId, transfers: Sequence[Transfe
             continue
         regions = _regions(pair_transfers)
         signals = tuple(name for name, present in (("annexation_flags", flags), ("war", wars.events)) if present)
-        events.append(
-            _inferred(
+        candidates.append(
+            _candidate(
                 context,
                 ANNEXATION,
                 id_parts=(gainer, loser),
@@ -507,29 +519,66 @@ def _annexations(context: Context, gainer: EntityId, transfers: Sequence[Transfe
                 confidence=Confidence.MEDIUM,
             )
         )
-    return events
+    return candidates
 
 
-def _resolve_conflicts(candidates: Sequence[Event]) -> list[Event]:
-    """Lower and cross-reference the candidates of a gainer that more than one interpretation fits."""
-    by_gainer: dict[EntityId, list[Event]] = defaultdict(list)
+def _resolve_conflicts(candidates: Sequence[Candidate]) -> list[Event]:
+    """Lower and cross-reference the candidates of a gainer that explain a common region transfer.
+
+    Two candidates are rivals when they are of different types and share a region; a candidate with no rival keeps
+    its confidence and is not marked. The candidates of one type never share a region: the independence and the
+    unification are one per gainer, and the annexations are one per loser, so a region has one loser.
+    """
+    by_gainer: dict[EntityId, list[Candidate]] = defaultdict(list)
     for candidate in candidates:
-        by_gainer[candidate.entities[0].entity_id].append(candidate)
+        by_gainer[candidate.gainer].append(candidate)
     resolved: list[Event] = []
     for group in by_gainer.values():
-        if len({candidate.event_type for candidate in group}) < 2:
-            resolved.extend(group)
-            continue
         for candidate in group:
-            alternatives = tuple(sorted(other.id for other in group if other.event_type != candidate.event_type))
+            event = candidate.event
+            rivals = tuple(
+                sorted(
+                    other.event.id
+                    for other in group
+                    if other.event.event_type != event.event_type and other.regions & candidate.regions
+                )
+            )
+            if not rivals:
+                resolved.append(event)
+                continue
             resolved.append(
                 replace(
-                    candidate,
-                    confidence=lower(candidate.confidence),
-                    attributes=(*candidate.attributes, ("ambiguous", True), (ALTERNATIVES, alternatives)),
+                    event,
+                    confidence=lower(event.confidence),
+                    attributes=(*event.attributes, ("ambiguous", True), (ALTERNATIVES, rivals)),
                 )
             )
     return resolved
+
+
+def _candidate(
+    context: Context,
+    kind: EventKind,
+    *,
+    id_parts: Sequence[object],
+    transfers: Sequence[Transfer],
+    support: Support,
+    entities: Iterable[EntityRef],
+    attributes: Iterable[tuple[str, Observed]],
+    confidence: Confidence,
+) -> Candidate:
+    """An inferred event with the regions of the transfers it explains, for ``_resolve_conflicts``."""
+    event = _inferred(
+        context,
+        kind,
+        id_parts=id_parts,
+        transfers=transfers,
+        support=support,
+        entities=entities,
+        attributes=attributes,
+        confidence=confidence,
+    )
+    return Candidate(event, frozenset(transfer.region.entity_id for transfer in transfers))
 
 
 def _inferred(

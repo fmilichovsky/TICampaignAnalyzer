@@ -217,6 +217,41 @@ def test_confidence_is_the_minimum_lowered_once_for_a_heuristic_join() -> None:
     assert only(stream, claimed).confidence is Confidence.HIGH
 
 
+def test_a_low_corroborating_event_never_lowers_confidence_but_still_dates_the_start() -> None:
+    anchor = changed(K2)
+    early = atomic(
+        "nation.charge",
+        K1,
+        date="2032-03-20T00:00:00",
+        date_basis=DateBasis.RECORD,
+        entities=(GERMANY,),
+        confidence=Confidence.LOW,
+    )
+
+    event = NarrativeBuilder([]).event(
+        CHANGED_ARC,
+        id_parts=[GERMANY.entity_id],
+        constituents=[anchor],
+        corroborating=[early],
+        roles=[],
+        join=Join.ENTITY,
+    )
+
+    assert anchor.confidence is Confidence.HIGH
+    assert event.confidence is Confidence.HIGH
+    assert event.start == "2032-03-20T00:00:00"
+    assert early.id in event.constituents
+    heuristic = NarrativeBuilder([]).event(
+        CHANGED_ARC,
+        id_parts=[GERMANY.entity_id],
+        constituents=[anchor],
+        corroborating=[early],
+        roles=[],
+        join=Join.HEURISTIC,
+    )
+    assert heuristic.confidence is Confidence.MEDIUM
+
+
 def test_significance_is_the_kind_base_level_but_never_below_the_most_significant_constituent() -> None:
     stream = [changed(K1), changed(K2, significance=Significance.MAJOR)]
 

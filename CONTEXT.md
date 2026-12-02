@@ -86,6 +86,11 @@ without citing it: a nation's unrest crossing a band in the interval of its take
 annexation reading covers.
 _Avoid_: carried event, absorbed event, consumed event (the event that explains it is read, never consumed)
 
+**Ambiguous**:
+An inference that is one of several readings the same evidence fits; each reading is kept at one confidence level
+lower and names the others as its alternatives. Readings of different evidence are not alternatives, even when they
+share an actor and an interval.
+
 **Event type**:
 The stable identifier of what kind of thing an event records, such as `nation.annexation`; it appears in reports
 and in the narrator package.
@@ -95,6 +100,15 @@ _Avoid_: event kind (that is the declaration, not the identifier)
 The single declaration of one event type: its identifier, how an event of it is told, how much it matters, whether
 the narrator treats it as evidence, and the attributes it carries.
 _Avoid_: event type (that is only the identifier), template, event definition
+
+**Confidence**:
+How strongly the save evidence supports an event's reconstruction: high, medium or low. Independent of
+significance and of status.
+
+**Corroboration**:
+Evidence that supports an event without being what it is about. It can date the event's start but never lowers
+its confidence.
+_Avoid_: constituent (a constituent is what the event tells)
 
 ### Control of nations
 

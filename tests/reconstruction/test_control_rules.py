@@ -308,6 +308,17 @@ def test_gaining_every_point_is_a_sole_change() -> None:
     assert event.attribute("before") is None and faction_key(event.attribute("after")) == "15"
 
 
+def test_a_sole_change_is_rated_on_its_own_points_without_an_executive_record() -> None:
+    _, inferred = run(sole_gained())
+    assert control(inferred, "sole").confidence is Confidence.HIGH  # no record in the interval
+    _, inferred = run(executive_flip())
+    assert control(inferred, "executive").confidence is Confidence.MEDIUM  # the executive scope still needs it
+    _, inferred = run(unresolved_point())
+    assert control(inferred, "sole").confidence is Confidence.LOW
+    _, inferred = run(moved_point())
+    assert control(inferred, "sole").confidence is Confidence.MEDIUM  # lowered once for territory
+
+
 def test_an_agreeing_executive_record_dates_the_change_and_raises_it() -> None:
     _, inferred = run(recorded_takeover())
     assert scopes(inferred) == ["executive", "plurality"]
