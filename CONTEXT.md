@@ -96,6 +96,15 @@ The single declaration of one event type: its identifier, how an event of it is 
 the narrator treats it as evidence, and the attributes it carries.
 _Avoid_: event type (that is only the identifier), template, event definition
 
+**Confidence**:
+How strongly the save evidence supports an event's reconstruction: high, medium or low. Independent of
+significance and of status.
+
+**Corroboration**:
+Evidence that supports an event without being what it is about. It can date the event's start but never lowers
+its confidence.
+_Avoid_: constituent (a constituent is what the event tells)
+
 ### Control of nations
 
 **Takeover**:
