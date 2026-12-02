@@ -117,7 +117,10 @@ How to read the fields:
   lists one.
 - A `nation.economic_trajectory` is a five-year boom or slump of a nation's
   per-capita GDP, from `first_value` to `last_value` (`ratio` is the second
-  over the first): living standards, not the size of the economy.  A
+  over the first): living standards, not the size of the economy.  It
+  starts when the boom or slump is established, the quarter the
+  five-year change first crosses its threshold; `window_start` is the
+  date that five-year window is measured from.  A
   `nation.population_collapse` is a fall in population that territory
   changes do not explain; `nuked_regions` names regions struck by nuclear
   weapons, and without them the package does not say why.
