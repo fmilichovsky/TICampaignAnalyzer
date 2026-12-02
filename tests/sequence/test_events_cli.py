@@ -122,7 +122,10 @@ def test_json_report_lists_narrative_events_only_when_asked(
     narrative = json.loads(capsys.readouterr().out)
 
     assert plain["narrative"] is None and plain["settings"] is None
-    assert narrative["narrative"] and all(event["constituents"] for event in narrative["narrative"])
+    # Without the atomic stream, a narrative event names only the narrative events it builds on.
+    listed = {event["id"] for event in narrative["narrative"]}
+    assert narrative["narrative"]
+    assert all(set(event.get("constituents", ())) <= listed for event in narrative["narrative"])
     assert narrative["settings"] == {"events": DEFAULT_SETTINGS.to_dict()["events"]}
     assert all(interval["inferred"] is not None for interval in narrative["intervals"])
 
@@ -649,6 +652,14 @@ def test_every_narrator_package_id_resolves_in_the_audit_report(
         assert set(event["constituents"]) <= set(audited) | {narrative["id"] for narrative in package["narrative"]}
 
 
+def _assert_resolving(narrower: dict[str, Any], package: dict[str, Any]) -> None:
+    """``narrower`` lists ``package``'s narrative events, each naming only the listed constituents it had."""
+    listed = {*_ids(narrower), *(event["id"] for event in narrower["narrative"])}
+    assert [event["id"] for event in narrower["narrative"]] == [event["id"] for event in package["narrative"]]
+    for event, full in zip(narrower["narrative"], package["narrative"], strict=True):
+        assert set(event.get("constituents", ())) == set(full.get("constituents", ())) & listed
+
+
 @pytest.mark.parametrize("level", ["trivial", "major", "campaign_defining"])
 def test_the_package_lists_exactly_the_constituents_of_its_narrative_events(
     level: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
@@ -673,14 +684,16 @@ def test_the_package_lists_exactly_the_constituents_of_its_narrative_events(
             pending.extend(by_id[current]["constituents"])  # every citation resolves inside the package
     assert set(_ids(package)) == reached - {event["id"] for event in package["narrative"]}
     assert package["constituents"] == "all" and without["constituents"] == "none"
-    assert evidence["constituents"] == "evidence" and evidence["narrative"] == package["narrative"]
+    assert evidence["constituents"] == "evidence"
+    _assert_resolving(evidence, package)
     assert _ids(evidence) == [
         event["id"]
         for interval in package["intervals"]
         for event in interval["events"] + interval["inferred"]
         if is_evidence(event["event_type"])
     ]
-    assert _ids(without) == [] and without["narrative"] == package["narrative"]
+    assert _ids(without) == []
+    _assert_resolving(without, package)
     for kept, empty, full in zip(package["intervals"], without["intervals"], audit["intervals"], strict=True):
         assert kept["omitted"]["objective"] == len(full["events"]) - len(kept["events"])
         assert kept["omitted"]["inferred"] == len(full["inferred"]) - len(kept["inferred"])

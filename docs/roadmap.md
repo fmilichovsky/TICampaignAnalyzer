@@ -111,7 +111,7 @@ Target: the [narrator package](commands/events.md#narrator-package).
   - [x] Exclude relations and default values (#268).
   - [ ] Reduce carried statistics (#269).
   - [ ] Drop duplicate fields (#270).
-  - [ ] Drop unresolvable constituent IDs (#271).
+  - [x] Drop unresolvable constituent IDs (#271).
   - [ ] Slim down atomic event attributes (#272).
   - [ ] Apply slimming to continuing events (#273)
 - [x] Chapter length by narrative weight within an output budget (#418).

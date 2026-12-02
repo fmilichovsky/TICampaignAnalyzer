@@ -17,10 +17,11 @@ are narrator evidence: they state a fact the narrative event does not carry, whi
 bookkeeping the narrative event already sums up (control-point changes behind a
 takeover, band crossings behind a band shift, statistic shifts already carried
 in `metric_shifts` or nuclear arcs, fleet and hab presence behind a battle) is
-left out. Every
-constituent ID resolves in the audit form below; `--constituents all` lists
-them all in the package, and the default `--constituents none` carries
-narrative events, situations and glossary only. The audit form is the same command
+left out. A narrative event's `constituents` there name only the events the
+package lists, and the key is dropped when none is listed; the audit form below
+keeps the full lists. `--constituents all` lists every constituent in the package,
+and the default `--constituents none` carries narrative events, situations and
+glossary only. A chapter request strips its constituents the same way. The audit form is the same command
 with `--inferred` instead of `--narrative` and no `--min-significance`: it lists
 every atomic and inferred event with its save locations, and a narrative event
 is audited through its constituents

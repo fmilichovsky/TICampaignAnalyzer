@@ -9,7 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass
 from typing import Any
 
@@ -592,6 +592,11 @@ class _Planner:
             for interval in self.intervals[chapter.first : chapter.last + 1]
         ]
         atomic = [event for interval in intervals for event in self._atomic(interval)]
+        listed = {
+            event["id"] for event in (*narrative_events, *continuity["continuing"], *continuity["earlier"], *atomic)
+        }
+        narrative_events = [_resolving(event, listed) for event in narrative_events]
+        continuity["continuing"] = [_resolving(event, listed) for event in continuity["continuing"]]
         refs = referenced([narrative_events, continuity, atomic])
         told = referenced([narrative_events, continuity["continuing"], atomic])
         saves = [self._pruned(save, refs, told) for save in self._saves(chapter)]
@@ -784,6 +789,16 @@ def _rank(event: Mapping[str, Any]) -> int:
 
 def _sort_text(value: Any) -> str:
     return value if isinstance(value, str) else ""
+
+
+def _resolving(event: Mapping[str, Any], listed: Set[str]) -> Mapping[str, Any]:
+    """``event`` with only the constituents ``listed`` holds, and none when nothing remains: the package already
+    strips them, but a chapter lists less."""
+    if "constituents" not in event:
+        return event
+    kept = [identifier for identifier in event["constituents"] if identifier in listed]
+    rest = {key: value for key, value in event.items() if key != "constituents"}
+    return {**rest, "constituents": kept} if kept else rest
 
 
 def _told(event: Mapping[str, Any]) -> Mapping[str, Any]:

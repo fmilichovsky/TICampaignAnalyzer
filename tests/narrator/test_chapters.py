@@ -113,7 +113,7 @@ def _narrative_event(
         "intervals": list(intervals),
         "roles": roles if roles is not None else [{"role": "actor", "entity": RESISTANCE}],
         "attributes": {"note": "x" * padding},
-        "constituents": list(constituents),
+        **({"constituents": list(constituents)} if constituents else {}),
     }
 
 
@@ -263,7 +263,10 @@ def test_only_a_single_interval_that_does_not_fit_with_its_atomic_stream_loses_i
     assert [chapter.chapter.reduction for chapter in plan.chapters] == [None, "atomic_dropped", None]
     reduced = _embedded(plan, 1)
     assert [interval["events"] for interval in reduced["intervals"]] == [[]]
-    assert reduced["narrative"] == [package["narrative"][1]]
+    # With no atomic stream, nothing the development is built from is listed.
+    assert reduced["narrative"] == [
+        {key: value for key, value in package["narrative"][1].items() if key != "constituents"}
+    ]
     assert [interval["events"] for interval in _embedded(plan, 2)["intervals"]] == [
         package["intervals"][2]["events"],
         package["intervals"][3]["events"],
@@ -389,6 +392,23 @@ def test_the_atomic_stream_keeps_the_constituents_followed_transitively() -> Non
     assert [event["id"] for event in interval["events"]] == [f"objective@{date}"]
     assert interval["inferred"] == package["intervals"][0]["inferred"]
     assert interval["omitted"] == package["intervals"][0]["omitted"]
+
+
+def test_a_chapter_strips_the_constituents_it_does_not_list_and_drops_an_emptied_list() -> None:
+    date = QUARTERS[1]
+    package = _package(
+        QUARTERS[:2],
+        [
+            _narrative_event("kept", QUARTERS[0], date, constituents=(f"objective@{date}", f"bookkeeping@{date}")),
+            _narrative_event("emptied", QUARTERS[0], date, constituents=(f"bookkeeping@{date}",)),
+        ],
+        {0: [_atomic(f"objective@{date}")]},
+    )
+
+    narrative = {event["id"]: event for event in _embedded(_plan(package, NarratorSettings()), 0)["narrative"]}
+
+    assert narrative["kept"]["constituents"] == [f"objective@{date}"]
+    assert "constituents" not in narrative["emptied"]
 
 
 def test_situations_keep_the_referenced_nations_and_the_largest_economies() -> None:

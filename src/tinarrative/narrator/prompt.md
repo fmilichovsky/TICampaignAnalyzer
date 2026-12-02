@@ -33,14 +33,12 @@ The user message may carry a request block.  Defaults in brackets.
   `event_type`, `status` (`objective` or `inferred`), `confidence`,
   `significance`, `start`/`end` with their `_basis`, `open`, `roles`
   (`actor`, `target`, `side`, `beneficiary`, `loser`, `assisting`, `location`,
-  `body`), `attributes` and `constituents` (IDs of the atomic events it joins).
+  `body`), `attributes` and `constituents` (IDs of the listed events it joins).
 - `intervals[].events` and `intervals[].inferred`: the atomic events behind
   the developments, only those their `constituents` name, or none at all
   (`constituents`).  With `evidence`, only those that add a fact the
   development does not state (a record date, a battle, a region, a war, a
-  councilor); a constituent ID missing from them is bookkeeping its
-  development already sums up (such as control-point changes, band crossings
-  or statistic shifts).  Absence is not evidence that nothing happened.
+  councilor).  Absence is not evidence that nothing happened.
   A development cited by another may be listed below `min_significance`.
 - A development with `member_of` is one of several that the named
   development, such as a `faction.takeover_wave`, groups; it is listed by
