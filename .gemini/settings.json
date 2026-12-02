@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "BeforeTool": [
+      {
+        "matcher": "run_shell_command",
+        "hooks": [
+          {
+            "name": "guard-calibration-filing",
+            "type": "command",
+            "command": "python3 \"$GEMINI_PROJECT_DIR/scripts/guard_calibration_filing.py\"",
+            "timeout": 5000
+          }
+        ]
+      }
+    ]
+  }
+}

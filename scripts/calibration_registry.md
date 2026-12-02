@@ -71,6 +71,19 @@ this way.
 People file a request with the **Calibration request** issue form, which asks for what looks odd, a theme and,
 optionally, event types picked from a list.
 
+A pre-tool hook, `scripts/guard_calibration_filing.py`, refuses a raw `gh issue create --label calibration` and
+names this command. It only spares a round trip; the workflow below is what keeps the registry readable.
+It is registered for four harnesses, each of which asks the user to trust a project's hooks before running them:
+
+| Harness | Registered in | Checked |
+| --- | --- | --- |
+| Claude Code | `.claude/settings.json` | run against its payload |
+| Codex CLI | `.codex/hooks.json` | from its documentation only |
+| Gemini CLI | `.gemini/settings.json` | from its documentation only |
+| Antigravity | `.agents/hooks.json` | from its documentation only |
+
+Creating the issue is all it refuses: labelling an existing issue passes, and the workflow repairs or marks it.
+
 ## Checking a member
 
 ```sh
