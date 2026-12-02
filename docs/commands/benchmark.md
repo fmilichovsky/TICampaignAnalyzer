@@ -939,9 +939,8 @@ A draft is flagged `no candidate` as above, `unresolved name` when a concern sta
 (it matches on the others, where the must-tell view stops), and `far from recalled` when its period lies over a year
 from its recalled dates. A `judged` value is a candidate's id or a candidate's exact label; one that is neither, or a
 label two candidates share, stops the report with exit code 2, naming the entry and, for a shared label, the ids to
-write instead. A
-draft takes no verdict, stays out of the balance and ratio lines, and its judged events count as matched for the
-crowd and the blind spots.
+write instead. A draft takes no verdict, stays out of the balance and ratio lines, and its judged events count as
+matched for the crowd and the blind spots.
 
 **The names view** looks up each `--name` (comma-separated, repeatable) through the resolver the must-tell view
 matches with: every entity that ever held the name or, only when none did, every entity holding a name that contains
@@ -993,51 +992,6 @@ tinarrative benchmark calibrate report --format markdown --principle the-ordinar
 A filled block, on a small test campaign `c`:
 
 ````markdown
-## `benchmark calibrate must-tell finalize`
-
-<!-- generated: synopsis benchmark calibrate must-tell finalize -->
-```
-tinarrative benchmark calibrate must-tell finalize [--samples PATH] [--out PATH] [--rebuild]
-                                                   [--jobs N] --campaign NAME
-```
-<!-- end generated -->
-
-Run it once every draft of a campaign's [must-tell list](../../benchmarks/README.md#must-tell-lists) is judged
-([drafting a must-tell list](#drafting-a-must-tell-list)). It edits `benchmarks/samples/<campaign>/must-tell.toml` in
-place, keeping its comments and layout. Each draft that is judged or has no candidate becomes an entry: its printed
-period becomes its `period`; a judged draft's `types` become the types of its judged events, in place of any theme,
-while a draft with no candidate keeps its `types` as written; `recalled_dates` and `judged` go. The finished list
-keeps no event ids.
-
-It refuses, writing nothing, while a draft is unjudged or has a concern that stands for no entity, and when the
-finished list would not read (an entry's concern holds no name within its narrower period).
-
-Then it reads the finished list and reports each entry whose verdict is **borrowed**: its best candidate is none of
-the events judged for it. Name those in the pull request; narrowing by `types` is already done.
-
-```sh
-tinarrative benchmark calibrate must-tell finalize --campaign resist-long
-```
-
-<!-- generated: options benchmark calibrate must-tell finalize -->
-| Option | Meaning |
-| --- | --- |
-| `--samples PATH` | Benchmark samples directory (default benchmarks/samples). |
-| `--out PATH` | The calibration cache directory (default build/calibration). |
-| `--rebuild` | Rebuild the cache even when it is fresh. |
-| `--jobs N` | Worker processes for a rebuild; 1 runs everything in one process; the table is the same (default: the CPUs, at most what memory holds). |
-| `--campaign NAME` | The sample campaign whose list to finish. |
-<!-- end generated -->
-
-<!-- generated: exit-codes benchmark calibrate must-tell finalize -->
-| Code | When |
-| --- | --- |
-| 0 | The drafts were made entries in must-tell.toml; borrowed verdicts are reported, not failures. |
-| 2 | Usage error, a sample that does not match samples.json, an unknown campaign, a campaign without must-tell.toml, an invalid list, a draft still unjudged or with a concern no nation or faction held, a finished list that would not read (the entry named), or a failed extraction. Nothing is written. |
-| 4 | --samples is not a directory or its samples.json cannot be read. |
-| 9 | --out or must-tell.toml cannot be written. |
-<!-- end generated -->
-
 ## Evidence
 
 Calibration: value proposal
@@ -1178,3 +1132,48 @@ One PR as well: add a `ShareOf` member, move the draft's share reading into `SHA
 (and `base=` if the calibrated base differs) on the kinds of the draft's types, set `scaling=` beside `share=`
 (the measure's starting scaling, or a new `Scaling` member whose `SCALINGS` entry holds the calibrated rise and drop
 shares and the game quantity that explains them), and delete the draft from `DRAFT_SHARES`.
+
+## `benchmark calibrate must-tell finalize`
+
+<!-- generated: synopsis benchmark calibrate must-tell finalize -->
+```
+tinarrative benchmark calibrate must-tell finalize [--samples PATH] [--out PATH] [--rebuild]
+                                                   [--jobs N] --campaign NAME
+```
+<!-- end generated -->
+
+Run it once every draft of a campaign's [must-tell list](../../benchmarks/README.md#must-tell-lists) is judged
+([drafting a must-tell list](#drafting-a-must-tell-list)). It edits `benchmarks/samples/<campaign>/must-tell.toml` in
+place, keeping its comments and layout. Each draft that is judged or has no candidate becomes an entry: its printed
+period becomes its `period`; a judged draft's `types` become the types of its judged events, in place of any theme,
+while a draft with no candidate keeps its `types` as written; `recalled_dates` and `judged` go. The finished list
+keeps no event ids.
+
+It refuses, writing nothing, while a draft is unjudged or has a concern that stands for no entity, and when the
+finished list would not read (an entry's concern holds no name within its narrower period).
+
+Then it reads the finished list and reports each entry whose verdict is **borrowed**: its best candidate is none of
+the events judged for it, even after the narrowing by `types`.
+
+```sh
+tinarrative benchmark calibrate must-tell finalize --campaign resist-long
+```
+
+<!-- generated: options benchmark calibrate must-tell finalize -->
+| Option | Meaning |
+| --- | --- |
+| `--samples PATH` | Benchmark samples directory (default benchmarks/samples). |
+| `--out PATH` | The calibration cache directory (default build/calibration). |
+| `--rebuild` | Rebuild the cache even when it is fresh. |
+| `--jobs N` | Worker processes for a rebuild; 1 runs everything in one process; the table is the same (default: the CPUs, at most what memory holds). |
+| `--campaign NAME` | The sample campaign whose list to finish. |
+<!-- end generated -->
+
+<!-- generated: exit-codes benchmark calibrate must-tell finalize -->
+| Code | When |
+| --- | --- |
+| 0 | The drafts were made entries in must-tell.toml; borrowed verdicts are reported, not failures. |
+| 2 | Usage error, a sample that does not match samples.json, an unknown campaign, a campaign without must-tell.toml, an invalid list, a draft still unjudged or with a concern no nation or faction held, a finished list that would not read (the entry named), or a failed extraction. Nothing is written. |
+| 4 | --samples is not a directory or its samples.json cannot be read. |
+| 9 | --out or must-tell.toml cannot be written. |
+<!-- end generated -->

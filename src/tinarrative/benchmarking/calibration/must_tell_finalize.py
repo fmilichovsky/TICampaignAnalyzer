@@ -3,6 +3,7 @@ text so its comments and layout survive (ADR-0027), and the verdicts the finishe
 
 from __future__ import annotations
 
+import tomllib
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -18,10 +19,11 @@ from tinarrative.benchmarking.calibration.must_tell import MUST_TELL_FILE, MustT
 class Finalized:
     text: str
     """The finished list."""
-    drafts: int
+    entries_made: int
     """The drafts made entries."""
     borrowed: list[dict[str, Any]]
-    """``borrowed_verdicts`` of the finished list."""
+    """The entries made whose verdict is borrowed: their best candidate is none of the events judged for them. Each
+    with its title, verdict, best candidate and the judged ids."""
 
 
 def finalize(text: str, read: Callable[[str], Mapping[str, Any]]) -> Finalized:
@@ -34,7 +36,10 @@ def finalize(text: str, read: Callable[[str], Mapping[str, Any]]) -> Finalized:
         after = read(finished)
     except MustTellError as error:
         raise MustTellError(f"the finished list would not read: {error}") from error
-    return Finalized(finished, len(before["drafts"]), borrowed_verdicts(before["drafts"], after["entries"]))
+    # Paired by place in the file, not by title: titles need not be unique.
+    places = [at for at, item in enumerate(tomllib.loads(text)["entries"]) if "recalled_dates" in item]
+    made = [after["entries"][at] for at in places]
+    return Finalized(finished, len(made), _borrowed(before["drafts"], made))
 
 
 def finalize_list(text: str, drafts: Sequence[Mapping[str, Any]]) -> str:
@@ -61,6 +66,7 @@ def finalize_list(text: str, drafts: Sequence[Mapping[str, Any]]) -> str:
 
 
 def _finalize(table: Table, draft: Mapping[str, Any]) -> None:
+    # The container's own replace and insert keep a key where it stands; the pin covers them (ADR-0027).
     body = table.value
     body._replace("recalled_dates", "period", _array(date.fromisoformat(day) for day in draft["period"]))
     if draft["status"] == "judged":
@@ -80,23 +86,20 @@ def _array(values: Any) -> Array:
     return found
 
 
-def borrowed_verdicts(
-    drafts: Sequence[Mapping[str, Any]], entries: Sequence[Mapping[str, Any]]
-) -> list[dict[str, Any]]:
-    """The finished ``entries`` (the must-tell view's, read after finalizing) whose verdict is borrowed: their best
-    candidate is none of the events judged for the draft of the same title among ``drafts`` (read before). Each
-    with its title, verdict, best candidate and the judged ids."""
-    judged = {draft["title"]: [item["id"] for item in draft["candidates"] if item["judged"]] for draft in drafts}
-    return [
-        {"title": entry["title"], "verdict": entry["verdict"], "best": entry["best"], "judged": judged[entry["title"]]}
-        for entry in entries
-        if entry["title"] in judged and entry["best"] is not None and entry["best"]["id"] not in judged[entry["title"]]
-    ]
+def _borrowed(drafts: Sequence[Mapping[str, Any]], made: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    found = []
+    for draft, entry in zip(drafts, made, strict=True):
+        judged = [item["id"] for item in draft["candidates"] if item["judged"]]
+        if entry["best"] is not None and entry["best"]["id"] not in judged:
+            found.append(
+                {"title": entry["title"], "verdict": entry["verdict"], "best": entry["best"], "judged": judged}
+            )
+    return found
 
 
 def render_finalized(path: str, count: int, borrowed: Sequence[Mapping[str, Any]]) -> list[str]:
     """What finalizing did, as text lines: the drafts made entries, then each borrowed verdict."""
-    lines = [f"finalized {count} drafts in {path}", f"borrowed verdicts: {len(borrowed) or 'none'}"]
+    lines = [f"drafts made entries: {count}, in {path}", f"borrowed verdicts: {len(borrowed) or 'none'}"]
     for item in borrowed:
         best = item["best"]
         judged = ", ".join(item["judged"]) or "none"

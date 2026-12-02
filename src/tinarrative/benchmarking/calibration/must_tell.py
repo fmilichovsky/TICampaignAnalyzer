@@ -826,14 +826,14 @@ def _judged_ids(
     found: list[str] = []
     strays: list[str] = []
     for value in judged:
-        labelled = [value] if value in ranked else sorted(item for item in ranked if rows[item]["label"] == value)
-        if len(labelled) > 1:
+        matches = [value] if value in ranked else sorted(item for item in ranked if rows[item]["label"] == value)
+        if len(matches) > 1:
             raise MustTellError(
-                f"{where}: judged {value!r} is the label of {len(labelled)} candidates; judge one by its id: "
-                f"{', '.join(labelled)}"
+                f"{where}: judged {value!r} is the label of {len(matches)} candidates; judge one by its id: "
+                f"{', '.join(matches)}"
             )
-        if labelled:
-            found.append(labelled[0])
+        if matches:
+            found.append(matches[0])
         else:
             strays.append(value)
     if strays:

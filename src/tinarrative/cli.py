@@ -1362,7 +1362,7 @@ def _run_benchmark_calibrate_finalize(args: argparse.Namespace) -> int:
     except OSError as error:
         print(f"{command}: {error}", file=sys.stderr)
         return EXIT_OUTPUT_ERROR
-    lines = must_tell_finalize.render_finalized(str(path), finished.drafts, finished.borrowed)
+    lines = must_tell_finalize.render_finalized(str(path), finished.entries_made, finished.borrowed)
     sys.stdout.write("\n".join(lines) + "\n")
     return EXIT_SUCCESS
 

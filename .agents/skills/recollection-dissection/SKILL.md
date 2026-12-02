@@ -155,15 +155,12 @@ in its description, finalizing nothing, and run each further round on its commen
 Before finalizing, give each `no candidate` draft `types` naming the kinds that should state it, so its entry reads
 `missing` instead of borrowing a verdict from whatever shares its period. Then write the list:
 
-- the drafts, with `benchmark calibrate must-tell finalize --campaign <campaign>`: it writes each printed period and
-  a judged draft's judged types, drops `recalled_dates` and `judged`, and keeps the file's comments. It refuses while
-  a draft is unjudged or names a concern no nation or faction held, and when an entry would not read in its own
-  period; fix the draft and run it again;
+- the drafts, with `benchmark calibrate must-tell finalize --campaign <campaign>`; where it refuses, fix the draft
+  it names and run it again;
 - the accepted theme lines in `benchmarks/themes.toml`, each appended to its theme's description;
 - the cut-off as the dev left it.
 
-Finalize reports each entry whose verdict is **borrowed**, decided by an event judged for none of it, already
-narrowed by its judged types. It stays as it is and is named in the PR.
+Each entry finalize reports as **borrowed** stays as it is and is named in the PR.
 
 Open one PR on a branch of its own: the list, the theme lines, and a description with
 

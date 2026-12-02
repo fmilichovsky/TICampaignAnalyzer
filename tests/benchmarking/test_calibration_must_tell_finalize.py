@@ -11,7 +11,7 @@ from tests.benchmarking.calibration_support import MEMBER
 from tests.benchmarking.test_calibration_must_tell import LIST
 from tests.benchmarking.test_calibration_must_tell_drafting import DRAFTS, document
 from tinarrative.benchmarking.calibration.must_tell import MustTellError, parse_list
-from tinarrative.benchmarking.calibration.must_tell_finalize import borrowed_verdicts, finalize, finalize_list
+from tinarrative.benchmarking.calibration.must_tell_finalize import finalize, finalize_list
 
 JAPAN = "The Resistance takes Japan, recalled"
 PEACE = "France and Spain make peace"
@@ -116,23 +116,24 @@ def test_finalizing_refuses_a_draft_with_a_name_the_campaign_never_had() -> None
         finalized(text)
 
 
-def test_a_verdict_from_a_judged_event_is_not_borrowed() -> None:
-    text, before = finalized(ready())
+def borrowed(text: str) -> dict[str, dict[str, Any]]:
+    return {item["title"]: item for item in finalize(text, campaign).borrowed}
 
-    assert JAPAN not in {item["title"] for item in borrowed_verdicts(before["drafts"], campaign(text)["entries"])}
+
+def test_a_verdict_from_a_judged_event_is_not_borrowed() -> None:
+    assert JAPAN not in borrowed(ready())
 
 
 def test_a_verdict_from_an_event_no_one_judged_is_borrowed() -> None:
     # Judged none: the finished entry's best candidate is the wave, which no one judged for it.
-    text, before = finalized(judge(ready().replace('judged = ["take-3"]\n', ""), JAPAN, ""))
+    text = judge(ready().replace('judged = ["take-3"]\n', ""), JAPAN, "")
 
-    found = {item["title"]: item for item in borrowed_verdicts(before["drafts"], campaign(text)["entries"])}
+    found = borrowed(text)[JAPAN]
 
-    assert found[JAPAN]["judged"] == []
-    assert found[JAPAN]["best"]["id"] not in found[JAPAN]["judged"]
-    assert found[JAPAN]["verdict"] == next(
-        entry["verdict"] for entry in campaign(text)["entries"] if entry["title"] == JAPAN
-    )
+    assert found["judged"] == []
+    assert found["best"] is not None
+    finished = campaign(finalize(text, campaign).text)["entries"]
+    assert found["verdict"] == next(entry["verdict"] for entry in finished if entry["title"] == JAPAN)
 
 
 def test_an_event_of_a_judged_type_can_still_win_and_is_borrowed() -> None:
@@ -141,28 +142,31 @@ def test_an_event_of_a_judged_type_can_still_win_and_is_borrowed() -> None:
         'concerns = ["Resistance", "Japan"]\nsource = "recalled"\nnote = "Recalled',
         'concerns = ["Resistance"]\nsource = "recalled"\nnote = "Recalled',
     )
-    finished, before = finalized(text)
 
-    found = {item["title"]: item for item in borrowed_verdicts(before["drafts"], campaign(finished)["entries"])}
+    found = borrowed(text)[JAPAN]
 
-    assert found[JAPAN]["judged"] == ["take-3"]
-    assert found[JAPAN]["best"]["type"] == MEMBER and found[JAPAN]["best"]["id"] != "take-3"
+    assert found["judged"] == ["take-3"]
+    assert found["best"]["type"] == MEMBER and found["best"]["id"] != "take-3"
 
 
 def test_an_entry_with_no_candidate_borrows_nothing() -> None:
-    text, before = finalized(ready())
-
-    assert PEACE not in {item["title"] for item in borrowed_verdicts(before["drafts"], campaign(text)["entries"])}
+    assert PEACE not in borrowed(ready())
 
 
-def test_finalize_names_the_borrowed_verdicts_of_the_list_it_finishes() -> None:
-    text = judge(ready().replace('judged = ["take-3"]\n', ""), JAPAN, "")
+def test_only_the_entries_made_from_drafts_are_checked_whatever_their_titles() -> None:
+    # The finished entry of this title is decided by the wave; the draft sharing it judged its own event.
+    text = ready().replace(f'title = "{JAPAN}"', 'title = "The Resistance takes Japan"')
+
+    assert borrowed(text) == {}
+
+
+def test_finalize_counts_the_entries_it_made() -> None:
+    text = ready()
 
     found = finalize(text, campaign)
 
     assert found.text == finalize_list(text, campaign(text)["drafts"])
-    assert found.drafts == len(campaign(text)["drafts"])
-    assert [item["title"] for item in found.borrowed] == [JAPAN]
+    assert found.entries_made == len(campaign(text)["drafts"])
 
 
 def test_finalize_refuses_a_list_that_would_not_read_once_finished() -> None:

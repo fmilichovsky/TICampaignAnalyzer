@@ -4,12 +4,13 @@ A must-tell list is written by hand and by an agent together: comments that reco
 ordered as the dev reads them. Finishing a list rewrites every draft in it, and the tooling must do that without
 losing what the hand wrote. The standard library reads TOML (`tomllib`) but cannot write it.
 
-- **`tomlkit` is a runtime dependency, pinned to one version.** It is the project's first, and not an optional extra, because the command that uses it ships in the CLI. It parses a TOML file into
-  a document that keeps comments, order and layout, and writes it back with only the edited values changed.
+- **`tomlkit` is a runtime dependency, pinned to one version.** It is the project's first, and not an optional
+  extra, because the command that uses it ships in the CLI. It parses a TOML file into a document that keeps
+  comments, order and layout, and writes it back with only the edited values changed.
 - **Only tooling that edits a hand-written file uses it.** Every other reader keeps `tomllib`, so the product's
   analysis path depends on nothing outside the standard library.
-- **The pin moves deliberately.** Keeping a replaced key where it stood relies on more of the library than its
-  documented surface, so a new version is taken on purpose, never by a range.
+- **The pin moves deliberately.** Editing a key where it stands leans on more of the library than its documented
+  surface, so a new version is taken on purpose, never by a range.
 
 ## Considered options
 
