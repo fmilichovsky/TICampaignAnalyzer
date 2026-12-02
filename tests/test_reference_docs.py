@@ -7,7 +7,15 @@ from pathlib import Path
 import pytest
 
 from tinarrative import cli
-from tinarrative.reference_docs import DocsError, config_example, generate, principle_records, principles_module
+from tinarrative.reference_docs import (
+    DocsError,
+    config_example,
+    generate,
+    principle_records,
+    principles_module,
+    request_form,
+    theme_names,
+)
 
 COMMANDS = Path(__file__).resolve().parents[1] / "docs" / "commands"
 
@@ -129,3 +137,21 @@ def test_a_principle_record_carries_its_marker_and_a_hash_of_its_text() -> None:
 def test_a_broken_principle_marker_fails(page: str, message: str) -> None:
     with pytest.raises(DocsError, match=message):
         principle_records(page)
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_the_calibration_request_form_is_current() -> None:
+    form = ROOT / ".github" / "ISSUE_TEMPLATE" / "calibration-request.yml"
+    themes = theme_names((ROOT / "benchmarks" / "themes.toml").read_text(encoding="utf-8"))
+    generated = request_form(form.read_text(encoding="utf-8"), themes)
+    assert generated == form.read_text(encoding="utf-8"), "stale calibration request form; run make docs"
+
+
+def test_the_request_form_lists_themes_in_file_order_after_not_sure() -> None:
+    form = ".x\n  - type: dropdown\n    attributes:\n      label: Theme\n      options:\n        - Old\n    v: 1\n"
+    form += "  - type: dropdown\n    attributes:\n      label: Event types\n      options:\n        - old.kind\n"
+    generated = request_form(form, ["Zeta", "Nations' fortunes"])
+    assert '        - Not sure\n        - Zeta\n        - "Nations\' fortunes"\n    v: 1\n' in generated
+    assert "        - old.kind" not in generated
