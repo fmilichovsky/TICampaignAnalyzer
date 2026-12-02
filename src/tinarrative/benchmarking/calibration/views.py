@@ -20,7 +20,9 @@ from tinarrative.benchmarking.calibration.crowding import (
 )
 from tinarrative.benchmarking.calibration.distribution import distribution_view, render_distribution
 from tinarrative.benchmarking.calibration.must_tell import (
+    CampaignNames,
     MustTellInputs,
+    concerned,
     event_date,
     must_tell_reading,
     must_tell_view,
@@ -50,6 +52,7 @@ from tinarrative.benchmarking.calibration.replay import (
     replayed_reason,
     type_scaling,
 )
+from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS
 from tinarrative.benchmarking.calibration.smells import Placement as SmellPlacement
 from tinarrative.benchmarking.calibration.smells import Reading, render_smells, smells_view
 from tinarrative.benchmarking.calibration.theme_view import render_theme, theme_view
@@ -312,6 +315,7 @@ def views_document(
     must_tell: MustTellInputs | None = None,
     themes: Sequence[Theme] = (),
     names: Sequence[str] = (),
+    concerns: Sequence[str] = (),
 ) -> dict[str, Any]:
     """The JSON document of ``views`` at ``state`` against the code's state on the same campaigns and types.
 
@@ -322,12 +326,15 @@ def views_document(
     one of ``MUST_TELL_VIEWS`` is asked for without it. ``themes`` are the themes the theme view reads, from
     ``--theme``; ``ViewError`` when that view is asked for without one. The theme filter on the other views is
     ``themed_state``'s, applied to ``state`` beforehand. ``names`` are the names the names view looks up, from
-    ``--name``; ``ViewError`` when they come without it.
+    ``--name``; ``ViewError`` when they come without it. ``concerns`` are the names the events view keeps the events
+    of, from ``--concern``; ``ViewError`` when they come without that view or one stands for no entity.
     """
     if "theme" in views and not themes:
         raise ViewError("the theme view needs --theme")
     if names and "names" not in views:
         raise ViewError("--name belongs to the names view")
+    if concerns and "events" not in views:
+        raise ViewError("--concern belongs to the events view")
     tried = replace(state, types=(), focus=None)
     code = replace(default_state(index), campaigns=state.campaigns)
     result = replay(index, tables, tried, drafts)
@@ -427,7 +434,9 @@ def views_document(
     if "names" in views:
         document["views"]["names"] = names_view(index, tables, state.campaigns, _items(names))
     if "events" in views:
-        document["views"]["events"] = _events_view(index, tables, state, result, baseline, counted, types, chosen)
+        document["views"]["events"] = _events_view(
+            index, tables, state, result, baseline, counted, types, chosen, concerns
+        )
     if "distribution" in views:
         document["views"]["distribution"] = distribution_view(
             index,
@@ -626,12 +635,15 @@ def _events_view(
     counted: Mapping[str, tuple[_Counted, CampaignPeriods]],
     types: frozenset[str],
     chosen: frozenset[str],
+    concerns: Sequence[str] = (),
 ) -> dict[str, Any]:
     """The top-level events of the replayed or the code's state, per campaign and period, each with what set its
-    level; the reason of every type listed."""
+    level; the reason of every type listed. With ``concerns``, only the events that concern every name under the
+    must-tell view's role rule; ``ViewError`` for a name no campaign has."""
     tried = replace(state, types=(), focus=None)
     campaigns: dict[str, Any] = {}
     listed: set[str] = set()
+    wanted = _concern_ids(index, tables, list(counted), _items(concerns))
     for name, (placed, found) in counted.items():
         rows = {row["id"]: row for row in tables[name]}
         named = _Named(
@@ -648,6 +660,8 @@ def _events_view(
             if not any(tops) or (types and item.type not in types) or (chosen and item.period not in chosen):
                 continue
             row, event = rows[item.id], now[item.id]
+            if wanted is not None and not all(concerned(row, REPORT_SETTINGS) & ids for ids in wanted[name]):
+                continue
             group = members.get(item.id)
             kept = [named.ref(each, item.period) for each in (group["kept"] if group else ())]
             lost = [named.ref(each, item.period) for each in (group["lost"] if group else ())]
@@ -655,6 +669,7 @@ def _events_view(
             printed.setdefault(item.period, []).append(
                 {
                     **named.ref(item.id, item.period),
+                    "date": event_date(row),
                     "type": item.type,
                     "level": event["level"],
                     "code_level": then[item.id]["level"],
@@ -677,6 +692,26 @@ def _events_view(
     }
 
 
+def _concern_ids(
+    index: Mapping[str, Any], tables: Tables, campaigns: Sequence[str], concerns: Sequence[str]
+) -> dict[str, list[frozenset[str]]] | None:
+    """Per campaign, the entities each of ``concerns`` ever stood for, by the names view's resolver; ``None`` without
+    concerns. A campaign that has no entity of a name keeps none of the events. ``ViewError`` for a name no campaign
+    has."""
+    if not concerns:
+        return None
+    found: dict[str, list[frozenset[str]]] = {}
+    for campaign in campaigns:
+        resolver = CampaignNames.of(tables[campaign], index["names"].get(campaign, {}))
+        found[campaign] = [
+            frozenset(entity for entity, exact in resolver.lookup(concern) if exact) for concern in concerns
+        ]
+    for at, concern in enumerate(concerns):
+        if not any(ids[at] for ids in found.values()):
+            raise ViewError(f"no nation or faction is ever named {concern!r}")
+    return found
+
+
 def _reason(index: Mapping[str, Any], event_type: str) -> dict[str, Any]:
     """The type's principle, what applies it and its status, as ``replayed_reason`` reads them from the index."""
     reason = replayed_reason(index, event_type)
@@ -691,9 +726,10 @@ def _reason(index: Mapping[str, Any], event_type: str) -> dict[str, Any]:
 # --- Text ------------------------------------------------------------------------------------------------------
 
 
-def render_views(document: Mapping[str, Any]) -> str:
+def render_views(document: Mapping[str, Any], *, one_line: bool = False) -> str:
     """The views as plain text: a state line, then each view's headlines and grids. Every count prints as ``N``,
-    or ``N +d`` / ``N -d`` where it differs from the code's state."""
+    or ``N +d`` / ``N -d`` where it differs from the code's state. ``one_line`` prints the events view as one
+    uncut line per event."""
     state = "the code's state" if document["code_state"] else f"#{document['hash']} (delta against the code's state)"
     lines = [f"state  {state}"]
     views = document["views"]
@@ -715,7 +751,7 @@ def render_views(document: Mapping[str, Any]) -> str:
     if "smells" in views:
         lines += ["", *render_smells(views["smells"], document["code_state"])]
     if "events" in views:
-        lines += ["", *_events_text(views["events"])]
+        lines += ["", *_events_text(views["events"], one_line)]
     if "distribution" in views:
         lines += ["", *render_distribution(views["distribution"])]
     if "narrative" in views:
@@ -750,10 +786,16 @@ def _tiers_text(types: Mapping[str, Any], periods: Sequence[str]) -> list[str]:
     return lines
 
 
-def _events_text(view: Mapping[str, Any]) -> list[str]:
+def _events_text(view: Mapping[str, Any], one_line: bool = False) -> list[str]:
     lines = ["events view - the top-level events"]
     if not view["reasons"]:
         return [*lines, "", "no events"]
+    if one_line:
+        for name, campaign in view["campaigns"].items():
+            for entry in campaign["periods"]:
+                lines += ["", f"{name} - {entry['key']} - {len(entry['events'])} top-level events"]
+                lines += [f"  {_event_line(event)}" for event in entry["events"]]
+        return lines
     lines += ["", "reasons"]
     lines += [f"  {event_type}   {reason['text']}" for event_type, reason in view["reasons"].items()]
     for name, campaign in view["campaigns"].items():
@@ -765,6 +807,12 @@ def _events_text(view: Mapping[str, Any]) -> list[str]:
             if len(events) > EVENTS_CAP:
                 lines.append(f"  ... {len(events) - EVENTS_CAP} more cut; --format json lists all")
     return lines
+
+
+def _event_line(event: Mapping[str, Any]) -> str:
+    level = _LEVEL_NAMES.get(event["level"], event["level"])
+    date = f" @{event['date']}" if event["date"] else ""
+    return f"{event['label']}{date} - {event['type']} - {level} - score {event['score']}"
 
 
 def _event_text(event: Mapping[str, Any]) -> list[str]:

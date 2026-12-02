@@ -491,8 +491,8 @@ tinarrative benchmark calibrate report [--samples PATH] [--out PATH] [--rebuild]
                                        [--rise SCALING=VALUE] [--drop SCALING=VALUE]
                                        [--scaling TYPE=SCALING] [--campaign NAME]
                                        [--type EVENT_TYPE] [--theme NAME] [--base TYPE=LEVEL]
-                                       [--state HASH] [--view VIEW] [--name NAME]
-                                       [--period {year,half,quarter}] [--periods KEY]
+                                       [--state HASH] [--view VIEW] [--name NAME] [--concern NAME]
+                                       [--one-line] [--period {year,half,quarter}] [--periods KEY]
                                        [--include-non-standard] [--principle ID]
                                        [--format {text,json,markdown}]
 ```
@@ -568,6 +568,8 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | `--state HASH` | A calibration page's URL hash; the other flags override what it sets. |
 | `--view VIEW` | Print these views of the narrator package instead of the readout (period, tiers, must-tell, blind-spots, names, theme, crowding, smells, events, distribution, narrative); comma-separated, repeatable. |
 | `--name NAME` | Look these nation or faction names up in the names view; comma-separated, repeatable (default: list the renamed entities). |
+| `--concern NAME` | Keep only the events view's events that concern every one of these nation or faction names, as the must-tell view's role rule reads concern; comma-separated, repeatable. |
+| `--one-line` | Print the events view as one line per event, uncut, for scanning (default: three lines and a cap). |
 | `--period year\|half\|quarter` | The periods a view counts by (default: from each campaign's span). |
 | `--periods KEY` | Print only these periods of a view, such as 2031 or 2031-H1; comma-separated, repeatable (default: all). |
 | `--include-non-standard` | Keep the samples whose profile is marked non-standard in the distribution view (default: left out). |
@@ -628,7 +630,7 @@ both only the types in each count.
 | `theme` | Per theme named by `--theme`, its event types, its events per level per period and the must-tell entries that name or match it: see [The theme view](#the-theme-view). |
 | `crowding` | Per campaign and period, the events the tried state moves across major and what each crowds out: see [The crowding view](#the-crowding-view). |
 | `smells` | One line per calibration smell raised, with where, its numbers and its threshold; raised and cleared at a tried state: see [The smells view](#the-smells-view). |
-| `events` | The top-level events behind a count, per campaign and period, filtered by `--campaign`, `--type`, `--theme` and `--periods`. |
+| `events` | The top-level events behind a count, per campaign and period, filtered by `--campaign`, `--type`, `--theme`, `--periods` and `--concern`; `--one-line` prints one line each. |
 | `distribution` | Per scaling, how each kind's shares are spread, per campaign: see [The distribution view](#the-distribution-view). |
 | `narrative` | Per campaign, every narrative event with its stable key (type, concerns, span and widened span), period, level, score, tier and, at the package level or above, its crowd; what [`benchmark calibrate compare`](#benchmark-calibrate-compare) matches base and head by. The text prints counts only. |
 
@@ -662,6 +664,17 @@ what applies it, marked `(stale r1→r2)` or `unexamined`.
 
 ```sh
 tinarrative benchmark calibrate report --view events --campaign resist-long --periods 2031 --type faction.takeover
+```
+
+`--concern NAME` (comma-separated, repeatable) keeps only the events that concern **every** named entity under the
+[must-tell view's](#the-must-tell-view) role rule: the actor, and the targets of an event with no more than the few-target cap.
+A name resolves through the [names view's](#drafting-a-must-tell-list) resolver, by any name the entity ever held, so
+an old and a new name find the same events; a name that stands for no entity stops the report with exit code 2. In
+a campaign without that entity no event is kept. `--one-line` prints the events view as one line per event, uncut and
+without the reasons, for scanning: label, `@date`, type, level and score.
+
+```sh
+tinarrative benchmark calibrate report --view events --campaign resist-long --concern Russia,Germany --one-line
 ```
 
 The `moved` list of the JSON readout, the cut-off rows and the draft share rows carry the labels of their events
