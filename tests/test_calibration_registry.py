@@ -319,7 +319,13 @@ def test_a_bare_labelled_issue_is_repaired_into_a_linked_unsorted_request(capsys
     assert ("POST", f"{ROOT_NUMBER}/sub_issues", "sub_issue_id=9000") in writes
     assert ("POST", "900/labels", f"labels[]={TRIAGE_LABEL}") in writes
     assert not any(MALFORMED_LABEL in field for _, _, field in writes)
-    assert tracker.comment().startswith(COMMENT_MARKER)
+    assert f"#{ROOT_NUMBER}" in tracker.comment() and COMMENT_MARKER not in tracker.comment()
+
+
+def test_a_repaired_issue_keeps_its_note_through_the_events_that_follow(capsys: pytest.CaptureFixture[str]) -> None:
+    tracker = FakeTracker(f"Odd.\n\nCalibration: {REQUEST}\nTouches: unknown", parent=ROOT_NUMBER)
+    assert _check(tracker, "--apply") == EXIT_OK
+    assert tracker.writes() == []
 
 
 def test_checking_without_apply_writes_nothing(capsys: pytest.CaptureFixture[str]) -> None:

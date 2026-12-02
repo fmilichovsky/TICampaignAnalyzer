@@ -88,7 +88,8 @@ relabelled, and on a manual run for every open member. `--apply`:
 - marks what it cannot fill in (an unknown kind, an unreadable or repeated line, a missing Touches line on any
   other kind) with the `invalid` label and one comment, and removes both once the body reads. An `invalid` label
   someone else applied, on an item without that comment, is left alone;
-- names themes and principles the default branch does not know in that comment, without the label.
+- names themes and principles the default branch does not know in that comment, without the label;
+- says what it filled in, in a comment of its own that later runs leave alone.
 
 ## Reading the registry
 
