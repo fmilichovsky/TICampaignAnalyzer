@@ -684,6 +684,7 @@ ECONOMIC_TRAJECTORY = narrative_kind(
         {
             "direction",
             "start_quarter",
+            "window_start",
             "end_quarter",
             "first_value",
             "last_value",

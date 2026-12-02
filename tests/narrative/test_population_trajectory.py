@@ -120,15 +120,16 @@ def test_a_collapse_with_a_detonation_or_a_nuclear_strike_is_campaign_defining()
     assert other.significance is Significance.MAJOR
 
 
-def test_trends_of_one_direction_chain_into_one_trajectory_spanning_the_first_window() -> None:
+def test_trends_of_one_direction_chain_into_one_trajectory_starting_where_the_first_crosses() -> None:
     first, second = trend(K1, 22, "boom", 100.0, 160.0), trend(K2, 30, "boom", 120.0, 190.0)
     (trajectory,) = built([first, second], reports(), ECONOMIC_TRAJECTORY)
     assert trajectory.id == f"{ECONOMIC_TRAJECTORY}/nation:20/22@{K1}"
-    assert (trajectory.start, trajectory.start_basis) == ("2026-07-01T00:00:00", DateBasis.RECORD)
+    assert (trajectory.start, trajectory.start_basis) == ("2031-07-01T00:00:00", DateBasis.RECORD)
     assert (trajectory.end, trajectory.end_basis) == ("2033-07-01T00:00:00", DateBasis.RECORD)
     assert dict(trajectory.attributes) == {
         "direction": "boom",
         "start_quarter": 2,
+        "window_start": "2026-07-01T00:00:00",
         "end_quarter": 30,
         "first_value": 100.0,
         "last_value": 190.0,
