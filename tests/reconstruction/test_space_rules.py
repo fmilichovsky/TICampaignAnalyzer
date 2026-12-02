@@ -243,11 +243,12 @@ def destroyed_notice(date: str) -> tuple[str, str, EntityRef]:
     return ("LogHabDestroyed", date, fleet_ref("95"))
 
 
-def unique_destruction(*, notified: bool = False) -> Scenario:
-    """Faction 16's Base 70 on body 900 vanishes and its log records one Base destroyed there by faction 15."""
+def unique_destruction(*, notified: bool = False, core: Core = WORKING) -> Scenario:
+    """Faction 16's Base 70 on body 900 (with ``core``) vanishes and its log records one Base destroyed there by
+    faction 15."""
     notes = (destroyed_notice(IN_INTERVAL),) if notified else ()
     return space_pair(
-        {"70": ("16", "Base", "900"), "71": ("16", "Station", "900")},
+        {"70": ("16", "Base", "900", core), "71": ("16", "Station", "900")},
         {"71": ("16", "Station", "900")},
         records_before=(destruction_log(BEFORE, ENEMY), notifications(BEFORE)),
         records_after=(
@@ -372,7 +373,7 @@ SCENARIOS: dict[str, Callable[[], Scenario]] = {
 # --- hab.established --------------------------------------------------------------------------------------------
 
 
-def test_a_launch_is_a_minor_appearance_with_projected_dates_and_establishes_nothing() -> None:
+def test_a_launch_is_a_trivial_appearance_with_projected_dates_and_establishes_nothing() -> None:
     scenario = launched()
     objective, inferred = run(scenario)
     assert inferred == []
@@ -380,7 +381,8 @@ def test_a_launch_is_a_minor_appearance_with_projected_dates_and_establishes_not
     assert appeared.attribute("core_completed") is False
     assert appeared.attribute("projected_arrival") == "2031-07-30T00:00:00"
     assert appeared.attribute("projected_completion") == AFTER_INTERVAL
-    assert appeared.significance is Significance.MINOR
+    assert appeared.significance is Significance.TRIVIAL  # a staked site: nothing is established yet
+    assert appeared.significance_basis is None
     assert describe_event(appeared) == (
         "Fixture space object 56 (space object:56) appeared (faction Fixture faction 15 (faction:15)); "
         f"core projected to arrive 2031-07-30T00:00:00 and complete {AFTER_INTERVAL}"
@@ -421,6 +423,35 @@ def test_a_hab_that_appears_with_a_working_core_is_established_by_its_appearance
     _, inferred = run(space_pair({}, {"58": ("15", "Station", "904", built(IN_INTERVAL))}))
     event = only(inferred, HAB_ESTABLISHED)
     assert (event.date, event.constituents) == (IN_INTERVAL, ("hab.appeared/space object:58",))
+
+
+@pytest.mark.parametrize("core", [WORKING, built(IN_INTERVAL)])
+def test_a_hab_that_appears_with_a_working_core_is_not_a_staked_site(core: Core) -> None:
+    scenario = space_pair({}, {"58": ("15", "Station", "904", core)})
+    objective, _ = run(scenario)
+    (appeared,) = ranked(by_type(list(objective), "hab.appeared"), scenario[0], scenario[1])
+    assert appeared.significance is not Significance.TRIVIAL
+
+
+@pytest.mark.parametrize(("core", "staked"), [(PENDING, True), (WORKING, False)])
+def test_a_staked_site_changing_hands_or_tier_is_trivial(core: Core, staked: bool) -> None:
+    scenario = space_pair({"59": ("15", "Base", "904", core)}, {"59": ("16", "Station", "904", core)})
+    objective, _ = run(scenario)
+    changes = ranked(
+        [event for event in objective if event.event_type in ("hab.faction_changed", "hab.type_changed")],
+        scenario[0],
+        scenario[1],
+    )
+    assert len(changes) == 2
+    assert all((event.significance is Significance.TRIVIAL) is staked for event in changes)
+
+
+def test_a_hab_whose_core_state_is_unknown_is_a_staked_site() -> None:
+    scenario = space_pair({}, {"58": ("15", "Station", "904", {})})
+    objective, inferred = run(scenario)
+    (appeared,) = ranked(by_type(list(objective), "hab.appeared"), scenario[0], scenario[1])
+    assert appeared.significance is Significance.TRIVIAL
+    assert by_type(inferred, HAB_ESTABLISHED) == []
 
 
 # --- faction.first_hab_on_body ----------------------------------------------------------------------------------
@@ -499,6 +530,22 @@ def test_one_vanished_hab_and_one_matching_entry_is_a_high_destruction_dated_by_
     }
     primary = [source for source in event.sources if source.role is SourceRole.PRIMARY]
     assert [source.change.entity_id for source in primary] == [EntityId(HAB, "70")]
+
+
+def test_a_hab_destroyed_before_its_core_completed_was_never_established_and_is_dropped() -> None:
+    scenario = unique_destruction(core=PENDING)
+    objective, inferred = run(scenario)
+    assert by_type(inferred, HAB_DESTROYED) == [] and by_type(inferred, SPACE_LOSSES) == []
+    (recorded,) = ranked(by_type(list(objective), "faction.hab_destruction_recorded"), scenario[0], scenario[1])
+    assert recorded.attribute("hab") is not None  # tied to the staked site, so it records no loss
+    assert recorded.significance is Significance.TRIVIAL
+
+
+def test_a_destruction_entry_of_an_established_hab_is_not_trivial() -> None:
+    scenario = unique_destruction()
+    objective, _ = run(scenario)
+    (recorded,) = ranked(by_type(list(objective), "faction.hab_destruction_recorded"), scenario[0], scenario[1])
+    assert recorded.significance is not Significance.TRIVIAL
 
 
 def test_entries_naming_one_destroyer_tie_every_hab_to_it_dated_by_the_interval() -> None:

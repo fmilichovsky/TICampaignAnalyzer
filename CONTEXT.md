@@ -160,9 +160,15 @@ The warheads a nuclear arc built or dismantled, net, as a share of the world's w
 the arc's two ends, so a share never exceeds one.
 _Avoid_: arsenal share (an arsenal can mean every military asset), arsenal size
 
+**Established hab**:
+A hab whose core is known to have completed. Before that it is a staked site: no snapshot count or share counts
+it, and its own events are trivial evidence.
+_Avoid_: founded hab (the game's founding notice is dated at launch), launched hab
+
 **Space share**:
-A faction's share of human space holdings: the mean of its share of human habs, weighted by tier squared, and its
-share of human ship dry mass. Each total has a floor, so a share stays defined before humans hold anything there.
+A faction's share of human space holdings: the mean of its share of human established habs, weighted by tier
+squared, and its share of human ship dry mass. Each total has a floor, so a share stays defined before humans hold
+anything there.
 
 **Saturation**:
 The human space holdings at which space counts fully in a faction share; below it, space counts in proportion.
