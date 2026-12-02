@@ -246,7 +246,8 @@ and left alone.
 _Avoid_: audit, calibration pass, tuning session
 
 **Seed**:
-What one calibration review sets out from: a theme, an open calibration item, or a newly admitted sample campaign.
+What one calibration review sets out from: a theme, an open calibration item such as a calibration request, or a
+newly admitted sample campaign.
 A sample seed makes the review a survey, which proposes nothing and names the themes and items to review next.
 _Avoid_: trigger (what prompts a review, not what it reads), focus, target
 
@@ -276,6 +277,12 @@ _Avoid_: tier (b) proposal, rule change (a narrative rule is not scoring)
 A fault a calibration review reports and proposes no change for, because fixing it means changing what exists to
 be scored: an event kind, a narrative rule or the content of the narrator package. The dev judges it.
 _Avoid_: tier (c) proposal, structural proposal, modelling issue
+
+**Calibration request**:
+An observation raised outside any calibration review that something scores oddly, by whoever noticed it: an
+implementor leaving a follow-up, or a reader of a narration. It proposes nothing and asks for the event kinds or
+themes it names to be calibrated; a calibration review can take it as its seed.
+_Avoid_: follow-up, calibration ticket, calibration bug, open question
 
 **Draft share**:
 A share tried on the events of an existing event type before its kind declares one, so its scaling can be chosen

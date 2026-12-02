@@ -1,0 +1,204 @@
+name: Calibration request
+description: Something in a narration or a package scores oddly, too high, too low or out of place.
+labels: ["calibration", "needs-triage"]
+body:
+  - type: textarea
+    id: observation
+    attributes:
+      label: What looks odd
+      description: What you saw, where (campaign, period, event), and what you expected instead. No proposal is needed.
+    validations:
+      required: true
+  - type: dropdown
+    id: theme
+    attributes:
+      label: Theme
+      description: The area of the campaign's history this belongs to.
+      options:
+        - Not sure
+        - "Nations' internal fortunes"
+        - Control of nations
+        - Blocs and unions
+        - Wars
+        - Public opinion and ideology
+        - Alien activity on Earth
+        - Expansion into space
+        - Conflict in space
+        - Technology and firsts
+    validations:
+      required: true
+  - type: dropdown
+    id: types
+    attributes:
+      label: Event types
+      description: Optional. The event types involved, if you know them, as the events view names them.
+      multiple: true
+      options:
+        - army.appeared
+        - army.deployment_type_changed
+        - army.destroyed_changed
+        - army.disappeared
+        - army.faction_changed
+        - army.home_region_changed
+        - army.region_changed
+        - army.strength_changed
+        - army.type_changed
+        - campaign.first_milestone
+        - campaign.global_milestone_changed
+        - campaign.global_milestone_recorded
+        - campaign.global_value_changed
+        - campaign.global_values_appeared
+        - campaign.global_values_disappeared
+        - campaign.interstate_wars_changed
+        - campaign.narrative_event_triggered
+        - campaign.nuclear_strikes_changed
+        - campaign.sea_level_rise_triggered
+        - control_point.appeared
+        - control_point.controller_changed
+        - control_point.disappeared
+        - control_point.loss_recorded
+        - control_point.nation_changed
+        - councilor.appeared
+        - councilor.detaining_faction_changed
+        - councilor.disappeared
+        - councilor.faction_changed
+        - councilor.location_changed
+        - councilor.orgs_changed
+        - councilor.status_changed
+        - faction.armies_changed
+        - faction.colonisation_wave
+        - faction.combat_entry_removed
+        - faction.combat_recorded
+        - faction.control_points_changed
+        - faction.councilors_changed
+        - faction.finished_project_names_changed
+        - faction.first_hab_on_body
+        - faction.fleet_buildup
+        - faction.fleets_changed
+        - faction.hab_destruction_recorded
+        - faction.nation_control_changed
+        - faction.project_completed
+        - faction.space_campaign
+        - faction.space_losses
+        - faction.takeover
+        - faction.takeover_wave
+        - faction.transaction_recorded
+        - faction.unassigned_orgs_changed
+        - federation.appeared
+        - federation.disappeared
+        - federation.lifecycle
+        - federation.members_changed
+        - federation.renamed
+        - fleet.appeared
+        - fleet.barycenter_changed
+        - fleet.disappeared
+        - fleet.docked_location_changed
+        - fleet.faction_changed
+        - fleet.in_combat_changed
+        - fleet.orbit_changed
+        - fleet.parent_fleet_changed
+        - fleet.ships_changed
+        - hab.appeared
+        - hab.core_completed_changed
+        - hab.destroyed
+        - hab.disappeared
+        - hab.docked_fleets_changed
+        - hab.established
+        - hab.faction_changed
+        - hab.in_combat_changed
+        - hab.tier_changed
+        - hab.type_changed
+        - hab.under_assault_changed
+        - hab.under_bombardment_changed
+        - nation.allies_changed
+        - nation.annexation
+        - nation.appeared
+        - nation.armies_changed
+        - nation.band_crossed
+        - nation.breakaway
+        - nation.breakaway_parent_changed
+        - nation.breakaways_changed
+        - nation.capital_changed
+        - nation.cession
+        - nation.claims_changed
+        - nation.claims_declared
+        - nation.cohesion_shift
+        - nation.control_points_changed
+        - nation.demobilization
+        - nation.diplomatic_realignment
+        - nation.disappeared
+        - nation.economic_trajectory
+        - nation.education_shift
+        - nation.executive_change_recorded
+        - nation.expansion
+        - nation.federation_changed
+        - nation.government_shift
+        - nation.hostile_claims_changed
+        - nation.independence
+        - nation.inequality_shift
+        - nation.merger
+        - nation.military_buildup
+        - nation.miltech_shift
+        - nation.navy_established
+        - nation.new_government_recorded
+        - nation.nuclear_armament
+        - nation.nuclear_buildup
+        - nation.nuclear_disarmament
+        - nation.nuclear_program_changed
+        - nation.pcgdp_trend
+        - nation.policy_changed
+        - nation.population_changed
+        - nation.population_collapse
+        - nation.rank_changed
+        - nation.regions_changed
+        - nation.relation_changed
+        - nation.release
+        - nation.renamed
+        - nation.rivals_changed
+        - nation.space_assets_changed
+        - nation.space_defences_established
+        - nation.space_program_growth
+        - nation.statistic_shifted
+        - nation.territory_gained
+        - nation.territory_lost
+        - nation.unification
+        - nation.unrest_attempts_changed
+        - nation.unrest_shift
+        - nation.wars_changed
+        - notification.*
+        - notification.entry_changed
+        - notification.entry_removed
+        - notification.queue_appeared
+        - notification.queue_disappeared
+        - notification.queue_value_changed
+        - notification.unknown_template
+        - organization.appeared
+        - organization.assigned_councilor_changed
+        - organization.disappeared
+        - organization.faction_orbit_changed
+        - region.alien_facility_changed
+        - region.armies_changed
+        - region.crashdown_changed
+        - region.landing_changed
+        - region.nation_changed
+        - region.xenoforming_changed
+        - research.finished_techs_changed
+        - ship.appeared
+        - ship.disappeared
+        - ship.fleet_changed
+        - ship.last_refit_date_changed
+        - technology.appeared
+        - technology.completed
+        - technology.disappeared
+        - technology.finished_changed
+        - technology.milestone
+        - war.alliance_changed
+        - war.appeared
+        - war.arc
+        - war.attacker_changed
+        - war.attacking_alliance_changed
+        - war.defender_changed
+        - war.defending_alliance_changed
+        - war.disappeared
+        - war.last_fighting_changed
+        - world.ranking_changed

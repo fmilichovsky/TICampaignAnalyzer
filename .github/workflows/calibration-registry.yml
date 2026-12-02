@@ -1,0 +1,51 @@
+name: Calibration registry
+
+# Keeps every `calibration` issue, and every PR that carries a `Calibration:` line, readable by the registry: links
+# a parentless issue under the root, turns a filled-in request form into the two lines, fills in a request's missing
+# lines, and marks what a machine cannot fix with one comment and the `calibration-malformed` label. A manual run
+# sweeps every open member. Informational: a malformed item never fails the run.
+
+on:
+  workflow_dispatch:
+  issues:
+    types: [opened, edited, labeled, unlabeled, reopened]
+  # The base branch's script runs, never the pull request's code, so a fork's PR can be commented on safely.
+  pull_request_target:
+    types: [opened, edited, labeled, unlabeled, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: calibration-registry-${{ github.event.issue.number || github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    # An item that lost the `calibration` label still runs while it carries the mark, so the mark is cleared.
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || contains(github.event.issue.labels.*.name, 'calibration')
+      || contains(github.event.issue.labels.*.name, 'calibration-malformed')
+      || contains(github.event.pull_request.labels.*.name, 'calibration')
+      || contains(github.event.pull_request.labels.*.name, 'calibration-malformed')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Check and repair
+        run: |
+          if [ -n "$NUMBER" ]; then
+            python scripts/calibration_registry.py check "$NUMBER" --apply
+          else
+            python scripts/calibration_registry.py check --all --apply
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}

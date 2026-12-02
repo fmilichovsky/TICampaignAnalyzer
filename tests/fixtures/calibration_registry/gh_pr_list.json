@@ -6,5 +6,13 @@
     "closedAt": "2026-11-20T10:00:00Z",
     "url": "https://github.com/example/repo/pull/710",
     "body": "Calibration: value proposal\nTouches: types=war.declared\n"
+  },
+  {
+    "number": 713,
+    "title": "A feature PR labelled to run the evidence job",
+    "state": "OPEN",
+    "closedAt": null,
+    "url": "https://github.com/example/repo/pull/713",
+    "body": "Adds a kind; the label only asks for the evidence."
   }
 ]

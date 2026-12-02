@@ -31,7 +31,7 @@ before touching the model or pipeline.
 - `src/tinarrative/benchmarking/calibration/` — the share calibration table, its replay and readout; agents read it
   with `benchmark calibrate report` ([command page](docs/commands/benchmark.md#benchmark-calibrate-report)).
 - `scripts/` — standalone utilities, not fit to be part of the main product
-  ([observe_saves.md](scripts/observe_saves.md)); `calibration_registry.py` reads the `calibration` issues
+  ([observe_saves.md](scripts/observe_saves.md)); `calibration_registry.py` reads, files and checks the `calibration` issues
   ([calibration_registry.md](scripts/calibration_registry.md)).
 
 ## Commands
@@ -52,6 +52,9 @@ worktree); `make` targets handle it themselves.
 ## Agent-only rules
 
 - Do not add agent attribution lines to commits or PR descriptions.
+- The `calibration` label is reserved on issues. To report that something scores oddly, or to file any other
+  calibration issue, run `python scripts/calibration_registry.py file`
+  ([Filing a member](scripts/calibration_registry.md#filing-a-member)); never `gh issue create --label calibration`.
 - Never edit [docs/editorial-direction.md](docs/editorial-direction.md). If you think it is wrong, file a structural
   finding ("the direction is missing a rule") and carry on under the current text.
 

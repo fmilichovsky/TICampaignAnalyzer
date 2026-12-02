@@ -171,13 +171,13 @@ Done when each event read sits at the level it deserves, or is listed with why n
   own; its `Calibration:` and `Touches:` lines, with `principles=`, are generated. Open it as a draft PR with the
   open question on top when a must-tell verdict worsened, when a sample campaign has no must-tell list, when
   coverage is thin on everything it touches, or when an open question is left from step 3 or the tests.
-- **Scoring proposal, new**: an issue labelled `calibration` with the reason, the event types, the quantity
-  sentence, the measure, and example events from the events view, and these two lines written by you on lines of
-  their own:
+- **Scoring proposal, new**: an issue with the reason, the event types, the quantity sentence, the measure, and
+  example events from the events view, filed with the registry script, which writes its two lines, labels it and
+  links it; add `--parent <review>` when a review handed the kind over:
 
-  ```text
-  Calibration: scoring proposal
-  Touches: types=<type>; measures=<measure>; principles=<id>
+  ```sh
+  python scripts/calibration_registry.py file --kind "scoring proposal" --title "…" --body-file body.md \
+      --type <type> --measure <measure> --principle <id>
   ```
 
   For a straightforward candidate the add-draft PR follows at once; once a draft is declared, the evidence block
