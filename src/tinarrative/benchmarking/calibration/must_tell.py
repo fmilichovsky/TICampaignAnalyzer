@@ -352,10 +352,10 @@ class CampaignNames:
 
     def lookup(self, name: str) -> list[tuple[str, bool]]:
         """The entities that ever held ``name`` as ``resolve`` reads it (exact), and those that held a name containing
-        it (not exact: ``resolve`` would not find them by it), by id."""
+        it (not exact: ``resolve`` would not find them by it) only when none held it exactly, by id."""
         key = name_key(name)
         exact = {item.entity for item in self._by_key.get(key, [])}
-        partial = {item.entity for item in self.held if key in name_key(item.name)} - exact
+        partial = set() if exact else {item.entity for item in self.held if key in name_key(item.name)}
         return sorted([(entity, True) for entity in exact] + [(entity, False) for entity in partial])
 
     def names_of(self, entity: str) -> tuple[Held, ...]:
@@ -889,6 +889,7 @@ def _event(
         "level": level,
         "score": state.scores[identifier],
         "tier": tier,
+        "first": _shown(row)[0] if row["intervals"] else None,
         "at": (row_span(row) or ("", ""))[1] or None,
     }
     if marked is not None:

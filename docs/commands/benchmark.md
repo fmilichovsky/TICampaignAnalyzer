@@ -934,13 +934,14 @@ draft takes no verdict, stays out of the balance and ratio lines, and its judged
 crowd and the blind spots.
 
 **The names view** looks up each `--name` (comma-separated, repeatable) through the resolver the must-tell view
-matches with: every entity that ever held the name, then every entity holding a name that contains it, marked as one
-the matcher would not find by it. Each prints with every name it held and the saves it held each from and to.
+matches with: every entity that ever held the name or, only when none did, every entity holding a name that contains
+it, marked as one the matcher would not find by it. Each prints with every name it held and the saves it held each from and to.
 Without `--name`, the view lists the renamed entities.
 
 **The blind-spots view** lists, over the whole campaign and not only up to the cut-off, the top-level events at the
 replayed state that match no entry, in the crowd's sense, nor a draft's judged candidate, campaign-defining first,
-each with its event themes from `themes.toml` and the names it concerns by the role rule. Those starting past the
+each with its event themes from `themes.toml`, the names it concerns by the role rule, and `first` and `at`, the first
+and last save showing it. Every event the must-tell view's JSON prints carries the same `first` beside `at`. Those starting past the
 cut-off are a block of their own. A campaign without a list says so.
 
 ```sh
