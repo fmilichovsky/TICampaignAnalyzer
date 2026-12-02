@@ -1,13 +1,8 @@
 """Reconstruction rule ``faction.nation_control_changed``: which faction holds a nation, read from its control points.
 
-The control-point analyzer reports each point's controller only; this rule says a faction's hold changed, per scope
-(``executive`` seat, ``plurality``, ``sole``). Evidence: ``docs/game-data-notes/higher-level-event-sources.md``
-(nation control). The executive and plurality scopes are high only when ``lastExecutiveChange`` names the new
-holder of an ``Executive``-typed seat (a position-0 stand-in is never cross-checked). The sole scope is read from
-every control point's owner in both snapshots, so it is high without that record. Every scope is low when a point
-is unresolved. Points that changed nation are territory, not control: they are left out and lower every
-confidence. The cause stays an attribute; reading it
-(coup, purge) is the narrative layer's work.
+Per scope (``executive`` seat, ``plurality``, ``sole``); evidence in the nation-control section of
+``docs/game-data-notes/higher-level-event-sources.md``. The cause stays an attribute; reading it (coup, purge) is the
+narrative layer's work.
 """
 
 from __future__ import annotations
@@ -193,6 +188,13 @@ def _nation_control(
     corroborating: list[Event],
     moved: frozenset[EntityId],
 ) -> list[Event]:
+    """One event per scope whose holder changed.
+
+    The executive and plurality scopes are high only when ``lastExecutiveChange`` names the new holder of an
+    ``Executive``-typed seat (a position-0 stand-in is never cross-checked). The sole scope is read from every control
+    point's owner in both snapshots, so it is high without that record. Every scope is low when a point is
+    unresolved. Points that changed nation are territory, not control: they are left out and lower every confidence.
+    """
     earlier, later = context.holdings(nation, Side.BEFORE, moved), context.holdings(nation, Side.AFTER, moved)
     if earlier is None or later is None:
         return []  # a nation appearing or vanishing is presence, not control

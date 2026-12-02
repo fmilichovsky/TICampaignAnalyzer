@@ -95,6 +95,10 @@ class Candidate:
     event: Event
     regions: frozenset[EntityId]
 
+    @property
+    def gainer(self) -> EntityId:
+        return self.event.entities[0].entity_id
+
 
 class Context:
     """The interval's events indexed for the rules, with the diff and snapshot lookups beside them."""
@@ -490,7 +494,7 @@ def _annexations(context: Context, gainer: EntityId, transfers: Sequence[Transfe
     by_loser: dict[EntityId, list[Transfer]] = defaultdict(list)
     for transfer in transfers:
         by_loser[transfer.loser].append(transfer)
-    events: list[Candidate] = []
+    candidates: list[Candidate] = []
     for loser, pair_transfers in sorted(by_loser.items(), key=lambda item: item[0].sort_key):
         flags = tuple(
             change
@@ -503,7 +507,7 @@ def _annexations(context: Context, gainer: EntityId, transfers: Sequence[Transfe
             continue
         regions = _regions(pair_transfers)
         signals = tuple(name for name, present in (("annexation_flags", flags), ("war", wars.events)) if present)
-        events.append(
+        candidates.append(
             _candidate(
                 context,
                 ANNEXATION,
@@ -515,7 +519,7 @@ def _annexations(context: Context, gainer: EntityId, transfers: Sequence[Transfe
                 confidence=Confidence.MEDIUM,
             )
         )
-    return events
+    return candidates
 
 
 def _resolve_conflicts(candidates: Sequence[Candidate]) -> list[Event]:
@@ -525,27 +529,30 @@ def _resolve_conflicts(candidates: Sequence[Candidate]) -> list[Event]:
     its confidence and is not marked. The candidates of one type never share a region: the independence and the
     unification are one per gainer, and the annexations are one per loser, so a region has one loser.
     """
-    resolved: list[Event] = []
+    by_gainer: dict[EntityId, list[Candidate]] = defaultdict(list)
     for candidate in candidates:
-        gainer = candidate.event.entities[0].entity_id
-        rivals = sorted(
-            other.event.id
-            for other in candidates
-            if other.event.entities[0].entity_id == gainer
-            and other.event.event_type != candidate.event.event_type
-            and other.regions & candidate.regions
-        )
-        if not rivals:
-            resolved.append(candidate.event)
-            continue
-        event = candidate.event
-        resolved.append(
-            replace(
-                event,
-                confidence=lower(event.confidence),
-                attributes=(*event.attributes, ("ambiguous", True), (ALTERNATIVES, tuple(rivals))),
+        by_gainer[candidate.gainer].append(candidate)
+    resolved: list[Event] = []
+    for group in by_gainer.values():
+        for candidate in group:
+            event = candidate.event
+            rivals = tuple(
+                sorted(
+                    other.event.id
+                    for other in group
+                    if other.event.event_type != event.event_type and other.regions & candidate.regions
+                )
             )
-        )
+            if not rivals:
+                resolved.append(event)
+                continue
+            resolved.append(
+                replace(
+                    event,
+                    confidence=lower(event.confidence),
+                    attributes=(*event.attributes, ("ambiguous", True), (ALTERNATIVES, rivals)),
+                )
+            )
     return resolved
 
 
