@@ -44,7 +44,7 @@ _Avoid_: session, run (a run is one command invocation), sequence
 The smallest meaningful unit of campaign history: one transition between two saves, one save-carried record
 entry, or one tightly reconstructed action.
 _Avoid_: change (a change is the literal diff beneath an event), raw event, inferred event (inferred is a status
-any event can have, not a tier between atomic and narrative)
+any event can have, not a layer between atomic and narrative)
 
 **Narrative event**:
 A higher-level event that groups related atomic events into one episode a reader recognises, such as a
@@ -313,6 +313,12 @@ _Avoid_: scenario, what-if, trial base level
 The campaign history as handed to a language model or a reader who wants facts without prose: narrative events,
 the evidence they cite and the campaign's context.
 _Avoid_: export, events JSON
+
+**Tier**:
+How the narrator package tells an event: top-level (told on its own), member (told inside its group), cited only
+(reached only through what a top-level event cites), explained (explained by a told event without being cited) or
+below (a narrative event the package leaves out).
+_Avoid_: placement, layer (atomic and narrative are layers, not tiers)
 
 **Chapter**:
 A run of consecutive whole intervals of the narrator package, small enough to be told in one model request. Its

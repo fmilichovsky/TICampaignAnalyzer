@@ -80,7 +80,13 @@ PLACED_VIEWS: Final = (*PERIOD_VIEWS, "smells", "narrative")
 """The views that place events in periods; ``--period`` applies to these."""
 MUST_TELL_VIEWS: Final = ("must-tell", "blind-spots", "theme", "crowding", "smells", "narrative")
 """The views that read the must-tell lists."""
+UNTYPED_VIEWS: Final = ("must-tell", "blind-spots", "names", "narrative")
+"""The views that read every event type: a type filter (``--type``, ``--theme``) is refused with them. The narrative
+view stays whole as ``benchmark calibrate compare`` pairs base and head by all of it."""
 TIERS: Final = ("top-level", "member", "cited only", "explained", "below")
+"""How the narrator package tells an event, the first that holds; see ``row_tiers``."""
+TIER_FLAGS: Final = {tier.replace(" ", "-"): tier for tier in TIERS}
+"""Each tier by its ``--tier`` spelling, a hyphen for a space."""
 LOW_RESOLUTION_DAYS: Final = 365
 """Saves further apart than this make every period between them low-resolution: no density conclusion is drawn."""
 _LEVEL_NAMES: Final = {"campaign_defining": "defining"}
@@ -150,6 +156,33 @@ def parse_views(values: Sequence[str]) -> tuple[str, ...]:
     if repeated:
         raise ViewError(f"view(s) given twice: {', '.join(repeated)}")
     return tuple(name for name in VIEWS if name in names)
+
+
+def parse_tiers(values: Sequence[str]) -> tuple[str, ...]:
+    """The tiers of comma-separated, repeatable ``--tier`` values, by their ``TIER_FLAGS`` spelling, in ``TIERS``
+    order: every tier when one is ``all``, top-level alone without values. ``ViewError`` for an unknown or repeated
+    one."""
+    names = _items(values)
+    unknown = [name for name in names if name not in TIER_FLAGS and name != "all"]
+    if unknown:
+        raise ViewError(f"unknown tier(s): {', '.join(unknown)} (known: {', '.join(TIER_FLAGS)}, or all)")
+    repeated = sorted({name for name in names if names.count(name) > 1})
+    if repeated:
+        raise ViewError(f"tier(s) given twice: {', '.join(repeated)}")
+    if "all" in names:
+        return TIERS
+    chosen = {TIER_FLAGS[name] for name in names} or {"top-level"}
+    return tuple(tier for tier in TIERS if tier in chosen)
+
+
+def refuse_type_filter(views: Sequence[str], state: ReplayState) -> None:
+    """``ViewError`` when ``state`` filters event types and one of ``views`` cannot apply the filter. The command line
+    checks this; the evidence block reads the must-tell view beside a filtered state on purpose."""
+    untyped = [view for view in views if view in UNTYPED_VIEWS]
+    if state.types and untyped:
+        raise ViewError(
+            f"--type and --theme do not filter the {', '.join(untyped)} view(s); they read every event type"
+        )
 
 
 def _names(views: Sequence[str]) -> str:
@@ -316,6 +349,7 @@ def views_document(
     themes: Sequence[Theme] = (),
     names: Sequence[str] = (),
     concerns: Sequence[str] = (),
+    tiers: Sequence[str] = ("top-level",),
 ) -> dict[str, Any]:
     """The JSON document of ``views`` at ``state`` against the code's state on the same campaigns and types.
 
@@ -327,7 +361,8 @@ def views_document(
     ``--theme``; ``ViewError`` when that view is asked for without one. The theme filter on the other views is
     ``themed_state``'s, applied to ``state`` beforehand. ``names`` are the names the names view looks up, from
     ``--name``; ``ViewError`` when they come without it. ``concerns`` are the names the events view keeps the events
-    of, from ``--concern``; ``ViewError`` when they come without that view or one stands for no entity.
+    of, from ``--concern``; ``ViewError`` when they come without that view or one stands for no entity. ``tiers``
+    are the tiers the events view lists, from ``--tier``; ``ViewError`` when other than top-level without that view.
     """
     if "theme" in views and not themes:
         raise ViewError("the theme view needs --theme")
@@ -335,6 +370,8 @@ def views_document(
         raise ViewError("--name belongs to the names view")
     if concerns and "events" not in views:
         raise ViewError("--concern belongs to the events view")
+    if tuple(tiers) != ("top-level",) and "events" not in views:
+        raise ViewError("--tier belongs to the events view")
     tried = replace(state, types=(), focus=None)
     code = replace(default_state(index), campaigns=state.campaigns)
     result = replay(index, tables, tried, drafts)
@@ -375,14 +412,14 @@ def views_document(
     if any(view in views for view in MUST_TELL_VIEWS):
         if must_tell is None:
             raise ViewError(f"the {_names(MUST_TELL_VIEWS)} views need the must-tell lists")
-        tiers = {
+        tiers_by_campaign = {
             name: (
                 row_tiers(index, tables[name], result["campaigns"][name]),
                 row_tiers(index, tables[name], baseline["campaigns"][name]),
             )
             for name in state.campaigns
         }
-        reading = must_tell_reading(index, tables, result, baseline, state.campaigns, must_tell, tiers)
+        reading = must_tell_reading(index, tables, result, baseline, state.campaigns, must_tell, tiers_by_campaign)
         matched = reading.view
         if "must-tell" in views:
             document["views"]["must-tell"] = matched
@@ -429,13 +466,13 @@ def views_document(
             document["views"]["narrative"] = narrative_view(index, tables, result, placements, matched["campaigns"])
         if "smells" in views:
             document["views"]["smells"] = _smells_view(
-                index, tables, state.campaigns, result, baseline, counted, tiers, matched, must_tell, types
+                index, tables, state.campaigns, result, baseline, counted, tiers_by_campaign, matched, must_tell, types
             )
     if "names" in views:
         document["views"]["names"] = names_view(index, tables, state.campaigns, _items(names))
     if "events" in views:
         document["views"]["events"] = _events_view(
-            index, tables, state, result, baseline, counted, types, chosen, concerns
+            index, tables, state, result, baseline, counted, types, chosen, concerns, frozenset(tiers)
         )
     if "distribution" in views:
         document["views"]["distribution"] = distribution_view(
@@ -636,10 +673,12 @@ def _events_view(
     types: frozenset[str],
     chosen: frozenset[str],
     concerns: Sequence[str] = (),
+    tiers: frozenset[str] = frozenset({"top-level"}),
 ) -> dict[str, Any]:
-    """The top-level events of the replayed or the code's state, per campaign and period, each with what set its
-    level; the reason of every type listed. With ``concerns``, only the events that concern every name under the
-    must-tell view's role rule; ``ViewError`` for a name no campaign has."""
+    """The events in one of ``tiers`` at the replayed or the code's state, per campaign and period, each with its
+    tier at both and what set its level; the reason of every type listed. With ``concerns``, only the narrative events
+    that concern every name under the must-tell view's role rule, as atomic and reconstructed rows have no roles;
+    ``ViewError`` for a name no campaign has."""
     tried = replace(state, types=(), focus=None)
     campaigns: dict[str, Any] = {}
     listed: set[str] = set()
@@ -656,8 +695,13 @@ def _events_view(
         members = {member["id"]: member for member in result["campaigns"][name]["members"]}
         printed: dict[str, list[dict[str, Any]]] = {}
         for item in placed:
-            tops = (item.replayed and item.replayed[1] == "top-level", item.coded and item.coded[1] == "top-level")
-            if not any(tops) or (types and item.type not in types) or (chosen and item.period not in chosen):
+            tier = {
+                "replay": item.replayed[1] if item.replayed else None,
+                "code": item.coded[1] if item.coded else None,
+            }
+            if not set(tier.values()) & tiers or (types and item.type not in types):
+                continue
+            if chosen and item.period not in chosen:
                 continue
             row, event = rows[item.id], now[item.id]
             if wanted is not None and not all(concerned(row, REPORT_SETTINGS) & ids for ids in wanted[name]):
@@ -673,7 +717,7 @@ def _events_view(
                     "type": item.type,
                     "level": event["level"],
                     "code_level": then[item.id]["level"],
-                    "top_level": {"replay": bool(tops[0]), "code": bool(tops[1])},
+                    "tier": tier,
                     "score": event["score"],
                     "decided_by": _decided(index, tried, row, event["decided_by"], named, item.period),
                     "members": {"kept": kept, "lost": lost},
@@ -687,6 +731,7 @@ def _events_view(
             "periods": [{"key": key, "events": printed[key]} for key in found.keys if key in printed],
         }
     return {
+        "tiers": [tier for tier in TIERS if tier in tiers],
         "reasons": {event_type: _reason(index, event_type) for event_type in sorted(listed)},
         "campaigns": campaigns,
     }
@@ -787,13 +832,13 @@ def _tiers_text(types: Mapping[str, Any], periods: Sequence[str]) -> list[str]:
 
 
 def _events_text(view: Mapping[str, Any], one_line: bool = False) -> list[str]:
-    lines = ["events view - the top-level events"]
+    lines = [f"events view - the {', '.join(view['tiers'])} events"]
     if not view["reasons"]:
         return [*lines, "", "no events"]
     if one_line:
         for name, campaign in view["campaigns"].items():
             for entry in campaign["periods"]:
-                lines += ["", f"{name} - {entry['key']} - {len(entry['events'])} top-level events"]
+                lines += ["", f"{name} - {entry['key']} - {len(entry['events'])} events"]
                 lines += [f"  {_event_line(event)}" for event in entry["events"]]
         return lines
     lines += ["", "reasons"]
@@ -801,7 +846,7 @@ def _events_text(view: Mapping[str, Any], one_line: bool = False) -> list[str]:
     for name, campaign in view["campaigns"].items():
         for entry in campaign["periods"]:
             events = entry["events"]
-            lines += ["", f"{name} - {entry['key']} - {len(events)} top-level events"]
+            lines += ["", f"{name} - {entry['key']} - {len(events)} events"]
             for event in events[:EVENTS_CAP]:
                 lines += _event_text(event)
             if len(events) > EVENTS_CAP:
@@ -812,19 +857,23 @@ def _events_text(view: Mapping[str, Any], one_line: bool = False) -> list[str]:
 def _event_line(event: Mapping[str, Any]) -> str:
     level = _LEVEL_NAMES.get(event["level"], event["level"])
     date = f" @{event['date']}" if event["date"] else ""
-    return f"{event['label']}{date} - {event['type']} - {level} - score {event['score']}"
+    return f"{event['label']}{date} - {event['type']} - {level} - {_tier_text(event)} - score {event['score']}"
+
+
+def _tier_text(event: Mapping[str, Any]) -> str:
+    """The event's tier at the replayed state, and at the code's where that differs; ``none`` where a state does not
+    count the row."""
+    replay, code = event["tier"]["replay"] or "none", event["tier"]["code"] or "none"
+    return replay if replay == code else f"{replay} (code: {code})"
 
 
 def _event_text(event: Mapping[str, Any]) -> list[str]:
     level = _LEVEL_NAMES.get(event["level"], event["level"])
     if event["code_level"] != event["level"]:
         level += f" (code: {_LEVEL_NAMES.get(event['code_level'], event['code_level'])})"
-    flag = "" if event["top_level"]["replay"] else "   no longer top-level"
-    if not event["top_level"]["code"]:
-        flag = "   newly top-level"
     lines = [
         f"  {event['label']}{_at(event)}",
-        f"    {event['type']} - {level} - score {event['score']} - cited {event['cited']}{flag}",
+        f"    {event['type']} - {level} - {_tier_text(event)} - score {event['score']} - cited {event['cited']}",
         f"    decided by {_decided_text(event['decided_by'])}",
     ]
     members = event["members"]
