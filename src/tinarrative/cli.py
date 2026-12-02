@@ -11,7 +11,7 @@ import threading
 import time
 import webbrowser
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, TypeAlias, assert_never, cast
@@ -23,12 +23,14 @@ from .benchmarking.calibration import admission as calibration_admission
 from .benchmarking.calibration import cache as calibration_cache
 from .benchmarking.calibration import compare as calibration_compare
 from .benchmarking.calibration import evidence as calibration_evidence
+from .benchmarking.calibration import must_tell_finalize
 from .benchmarking.calibration import progress as calibration_progress
 from .benchmarking.calibration import readout as calibration_readout
 from .benchmarking.calibration import replay as calibration_replay
 from .benchmarking.calibration import server as calibration_server
 from .benchmarking.calibration import timing as calibration_timing
 from .benchmarking.calibration import views as calibration_views
+from .benchmarking.calibration.must_tell import MUST_TELL_FILE, MustTellError, parse_list
 from .benchmarking.calibration.must_tell import load_inputs as load_must_tell
 from .benchmarking.calibration.table import CalibrationTableError
 from .benchmarking.calibration.themes import THEMES_PATH, Theme, ThemeFile, ThemesError, load_themes, select_themes
@@ -281,13 +283,28 @@ EXIT_CODES: dict[str, ExitCodes] = {
             "share that is not a positive number or a drop share at or above its rise share, a scaling on another "
             "measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was "
             "made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown "
-            "period key, --period or --periods without --view, --name without the names view, --format markdown "
+            "period key, --period or --periods without --view, --name without the names view, --entry without the "
+            "must-tell view or naming no entry or draft, --format markdown "
             "with --view, an unknown or repeated principle, --principle without --format markdown, a table at "
             "another schema version (run with --rebuild), an invalid must-tell list (the entry named), or a failed "
             "extraction (status.js says failed; the old table stays).",
         ),
         (EXIT_INPUT_ERROR, f"--samples is not a directory or its {MANIFEST} cannot be read."),
         (EXIT_OUTPUT_ERROR, "--out cannot be written."),
+    ),
+    "benchmark calibrate must-tell finalize": (
+        (
+            EXIT_SUCCESS,
+            f"the drafts were made entries in {MUST_TELL_FILE}; borrowed verdicts are reported, not failures.",
+        ),
+        (
+            EXIT_USAGE_ERROR,
+            f"usage error, a sample that does not match {MANIFEST}, an unknown campaign, a campaign without "
+            f"{MUST_TELL_FILE}, an invalid list, a draft still unjudged or with a concern no nation or faction held, "
+            "a finished list that would not read (the entry named), or a failed extraction. Nothing is written.",
+        ),
+        (EXIT_INPUT_ERROR, f"--samples is not a directory or its {MANIFEST} cannot be read."),
+        (EXIT_OUTPUT_ERROR, f"--out or {MUST_TELL_FILE} cannot be written."),
     ),
     "benchmark calibrate time": (
         (EXIT_SUCCESS, "the timing JSON was printed or written."),
@@ -1240,6 +1257,8 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
         names = cast("list[str] | None", args.name) or []
         if names and not views:
             raise calibration_views.ViewError("--name belongs to the names view")
+        if args.entry is not None and not views:
+            raise calibration_views.ViewError("--entry belongs to the must-tell view")
         concerns = cast("list[str] | None", args.concern) or []
         if args.one_line and "events" not in views:
             raise calibration_views.ViewError("--one-line belongs to the events view")
@@ -1284,6 +1303,7 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
                 themes=themes,
                 names=names,
                 concerns=concerns,
+                entry=cast("str | None", args.entry),
             )
         else:
             result = calibration_replay.replay(index, tables, state, drafts)
@@ -1304,6 +1324,46 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
         sys.stdout.write(json.dumps(document, indent=2) + "\n")
     else:
         sys.stdout.write(calibration_readout.render_text(index, tables, result, state_hash=state_hash, drafts=drafts))
+    return EXIT_SUCCESS
+
+
+def _run_benchmark_calibrate_finalize(args: argparse.Namespace) -> int:
+    """Make a campaign's judged must-tell drafts entries in its list file and report the borrowed verdicts."""
+    command = "tinarrative benchmark calibrate must-tell finalize"
+    samples = cast(Path, args.samples)
+    campaign = cast(str, args.campaign)
+    failed = _calibration_samples_error(command, samples)
+    if failed is None:
+        failed = _refresh_calibration_cache(command, args)
+    if failed is not None:
+        return failed
+    path = samples / campaign / MUST_TELL_FILE
+    try:
+        index, tables, drafts = calibration_replay.load(cast(Path, args.out))
+        state = calibration_readout.override_state(calibration_replay.default_state(index), index, campaigns=[campaign])
+        if not path.is_file():
+            raise MustTellError(f"{campaign} has no {MUST_TELL_FILE}")
+        inputs = load_must_tell(samples, [campaign])
+
+        def read(text: str) -> dict[str, Any]:
+            listed = replace(inputs, lists={campaign: parse_list(text, campaign)})
+            document = calibration_views.views_document(
+                index, tables, drafts, state, views=("must-tell",), must_tell=listed
+            )
+            found: dict[str, Any] = document["views"]["must-tell"]["campaigns"][campaign]
+            return found
+
+        finished = must_tell_finalize.finalize(path.read_text(encoding="utf-8"), read)
+    except (calibration_replay.ReplayError, CalibrationTableError, ThemesError) as error:
+        print(f"{command}: {error}", file=sys.stderr)
+        return EXIT_USAGE_ERROR
+    try:
+        path.write_text(finished.text, encoding="utf-8", newline="\n")
+    except OSError as error:
+        print(f"{command}: {error}", file=sys.stderr)
+        return EXIT_OUTPUT_ERROR
+    lines = must_tell_finalize.render_finalized(str(path), finished.drafts, finished.borrowed)
+    sys.stdout.write("\n".join(lines) + "\n")
     return EXIT_SUCCESS
 
 
@@ -2951,6 +3011,11 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
         ),
     )
     report.add_argument(
+        "--entry",
+        metavar="TITLE",
+        help="Print only the must-tell view's entry or draft of this exact title, its lists uncut.",
+    )
+    report.add_argument(
         "--concern",
         action="append",
         metavar="NAME",
@@ -2991,6 +3056,22 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
     )
     _add_format_argument(report, ("text", "json", "markdown"))
     report.set_defaults(handler=_run_benchmark_calibrate)
+
+    summary = "Finish a sample campaign's must-tell list."
+    must_tell = calibrate_commands.add_parser("must-tell", help=summary, description=summary)
+    must_tell_commands = must_tell.add_subparsers(dest="must_tell_command", metavar="OPERATION", required=True)
+    finalized = _add_command(
+        must_tell_commands,
+        "finalize",
+        f"Make every judged draft of a campaign's {MUST_TELL_FILE} an entry, in place, and report the entries whose "
+        "verdict an event judged for none of them decides.",
+        "benchmark calibrate must-tell finalize",
+    )
+    _add_calibration_cache_arguments(finalized)
+    finalized.add_argument(
+        "--campaign", required=True, metavar="NAME", help="The sample campaign whose list to finish."
+    )
+    finalized.set_defaults(handler=_run_benchmark_calibrate_finalize)
 
 
 def _add_calibration_cache_arguments(parser: argparse.ArgumentParser) -> None:

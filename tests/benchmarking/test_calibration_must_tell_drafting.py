@@ -9,11 +9,13 @@ from typing import Any
 
 import pytest
 
-from tests.benchmarking.calibration_support import SECOND
+from tests.benchmarking.calibration_support import MEMBER, SECOND
 from tests.benchmarking.test_calibration_must_tell import LIST, SAVES, event, index_of, table
 from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
 from tinarrative.benchmarking.calibration.must_tell import (
+    CANDIDATES_CAP,
+    DRAFT_CANDIDATES_CAP,
     FAR_DAYS,
     MustTellError,
     MustTellInputs,
@@ -65,11 +67,17 @@ def document(
     *,
     names: tuple[str, ...] = (),
     bases: tuple[str, ...] = (),
+    labels: dict[str, str] | None = None,
+    entry: str | None = None,
+    extra: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    rows = table()
+    """The views of ``text`` over the must-tell table and ``extra`` rows, relabelled by id with ``labels``."""
+    rows = [{**row, "label": (labels or {}).get(row["id"], row["label"])} for row in [*table(), *(extra or [])]]
     index = index_of(rows)
     state = override_state(default_state(index), index, bases=list(bases))
-    return views_document(index, {"c": rows}, None, state, views=views, must_tell=inputs(text), names=names)
+    return views_document(
+        index, {"c": rows}, None, state, views=views, must_tell=inputs(text), names=names, entry=entry
+    )
 
 
 def drafts(found: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -180,6 +188,38 @@ def test_a_judged_event_that_is_no_candidate_is_an_error() -> None:
         document(judged("The Resistance takes Japan, recalled", '"academy"'))
 
 
+def test_a_draft_may_be_judged_by_an_exact_label_among_its_candidates() -> None:
+    labels = {"take-3": "Japan falls to the Resistance", "academy": "Japan falls to the Academy"}
+    text = judged("The Resistance takes Japan, recalled", '"Japan falls to the Resistance"')
+    japan = drafts(document(text, labels=labels))["The Resistance takes Japan, recalled"]
+
+    assert (japan["status"], japan["period"]) == ("judged", ["2030-10-01", "2030-10-01"])
+    assert [(item["id"], item["judged"]) for item in japan["candidates"]] == [("take-3", True)]
+    # A label resolves among the draft's own candidates only: the Academy's takeover is none of them.
+    with pytest.raises(MustTellError, match="Japan, recalled.*Japan falls to the Academy"):
+        document(judged("The Resistance takes Japan, recalled", '"Japan falls to the Academy"'), labels=labels)
+
+
+def test_a_label_two_candidates_share_stops_with_their_ids() -> None:
+    labels = {"past": "Greater Germany grows", "late": "Greater Germany grows"}
+    text = (LIST + DRAFTS).replace(
+        'title = "Germany grows late"\n', 'title = "Germany grows late"\njudged = ["Greater Germany grows"]\n'
+    )
+
+    with pytest.raises(MustTellError, match="Germany grows late.*Greater Germany grows.*late, past"):
+        document(text, labels=labels)
+    # The id still judges one of them.
+    found = drafts(document(text.replace('"Greater Germany grows"]', '"past"]'), labels=labels))
+    assert found["Germany grows late"]["status"] == "judged"
+
+
+def test_a_draft_judged_by_label_holds_its_event_out_of_the_blind_spots() -> None:
+    text = LIST + DRAFTS.replace('concerns = ["Resistance", "Japan"]', 'concerns = ["Korea"]\njudged = ["Summit"]')
+
+    found = blind(document(text, ("blind-spots",), labels={"summit": "Summit"}))
+    assert [event["id"] for event in found["within"]] == ["academy"]
+
+
 def test_an_unresolved_name_in_a_draft_is_flagged_not_an_error() -> None:
     late = drafts(document())["Germany grows late"]
 
@@ -236,6 +276,69 @@ def test_a_list_of_drafts_only_prints() -> None:
 
     assert found["views"]["must-tell"]["campaigns"]["c"]["entries"] == []
     render_views(found)
+
+
+# --- One entry ------------------------------------------------------------------------------------------------------
+
+
+def test_entry_keeps_only_the_entry_or_draft_of_that_title() -> None:
+    whole = document()["views"]["must-tell"]["campaigns"]["c"]
+    entry = document(entry="Germany unites")["views"]["must-tell"]
+    draft = document(entry="France and Spain make peace")["views"]["must-tell"]
+
+    assert [item["title"] for item in entry["campaigns"]["c"]["entries"]] == ["Germany unites"]
+    assert entry["campaigns"]["c"]["drafts"] == []
+    assert entry["settings"]["entry"] == "Germany unites"
+    assert [item["title"] for item in draft["campaigns"]["c"]["drafts"]] == ["France and Spain make peace"]
+    assert draft["campaigns"]["c"]["entries"] == []
+    # The campaign's lines still read the whole list.
+    assert entry["campaigns"]["c"]["ratio"] == whole["ratio"]
+    assert entry["campaigns"]["c"]["balance"] == whole["balance"]
+
+
+def test_entry_lifts_the_text_caps() -> None:
+    servants = ("faction:9", "the Servants", "actor")
+    wide = [
+        event(f"wide-{n:02}", MEMBER, "major", 3, servants)
+        for n in range(max(CANDIDATES_CAP, DRAFT_CANDIDATES_CAP) + 1)
+    ]
+    text = (
+        LIST
+        + DRAFTS
+        + """
+[[entries]]
+title = "The Servants spread"
+period = [2030-10-01, 2030-10-01]
+concerns = ["Servants"]
+source = "recalled"
+note = "Everywhere at once."
+
+[[entries]]
+title = "The Servants spread, recalled"
+recalled_dates = 2030-10-01
+concerns = ["Servants"]
+source = "recalled"
+note = "Everywhere at once."
+"""
+    )
+
+    capped = render_views(document(text, extra=wide))
+
+    assert capped.count("more cut") >= 2
+    for title in ("The Servants spread", "The Servants spread, recalled"):
+        uncapped = render_views(document(text, extra=wide, entry=title))
+        assert "more cut" not in uncapped
+        assert all(item["label"] in uncapped for item in wide)
+
+
+def test_an_entry_no_campaign_lists_is_an_error() -> None:
+    with pytest.raises(MustTellError, match="Atlantis rises"):
+        document(entry="Atlantis rises")
+
+
+def test_entry_belongs_to_the_must_tell_view() -> None:
+    with pytest.raises(ViewError, match="--entry"):
+        document(views=("blind-spots",), entry="Germany unites")
 
 
 # --- The names view -----------------------------------------------------------------------------------------------

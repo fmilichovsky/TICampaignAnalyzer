@@ -88,6 +88,7 @@ class Draft:
     types: tuple[str, ...] = ()
     theme: str | None = None
     judged: tuple[str, ...] | None = None
+    """Each an event id or an event's exact label, resolved among the draft's candidates."""
 
 
 @dataclass(frozen=True)
@@ -198,7 +199,7 @@ def _entry(item: Any, where: str) -> Entry | Draft:
         return Entry(period=span, **shared)
     judged = item.get("judged")
     if judged is not None and (not isinstance(judged, list) or not all(isinstance(value, str) for value in judged)):
-        raise MustTellError(f"{where}: judged must be a list of event ids")
+        raise MustTellError(f"{where}: judged must be a list of event ids or labels")
     return Draft(recalled=span, judged=None if judged is None else tuple(judged), **shared)
 
 
@@ -573,7 +574,7 @@ def _campaign(
     coded = [_read(then, chosen.entries[number].floor, ids) for number, ids in enumerate(candidates)]
     context = _Context(narrative, spans, roles, by_id, saves, now)
     drafts = [_draft(chosen, draft, names, context, inputs, settings) for draft in chosen.drafts]
-    judged = [identifier for draft in chosen.drafts for identifier in draft.judged or ()]
+    judged = [item["id"] for draft in drafts for item in draft["candidates"] if item["judged"]]
     listed = {identifier for ids in candidates for identifier in ids}
     listed.update(judged)
     listed.update(identifier for reading in read for identifier in reading.fragments)
@@ -775,16 +776,14 @@ def _draft(
         and concerns_match(context.roles[row["id"]], concerns)
     ]
     ranked = _read(context.state, draft.floor, candidates).ranked
-    if draft.judged is not None and (strays := [item for item in draft.judged if item not in ranked]):
-        known = ", ".join(ranked) or "none"
-        raise MustTellError(f"{where}: judged {', '.join(strays)}, no candidate of the entry (candidates: {known})")
+    chosen_ids = None if draft.judged is None else _judged_ids(where, draft.judged, ranked, context.rows)
     flags: set[str] = set()
     period: tuple[str, str] | None
-    if draft.judged:
+    if chosen_ids:
         status = "judged"
-        shown = [_shown(context.rows[identifier]) for identifier in draft.judged]
+        shown = [_shown(context.rows[identifier]) for identifier in chosen_ids]
         period = min(span[0] for span in shown), max(span[1] for span in shown)
-    elif draft.judged is None and ranked:
+    elif chosen_ids is None and ranked:
         status, period = "unjudged", None
     else:
         status, period = "no candidate", _snap(context.saves, first, last)
@@ -793,7 +792,7 @@ def _draft(
         flags.add("unresolved name")
     if period is not None and _gap_days(period, draft.recalled) > FAR_DAYS:
         flags.add("far from recalled")
-    judged = frozenset(draft.judged or ())
+    judged = frozenset(chosen_ids or ())
     return {
         "title": draft.title,
         "source": draft.source,
@@ -817,6 +816,51 @@ def _draft(
         "period": None if period is None else list(period),
         "flags": [flag for flag in DRAFT_FLAGS if flag in flags],
     }
+
+
+def _judged_ids(
+    where: str, judged: Sequence[str], ranked: Sequence[str], rows: Mapping[str, Mapping[str, Any]]
+) -> tuple[str, ...]:
+    """Each judged value as the id of a candidate: one whose id it is, else the one whose exact label it is.
+    ``MustTellError`` for a value that is neither, or a label several candidates share, listing their ids."""
+    found: list[str] = []
+    strays: list[str] = []
+    for value in judged:
+        labelled = [value] if value in ranked else sorted(item for item in ranked if rows[item]["label"] == value)
+        if len(labelled) > 1:
+            raise MustTellError(
+                f"{where}: judged {value!r} is the label of {len(labelled)} candidates; judge one by its id: "
+                f"{', '.join(labelled)}"
+            )
+        if labelled:
+            found.append(labelled[0])
+        else:
+            strays.append(value)
+    if strays:
+        known = ", ".join(ranked) or "none"
+        raise MustTellError(
+            f"{where}: judged {', '.join(strays)}, the id or label of no candidate of the entry (candidates: {known})"
+        )
+    return tuple(dict.fromkeys(found))
+
+
+def only_entry(view: Mapping[str, Any], title: str) -> dict[str, Any]:
+    """The must-tell view with only the entries and drafts titled exactly ``title``, its text uncapped; each
+    campaign's other lines still read its whole list. ``MustTellError`` when no campaign has one."""
+    campaigns: dict[str, Any] = {}
+    for name, campaign in view["campaigns"].items():
+        if not campaign["list"]:
+            campaigns[name] = campaign
+            continue
+        campaigns[name] = {
+            **campaign,
+            "entries": [entry for entry in campaign["entries"] if entry["title"] == title],
+            "drafts": [draft for draft in campaign["drafts"] if draft["title"] == title],
+            "drafted": len(campaign["drafts"]),
+        }
+    if not any(campaign.get("entries") or campaign.get("drafts") for campaign in campaigns.values()):
+        raise MustTellError(f"no must-tell entry or draft is titled {title!r}")
+    return {**view, "settings": {**view["settings"], "entry": title}, "campaigns": campaigns}
 
 
 def _gap_days(period: tuple[str, str], recalled: tuple[str, str]) -> int:
@@ -979,17 +1023,18 @@ def render_must_tell(view: Mapping[str, Any], code_state: bool) -> list[str]:
         if not campaign["list"]:
             lines.append(f"{name} - no must-tell list; no verdicts")
             continue
-        lines += _campaign_text(name, campaign, code_state)
+        lines += _campaign_text(name, campaign, code_state, uncapped="entry" in settings)
     return lines
 
 
-def _campaign_text(name: str, campaign: Mapping[str, Any], code_state: bool) -> list[str]:
+def _campaign_text(name: str, campaign: Mapping[str, Any], code_state: bool, *, uncapped: bool) -> list[str]:
     ratio = campaign["ratio"]
     entries = ratio["entries"]
     now, then = ratio["events"]["replay"], ratio["events"]["code"]
     player, rest = campaign["balance"]["player"], campaign["balance"]["rest"]
     faction = player["faction"] or "the player's faction (not found)"
-    drafts = f" - {len(campaign['drafts'])} drafts" if campaign["drafts"] else ""
+    drafted = campaign.get("drafted", len(campaign["drafts"]))
+    drafts = f" - {drafted} drafts" if drafted else ""
     if entries:
         delta = "" if now == then else f" {now / entries - then / entries:+.2f}"
         ratio_line = f"{now / entries:.2f}{delta} top-level events per entry ({_count(now, then)} up to the cut-off)"
@@ -1001,13 +1046,13 @@ def _campaign_text(name: str, campaign: Mapping[str, Any], code_state: bool) -> 
         f"ratio    {ratio_line}",
     ]
     for entry in campaign["entries"]:
-        lines += ["", *entry_text(entry, code_state)]
+        lines += ["", *entry_text(entry, code_state, uncapped=uncapped)]
     for draft in campaign["drafts"]:
-        lines += ["", *_draft_text(draft)]
+        lines += ["", *_draft_text(draft, uncapped=uncapped)]
     return lines
 
 
-def _draft_text(draft: Mapping[str, Any]) -> list[str]:
+def _draft_text(draft: Mapping[str, Any], *, uncapped: bool = False) -> list[str]:
     first, last = draft["recalled"]
     recalled = first if first == last else f"{first}..{last}"
     window = "..".join(draft["window"])
@@ -1040,14 +1085,15 @@ def _draft_text(draft: Mapping[str, Any]) -> list[str]:
     if any(item["judged"] for item in candidates):
         legend += "; + judged"
     lines.append(f"  candidates {len(candidates)}{legend}")
-    for item in candidates[:DRAFT_CANDIDATES_CAP]:
+    cap = len(candidates) if uncapped else DRAFT_CANDIDATES_CAP
+    for item in candidates[:cap]:
         mark = "+" if item["judged"] else " "
         lines.append(
             f"  {mark} {item['id']} {item['label']} @{_span_text([item['first'], item['last']])} - {item['type']} - "
             f"{_level(item['level'])} {item['score']} - {item['tier']}"
         )
-    if len(candidates) > DRAFT_CANDIDATES_CAP:
-        lines.append(f"    ... {len(candidates) - DRAFT_CANDIDATES_CAP} more cut; --format json lists all")
+    if len(candidates) > cap:
+        lines.append(f"    ... {len(candidates) - cap} more cut; --format json or --entry lists all")
     return lines
 
 
@@ -1112,8 +1158,10 @@ def _count(now: int, then: int) -> str:
     return str(now) if now == then else f"{now} {now - then:+d}"
 
 
-def entry_text(entry: Mapping[str, Any], code_state: bool) -> list[str]:
-    """One entry as text lines: its verdict, fragmentation, candidates and crowd."""
+def entry_text(entry: Mapping[str, Any], code_state: bool, *, uncapped: bool = False) -> list[str]:
+    """One entry as text lines: its verdict, fragmentation, candidates and crowd, each list capped unless
+    ``uncapped``."""
+    cap, crowd_cap = (None, None) if uncapped else (CANDIDATES_CAP, CROWD_CAP)
     first, last = entry["period"]
     period = first if first == last else f"{first}..{last}"
     narrowed = ""
@@ -1134,25 +1182,25 @@ def entry_text(entry: Mapping[str, Any], code_state: bool) -> list[str]:
         f"  {entry['source']} - floor {_level(entry['floor'])} - {period} - {concerns}{narrowed}",
         f"  verdict  {verdict}",
         f"  fragmentation {fragmentation}",
-        *(_event_text(item) for item in entry["shared"][:CANDIDATES_CAP]),
+        *(_event_text(item) for item in entry["shared"][:cap]),
     ]
     candidates = entry["candidates"]
     legend = ", best first" if candidates else ""
     if any(item["judge"] for item in candidates):
         legend += "; * needs judgement"
     lines.append(f"  candidates {len(candidates)}{legend}")
-    lines += [_event_text(item) for item in candidates[:CANDIDATES_CAP]]
-    if len(candidates) > CANDIDATES_CAP:
-        cut = candidates[CANDIDATES_CAP:]
+    lines += [_event_text(item) for item in candidates[:cap]]
+    if cap is not None and len(candidates) > cap:
+        cut = candidates[cap:]
         marked = sum(1 for item in cut if item["judge"])
-        lines.append(f"    ... {len(cut)} more cut ({marked} needing judgement); --format json lists all")
+        lines.append(f"    ... {len(cut)} more cut ({marked} needing judgement); --format json or --entry lists all")
     crowd = entry["crowd"]
     lines.append(f"  crowd {len(crowd)}")
     if entry["no_candidate_hint"]:
         lines.append("    no event names every concern; the crowd may hold it")
-    lines += [_event_text(item) for item in crowd[:CROWD_CAP]]
-    if len(crowd) > CROWD_CAP:
-        lines.append(f"    ... {len(crowd) - CROWD_CAP} more cut; --format json lists all")
+    lines += [_event_text(item) for item in crowd[:crowd_cap]]
+    if crowd_cap is not None and len(crowd) > crowd_cap:
+        lines.append(f"    ... {len(crowd) - crowd_cap} more cut; --format json or --entry lists all")
     return lines
 
 

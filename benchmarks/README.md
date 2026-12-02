@@ -350,9 +350,11 @@ types = ["faction.takeover"]           # optional: only these event types state 
 | `types`, `theme` | Optional, one or the other: narrow the candidates to these event types. |
 
 While a list is drafted, an entry may carry `recalled_dates` (a date, or `[first, last]`; any day, not a save) in
-place of `period`, and `judged`, the ids of the candidates that state it: a **draft**, which the must-tell view reads
-as [the command page](../docs/commands/benchmark.md#drafting-a-must-tell-list) describes. A finished list has no
-draft: its periods are written from what the drafts printed.
+place of `period`, and `judged`, the candidates that state it, each by its event id or its exact label: a **draft**,
+which the must-tell view reads as [the command page](../docs/commands/benchmark.md#drafting-a-must-tell-list)
+describes. A finished list has no draft and no event id:
+[`benchmark calibrate must-tell finalize`](../docs/commands/benchmark.md#benchmark-calibrate-must-tell-finalize)
+writes each draft's printed period and judged types into the file, keeping its comments.
 
 An entry pins no event id: it is a selector, matched as [the must-tell view](../docs/commands/benchmark.md#the-must-tell-view)
 describes. A list that departs from this format, or a date that is no save of the campaign, stops the report with

@@ -491,9 +491,9 @@ tinarrative benchmark calibrate report [--samples PATH] [--out PATH] [--rebuild]
                                        [--rise SCALING=VALUE] [--drop SCALING=VALUE]
                                        [--scaling TYPE=SCALING] [--campaign NAME]
                                        [--type EVENT_TYPE] [--theme NAME] [--base TYPE=LEVEL]
-                                       [--state HASH] [--view VIEW] [--name NAME] [--concern NAME]
-                                       [--one-line] [--period {year,half,quarter}] [--periods KEY]
-                                       [--include-non-standard] [--principle ID]
+                                       [--state HASH] [--view VIEW] [--name NAME] [--entry TITLE]
+                                       [--concern NAME] [--one-line] [--period {year,half,quarter}]
+                                       [--periods KEY] [--include-non-standard] [--principle ID]
                                        [--format {text,json,markdown}]
 ```
 <!-- end generated -->
@@ -568,6 +568,7 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | `--state HASH` | A calibration page's URL hash; the other flags override what it sets. |
 | `--view VIEW` | Print these views of the narrator package instead of the readout (period, tiers, must-tell, blind-spots, names, theme, crowding, smells, events, distribution, narrative); comma-separated, repeatable. |
 | `--name NAME` | Look these nation or faction names up in the names view; comma-separated, repeatable (default: list the renamed entities). |
+| `--entry TITLE` | Print only the must-tell view's entry or draft of this exact title, its lists uncut. |
 | `--concern NAME` | Keep only the events view's events that concern every one of these nation or faction names, as the must-tell view's role rule reads concern; comma-separated, repeatable. |
 | `--one-line` | Print the events view as one line per event, uncut, for scanning (default: three lines and a cap). |
 | `--period year\|half\|quarter` | The periods a view counts by (default: from each campaign's span). |
@@ -581,7 +582,7 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | Code | When |
 | --- | --- |
 | 0 | The readout, the views or the evidence block were printed. |
-| 2 | Usage error, a sample that does not match samples.json, an unknown scaling, campaign or type, a share that is not a positive number or a drop share at or above its rise share, a scaling on another measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown period key, --period or --periods without --view, --name without the names view, --format markdown with --view, an unknown or repeated principle, --principle without --format markdown, a table at another schema version (run with --rebuild), an invalid must-tell list (the entry named), or a failed extraction (status.js says failed; the old table stays). |
+| 2 | Usage error, a sample that does not match samples.json, an unknown scaling, campaign or type, a share that is not a positive number or a drop share at or above its rise share, a scaling on another measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown period key, --period or --periods without --view, --name without the names view, --entry without the must-tell view or naming no entry or draft, --format markdown with --view, an unknown or repeated principle, --principle without --format markdown, a table at another schema version (run with --rebuild), an invalid must-tell list (the entry named), or a failed extraction (status.js says failed; the old table stays). |
 | 4 | --samples is not a directory or its samples.json cannot be read. |
 | 9 | --out cannot be written. |
 <!-- end generated -->
@@ -890,11 +891,16 @@ readout only: the list is incomplete by design, and no bound follows from it.
 
 At a tried state each verdict prints with the code's beside it (`missing (code: stated)`), and the fragmentation and
 the ratio with their change. The text caps each entry's candidates at 8 and its crowd at 5, saying what it cut;
-`--format json` carries everything, with each entry's resolved entity ids and widened period. Draft entries print
+`--format json` carries everything, with each entry's resolved entity ids and widened period. `--entry TITLE` prints
+only the entry or draft of that exact title, uncut, in text and JSON; the campaign's cut-off, balance and ratio lines
+still read the whole list. A title no campaign lists stops the report with exit code 2. Draft entries print
 after the entries: see [Drafting a must-tell list](#drafting-a-must-tell-list).
 
 ```sh
 tinarrative benchmark calibrate report --view must-tell --campaign resist-long
+
+# One entry, every candidate and crowding event.
+tinarrative benchmark calibrate report --view must-tell --campaign resist-long --entry "Russia absorbs Ukraine"
 ```
 
 ### Drafting a must-tell list
@@ -910,11 +916,13 @@ afresh, like the must-tell view, and `--campaign` picks the campaigns.
    clearly covers.
 2. Look up each name the recollection uses with `--view names --name NAME`, and write the entry's concerns by a name
    the entity held.
-3. Run `--view must-tell` and read each draft's candidates. Write the ones that state the episode as the draft's
-   `judged` event ids and run it again: the draft prints the **period** they span. Write it as the entry's `period`,
-   and drop `recalled_dates` and `judged`.
+3. Run `--view must-tell` and read each draft's candidates, one draft at a time with `--entry TITLE` when the text
+   cuts them. Write the ones that state the episode as the draft's `judged` list, each by its event id or its exact
+   label, and run it again: the draft prints the **period** they span.
 4. Run `--view blind-spots` and group what it lists by theme into candidate episodes, one outcome each, citing their
    events; those past the cut-off refresh the dev's memory.
+5. Run [`benchmark calibrate must-tell finalize`](#benchmark-calibrate-must-tell-finalize) to make the drafts
+   entries.
 
 **Draft entries.** A draft's candidates are the narrative events within its recalled dates widened by the draft
 window ([report settings](#report-settings)) on each side and snapped outward to the saves, concerning every concern
@@ -929,7 +937,9 @@ showing it; the text caps them at 15. The draft's **period**:
 
 A draft is flagged `no candidate` as above, `unresolved name` when a concern stands for no entity within its window
 (it matches on the others, where the must-tell view stops), and `far from recalled` when its period lies over a year
-from its recalled dates. A judged event that is no candidate stops the report with exit code 2, naming the entry. A
+from its recalled dates. A `judged` value is a candidate's id or a candidate's exact label; one that is neither, or a
+label two candidates share, stops the report with exit code 2, naming the entry and, for a shared label, the ids to
+write instead. A
 draft takes no verdict, stays out of the balance and ratio lines, and its judged events count as matched for the
 crowd and the blind spots.
 
@@ -983,6 +993,51 @@ tinarrative benchmark calibrate report --format markdown --principle the-ordinar
 A filled block, on a small test campaign `c`:
 
 ````markdown
+## `benchmark calibrate must-tell finalize`
+
+<!-- generated: synopsis benchmark calibrate must-tell finalize -->
+```
+tinarrative benchmark calibrate must-tell finalize [--samples PATH] [--out PATH] [--rebuild]
+                                                   [--jobs N] --campaign NAME
+```
+<!-- end generated -->
+
+Run it once every draft of a campaign's [must-tell list](../../benchmarks/README.md#must-tell-lists) is judged
+([drafting a must-tell list](#drafting-a-must-tell-list)). It edits `benchmarks/samples/<campaign>/must-tell.toml` in
+place, keeping its comments and layout. Each draft that is judged or has no candidate becomes an entry: its printed
+period becomes its `period`; a judged draft's `types` become the types of its judged events, in place of any theme,
+while a draft with no candidate keeps its `types` as written; `recalled_dates` and `judged` go. The finished list
+keeps no event ids.
+
+It refuses, writing nothing, while a draft is unjudged or has a concern that stands for no entity, and when the
+finished list would not read (an entry's concern holds no name within its narrower period).
+
+Then it reads the finished list and reports each entry whose verdict is **borrowed**: its best candidate is none of
+the events judged for it. Name those in the pull request; narrowing by `types` is already done.
+
+```sh
+tinarrative benchmark calibrate must-tell finalize --campaign resist-long
+```
+
+<!-- generated: options benchmark calibrate must-tell finalize -->
+| Option | Meaning |
+| --- | --- |
+| `--samples PATH` | Benchmark samples directory (default benchmarks/samples). |
+| `--out PATH` | The calibration cache directory (default build/calibration). |
+| `--rebuild` | Rebuild the cache even when it is fresh. |
+| `--jobs N` | Worker processes for a rebuild; 1 runs everything in one process; the table is the same (default: the CPUs, at most what memory holds). |
+| `--campaign NAME` | The sample campaign whose list to finish. |
+<!-- end generated -->
+
+<!-- generated: exit-codes benchmark calibrate must-tell finalize -->
+| Code | When |
+| --- | --- |
+| 0 | The drafts were made entries in must-tell.toml; borrowed verdicts are reported, not failures. |
+| 2 | Usage error, a sample that does not match samples.json, an unknown campaign, a campaign without must-tell.toml, an invalid list, a draft still unjudged or with a concern no nation or faction held, a finished list that would not read (the entry named), or a failed extraction. Nothing is written. |
+| 4 | --samples is not a directory or its samples.json cannot be read. |
+| 9 | --out or must-tell.toml cannot be written. |
+<!-- end generated -->
+
 ## Evidence
 
 Calibration: value proposal

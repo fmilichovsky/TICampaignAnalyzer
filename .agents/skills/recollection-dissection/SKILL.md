@@ -26,12 +26,13 @@ The drafts live in the list file itself, since the views read only that file. Ev
 ```sh
 tinarrative benchmark calibrate report --view names --name <name>,<name> --campaign <campaign>
 tinarrative benchmark calibrate report --view must-tell --campaign <campaign>
+tinarrative benchmark calibrate report --view must-tell --campaign <campaign> --entry "<title>"
 tinarrative benchmark calibrate report --view blind-spots --campaign <campaign>
+tinarrative benchmark calibrate must-tell finalize --campaign <campaign>
 ```
 
-A list needs at least one entry and every entry a `note`, or the views stop with exit code 2. Steps 2, 3, 6 and 7
-rewrite every draft, so keep the drafts as data in a scratch script that writes the list file, with each draft's
-passage, flags and judged ids; step 7 checks the finished list against them.
+A list needs at least one entry and every entry a `note`, or the views stop with exit code 2. Edit the drafts in the
+list file itself; keep each draft's passage in its note and its flags for the checkpoint table.
 
 ## Steps
 
@@ -77,8 +78,10 @@ episode has none.
 ### 3. Find each period
 
 Run the must-tell view. For each draft, read its candidates and **judge** the ones that state the outcome itself,
-not merely the same actors in the same years; never a stand-in from the same save. An event may be judged for two
-drafts. Write their ids as `judged` and run again: the draft prints its period. Where no candidate states it, try
+not merely the same actors in the same years; never a stand-in from the same save. Where the text cuts a draft's
+candidates, read that draft alone with `--entry "<title>"`. An event may be judged for two drafts. Write them as
+`judged`, each by its exact label as printed, or by its id where the view says two candidates share the label, and
+run again: the draft prints its period. Where no candidate states it, try
 fewer concerns first; still none, it gets `judged = []`, and its period is its snapped recalled dates, flagged
 `no candidate`.
 
@@ -149,19 +152,18 @@ in its description, finalizing nothing, and run each further round on its commen
 
 ### 7. Finalize and open the PR
 
-Write the list:
+Before finalizing, give each `no candidate` draft `types` naming the kinds that should state it, so its entry reads
+`missing` instead of borrowing a verdict from whatever shares its period. Then write the list:
 
-- each draft: its printed period as `period`, `recalled_dates` and `judged` dropped;
+- the drafts, with `benchmark calibrate must-tell finalize --campaign <campaign>`: it writes each printed period and
+  a judged draft's judged types, drops `recalled_dates` and `judged`, and keeps the file's comments. It refuses while
+  a draft is unjudged or names a concern no nation or faction held, and when an entry would not read in its own
+  period; fix the draft and run it again;
 - the accepted theme lines in `benchmarks/themes.toml`, each appended to its theme's description;
 - the cut-off as the dev left it.
 
-Run the must-tell view on the finished list. It exits 0, and each entry's verdict comes from one of the events
-judged for it:
-
-- where another event wins, narrow the entry with `types`, the judged events' types;
-- a `no candidate` entry takes `types` naming the kinds that should state it, so it reads `missing` instead of
-  borrowing a verdict from whatever shares its period;
-- where an event of a judged type still wins, the entry stays as it is and is named in the PR.
+Finalize reports each entry whose verdict is **borrowed**, decided by an event judged for none of it, already
+narrowed by its judged types. It stays as it is and is named in the PR.
 
 Open one PR on a branch of its own: the list, the theme lines, and a description with
 
