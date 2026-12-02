@@ -1,0 +1,16 @@
+{
+  "guard-calibration-filing": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 scripts/guard_calibration_filing.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
