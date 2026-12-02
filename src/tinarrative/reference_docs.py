@@ -1,5 +1,6 @@
 """Generated docs: the command pages' synopsis, options and exit codes, the settings example's values, and the
-principles module from the calibration principles page (ADR-0024). ``make docs`` rewrites them; ``--check`` fails
+principles module from the calibration principles page (ADR-0024), and the calibration request form's theme and
+event type options. ``make docs`` rewrites them; ``--check`` fails
 when one is stale. Everything else stays hand-written."""
 
 from __future__ import annotations
@@ -17,11 +18,15 @@ from pathlib import Path
 from .benchmarking.calibration.principles import PrincipleRecord, citations, compare, load_records, render_lines
 from .cli import EXIT_CODES, build_parser
 from .config import DEFAULT_SETTINGS, SETTING_KEYS
+from .kinds.registry import KINDS as EVENT_KINDS
 
 COMMANDS_DIR = Path("docs/commands")
 CONFIG_EXAMPLE = Path("docs/configuration.example.toml")
 PRINCIPLES_PAGE = Path("docs/calibration-principles.md")
 PRINCIPLES_MODULE = Path("src/tinarrative/model/principles.py")
+REQUEST_FORM = Path(".github/ISSUE_TEMPLATE/calibration-request.yml")
+THEMES_FILE = Path("benchmarks/themes.toml")
+FORM_NOT_SURE = "Not sure"
 KINDS = ("synopsis", "options", "exit-codes")
 USAGE_WIDTH = 100
 ROOT = "tinarrative"
@@ -315,6 +320,39 @@ def principles_module(records: Sequence[PrincipleRecord]) -> str:
     return _PRINCIPLES_HEAD + "".join(members)
 
 
+def _yaml_option(value: str) -> str:
+    return json.dumps(value, ensure_ascii=False) if re.search(r"['\":#]", value) else value
+
+
+def _form_field(text: str, label: str, options: Sequence[str]) -> str:
+    """``text`` with the option list of the field labelled ``label`` replaced by ``options``."""
+    blocks = text.split("  - type: ")
+    found = [index for index, block in enumerate(blocks) if f"label: {label}\n" in block]
+    if len(found) != 1:
+        raise DocsError(f"calibration request form: expected one field labelled {label!r}, found {len(found)}")
+    block = blocks[found[0]]
+    marker = "      options:\n"
+    head, separator, rest = block.partition(marker)
+    if not separator:
+        raise DocsError(f"calibration request form: the field {label!r} has no options list")
+    tail = re.sub(r"(?m)\A(?:        - .*\n)+", "", rest)
+    listed = "".join(f"        - {_yaml_option(option)}\n" for option in options)
+    blocks[found[0]] = head + separator + listed + tail
+    return "  - type: ".join(blocks)
+
+
+def request_form(text: str, themes: Sequence[str]) -> str:
+    """The calibration request form with its Theme options (``Not sure`` first, then ``themes`` in file order) and its
+    Event types options (every event kind, sorted) written from the code."""
+    text = _form_field(text, "Theme", [FORM_NOT_SURE, *themes])
+    return _form_field(text, "Event types", sorted(EVENT_KINDS))
+
+
+def theme_names(text: str) -> list[str]:
+    """The theme names of ``benchmarks/themes.toml``, in file order."""
+    return [str(theme["name"]) for theme in tomllib.loads(text).get("themes", [])]
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="make docs", description="Rewrite the generated parts of the docs.")
     parser.add_argument("--check", action="store_true", help="Fail when a file is stale instead of rewriting it.")
@@ -324,6 +362,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         files[CONFIG_EXAMPLE] = config_example(CONFIG_EXAMPLE.read_text(encoding="utf-8"))
         records = principle_records(PRINCIPLES_PAGE.read_text(encoding="utf-8"))
         files[PRINCIPLES_MODULE] = principles_module(records)
+        files[REQUEST_FORM] = request_form(
+            REQUEST_FORM.read_text(encoding="utf-8"), theme_names(THEMES_FILE.read_text(encoding="utf-8"))
+        )
     except DocsError as error:
         print(f"make docs: {error}", file=sys.stderr)
         return 1
