@@ -1148,14 +1148,18 @@ class _WarFacts:
 class WarArcRule:
     """``war.arc``: a war from its start (or the first save) to its end (or the last save), joined by the war's ID.
 
-    Expansions between belligerents nest in place of the annexations they hold. ``nuclear_strikes`` is the
-    campaign-wide counter over the war's span, not attributed to the war.
+    The war reads, and does not cite, the annexations between its sides: ``regions_transferred`` takes every
+    ``nation.annexation`` between opposite sides inside the war's own intervals (a standing: dated at or before its
+    save), including those a ``nation.expansion`` holds, but only the citable ones are constituents. Citing the
+    expansion would lend the war the expansion's intervals and ``end`` (a finished war would read as continuing) and
+    every region the expansion took from anyone, whenever. ``nuclear_strikes`` is the campaign-wide counter over the
+    war's span, not attributed to the war.
     """
 
     settings: GeopoliticsSettings
     name: str = WAR_ARC
     emitted_types: frozenset[str] = frozenset({WAR_ARC})
-    reads: frozenset[str] = frozenset({EXPANSION})
+    reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
     window_days: int | None = None
 
@@ -1195,16 +1199,6 @@ class WarArcRule:
                 for report in reports.get(key, ())
             )
 
-        expansions = [
-            expansion
-            for expansion in by_type(stream, EXPANSION)
-            if any(
-                belligerents(expansion.entities[0].entity_id, loser.entity_id, key)
-                for key in set(expansion.intervals) & set(keys)
-                for role, loser in expansion.roles
-                if role is Role.TARGET
-            )
-        ]
         annexations = [
             event
             for event in by_type(stream, ANNEXATION)
@@ -1212,7 +1206,7 @@ class WarArcRule:
             and len(event.entities) > 1
             and belligerents(event.entities[0].entity_id, event.entities[1].entity_id, interval_of(event.id))
         ]
-        constituents = [*events, *(event for event in annexations if stream.citable(event)), *expansions]
+        constituents = [*events, *(event for event in annexations if stream.citable(event))]
         if not constituents:
             return None
         appeared = next((event for event in events if event.event_type == WAR_APPEARED.event_type), None)
@@ -1251,17 +1245,8 @@ class WarArcRule:
         # The whole event judges every report; a standing stops at its interval's later save, before the last.
         whole = as_of.situations[-1] is facts.situations[-1] if as_of.situations else True
         attackers, defenders = self._sides(as_of.situations, war.entity_id, _begun_by(events, upto))
-        nested_annexations = [
-            event
-            for expansion in as_of.constituents
-            if expansion.event_type == EXPANSION
-            for event in map(stream.get, expansion.constituents)
-            if event is not None and event.event_type == ANNEXATION and _begun_by([event], upto)
-        ]
         regions = unique_refs(
-            region
-            for event in (*_begun_by(facts.annexations, upto), *nested_annexations)
-            for region in refs_attribute(event, "regions")
+            region for event in _begun_by(facts.annexations, upto) for region in refs_attribute(event, "regions")
         )
         disappeared = next((event for event in events if event.event_type == WAR_DISAPPEARED.event_type), None)
         duration = None

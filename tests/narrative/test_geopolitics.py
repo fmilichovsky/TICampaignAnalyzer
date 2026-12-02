@@ -881,24 +881,82 @@ def test_a_multilateral_war_outranks_a_two_state_war_of_the_same_leading_bellige
     assert many.significance_basis.entities == (NORTH, EAST, SOUTH, WEST)
 
 
-def test_annexations_between_belligerents_join_the_arc_and_an_expansion_nests_inside_it() -> None:
+def test_annexations_between_belligerents_join_the_arc_and_an_expansion_is_read_not_cited() -> None:
     sides = war_row(WAR, [NORTH], [SOUTH, EAST])
     situations = [situation(key, wars=[sides]) for key in (K0, K1, K2)]
     first = annexation(K1, NORTH, SOUTH, SOUTH_REGION)
     second = annexation(K2, NORTH, EAST, EAST_REGION)
     unrelated = annexation(K2, WEST, SOUTH, ref(EntityDomain.REGION, "43"))
+    appeared = war_event("war.appeared", K1, entities=[NORTH, SOUTH], started_on="2032-02-01T00:00:00")
 
-    events = built([*first, *second, *unrelated], situations)
+    events = built([appeared, *first, *second, *unrelated], situations)
     expansion = only(of_type(events, "nation.expansion"), "nation.expansion")
     arc = only(events, "war.arc")
 
     assert expansion.attribute("mode") == "annexation"
-    assert arc.constituents == (expansion.id,)
-    assert arc.status is EventStatus.INFERRED and arc.open
+    assert arc.constituents == (appeared.id,)
     assert arc.attribute("regions_transferred") == (EAST_REGION, SOUTH_REGION)
 
-    alone = built(first, situations)
-    assert only(alone, "war.arc").constituents == (first[0].id,)
+    alone = built([appeared, *first], situations)
+    assert set(only(alone, "war.arc").constituents) == {appeared.id, first[0].id}
+
+
+def test_a_war_that_ends_while_an_overlapping_expansion_is_open_keeps_its_own_span() -> None:
+    row = war_row(WAR, [NORTH], [SOUTH], start_date="2032-02-01T00:00:00")
+    situations = [situation(K0), situation(K1, wars=[row]), situation(K2), situation(K3)]
+    appeared = war_event("war.appeared", K1, entities=[NORTH, SOUTH], started_on="2032-02-01T00:00:00")
+    ended = war_event("war.disappeared", K2)
+    held = annexation(K1, NORTH, SOUTH, SOUTH_REGION)
+    later = annexation(K3, NORTH, EAST, EAST_REGION)
+
+    events = built([appeared, ended, *held, *later], situations)
+    expansion = only(of_type(events, "nation.expansion"), "nation.expansion")
+    arc = only(events, "war.arc")
+
+    assert expansion.open and expansion.id not in arc.constituents
+    assert not arc.open
+    assert K3 not in arc.intervals
+    assert arc.attribute("regions_transferred") == (SOUTH_REGION,)
+
+
+def test_two_wars_sharing_an_expansion_each_list_only_the_regions_between_their_own_sides() -> None:
+    other = war("71")
+    first_row = war_row(WAR, [NORTH], [SOUTH], start_date="2032-02-01T00:00:00")
+    second_row = war_row(other, [NORTH], [EAST], start_date="2032-02-01T00:00:00")
+    situations = [situation(K0), *(situation(key, wars=[first_row, second_row]) for key in (K1, K2, K3))]
+    south_gain = annexation(K1, NORTH, SOUTH, SOUTH_REGION)
+    east_gain = annexation(K2, NORTH, EAST, EAST_REGION)
+    stranger = annexation(K3, NORTH, WEST, ref(EntityDomain.REGION, "43"))
+    appeared = [
+        war_event("war.appeared", K1, entities=[NORTH, SOUTH], started_on="2032-02-01T00:00:00"),
+        replace(
+            war_event("war.appeared", K1, entities=[NORTH, EAST], started_on="2032-02-01T00:00:00"),
+            entities=(other, NORTH, EAST),
+            id=event("war.appeared", K1, other, entities=[NORTH, EAST]).id,
+        ),
+    ]
+
+    events = built([*appeared, *south_gain, *east_gain, *stranger], situations)
+    arcs = {item.attribute("war"): item for item in of_type(events, "war.arc")}
+
+    assert only(of_type(events, "nation.expansion"), "nation.expansion").id not in arcs[WAR].constituents
+    assert arcs[WAR].attribute("regions_transferred") == (SOUTH_REGION,)
+    assert arcs[other].attribute("regions_transferred") == (EAST_REGION,)
+
+
+def test_a_war_standing_before_a_held_annexations_date_does_not_list_its_regions() -> None:
+    row = war_row(WAR, [NORTH], [SOUTH, EAST], start_date="2032-02-01T00:00:00")
+    situations = [situation(K0), *(situation(key, wars=[row]) for key in (K1, K2))]
+    appeared = war_event("war.appeared", K1, entities=[NORTH, SOUTH], started_on="2032-02-01T00:00:00")
+    fighting = war_event("war.last_fighting_changed", K2, entities=[NORTH, SOUTH])
+    first = annexation(K1, NORTH, SOUTH, SOUTH_REGION)
+    second = annexation(K2, NORTH, EAST, EAST_REGION)
+
+    arc = only(built([appeared, fighting, *first, *second], situations), "war.arc")
+
+    standings = {standing.interval: dict(standing.attributes) for standing in arc.standings}
+    assert standings[K1]["regions_transferred"] == (SOUTH_REGION,)
+    assert arc.attribute("regions_transferred") == (EAST_REGION, SOUTH_REGION)
 
 
 def test_a_war_arcs_standing_names_only_the_belligerents_regions_and_strikes_of_its_save() -> None:
