@@ -81,19 +81,21 @@ def test_every_event_is_dated_inside_its_interval(package: Any, audit: Any) -> N
 
 
 def test_every_narrative_event_rests_on_events_of_the_campaign(package: Any) -> None:
-    keys = {interval["key"] for interval in package["intervals"]}
     narrative = {event["id"]: event for event in package["narrative"]}
+    listed = {event["id"]: event for _, event in interval_events(package)}
     behind: set[str] = set()
     for event in narrative.values():
         if "member_of" in event:
             assert event["member_of"] in narrative, event["id"]
             continue
-        assert event["constituents"], event["id"]
-        for constituent in event["constituents"]:
-            assert constituent.rpartition("@")[2] in keys, (event["id"], constituent)
-        behind.update(event["constituents"])
+        # A constituent the package does not list is stripped, so every one left resolves; an event whose
+        # constituents are all bookkeeping carries none (#271).
+        constituents = event.get("constituents", ())
+        assert constituents != [], event["id"]
+        for constituent in constituents:
+            assert constituent in listed or constituent in narrative, (event["id"], constituent)
+        behind.update(constituents)
     # The listed interval events are evidence behind the narrative events, directly or through other events.
-    listed = {event["id"]: event for _, event in interval_events(package)}
     pending = list(behind)
     while pending:
         event = listed.get(pending.pop())
