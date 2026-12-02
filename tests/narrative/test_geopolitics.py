@@ -655,6 +655,56 @@ def test_metric_shifts_are_attributes_citing_the_shift_events_and_never_constitu
     }
 
 
+# --- faction.consolidation ---------------------------------------------------------------------------------------
+
+CONSOLIDATION = "faction.consolidation"
+
+
+def governed(key: str, *nations: EntityRef, executive: Observed = SERVANTS) -> SituationReport:
+    """A report in which ``executive`` holds the executive of each of ``nations``."""
+    return situation(key, nations=[nation_row(item, executive=executive) for item in nations or (NORTH,)])
+
+
+def test_gaining_every_point_of_a_nation_whose_executive_the_faction_held_is_a_consolidation() -> None:
+    anchor = control(K1, "sole", None, SERVANTS, confidence=Confidence.MEDIUM)
+    gained = point(K1, SERVANTS)
+    purge = charge(K1, SERVANTS, "Purge", "2032-03-01T00:00:00")
+    elsewhere = point(K1, SERVANTS, subject=SOUTH, point_ref=ref(EntityDomain.CONTROL_POINT, "8"))
+
+    events = built([anchor, gained, purge, elsewhere], [governed(K0), governed(K1)])
+
+    assert of_type(events, TAKEOVER) == []
+    consolidation = only(events, CONSOLIDATION)
+    assert roles(consolidation) == [(Role.ACTOR, "faction:16"), (Role.TARGET, "nation:20")]
+    assert consolidation.constituents == tuple(sorted([anchor.id, gained.id]))
+    assert consolidation.id == f"faction.consolidation/nation:20/faction:16@{K1}"
+    assert consolidation.confidence is Confidence.MEDIUM
+    assert consolidation.significance is KINDS[CONSOLIDATION].base
+    assert describe_event(consolidation) == (
+        "Servants (faction:16) consolidated its hold on Northland (nation:20) and holds every control point"
+    )
+
+
+@pytest.mark.parametrize("executive", [RESISTANCE, None, Unknown()])
+def test_gaining_every_point_without_having_held_the_executive_stays_a_takeover(executive: Observed) -> None:
+    stream = [control(K1, "sole", RESISTANCE, SERVANTS)]
+
+    events = built(stream, [governed(K0, executive=executive), governed(K1)])
+
+    assert of_type(events, CONSOLIDATION) == []
+    assert only(events, TAKEOVER).attribute("scopes") == ("sole",)
+
+
+def test_consolidations_form_no_takeover_wave() -> None:
+    nations = (NORTH, SOUTH, EAST)
+    stream = [control(K1, "sole", None, SERVANTS, subject=item) for item in nations]
+
+    events = built(stream, [governed(K0, *nations), governed(K1, *nations)])
+
+    assert len(of_type(events, CONSOLIDATION)) == 3
+    assert of_type(events, TAKEOVER) == of_type(events, "faction.takeover_wave") == []
+
+
 def statistics(item: Event) -> list[tuple[str, str]]:
     entries = item.attribute("metric_shifts")
     assert isinstance(entries, tuple)
