@@ -53,19 +53,18 @@ Target: the [narrator package](commands/events.md#narrator-package).
 - [x] `tinarrative narrate`: request builder (#139), chapter plan (#140, #157), providers (#141), assembly (#142).
 - [x] Narrator package gaps from the trials (#124, #125, #126, #127, #128, #129, #130, #131).
 - [x] Narrator prompt rewrite (#132).
-- [ ] Battle-outcome loss fields read as the actor's losses; combat records lack date and body (no issue yet).
 - [x] Package-size measurement on benchmark samples.
 - [x] Minimize the narrator package size (#144: #159, #160, #161, #165).
 - [x] Takeover waves with digest-listed members (#163).
-- [ ] Nation metrics redesign ([nation statistics](game-data-notes/nation-metrics.md)):
+- [x] Nation metrics redesign ([nation statistics](game-data-notes/nation-metrics.md)):
   - [x] Evidence pass (#189).
   - [x] Significance defaults (#190).
   - [x] Game bands and band-shift rules (#191).
   - [x] Nuclear arcs (#195, related #186).
   - [x] Population and economic trajectory (#192).
   - [x] Military and space-support assets and rankings (#193).
-  - [ ] Campaign baseline from cumulative trackers (#194).
-- [ ] Entity-scaled significance ([ADR-0011](adr/0011-significance-is-judged-once-and-scaled-by-share.md)):
+  - [x] Campaign baseline from cumulative trackers (#194).
+- [x] Entity-scaled significance ([ADR-0011](adr/0011-significance-is-judged-once-and-scaled-by-share.md)):
   - [x] Design.
   - [x] Numeric score with unchanged levels (#196).
   - [x] Prominence shares (#197).
@@ -74,11 +73,11 @@ Target: the [narrator package](commands/events.md#narrator-package).
   - [x] Geopolitical narrative events scaled by stake (#199).
   - [x] Nation narrative events scaled by power share (#359).
   - [x] Nuclear arsenal share (#360).
-  - [ ] Space program share (#361).
+  - [x] Space program share (#361).
   - [x] Space and faction stakes (#200).
   - [x] Remove the top-N promotion (#362).
-  - [ ] Narrator length and recall by score (#201).
-- [ ] Stake calibration dashboard (#446):
+  - [x] Narrator length and recall by score (#201).
+- [x] Stake calibration dashboard (#446):
   - [x] Stake measure registry, no nuclear bonus (#458).
   - [x] Public rule layers and the takeover wave member gate (#459).
   - [x] Calibration table extraction (#460).
@@ -203,8 +202,8 @@ Tracking #249.
 - [x] Read only required sections during save survey (#274).
 - [x] Ignore low-value and unused fields from normalization (#275).
 - [x] Stop decoding unnecessary ledger labels (#276).
-- [ ] Run analyzers selectively (#277).
-- [ ] Package metrics on per-campaign workers instead of concurrent runs (#331).
+- [x] Run analyzers selectively (#277).
+- [x] Package metrics on per-campaign workers instead of concurrent runs (#331).
 
 ## Code structure
 
@@ -220,12 +219,12 @@ Tracking #249.
   - [x] Wars and federations family (#324).
   - [x] Narrative-event kinds (#325).
   - [x] Cleanup (#326).
-- [ ] Campaign analysis: one module from save inputs to an analysed campaign (#328):
-  - [ ] Narrative settings enter interval analysis as one slice (#329).
-  - [ ] Drop the two-save rule (#330).
+- [x] Campaign analysis: one module from save inputs to an analysed campaign (#328):
+  - [x] Narrative settings enter interval analysis as one slice (#329).
+  - [x] Drop the two-save rule (#330).
   - [x] The survey step (#332).
   - [x] Benchmark sample reuses the survey step (#333).
-  - [ ] The choice and the analysis step (#334).
+  - [x] The choice and the analysis step (#334).
   - [x] Thin the command-line tests (#335).
 - [x] Narrator send run: the narrator owns its run directory (#337):
   - [x] Host: one bundle for clock, sleep and HTTP (#338).
@@ -237,7 +236,7 @@ Tracking #249.
   - [x] The merger cites everything it causes (#346).
   - [x] Derived rule order: narrative rules declare what they read (#382).
   - [x] Exclusive constituents: kinds declare them, rule order enforces them (#347).
-- [ ] Narrative-event significance in one place (#349):
+- [x] Narrative-event significance in one place (#349):
   - [x] Rename "development" to "narrative event" (#350).
   - [x] Situation report answers its own questions (#351).
   - [x] One top-N promotion helper (#352).
@@ -245,4 +244,4 @@ Tracking #249.
   - [x] Scored from kinds: geopolitics rules (#355).
   - [x] Scored from kinds: nation-metric and diplomacy rules (#356).
   - [x] Scored from kinds: asset and space rules (#357).
-  - [ ] Rules no longer choose a level (#358).
+  - [x] Rules no longer choose a level (#358).
