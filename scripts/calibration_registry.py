@@ -21,7 +21,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 
 LABEL = "calibration"
-MALFORMED_LABEL = "calibration-malformed"
+MALFORMED_LABEL = "invalid"
 TRIAGE_LABEL = "needs-triage"
 PARENT_TITLE = "Calibration reviews"
 REVIEW = "review"
@@ -559,11 +559,12 @@ def apply_verdict(run: Runner, repo: str | None, record: Mapping[str, Any], verd
         wanted.add(MALFORMED_LABEL)
     for label in sorted(wanted - labels):
         run(["api", "-X", "POST", f"{issue}/labels", "-f", f"labels[]={label}"])
-    if MALFORMED_LABEL in labels and not verdict.problems:
-        run(["api", "-X", "DELETE", f"{issue}/labels/{MALFORMED_LABEL}"])
 
     mine = f'.[] | select(.body | startswith("{COMMENT_MARKER}")) | .id'
     comments = run(["api", "--paginate", f"{issue}/comments", "--jq", mine]).split()
+    # The label is shared with triage, so it is removed only where this check's own comment shows it set it.
+    if MALFORMED_LABEL in labels and not verdict.problems and comments:
+        run(["api", "-X", "DELETE", f"{issue}/labels/{MALFORMED_LABEL}"])
     text = render_comment(verdict)
     if text is None:
         for comment in comments:

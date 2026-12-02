@@ -2,7 +2,7 @@ name: Calibration registry
 
 # Keeps every `calibration` issue, and every PR that carries a `Calibration:` line, readable by the registry: links
 # a parentless issue under the root, turns a filled-in request form into the two lines, fills in a request's missing
-# lines, and marks what a machine cannot fix with one comment and the `calibration-malformed` label. A manual run
+# lines, and marks what a machine cannot fix with one comment and the `invalid` label. A manual run
 # sweeps every open member. Informational: a malformed item never fails the run.
 
 on:
@@ -22,13 +22,12 @@ concurrency:
 
 jobs:
   check:
-    # An item that lost the `calibration` label still runs while it carries the mark, so the mark is cleared.
+    # Losing the `calibration` label also runs, so the mark of an item that is no longer a member is cleared.
     if: >-
       github.event_name == 'workflow_dispatch'
       || contains(github.event.issue.labels.*.name, 'calibration')
-      || contains(github.event.issue.labels.*.name, 'calibration-malformed')
       || contains(github.event.pull_request.labels.*.name, 'calibration')
-      || contains(github.event.pull_request.labels.*.name, 'calibration-malformed')
+      || (github.event.action == 'unlabeled' && github.event.label.name == 'calibration')
     runs-on: ubuntu-latest
     permissions:
       contents: read

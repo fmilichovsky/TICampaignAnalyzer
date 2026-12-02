@@ -86,7 +86,8 @@ relabelled, and on a manual run for every open member. `--apply`:
 - adds `Calibration: request` to an issue with no Calibration line that sits under no review, and
   `Touches: unknown` to a request with no Touches line, each with `needs-triage`;
 - marks what it cannot fill in (an unknown kind, an unreadable or repeated line, a missing Touches line on any
-  other kind) with the `calibration-malformed` label and one comment, and removes both once the body reads;
+  other kind) with the `invalid` label and one comment, and removes both once the body reads. An `invalid` label
+  someone else applied, on an item without that comment, is left alone;
 - names themes and principles the default branch does not know in that comment, without the label.
 
 ## Reading the registry
