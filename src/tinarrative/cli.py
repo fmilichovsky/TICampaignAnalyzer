@@ -1297,7 +1297,7 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
         if args.format == "json":
             sys.stdout.write(json.dumps(document, indent=2) + "\n")
         else:
-            sys.stdout.write(calibration_views.render_views(document, one_line=bool(args.one_line)))
+            sys.stdout.write(calibration_views.render_views(document, one_line=args.one_line))
         return EXIT_SUCCESS
     if args.format == "json":
         document = calibration_readout.render_json(index, tables, result, state_hash=state_hash, drafts=drafts)

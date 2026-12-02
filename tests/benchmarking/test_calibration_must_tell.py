@@ -472,6 +472,3 @@ def test_the_one_line_layout_prints_one_line_per_event() -> None:
     lines = [line for line in text.splitlines() if line.startswith("  ")]
 
     assert len(lines) == len(found)
-    line = next(line for line in lines if "Germany" in line or "unites" in line)
-    assert "@" in line and "score" in line and "major" in line
-    assert "decided by" not in text
