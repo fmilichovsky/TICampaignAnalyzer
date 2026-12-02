@@ -69,6 +69,7 @@ body:
         - faction.colonisation_wave
         - faction.combat_entry_removed
         - faction.combat_recorded
+        - faction.consolidation
         - faction.control_points_changed
         - faction.councilors_changed
         - faction.finished_project_names_changed

@@ -96,6 +96,19 @@ The single declaration of one event type: its identifier, how an event of it is 
 the narrator treats it as evidence, and the attributes it carries.
 _Avoid_: event type (that is only the identifier), template, event definition
 
+### Control of nations
+
+**Takeover**:
+A faction taking a nation's executive, or every control point of a nation whose executive it did not hold: the
+nation's government changes hands.
+_Avoid_: coup (one cause of a takeover among others), conquest
+
+**Consolidation**:
+A faction gaining the remaining control points of a nation whose executive it already held: it governed before and
+still does, so no government changed. Every point gained within a takeover's window belongs to that takeover
+instead.
+_Avoid_: takeover, tightening
+
 ### Space warfare
 
 **Combat**:

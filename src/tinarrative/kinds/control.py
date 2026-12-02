@@ -313,6 +313,12 @@ def _takeover(event: Event) -> str:
     return text
 
 
+def _consolidation(event: Event) -> str:
+    return (
+        f"{role(event, Role.ACTOR)} consolidated its hold on {role(event, Role.TARGET)} and holds every control point"
+    )
+
+
 def _takeover_wave(event: Event) -> str:
     return (
         f"{role(event, Role.ACTOR)} took control in quick succession "
@@ -340,6 +346,17 @@ TAKEOVER = narrative_kind(
     reason=UNEXAMINED,
     share=ShareOf.TARGETS,
     scaling=Scaling.POWER,
+)
+CONSOLIDATION = narrative_kind(
+    "faction.consolidation",
+    _consolidation,
+    required=frozenset({"point_count"}),
+    base=Significance.MINOR,
+    reason=Reason(
+        Principle.THE_ORDINARY_INSTANCE,
+        "the faction already governed the nation and only took the points it lacked; its government did not change",
+        revision=1,
+    ),
 )
 TAKEOVER_WAVE = narrative_kind(
     "faction.takeover_wave",
@@ -375,5 +392,6 @@ KINDS = (
     FACTION_UNASSIGNED_ORGS_CHANGED,
     NATION_CONTROL_CHANGED,
     TAKEOVER,
+    CONSOLIDATION,
     TAKEOVER_WAVE,
 )
