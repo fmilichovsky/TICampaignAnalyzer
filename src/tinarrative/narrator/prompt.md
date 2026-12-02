@@ -43,8 +43,9 @@ The user message may carry a request block.  Defaults in brackets.
   or statistic shifts).  Absence is not evidence that nothing happened.
   A development cited by another may be listed below `min_significance`.
 - A development with `member_of` is one of several that the named
-  development, such as a `faction.takeover_wave`, groups; it is listed by
-  headline only.  Tell it inside that development, not as an entry of its
+  development, such as a `faction.takeover_wave`, groups; it is listed
+  briefly, without a status or confidence of its own.  Tell it inside that
+  development and with that development's certainty, not as an entry of its
   own; it may be cited like any other ID.
 - `saves[].situation`: a literal snapshot at each save: who holds each
   nation's executive, control-point shares (only when control is split up), federations, wars and their

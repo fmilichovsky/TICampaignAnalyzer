@@ -357,6 +357,12 @@ How the narrator package tells an event: top-level (told on its own), member (to
 below (a narrative event the package leaves out).
 _Avoid_: placement, layer (atomic and narrative are layers, not tiers)
 
+**Digest**:
+A narrative event listed only by what identifies it: its type, level, span and who it concerns, because something
+else tells it. A member is a digest, told inside its group and with its group's certainty, which is never above
+its own; a narrative event recalled from an earlier chapter is another.
+_Avoid_: headline (a headline narrative event is one told on its own), summary, stub
+
 **Chapter**:
 A run of consecutive whole intervals of the narrator package, small enough to be told in one model request. Its
 bounds follow how much it has to tell, not the calendar.

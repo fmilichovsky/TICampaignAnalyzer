@@ -655,7 +655,7 @@ repeatable) lists the events of other tiers instead, as the tiers view counts th
 `--tier all --type TYPE` names every instance the tiers view counts for the type, trivial ones included. An event is
 listed when its tier at either state is asked for. Each event shows its label, type, level (with `(code: major)` where
 the tried state changed it), tier (with `(code: top-level)` where the tried state moved it; `none` where a state does
-not count it), score, how many events it cites, and a digest of its members. Every event says what set its level, in
+not count it), score, how many events it cites, and a summary of its members. Every event says what set its level, in
 `decided by`:
 
 | Decided by | Meaning |
