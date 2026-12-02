@@ -23,7 +23,7 @@ from tinarrative.benchmarking.calibration.readout import override_state
 from tinarrative.benchmarking.calibration.replay import default_state
 from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS, UNEXAMINED_SETTINGS, ReportSettings
 from tinarrative.benchmarking.calibration.table import build_index
-from tinarrative.benchmarking.calibration.views import render_views, views_document
+from tinarrative.benchmarking.calibration.views import ViewError, render_views, views_document
 
 GOLDEN = FIXTURES_ROOT / "benchmarking" / "calibration_must_tell"
 SAVES = [
@@ -321,17 +321,24 @@ note = "A global first: no nation or faction holds it."
 """
 
 
-def test_an_entry_about_the_whole_world_matches_on_its_types_alone() -> None:
-    document = view(LIST + WORLD_ENTRY)
+def test_an_entry_about_the_whole_world_matches_only_events_that_concern_nobody() -> None:
+    rows = [*table(), event("global", THIRD, "major", 3)]
+    document = view(LIST + WORLD_ENTRY, rows=rows)
     world = entries(document)["The world's first milestone"]
 
-    # Every event of its type within its window, whoever it concerns: the Resistance's milestone and Spain's
-    # event alike. Nothing shares a concern with it, so it has no crowd.
+    # The Resistance's milestone (an actor) and Spain's event (an actor) share the type but concern someone: only
+    # the event with no actor and no counted target is a candidate. Nothing shares a concern, so no crowd.
     assert world["concerns"] == []
-    assert [candidate["id"] for candidate in world["candidates"]] == ["milestone", "wider"]
+    assert [candidate["id"] for candidate in world["candidates"]] == ["global"]
     assert world["verdict"] == "stated" and world["crowd"] == []
     assert document["views"]["must-tell"]["campaigns"]["c"]["balance"]["rest"]["entries"] == 5
     assert "the world" in render_views(document)
+
+
+def test_an_entry_about_the_whole_world_reads_missing_when_only_actor_events_state_it() -> None:
+    world = entries(view(LIST + WORLD_ENTRY))["The world's first milestone"]
+
+    assert world["candidates"] == [] and world["verdict"] == "missing"
 
 
 def test_fragmentation_counts_top_level_events_through_a_shared_constituent() -> None:
@@ -416,3 +423,59 @@ def test_the_command_page_documents_every_report_setting_with_its_default_and_st
     for setting in fields(ReportSettings):
         status = "unexamined" if setting.name in UNEXAMINED_SETTINGS else "decided"
         assert f"| `{setting.name}` | {getattr(REPORT_SETTINGS, setting.name)} | {status} |" in page
+
+
+def events_listed(document: dict[str, Any]) -> set[str]:
+    return {
+        item["id"]
+        for campaign in document["views"]["events"]["campaigns"].values()
+        for entry in campaign["periods"]
+        for item in entry["events"]
+    }
+
+
+def events_document(rows: list[dict[str, Any]], **flags: Any) -> dict[str, Any]:
+    index = index_of(rows)
+    state = override_state(default_state(index), index, bases=["nation.expansion=major"])
+    return views_document(index, {"c": rows}, None, state, views=("events",), **flags)
+
+
+def test_the_events_concern_filter_keeps_the_events_concerning_every_name_under_the_role_rule() -> None:
+    rows = table()
+    every = events_listed(events_document(rows))
+
+    germany = events_listed(events_document(rows, concerns=["Germany"]))
+    assert germany and germany < every
+    # By any name the entity held: the old and the new name stand for the same nation.
+    assert germany == events_listed(events_document(rows, concerns=["Greater Germany"]))
+    assert {"unites", "past"} <= germany and not {"reform", "cover"} & germany
+    # A target counts while the event has few targets; a location never does.
+    japan = events_listed(events_document(rows, concerns=["Japan"]))
+    assert japan == {"academy"}
+    # Every named entity must be concerned, across repeated or comma-separated names alike.
+    assert events_listed(events_document(rows, concerns=["the Academy", "Japan"])) == {"academy"}
+    assert events_listed(events_document(rows, concerns=["the Academy", "Germany"])) == set()
+    # Many targets do not count: the wave concerns its actor alone.
+    assert "wave" in events_listed(events_document(rows, concerns=["the Resistance"]))
+    assert "wave" not in events_listed(events_document(rows, concerns=["Philippines"]))
+
+
+def test_a_concern_that_stands_for_no_entity_stops_the_report() -> None:
+    with pytest.raises(ViewError, match="Atlantis"):
+        events_document(table(), concerns=["Atlantis"])
+
+
+def test_the_concern_filter_belongs_to_the_events_view() -> None:
+    rows = table()
+    index = index_of(rows)
+    with pytest.raises(ViewError, match="--concern"):
+        views_document(index, {"c": rows}, None, default_state(index), views=("tiers",), concerns=["Germany"])
+
+
+def test_the_one_line_layout_prints_one_line_per_event() -> None:
+    document = events_document(table(), concerns=["Germany"])
+    found = events_listed(document)
+    text = render_views(document, one_line=True)
+    lines = [line for line in text.splitlines() if line.startswith("  ")]
+
+    assert len(lines) == len(found)
