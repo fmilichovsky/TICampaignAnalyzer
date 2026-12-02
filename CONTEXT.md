@@ -86,6 +86,11 @@ without citing it: a nation's unrest crossing a band in the interval of its take
 annexation reading covers.
 _Avoid_: carried event, absorbed event, consumed event (the event that explains it is read, never consumed)
 
+**Ambiguous**:
+An inference that is one of several readings the same evidence fits; each reading is kept at one confidence level
+lower and names the others as its alternatives. Readings of different evidence are not alternatives, even when they
+share an actor and an interval.
+
 **Event type**:
 The stable identifier of what kind of thing an event records, such as `nation.annexation`; it appears in reports
 and in the narrator package.

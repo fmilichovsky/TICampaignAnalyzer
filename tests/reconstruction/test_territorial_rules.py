@@ -196,6 +196,7 @@ def merger(
     kept_by_loser: bool = False,
     region_before: Fields | None = None,
     region_after: Fields | None = None,
+    annexed: bool = False,
 ) -> Scenario:
     """Nation 20 absorbs ``losers`` (region ``4<n>`` each) under faction 15, which holds nation 20's executive point
     and both points of each loser; the losers share federation 70 with nation 20, or broke away from it."""
@@ -217,8 +218,14 @@ def merger(
     kept: dict[str, tuple[str, ...]] = {"20": ("30",)}
     if kept_by_loser:
         kept[losers[0]] = (f"3{losers[0]}",)
+    moves = {f"4{loser[-1]}": (loser, "20") for loser in losers}
+    if annexed:  # nation 21 also gives region 40 to nation 20, its annexation flag clearing
+        moves["40"] = ("21", "20")
+        kept["21"] = ("31",)
+        region_before = {**(region_before or {}), "40": {"isBeingAnnexed": True}}
+        region_after = {**(region_after or {}), "40": {"isBeingAnnexed": False}}
     return territory_pair(
-        {f"4{loser[-1]}": (loser, "20") for loser in losers},
+        moves,
         kept=kept,
         nation_before=nation_before,
         nation_after=nation_after,
@@ -579,6 +586,34 @@ def test_competing_readings_are_both_kept_one_level_lower_and_cross_referenced()
     assert unification.attribute("alternatives") == (annexation.id,)
     assert annexation.attribute("alternatives") == (unification.id,)
     assert only(inferred, TERRITORY_GAINED.event_type).attribute("ambiguous") is not True
+
+
+def test_readings_of_disjoint_transfers_are_not_alternatives() -> None:
+    _, inferred = run(merger(annexed=True))
+    unification = only(inferred, UNIFICATION.event_type)
+    annexation = only(inferred, ANNEXATION.event_type)
+    assert unification.confidence is Confidence.HIGH and annexation.confidence is Confidence.MEDIUM
+    for event in (unification, annexation):
+        assert event.attribute("ambiguous") is not True
+        assert "alternatives" not in dict(event.attributes)
+
+
+def test_only_the_rival_is_named_when_a_third_reading_explains_other_transfers() -> None:
+    _, inferred = run(
+        merger(
+            ("22", "23"),
+            annexed=True,
+            region_before={"42": {"isBeingAnnexed": True}},
+            region_after={"42": {"isBeingAnnexed": False}},
+        )
+    )
+    annexations = [event for event in inferred if event.event_type == ANNEXATION.event_type]
+    unification = only(inferred, UNIFICATION.event_type)
+    on_42 = next(event for event in annexations if "region:42" in ids(event.attribute("regions")))
+    on_40 = next(event for event in annexations if "region:40" in ids(event.attribute("regions")))
+    assert on_42.attribute("alternatives") == (unification.id,)
+    assert unification.attribute("alternatives") == (on_42.id,)
+    assert on_40.attribute("ambiguous") is not True
 
 
 # --- No evidence ------------------------------------------------------------------------------------------
