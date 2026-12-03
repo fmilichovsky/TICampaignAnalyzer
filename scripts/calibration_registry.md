@@ -46,6 +46,8 @@ Each scoring proposal and structural finding a review raises is a sub-issue of t
 PR, which cannot be a sub-issue: it links its review in its body, and the review lists it.
 
 A request stays under the root when a review takes it as its seed; the request is marked blocked by that review.
+A request a calibration survey raises goes under the root too, since an issue has one parent: its body opens with a
+line naming the survey, which links the two both ways.
 
 ## Filing a member
 
@@ -57,12 +59,17 @@ python scripts/calibration_registry.py file --kind request --title "…" --body-
 python scripts/calibration_registry.py file --kind request --title "…" --body-file - --touches-unknown
 python scripts/calibration_registry.py file --kind "structural finding" --parent 812 --title "…" --body-file body.md --theme Wars
 python scripts/calibration_registry.py file --kind review --seed 783 --title "…" --body-file body.md --theme Wars
+python scripts/calibration_registry.py file --kind request --raised-by 815 --ready --title "…" --body-file body.md \
+    --type war.arc --theme Wars
 ```
 
 The body file holds the prose only. The script writes both lines, applies the `calibration` label, adds
 `needs-triage` to a request or a structural finding, links the issue under `--parent` or else under the root, and
 prints the issue's URL.
-`--seed` marks the request a review sets out from as blocked by the review. `--dry-run` prints the body and files
+`--seed` marks the request a review sets out from as blocked by the review. `--raised-by` names the calibration
+survey that raised a request: the body opens with a line naming the survey and closes with how to pick the request
+up. `--ready` labels a request the dev approved at a survey's checkpoint `ready-for-agent` in place of
+`needs-triage`. `--dry-run` prints the body and files
 nothing.
 
 A theme or principle the checkout does not know is refused with the closest known spelling; `--allow-unknown`
@@ -119,9 +126,10 @@ python scripts/calibration_registry.py --since 365             # a year of close
 
 It prints four sections:
 
-- **Items**: open and recently closed members with both lines, their kind and Touches.
-- **Open reviews**: the parent's open sub-issues whose scope overlaps the filter. A review with no usable Touches
-  line is always listed.
+- **Items**: open and recently closed members with both lines, their kind, Touches and triage label
+  (`needs-triage` or `ready-for-agent`).
+- **Open reviews**: the parent's open sub-issues that are reviews, or carry no Calibration line, and whose scope
+  overlaps the filter. A review with no usable Touches line is always listed.
 - **Unsorted requests**: requests whose Touches line says `unknown`, listed whatever the filter until someone
   names what they are about.
 - **No Touches line or Calibration line**: members missing a line or carrying a malformed one, with the problem, so

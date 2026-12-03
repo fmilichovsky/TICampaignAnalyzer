@@ -9,7 +9,7 @@ the analyzer infers.
 
 **Survey**:
 The quick first read of a save that gives its game time and campaign identity, without analysing it.
-_Avoid_: scan, probe
+_Avoid_: scan, probe; calibration survey (a calibration review)
 
 **Skipped save**:
 A file inside a given directory that is not a usable save; it is reported and never fails the run. A save the
@@ -278,10 +278,17 @@ by one seed. It ends in value proposals, scoring proposals and structural findin
 and left alone.
 _Avoid_: audit, calibration pass, tuning session
 
+**Calibration survey**:
+A calibration review of the whole package that reads only deep enough to name which event kinds need a closer look,
+and hands each set of them to a review of its own. It proposes nothing: it ends in calibration requests, structural
+findings for content the package lacks, and evidence added to items that already ask the same thing. Its sets of
+kinds do not overlap, so no two later reviews read the same events.
+_Avoid_: survey (the first read of a save), triage, sweep
+
 **Seed**:
-What one calibration review sets out from: a theme, an open calibration item such as a calibration request, or a
-newly admitted sample campaign.
-A sample seed makes the review a survey, which proposes nothing and names the themes and items to review next.
+What one calibration review sets out from: a theme, an open calibration item such as a calibration request, a newly
+admitted sample campaign or must-tell list, or the whole package at the dev's asking. The last three make the review
+a calibration survey.
 _Avoid_: trigger (what prompts a review, not what it reads), focus, target
 
 **Calibration smell**:
@@ -313,8 +320,9 @@ editorial direction; one that a hard rule could forbid is friction instead. The 
 _Avoid_: tier (c) proposal, structural proposal, modelling issue
 
 **Calibration request**:
-An observation raised outside any calibration review that something scores oddly, by whoever noticed it: an
-implementor leaving a follow-up, or a reader of a narration. It proposes nothing and asks for the event kinds or
+An observation that something scores oddly, raised outside the calibration review that will work it out, by whoever
+noticed it: an implementor leaving a follow-up, a reader of a narration, or a calibration survey handing on a set of
+event kinds. It proposes nothing and asks for the event kinds or
 themes it names to be calibrated; a calibration review can take it as its seed.
 _Avoid_: follow-up, calibration ticket, calibration bug, open question
 

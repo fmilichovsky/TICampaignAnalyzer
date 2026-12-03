@@ -5,7 +5,9 @@ output_samples/
 # Ignore locally installed skills by default.
 # Put skills on an explicit allowlist to track them.
 */skills/*
+!*/skills/calibration
 !*/skills/calibration-review
+!*/skills/calibration-survey
 !*/skills/kind-calibration
 !*/skills/narrator-contract-iteration
 !*/skills/recollection-dissection

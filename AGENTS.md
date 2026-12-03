@@ -63,8 +63,12 @@ worktree); `make` targets handle it themselves.
 
 Repo skills live in `.agents/skills/`; `.claude/skills/` contains symlinks to those canonical copies.
 
+- [`calibration`](.agents/skills/calibration/SKILL.md): the entry point to calibration work; routes to the skill and
+  seed that fit, or reads the registry for what needs doing most.
+- [`calibration-survey`](.agents/skills/calibration-survey/SKILL.md): a calibration survey of the whole narrator
+  package, ending in ranked calibration requests, one per set of deciding kinds.
 - [`calibration-review`](.agents/skills/calibration-review/SKILL.md): a calibration review of the narrator package
-  from one seed (a theme, a calibration item or a newly admitted sample), ending in proposals, findings or a survey.
+  from one known seed (a theme or a calibration item), ending in proposals and findings.
 - [`kind-calibration`](.agents/skills/kind-calibration/SKILL.md): calibrating one event kind's measure, base level,
   shares or reason, including a new kind in its feature PR.
 - [`recollection-dissection`](.agents/skills/recollection-dissection/SKILL.md): turning a dev's prose recollection
