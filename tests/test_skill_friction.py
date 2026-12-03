@@ -13,11 +13,14 @@ from scripts.skill_friction import (
     EXIT_GH_FAILED,
     EXIT_INVALID,
     EXIT_OK,
+    EXIT_OPEN_CLAIM,
     LIMITS,
     NONE,
     PACKAGE_DEFECT,
     TRIGGERS,
     main,
+    read_notes,
+    render_comment,
 )
 
 SKILL = "kind-calibration"
@@ -205,3 +208,177 @@ def test_post_keeps_the_notes_and_still_prints_them_when_gh_fails(
 
     assert "command-failed" in capsys.readouterr().out
     assert scratch.exists()
+
+
+def test_note_refuses_a_field_that_spans_several_lines(scratch: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert _note(scratch, *_tooling("--saw", "first line\nsecond line")) == EXIT_INVALID
+    assert "--saw" in capsys.readouterr().err
+    assert not scratch.exists()
+
+
+# Triage: a collector whose comments live in memory, served through the same `gh` calls the script makes.
+
+URL = "https://github.com/o/r/issues/900#issuecomment-{}"
+
+
+class Collector:
+    """A fake `gh` holding the collector's comments; answers list, get, post, edit, delete and issue create."""
+
+    def __init__(self, bodies: Sequence[str]) -> None:
+        self.comments = [
+            {"id": index + 1, "html_url": URL.format(index + 1), "body": body} for index, body in enumerate(bodies)
+        ]
+        self.calls: list[list[str]] = []
+
+    def __call__(self, arguments: Sequence[str]) -> str:
+        self.calls.append(list(arguments))
+        if arguments[:2] == ["issue", "list"]:
+            return json.dumps([{"number": COLLECTOR, "title": COLLECTOR_TITLE}])
+        if arguments[:2] == ["issue", "create"]:
+            return "https://github.com/o/r/issues/901\n"
+        method = arguments[arguments.index("--method") + 1] if "--method" in arguments else "GET"
+        path = next(argument for argument in arguments if argument.startswith("repos/"))
+        body = next((argument.removeprefix("body=") for argument in arguments if argument.startswith("body=")), None)
+        if path.endswith("/comments") and method == "POST":
+            identifier = len(self.comments) + 1
+            self.comments.append({"id": identifier, "html_url": URL.format(identifier), "body": body})
+            return json.dumps(self.comments[-1])
+        if path.endswith("/comments"):
+            return "\n".join(json.dumps(comment) for comment in self.comments)
+        identifier = int(path.rsplit("/", 1)[1])
+        comment = next(comment for comment in self.comments if comment["id"] == identifier)
+        if method == "PATCH":
+            comment["body"] = body
+        elif method == "DELETE":
+            self.comments.remove(comment)
+        return json.dumps(comment)
+
+    def body(self, identifier: int) -> str:
+        return str(next(comment for comment in self.comments if comment["id"] == identifier)["body"])
+
+
+def _run_comment(scratch: Path) -> str:
+    _note(scratch, *_tooling())
+    _note(scratch, *_package_defect("--where", "field=belligerents of the arc"))
+    text = render_comment(read_notes(scratch))
+    scratch.unlink()
+    return text
+
+
+def _triage(gh: Collector, *arguments: str) -> int:
+    return main(["triage", *arguments], run=gh)
+
+
+def test_claim_posts_a_marker_and_reports_a_clear_range(capsys: pytest.CaptureFixture[str]) -> None:
+    gh = Collector(["Friction: 1 note from kind-calibration\n\n```text\nclass: tooling\nsaw: x\n```"])
+    assert _triage(gh, "claim") == EXIT_OK
+    assert gh.body(2) == "Friction triage: claim"
+    out = capsys.readouterr().out
+    assert "claim 2 " in out and "1 run comment" in out
+
+
+def test_claim_stops_on_another_open_claim_in_its_range(capsys: pytest.CaptureFixture[str]) -> None:
+    gh = Collector(["Friction triage: result\n\n| table |", "Friction triage: claim", "Friction: 1 note from x"])
+    assert _triage(gh, "claim") == EXIT_OPEN_CLAIM
+    assert URL.format(2) in capsys.readouterr().err
+
+
+def test_scope_reads_the_entries_after_the_latest_result_back_into_fields(
+    scratch: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run = _run_comment(scratch)
+    gh = Collector([run, "Friction triage: result\n\n| old |", run, "Friction triage: claim", run])
+    capsys.readouterr()
+
+    assert _triage(gh, "scope", "--claim", "4") == EXIT_OK
+
+    report = json.loads(capsys.readouterr().out)
+    assert report["runs"] == [URL.format(3)]
+    assert [result["url"] for result in report["results"]] == [URL.format(2)]
+    tooling, defect = report["entries"]
+    assert tooling["skill"] == SKILL and tooling["class"] == "tooling" and tooling["commit"] == "abc1234"
+    assert tooling["command"] == "tinarrative benchmark calibrate report --view tiers --type war.arc"
+    assert defect["where"] == [["campaign", "resist"], ["event", "war.arc:12"], ["field", "belligerents of the arc"]]
+    assert defect["source"] == URL.format(3) and report["unparsed"] == []
+
+
+def test_scope_attributes_an_entry_without_a_skill_line_to_its_header(capsys: pytest.CaptureFixture[str]) -> None:
+    older = "Friction: 1 note from recollection-dissection\n\n```text\nclass:      tooling\nsaw:        x\n```\n"
+    gh = Collector([older, "Friction triage: claim"])
+    assert _triage(gh, "scope", "--claim", "2") == EXIT_OK
+    assert json.loads(capsys.readouterr().out)["entries"][0]["skill"] == "recollection-dissection"
+
+
+def test_supersede_and_result_edit_claims_only(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    gh = Collector(["Friction: 1 note from x", "Friction triage: claim", "Friction triage: claim"])
+    table = tmp_path / "table.md"
+    table.write_text("| # | Cluster |\n", encoding="utf-8")
+
+    assert _triage(gh, "supersede", "2", "--claim", "3") == EXIT_OK
+    assert gh.body(2) == f"Friction triage: superseded by {URL.format(3)}"
+    assert _triage(gh, "result", "--claim", "3", "--body-file", str(table)) == EXIT_OK
+    assert gh.body(3) == "Friction triage: result\n\n| # | Cluster |\n"
+
+    assert _triage(gh, "result", "--claim", "1", "--body-file", str(table)) == EXIT_INVALID
+    assert gh.body(1) == "Friction: 1 note from x"
+    assert "left alone" in capsys.readouterr().err
+
+
+def test_withdraw_deletes_the_claim_and_never_a_run_comment() -> None:
+    gh = Collector(["Friction: 1 note from x", "Friction triage: claim"])
+    assert _triage(gh, "withdraw", "--claim", "1") == EXIT_INVALID
+    assert _triage(gh, "withdraw", "--claim", "2") == EXIT_OK
+    assert [comment["id"] for comment in gh.comments] == [1]
+
+
+@pytest.mark.parametrize(
+    ("friction_class", "label"), [("tooling", "tooling"), ("instructions", "documentation"), (PACKAGE_DEFECT, "bug")]
+)
+def test_file_labels_the_issue_by_its_class_and_links_its_sources(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], friction_class: str, label: str
+) -> None:
+    body = tmp_path / "body.md"
+    body.write_text("What goes wrong.\n", encoding="utf-8")
+    gh = Collector([])
+
+    arguments = ["file", "--class", friction_class, "--title", "T", "--body-file", str(body)]
+    assert _triage(gh, *arguments, "--source", URL.format(1), "--source", URL.format(2)) == EXIT_OK
+
+    create = next(call for call in gh.calls if call[:2] == ["issue", "create"])
+    labels = [create[index + 1] for index, item in enumerate(create) if item == "--label"]
+    assert labels == [label, "needs-triage"]
+    text = create[create.index("--body") + 1]
+    assert text.startswith("What goes wrong.") and URL.format(1) in text and URL.format(2) in text
+    assert "issues/901" in capsys.readouterr().out
+
+
+def test_file_labels_a_feature_enhancement_in_place_of_its_class(tmp_path: Path) -> None:
+    body = tmp_path / "body.md"
+    body.write_text("What is missing.\n", encoding="utf-8")
+    gh = Collector([])
+    arguments = ["file", "--class", PACKAGE_DEFECT, "--enhancement", "--title", "T", "--body-file", str(body)]
+    assert _triage(gh, *arguments, "--source", URL.format(1)) == EXIT_OK
+    create = next(call for call in gh.calls if call[:2] == ["issue", "create"])
+    assert [create[index + 1] for index, item in enumerate(create) if item == "--label"] == [
+        "enhancement",
+        "needs-triage",
+    ]
+
+
+def test_reproduce_runs_once_per_campaign_in_a_worktree_it_removes(capsys: pytest.CaptureFixture[str]) -> None:
+    calls: list[list[str]] = []
+
+    def execute(command: Sequence[str], cwd: Path) -> tuple[int, str]:
+        calls.append(list(command))
+        return 0, "out\n"
+
+    noted = "tinarrative benchmark calibrate report --view events --campaign resist-long --type x".split()
+    arguments = ["triage", "reproduce", "--at", "abc1234-dirty", "--campaign", "a", "--campaign", "b", "--", *noted]
+    assert main(arguments, execute=execute) == EXIT_OK
+
+    assert calls[0][:4] == ["git", "worktree", "add", "--detach"] and calls[0][-1] == "abc1234"
+    runs = [call[call.index("tinarrative.cli") + 1 :] for call in calls if "tinarrative.cli" in call]
+    assert [run[-2:] for run in runs] == [["--campaign", "a"], ["--campaign", "b"]]
+    assert all("resist-long" not in run for run in runs)
+    assert calls[-1][:3] == ["git", "worktree", "remove"]
+    assert "dirty" in capsys.readouterr().out
