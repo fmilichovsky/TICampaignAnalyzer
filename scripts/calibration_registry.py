@@ -27,7 +27,10 @@ PARENT_TITLE = "Calibration reviews"
 REVIEW = "review"
 VALUE_PROPOSAL = "value proposal"
 REQUEST = "request"
-KINDS = (REVIEW, VALUE_PROPOSAL, "scoring proposal", "structural finding", REQUEST)
+STRUCTURAL_FINDING = "structural finding"
+KINDS = (REVIEW, VALUE_PROPOSAL, "scoring proposal", STRUCTURAL_FINDING, REQUEST)
+# The kinds the dev triages when filed: a request asks for work, a finding proposes no change and needs the dev's call.
+TRIAGED_KINDS = (REQUEST, STRUCTURAL_FINDING)
 UNKNOWN_TOUCHES = "unknown"
 GROUPS = ("types", "measures", "scalings", "themes", "principles")
 FILTER_OPTIONS = {
@@ -735,7 +738,7 @@ def file_main(argv: list[str], run: Runner, root_dir: Path = ROOT) -> int:
     if arguments.dry_run:
         print(body, end="")
         return EXIT_OK
-    labels = [LABEL, TRIAGE_LABEL] if arguments.kind == REQUEST else [LABEL]
+    labels = [LABEL, TRIAGE_LABEL] if arguments.kind in TRIAGED_KINDS else [LABEL]
     label_arguments = [argument for label in labels for argument in ("--label", label)]
     repo = arguments.repo
     try:

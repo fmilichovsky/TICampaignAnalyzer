@@ -422,14 +422,23 @@ def test_filing_a_request_writes_the_lines_labels_it_and_links_it_under_the_root
     assert capsys.readouterr().out.strip() == FILED_URL
 
 
-def test_a_finding_is_filed_under_its_review_without_the_triage_label(
+def test_a_finding_is_filed_under_its_review_with_the_triage_label(
     capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
     tracker = FakeTracker()
     arguments = ("--kind", "structural finding", "--measure", "a_measure", "--parent", str(REVIEW_NUMBER))
     assert _file(tracker, tmp_path, *arguments) == EXIT_OK
-    assert TRIAGE_LABEL not in _created(tracker)
+    assert {LABEL, TRIAGE_LABEL} <= set(_created(tracker))
     assert [path for _, path, _ in tracker.writes()] == [f"{REVIEW_NUMBER}/sub_issues"]
+
+
+def test_a_scoring_proposal_is_filed_without_the_triage_label(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    tracker = FakeTracker()
+    arguments = ("--kind", "scoring proposal", "--type", "a.type", "--parent", str(REVIEW_NUMBER))
+    assert _file(tracker, tmp_path, *arguments) == EXIT_OK
+    assert TRIAGE_LABEL not in _created(tracker)
 
 
 def test_a_review_filed_from_a_seed_blocks_that_request(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
