@@ -13,7 +13,7 @@ it calls neither.
 Read first, every run: [the must-tell list format](../../../benchmarks/README.md#must-tell-lists),
 [the must-tell view](../../../docs/commands/benchmark.md#the-must-tell-view) and
 [drafting a must-tell list](../../../docs/commands/benchmark.md#drafting-a-must-tell-list), the tools this skill
-drives. `CONTEXT.md` defines must-tell entry and theme.
+drives, and [skill friction](../../../docs/agents/skill-friction.md) (noting what slows the run). `CONTEXT.md` defines must-tell entry and theme.
 
 The recollection is the dev's own account. In a transcript, only the dev's turns are recollection, and within them
 only what the dev says happened: their questions to the other voice, its elaborations and the export's headings are
@@ -147,10 +147,13 @@ first to last save. Dissect only new passages, steps 1 to 5; a blind spot the ne
 `recalled` draft from that passage. Show the table again: the rows that changed, and the counts of the rest. The
 loop ends when the dev answers without changing anything.
 
-With the dev in the conversation, ask in chat. Otherwise open a draft PR with the drafts as they stand and the table
-in its description, finalizing nothing, and run each further round on its comments.
+With the dev in the conversation, ask in chat. Otherwise run `python scripts/skill_friction.py post`, open a draft PR
+with the drafts as they stand, the table and the printed text in its description, finalizing nothing, and run each
+further round on its comments.
 
 ### 7. Finalize and open the PR
+
+Run `python scripts/skill_friction.py post` first; its printed text goes into the PR description.
 
 Before finalizing, give each `no candidate` draft `types` naming the kinds that should state it, so its entry reads
 `missing` instead of borrowing a verdict from whatever shares its period. Then write the list:
@@ -174,6 +177,9 @@ Open one PR on a branch of its own: the list, the theme lines, and a description
 Tick the campaign's must-tell line in `docs/roadmap.md` if it has one.
 
 ## Stops
+
+Whenever the run ends short of step 7, at a stop below or anywhere else, run `python scripts/skill_friction.py post`
+while you still have control and put its text in what you leave behind.
 
 Whatever happens, you never:
 

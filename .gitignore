@@ -12,6 +12,9 @@ output_samples/
 # Local config
 configuration.local.toml
 
+# A skill run's friction notes until `scripts/skill_friction.py post`
+skill-friction.local.jsonl
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
