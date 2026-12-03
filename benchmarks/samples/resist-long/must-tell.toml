@@ -1,0 +1,885 @@
+# The must-tell list of resist-long, from the dev's recollection in
+# docs/game-data-notes/recollection/terra_invicta_narrative_transcript.md.
+cutoff = 2045-11-22
+
+[[entries]]
+title = "The Resistance takes the United States"
+concerns = ["Resistance", "United States of America"]
+types = ["faction.takeover"]
+period = [2026-08-01, 2027-02-16]
+floor = "major"
+source = "recalled"
+note = "The campaign's opening move and the money behind everything after. Flavour: the US was spoiled for finances, inequality soared and democracy fell to near-anocracy. See recollection/terra_invicta_narrative_transcript.md#1-initial-scenario-and-2026--2033-events: 'heavily spoiled it to extract finances'."
+
+[[entries]]
+title = "Israel takes a region from Palestine"
+concerns = ["Israel", "Palestine"]
+types = ["war.arc"]
+period = [2027-02-16, 2027-12-16]
+floor = "major"
+source = "added"
+note = "The Israel-Palestine war: one region changes hands, Iran on Palestine's side."
+
+[[entries]]
+title = "Inequality soars in the United States"
+concerns = ["United States of America"]
+types = ["nation.inequality_shift"]
+period = [2027-02-16, 2027-02-16]
+floor = "major"
+source = "recalled"
+note = "The cost of milking the US: inequality soars and the democracy index falls to a nearly anocratic state. See recollection/terra_invicta_narrative_transcript.md#1-initial-scenario-and-2026--2033-events: 'This heavily increased inequality'."
+
+[[entries]]
+title = "The Resistance moves into China"
+concerns = ["Resistance", "China"]
+types = ["faction.takeover"]
+period = [2027-02-16, 2027-05-16]
+floor = "major"
+source = "recalled"
+note = "China becomes the Resistance's base; the US is abandoned to fully move into China. See recollection/terra_invicta_narrative_transcript.md#1-initial-scenario-and-2026--2033-events: 'slowly build up control in China'."
+
+[[entries]]
+title = "The United States is disarmed"
+concerns = ["United States of America"]
+types = ["nation.nuclear_disarmament"]
+period = [2027-02-16, 2027-05-16]
+floor = "major"
+source = "recalled"
+note = "Before leaving, the Resistance strips the US of its nuclear arsenal and every unit capable of power projection. See recollection/terra_invicta_narrative_transcript.md#1-initial-scenario-and-2026--2033-events: 'completely dismantled the US nuclear arsenal'."
+
+[[entries]]
+title = "Humanity First takes the United States"
+concerns = ["Humanity First", "United States of America"]
+types = ["faction.takeover"]
+period = [2027-05-16, 2027-12-16]
+floor = "major"
+source = "recalled"
+note = "Humanity First's first major foothold with Russia. The Initiative takes a share of the US alongside it. See recollection/terra_invicta_narrative_transcript.md#1-initial-scenario-and-2026--2033-events: 'HF holds the executive'."
+
+[[entries]]
+title = "Humanity First takes Russia"
+concerns = ["Humanity First", "Russia"]
+types = ["faction.takeover"]
+period = [2027-02-16, 2027-02-16]
+floor = "major"
+source = "added"
+note = "A rival faction takes a superpower: Humanity First's first major foothold, holding every control point."
+
+[[entries]]
+title = "The Protectorate takes the United Kingdom"
+concerns = ["Protectorate", "United Kingdom"]
+types = ["faction.takeover"]
+period = [2027-02-16, 2027-02-16]
+floor = "major"
+source = "added"
+note = "A rival faction takes a superpower, from the Academy, two years before the Resistance takes the UK."
+
+[[entries]]
+title = "The Initiative takes India"
+concerns = ["Initiative", "India"]
+types = ["faction.takeover"]
+period = [2027-02-16, 2027-05-16]
+floor = "major"
+source = "added"
+note = "A rival faction takes a superpower: the first of India's changes of hands."
+
+[[entries]]
+title = "The Servants take Japan"
+concerns = ["Servants", "Japan"]
+types = ["faction.takeover"]
+period = [2027-12-16, 2027-12-16]
+floor = "major"
+source = "added"
+note = "A rival faction takes a superpower, from the Academy."
+
+[[entries]]
+title = "The Protectorate takes India"
+concerns = ["Protectorate", "India"]
+types = ["faction.takeover"]
+period = [2030-03-01, 2030-03-01]
+floor = "major"
+source = "added"
+note = "A rival faction takes a superpower, from the Initiative; India then fights Egypt under split Servant and Protectorate control."
+
+[[entries]]
+title = "The Academy takes Japan"
+concerns = ["Academy", "Japan"]
+types = ["faction.takeover"]
+period = [2031-02-01, 2031-02-01]
+floor = "major"
+source = "added"
+note = "A rival faction takes a superpower, from the Servants, months before the Resistance takes it."
+
+[[entries]]
+title = "The United States allies with Russia"
+concerns = ["United States of America"]
+types = ["nation.diplomatic_realignment"]
+period = [2027-05-16, 2033-01-01]
+floor = "major"
+source = "recalled"
+note = "The HF-held US turns to Russia. See recollection/terra_invicta_narrative_transcript.md#1-initial-scenario-and-2026--2033-events: 'allies the US with Russia'."
+
+[[entries]]
+title = "Russia builds up its armies"
+concerns = ["Russia"]
+types = ["nation.military_buildup"]
+period = [2027-02-16, 2029-08-16]
+floor = "major"
+source = "recalled"
+note = "Russia modernises and grows its military and navy while fighting Ukraine and later Türkiye (Türkiye joins Russia's war on Lithuania, 2033). See recollection/terra_invicta_narrative_transcript.md#1-initial-scenario-and-2026--2033-events: 'massively scales up its military capabilities'."
+
+[[entries]]
+title = "Russia absorbs Ukraine"
+concerns = ["Russia", "Ukraine"]
+types = ["war.arc"]
+period = [2027-02-16, 2029-08-16]
+floor = "major"
+source = "recalled"
+note = "Russia's long war ends in annexation. Russia then continues its war with Türkiye. See recollection/terra_invicta_narrative_transcript.md#1-initial-scenario-and-2026--2033-events: 'Ukraine gets fully taken over'."
+
+[[entries]]
+title = "China becomes a space power"
+concerns = ["China"]
+types = ["nation.space_program_growth"]
+period = [2027-12-16, 2030-08-16]
+floor = "major"
+source = "recalled"
+note = "Under the Resistance China expands launch capacity and above all mission control. See recollection/terra_invicta_narrative_transcript.md#1-initial-scenario-and-2026--2033-events: 'China massively invests into space'."
+
+[[entries]]
+title = "First Moon mining base"
+concerns = ["Resistance"]
+types = ["campaign.first_milestone"]
+period = [2027-05-16, 2027-05-16]
+floor = "major"
+source = "recalled"
+note = "Humanity's first foothold beyond orbit; its output jumpstarts Mars. See recollection/terra_invicta_narrative_transcript.md#1-initial-scenario-and-2026--2033-events: 'The first Moon mining base'."
+
+[[entries]]
+title = "Australia and New Zealand form the Southern Cross"
+concerns = ["Republic of the Southern Cross"]
+types = ["federation.lifecycle", "nation.merger"]
+period = [2028-02-16, 2031-01-14]
+floor = "major"
+source = "added"
+note = "A federation of Australia and New Zealand, then New Zealand absorbed (2031)."
+
+[[entries]]
+title = "First colonies on Mars"
+concerns = ["Resistance"]
+types = ["campaign.first_milestone", "faction.colonisation_wave"]
+period = [2029-08-16, 2029-08-16]
+floor = "major"
+source = "recalled"
+note = "The Resistance's Mars programme begins, six colonies by 2030. See recollection/terra_invicta_narrative_transcript.md#1-initial-scenario-and-2026--2033-events: 'first 6 colonies on Mars'."
+
+[[entries]]
+title = "The Resistance takes the European Union and the United Kingdom"
+concerns = ["Resistance"]
+types = ["faction.consolidation", "faction.takeover"]
+period = [2029-08-16, 2031-01-14]
+floor = "major"
+source = "recalled"
+note = "The second pillar of the bloc. Germany is named with France; most other members have left the EU meanwhile. See recollection/terra_invicta_narrative_transcript.md#1-initial-scenario-and-2026--2033-events: 'starting with France and Germany'."
+
+[[entries]]
+title = "The Resistance reaches Mercury"
+concerns = ["Resistance"]
+types = ["campaign.first_milestone", "faction.colonisation_wave"]
+period = [2031-08-01, 2031-09-16]
+floor = "major"
+source = "recalled"
+note = "The outer edge of the space build-up backed by EU and Chinese launch and mission control: more Mars sites, rich asteroid mines, research stations in Earth orbit. See recollection/terra_invicta_narrative_transcript.md#1-initial-scenario-and-2026--2033-events: 'a few mining outposts on Mercury'."
+
+[[entries]]
+title = "Humanity First fields the first warship"
+concerns = ["Humanity First"]
+types = ["campaign.first_milestone"]
+period = [2031-01-14, 2031-01-14]
+floor = "major"
+source = "added"
+note = "A campaign-wide first, ahead of every faction."
+
+[[entries]]
+title = "Most members leave the European Union"
+concerns = ["European Union"]
+types = ["federation.lifecycle"]
+period = [2027-02-16, 2029-08-16]
+floor = "major"
+source = "recalled"
+note = "The EU shrinks to its core before the reunification wars. See recollection/terra_invicta_narrative_transcript.md#1-initial-scenario-and-2026--2033-events: 'most other countries have left the EU'."
+
+[[entries]]
+title = "The Resistance takes Japan"
+concerns = ["Resistance", "Japan"]
+types = ["faction.takeover"]
+period = [2031-05-01, 2031-08-01]
+floor = "major"
+source = "recalled"
+note = "Japan becomes the bloc's military arm: fewer assets than Russia or the EU, but the best equipped and most capable overseas. See recollection/terra_invicta_narrative_transcript.md#1-initial-scenario-and-2026--2033-events: 'I take control of Japan'."
+
+[[entries]]
+title = "Israel and Jordan form the Israeli Federation"
+concerns = ["Israeli Federation"]
+types = ["federation.lifecycle"]
+period = [2030-03-01, 2034-07-01]
+floor = "major"
+source = "added"
+note = "Israel's regional expansion: Jordan brought into a federation it leads."
+
+[[entries]]
+title = "The EU, China and Japan form a security bloc"
+concerns = ["European Union", "Japan"]
+types = ["nation.diplomatic_realignment"]
+period = [2029-08-16, 2034-01-11]
+floor = "major"
+source = "recalled"
+note = "The Security Bloc that backs every later operation. China a member too. See recollection/terra_invicta_narrative_transcript.md#1-initial-scenario-and-2026--2033-events: 'allied power bloc with China and Japan'."
+
+[[entries]]
+title = "The European Union reunifies Europe by force"
+concerns = ["European Union"]
+types = ["federation.lifecycle", "nation.expansion", "nation.merger", "war.arc"]
+period = [2027-02-16, 2035-05-16]
+floor = "major"
+source = "recalled"
+note = "One manoeuvre of many annexations. Pulls the bloc into wars with Türkiye and Pakistan, who backed invaded states. See recollection/terra_invicta_narrative_transcript.md#1-initial-scenario-and-2026--2033-events: 'All of Europe gets gradually absorbed'."
+
+[[entries]]
+title = "The European Union annexes Türkiye"
+concerns = ["European Union", "Türkiye"]
+types = ["war.arc"]
+period = [2030-03-01, 2033-11-01]
+floor = "major"
+source = "recalled"
+note = "Europe's borders reach Anatolia. See recollection/terra_invicta_narrative_transcript.md#1-initial-scenario-and-2026--2033-events: 'invades and annexes Turkey'."
+
+[[entries]]
+title = "The European Union cuts its armies to two naval-capable ones"
+concerns = ["European Union"]
+types = ["nation.demobilization"]
+period = [2033-11-01, 2034-11-21]
+floor = "major"
+source = "added"
+note = "Checked in the saves: of six armies, the four land-only ones go (4 -> 1 at 2033-11, 0 at 2034-11) and the two with naval capability stay; one of those goes by 2043, and a land-only army returns in 2045."
+
+[[entries]]
+title = "First controlled fusion"
+concerns = []
+types = ["technology.milestone"]
+period = [2034-11-21, 2034-11-21]
+floor = "major"
+source = "added"
+note = "A great scientific milestone: deuterium-tritium fusion opens every fusion reactor and drive."
+
+[[entries]]
+title = "Israel builds up its nuclear arsenal"
+concerns = ["Israel"]
+types = ["nation.nuclear_buildup"]
+period = [2032-02-01, 2032-02-01]
+floor = "major"
+source = "added"
+note = "One of the middle powers arming in the proliferation waves of the 2030s."
+
+[[entries]]
+title = "South Korea arms with nuclear weapons"
+concerns = ["South Korea"]
+types = ["nation.nuclear_armament", "nation.nuclear_buildup"]
+period = [2032-07-16, 2040-02-16]
+floor = "major"
+source = "added"
+note = "One of the middle powers arming in the proliferation waves: armed 2033, built up to 9 warheads by 2040."
+
+[[entries]]
+title = "Iran arms with nuclear weapons, then loses its warhead to the Caliphate"
+concerns = ["Iran"]
+types = ["nation.breakaway", "nation.nuclear_armament", "nation.nuclear_disarmament"]
+period = [2033-01-01, 2036-12-16]
+floor = "major"
+source = "added"
+note = "One of the middle powers arming in the proliferation waves. No strike is ever recorded; in 2036-12 the Caliphate takes four of Iran's five regions and its warhead (Caliphate 1 -> 2)."
+
+[[entries]]
+title = "Taiwan arms with nuclear weapons"
+concerns = ["Taiwan"]
+types = ["nation.nuclear_armament"]
+period = [2033-01-01, 2033-01-01]
+floor = "major"
+source = "added"
+note = "One of the middle powers arming in the proliferation waves."
+
+[[entries]]
+title = "China and Taiwan unify under Taipei"
+concerns = ["Taiwan", "China"]
+types = ["nation.merger"]
+period = [2034-01-11, 2034-01-11]
+floor = "major"
+source = "recalled"
+note = "A surprise: the unified China is highly democratic. See recollection/terra_invicta_narrative_transcript.md#1-initial-scenario-and-2026--2033-events: 'control goes to the Taiwanese government'."
+
+[[entries]]
+title = "China breaks away from the Republic of China"
+concerns = ["Taiwan"]
+types = ["nation.release"]
+period = [2037-10-01, 2037-10-01]
+floor = "major"
+source = "added"
+note = "The Taipei-led union splits, China released again."
+
+[[entries]]
+title = "China reabsorbs Taiwan"
+concerns = ["China", "Taiwan"]
+types = ["nation.merger"]
+period = [2038-10-26, 2038-10-26]
+floor = "major"
+source = "added"
+note = "Beijing unifies with Taiwan again, this time absorbing it."
+
+[[entries]]
+title = "India's war with Egypt ends in stalemate"
+concerns = ["India", "Egypt"]
+types = ["war.arc"]
+period = [2029-08-16, 2031-09-16]
+floor = "major"
+source = "recalled"
+note = "India, split between the Servants and the Protectorate, militarises and is drained and destabilised; the 2032 coup ends the war. See recollection/terra_invicta_narrative_transcript.md#2-india-pakistan-southeast-asia-and-brunei-2030--2033: 'drawn-out war with Egypt'."
+
+[[entries]]
+title = "India militarises"
+concerns = ["India"]
+types = ["nation.military_buildup"]
+period = [2029-08-16, 2030-08-16]
+floor = "major"
+source = "recalled"
+note = "India under split Servant and Protectorate control neglects everything for its armies. See recollection/terra_invicta_narrative_transcript.md#2-india-pakistan-southeast-asia-and-brunei-2030--2033: 'push for heavy militarization'."
+
+[[entries]]
+title = "Coup in India"
+concerns = ["India"]
+types = ["nation.government_shift", "nation.new_government_recorded", "nation.unrest_shift"]
+period = [2031-09-16, 2033-01-01]
+floor = "major"
+source = "recalled"
+note = "Years of strife end in a coup; India becomes clearly authoritarian and every faction loses control. See recollection/terra_invicta_narrative_transcript.md#2-india-pakistan-southeast-asia-and-brunei-2030--2033: 'India undergoes a coup'."
+
+[[entries]]
+title = "The Academy takes India's executive"
+concerns = ["Academy", "India"]
+types = ["faction.takeover"]
+period = [2033-05-16, 2033-05-16]
+floor = "major"
+source = "recalled"
+note = "After the coup the Protectorate, the Initiative and the Academy move back in with split control; the Academy holds the executive. See recollection/terra_invicta_narrative_transcript.md#2-india-pakistan-southeast-asia-and-brunei-2030--2033: 'the Academy, which now holds the executive'."
+
+[[entries]]
+title = "India and Pakistan form Akhand Bharat"
+concerns = ["Akhand Bharat"]
+types = ["federation.lifecycle"]
+period = [2033-11-01, 2034-11-21]
+floor = "major"
+source = "recalled"
+note = "A South Asian federation; in Pakistan the Protectorate holds security and aristocracy, the Academy the executive. See recollection/terra_invicta_narrative_transcript.md#2-india-pakistan-southeast-asia-and-brunei-2030--2033: 'form the Akhand Bharat federation'."
+
+[[entries]]
+title = "The bloc brings in Singapore and Brunei"
+concerns = ["Resistance"]
+types = ["faction.takeover"]
+period = [2033-05-16, 2033-05-16]
+floor = "major"
+source = "recalled"
+note = "Two equatorial states taken for launch facilities. See recollection/terra_invicta_narrative_transcript.md#2-india-pakistan-southeast-asia-and-brunei-2030--2033: 'bring in Singapore and Brunei-Darussalam'."
+
+[[entries]]
+title = "India attacks Brunei"
+concerns = ["India", "Brunei Darussalam"]
+types = ["war.arc"]
+period = [2033-05-16, 2036-12-16]
+floor = "major"
+source = "recalled"
+note = "The EU and Japan step in to defend their ally; China stays neutral for fear of escalation on its land border. See recollection/terra_invicta_narrative_transcript.md#2-india-pakistan-southeast-asia-and-brunei-2030--2033: 'India declares war on Brunei'."
+
+[[entries]]
+title = "The Caliphate splits from Saudi Arabia"
+concerns = ["Caliphate", "Saudi Arabia"]
+types = ["nation.release"]
+period = [2033-11-01, 2034-07-01]
+floor = "major"
+source = "recalled"
+note = "A new state around Mecca and Jeddah, aligned with and backed by the Security Bloc. See recollection/terra_invicta_narrative_transcript.md#3-caliphate-and-indonesia-2034: 'peacefully splits off from Saudi Arabia'."
+
+[[entries]]
+title = "The Resistance takes Indonesia from Exodus"
+concerns = ["Resistance", "Indonesia"]
+types = ["faction.takeover"]
+period = [2034-07-01, 2034-07-01]
+floor = "major"
+source = "recalled"
+note = "A quick Japan-EU military operation; Indonesia aligns with the bloc. See recollection/terra_invicta_narrative_transcript.md#3-caliphate-and-indonesia-2034: 'transfers control of Indonesia from Exodus'."
+
+[[entries]]
+title = "The Resistance settles every viable Mars site"
+concerns = ["Resistance"]
+types = ["faction.colonisation_wave"]
+period = [2033-11-01, 2035-02-01]
+floor = "major"
+source = "recalled"
+note = "Mars becomes the Resistance's. Flavour: orbital mirrors, tens of thousands in research campuses and mission control; space out-researches nations but is net-negative until early 2035. See recollection/terra_invicta_narrative_transcript.md#4-space-assets-public-interpretation-and-alien-attacks: 'all viable Mars sites are settled'."
+
+[[entries]]
+title = "Mars sites are lost to alien bombardment"
+concerns = ["Aliens"]
+types = ["faction.space_losses", "faction.hab_destruction_recorded", "faction.space_campaign", "faction.combat_recorded"]
+period = [2033-11-01, 2035-02-01]
+floor = "major"
+source = "recalled"
+note = "The Mars fleet stays docked against a superior alien fleet; sites are lost and quickly rebuilt until attrition and a larger fleet turn it. See recollection/terra_invicta_narrative_transcript.md#5-mars-losses-and-leo-orbital-loss-policy: 'a few Mars sites were lost to bombardment'."
+
+[[entries]]
+title = "The Resistance repels the alien fleets"
+concerns = ["Resistance"]
+types = ["faction.space_campaign", "faction.combat_recorded", "campaign.first_milestone"]
+period = [2033-11-01, 2035-02-01]
+floor = "major"
+source = "recalled"
+note = "Defensive fleets around Earth and Mars beat back several serious alien fleets. See recollection/terra_invicta_narrative_transcript.md#4-space-assets-public-interpretation-and-alien-attacks: 'repelled multiple non-trivial alien fleets'."
+
+[[entries]]
+title = "The Resistance coup in India"
+concerns = ["Resistance", "India"]
+types = ["faction.takeover"]
+period = [2034-07-01, 2034-11-21]
+floor = "major"
+source = "recalled"
+note = "After months of opinion work and unrest, the Resistance holds India's crucial institutions and consolidates in weeks; India turns totalitarian, to be refocused on stability, demilitarisation and space. See recollection/terra_invicta_narrative_transcript.md#6-india-coup-and-caliphate-expansion-2034: 'the Resistance launches another coup'."
+
+[[entries]]
+title = "Akhand Bharat dissolves"
+concerns = ["Akhand Bharat"]
+types = ["federation.lifecycle"]
+period = [2033-11-01, 2034-11-21]
+floor = "major"
+source = "recalled"
+note = "The Resistance coup ends the federation. See recollection/terra_invicta_narrative_transcript.md#6-india-coup-and-caliphate-expansion-2034: 'dismantles the Akhand Bharat federation'."
+
+[[entries]]
+title = "The Caliphate absorbs Saudi Arabia"
+concerns = ["Caliphate", "Saudi Arabia"]
+types = ["nation.merger"]
+period = [2034-11-21, 2034-11-21]
+floor = "major"
+source = "recalled"
+note = "The Caliphate unifies Arabia's core. See recollection/terra_invicta_narrative_transcript.md#6-india-coup-and-caliphate-expansion-2034: 'absorbs the rest of former Saudi Arabia'."
+
+[[entries]]
+title = "The Caliphate claims the Middle East and North Africa"
+concerns = ["Caliphate"]
+types = ["nation.claims_declared"]
+period = [2033-08-16, 2033-08-16]
+floor = "major"
+source = "recalled"
+note = "Its ambitions disclosed: one nation 'by any means necessary'. See recollection/terra_invicta_narrative_transcript.md#6-india-coup-and-caliphate-expansion-2034: 'unify most of the Middle East and Muslim North Africa'."
+
+[[entries]]
+title = "The Caliphate conquers Yemen, the UAE and Oman, then the Levant and Uzbekistan"
+concerns = ["Caliphate"]
+types = ["war.arc"]
+period = [2034-11-21, 2037-10-01]
+floor = "major"
+source = "recalled"
+note = "Swift invasions, assisted mainly by Japanese forces and backed by the EU, each ending in annexation. See recollection/terra_invicta_narrative_transcript.md#7-space-profitability-and-caliphate-wars-2035: 'military operations into Yemen'."
+
+[[entries]]
+title = "Iran goes to war with the Security Bloc"
+concerns = ["Iran", "Japan"]
+types = ["war.arc"]
+period = [2034-11-21, 2035-03-16]
+floor = "major"
+source = "recalled"
+note = "Iran sides with the Caliphate's targets. Japan named as the bloc member that fights. See recollection/terra_invicta_narrative_transcript.md#7-space-profitability-and-caliphate-wars-2035: 'drag Iran and the Republic of Southern Cross into war'."
+
+[[entries]]
+title = "The Southern Cross goes to war with the Security Bloc"
+concerns = ["Republic of the Southern Cross", "Japan"]
+types = ["war.arc"]
+period = [2035-02-01, 2037-10-01]
+floor = "major"
+source = "recalled"
+note = "Australia and New Zealand, merged, side with the Caliphate's targets. See recollection/terra_invicta_narrative_transcript.md#7-space-profitability-and-caliphate-wars-2035: 'Republic of Southern Cross'."
+
+[[entries]]
+title = "Egypt arms with nuclear weapons"
+concerns = ["Egypt"]
+types = ["nation.nuclear_armament"]
+period = [2035-09-01, 2035-09-01]
+floor = "major"
+source = "added"
+note = "One of the middle powers arming in the proliferation waves."
+
+[[entries]]
+title = "The Caliphate arms with nuclear weapons"
+concerns = ["Caliphate"]
+types = ["nation.nuclear_armament"]
+period = [2036-05-01, 2036-12-16]
+floor = "major"
+source = "added"
+note = "The Caliphate joins the proliferation waves as it expands."
+
+[[entries]]
+title = "The Southern Cross arms with nuclear weapons"
+concerns = ["Republic of the Southern Cross"]
+types = ["nation.nuclear_armament"]
+period = [2036-12-16, 2037-10-01]
+floor = "major"
+source = "added"
+note = "One of the middle powers arming in the proliferation waves."
+
+[[entries]]
+title = "The Caliphate annexes Muslim North and West Africa"
+concerns = ["Caliphate"]
+types = ["nation.breakaway", "nation.merger", "war.arc"]
+period = [2037-10-01, 2040-10-16]
+floor = "major"
+source = "recalled"
+note = "Every Muslim-majority nation of North Africa annexed, backed by Japanese forces. See recollection/terra_invicta_narrative_transcript.md#8-caliphate-expansion-pakistan-and-india-2035--2037: 'expansion into North Africa'."
+
+[[entries]]
+title = "Israel releases Palestine"
+concerns = ["Israel"]
+types = ["nation.release"]
+period = [2037-05-01, 2037-05-01]
+floor = "major"
+source = "added"
+note = "Israel gives Palestine back its independence, ending its occupation."
+
+[[entries]]
+title = "Pakistan merges into the Caliphate"
+concerns = ["Caliphate", "Pakistan"]
+types = ["nation.merger"]
+period = [2038-10-26, 2038-10-26]
+floor = "major"
+source = "recalled"
+note = "A peaceful merger. See recollection/terra_invicta_narrative_transcript.md#8-caliphate-expansion-pakistan-and-india-2035--2037: 'Pakistan and Iran peacefully merge'."
+
+[[entries]]
+title = "Iran merges into the Caliphate"
+concerns = ["Caliphate", "Iran"]
+types = ["nation.merger"]
+period = [2039-02-12, 2039-02-12]
+floor = "major"
+source = "recalled"
+note = "A peaceful merger. See recollection/terra_invicta_narrative_transcript.md#8-caliphate-expansion-pakistan-and-india-2035--2037: 'Pakistan and Iran peacefully merge'."
+
+[[entries]]
+title = "Antimatter drives"
+concerns = []
+types = ["technology.milestone"]
+period = [2037-10-01, 2037-10-01]
+floor = "major"
+source = "added"
+note = "A great scientific milestone: antimatter propulsion, the top of the propulsion tree."
+
+[[entries]]
+title = "India absorbs Bangladesh, Nepal and Bhutan"
+concerns = ["India"]
+types = ["nation.merger", "war.arc"]
+period = [2037-10-01, 2040-10-16]
+floor = "major"
+source = "recalled"
+note = "India, allied with Japan and backed by its military, takes its neighbours. See recollection/terra_invicta_narrative_transcript.md#8-caliphate-expansion-pakistan-and-india-2035--2037: 'absorb its immediate neighbours'."
+
+[[entries]]
+title = "The Southeast Asian Alliance forms"
+concerns = ["Southeast Asian Alliance"]
+types = ["federation.lifecycle"]
+period = [2037-10-01, 2040-10-16]
+floor = "major"
+source = "recalled"
+note = "Thailand, Malaysia, Indonesia, Brunei and Vietnam. See recollection/terra_invicta_narrative_transcript.md#9-pan-asian-combine-forms-2037--2039: 'form the Southeast Asian Alliance'."
+
+[[entries]]
+title = "China joins and the alliance becomes the Pan-Asian Combine"
+concerns = ["Pan-Asian Combine"]
+types = ["federation.lifecycle"]
+period = [2037-10-01, 2040-10-16]
+floor = "major"
+source = "recalled"
+note = "Japan stays outside though allied with every member (the unstated reason: a freer hand for its non-PAC allies); Singapore stays outside with its launch sites. See recollection/terra_invicta_narrative_transcript.md#9-pan-asian-combine-forms-2037--2039: 'name change into the Pan-Asian Combine'."
+
+[[entries]]
+title = "South Korea joins the Pan-Asian Combine"
+concerns = ["South Korea", "Pan-Asian Combine"]
+types = ["nation.merger"]
+period = [2040-10-16, 2040-10-16]
+floor = "major"
+source = "recalled"
+note = "The PAC reaches Korea. See recollection/terra_invicta_narrative_transcript.md#9-pan-asian-combine-forms-2037--2039: 'South Korea joins the PAC'."
+
+[[entries]]
+title = "China absorbs Myanmar, Laos and Cambodia"
+concerns = ["China"]
+types = ["war.arc"]
+period = [2038-10-26, 2039-09-16]
+floor = "major"
+source = "recalled"
+note = "Assisted by EU forces. See recollection/terra_invicta_narrative_transcript.md#9-pan-asian-combine-forms-2037--2039: 'China absorbs the authoritarian southeast Asian countries'."
+
+[[entries]]
+title = "Brazil arms with nuclear weapons"
+concerns = ["Brazil"]
+types = ["nation.nuclear_armament", "nation.nuclear_buildup"]
+period = [2039-02-12, 2043-03-16]
+floor = "major"
+source = "added"
+note = "One of the middle powers arming in the proliferation waves: armed 2039, built up 2043."
+
+[[entries]]
+title = "Russia's war on the Philippines ends in peace"
+concerns = ["Russia", "Philippines"]
+types = ["war.arc"]
+period = [2039-07-01, 2039-09-16]
+floor = "major"
+source = "recalled"
+note = "HF-led Russia attacks just before the Philippines enter the PAC; Thailand backs them, Russian armies push for Bangkok; after the Resistance takeover the armies pull out and peace is signed. See recollection/terra_invicta_narrative_transcript.md#10-bangkok-crisis-and-resistance-takeover-of-russia-late-2039: 'Russia declares war on it'."
+
+[[entries]]
+title = "The Resistance takes Russia"
+concerns = ["Resistance", "Russia"]
+types = ["faction.consolidation", "faction.takeover"]
+period = [2039-07-01, 2041-05-01]
+floor = "major"
+source = "recalled"
+note = "Media campaigns, then the security apparatus and executive; the remaining power structures consolidated in the following months. See recollection/terra_invicta_narrative_transcript.md#10-bangkok-crisis-and-resistance-takeover-of-russia-late-2039: 'silent takeover of Russian government'."
+
+[[entries]]
+title = "Russia trades expeditionary armies for mission control"
+concerns = ["Russia"]
+types = ["nation.demobilization", "nation.space_program_growth"]
+period = [2036-12-16, 2040-10-16]
+floor = "major"
+source = "recalled"
+note = "Investment redirected to ground-based mission control. See recollection/terra_invicta_narrative_transcript.md#11-russia-realignment-pac-unification-and-clean-energy-early-2040: 'significant reduction in expeditionary military forces'."
+
+[[entries]]
+title = "The Resistance reaches the Kuiper belt, Jupiter and Uranus"
+concerns = ["Resistance"]
+types = ["campaign.first_milestone", "faction.colonisation_wave"]
+period = [2036-12-16, 2045-08-01]
+floor = "major"
+source = "added"
+note = "The first Kuiper belt (2036), Jupiter (2043) and Uranus (2044) bases and the colonisation waves around them."
+
+[[entries]]
+title = "Russia ends its rivalry with the European Union"
+concerns = ["Russia"]
+types = ["nation.diplomatic_realignment"]
+period = [2027-02-16, 2044-02-01]
+floor = "major"
+source = "recalled"
+note = "Russia's realignment towards the bloc. See recollection/terra_invicta_narrative_transcript.md#11-russia-realignment-pac-unification-and-clean-energy-early-2040: 'ends rivalry in Terra Invicta terms'."
+
+[[entries]]
+title = "Georgia turns from Russia to the European Union"
+concerns = ["Georgia"]
+types = ["faction.takeover", "nation.diplomatic_realignment"]
+period = [2038-10-26, 2041-10-03]
+floor = "major"
+source = "recalled"
+note = "Resistance-held Georgia aligns more closely with the EU. See recollection/terra_invicta_narrative_transcript.md#11-russia-realignment-pac-unification-and-clean-energy-early-2040: 'leaves the Eurasian Federation'."
+
+[[entries]]
+title = "China unifies the Pan-Asian Combine into one nation"
+concerns = ["China"]
+types = ["nation.expansion", "nation.merger"]
+period = [2038-10-26, 2044-02-01]
+floor = "major"
+source = "recalled"
+note = "Population close to 2.5 billion. See recollection/terra_invicta_narrative_transcript.md#11-russia-realignment-pac-unification-and-clean-energy-early-2040: 'unified PAC nation'."
+
+[[entries]]
+title = "South Korea absorbs North Korea and its warhead"
+concerns = ["North Korea"]
+types = ["nation.cession", "nation.nuclear_disarmament"]
+period = [2040-02-16, 2040-02-16]
+floor = "major"
+source = "added"
+note = "North Korea cedes its last region to South Korea, its warhead with it (South Korea 8 -> 9). No strike is ever recorded."
+
+[[entries]]
+title = "The European Union turns to clean energy"
+concerns = ["European Union"]
+types = ["nation.statistic_shifted"]
+period = [2039-10-16, 2040-10-16]
+floor = "major"
+source = "recalled"
+note = "Heavy investment in clean energy cuts its greenhouse emissions: its sustainability value moves from 0.47 in 2039-09 to 0 in 2041-10. The clean-energy technologies only enable it. See recollection/terra_invicta_narrative_transcript.md#11-russia-realignment-pac-unification-and-clean-energy-early-2040: 'heavily investing in clean energy technologies'."
+
+[[entries]]
+title = "The Pan-Asian Combine turns to clean energy"
+concerns = ["Pan-Asian Combine"]
+types = ["nation.statistic_shifted"]
+period = [2039-10-16, 2040-10-16]
+floor = "major"
+source = "recalled"
+note = "Heavy investment in clean energy cuts its greenhouse emissions: its sustainability value moves from 1.29 in 2039-07 to 0.89 in 2040-10. The clean-energy technologies only enable it. See recollection/terra_invicta_narrative_transcript.md#11-russia-realignment-pac-unification-and-clean-energy-early-2040: 'heavily investing in clean energy technologies'."
+
+[[entries]]
+title = "India turns to clean energy"
+concerns = ["India"]
+types = ["nation.statistic_shifted"]
+period = [2039-10-16, 2040-10-16]
+floor = "major"
+source = "recalled"
+note = "Heavy investment in clean energy cuts its greenhouse emissions: its sustainability value moves from 0.90 in 2039-07 to 0.31 in 2041-10. The clean-energy technologies only enable it. See recollection/terra_invicta_narrative_transcript.md#11-russia-realignment-pac-unification-and-clean-energy-early-2040: 'heavily investing in clean energy technologies'."
+
+[[entries]]
+title = "The Resistance wins at 391 Ingeborg"
+concerns = ["Resistance"]
+types = ["faction.space_losses", "faction.hab_destruction_recorded", "faction.combat_recorded"]
+period = [2039-10-16, 2040-10-16]
+floor = "major"
+source = "recalled"
+note = "Humanity's first offensive: fusion ships destroy the alien mining base and shipyard. See recollection/terra_invicta_narrative_transcript.md#12-first-human-offensive-against-the-aliens-february-2040: 'decisive victory for the Resistance'."
+
+[[entries]]
+title = "The Caliphate joins the European Union federation"
+concerns = ["European Union"]
+types = ["federation.lifecycle"]
+period = [2041-10-03, 2046-10-08]
+floor = "major"
+source = "recalled"
+note = "The totalitarian Caliphate federates with the democratic EU. See recollection/terra_invicta_narrative_transcript.md#13-eu--caliphate--russia-federation-and-african-union-2042: 'formally enter a federation with the highly democratic European Union'."
+
+[[entries]]
+title = "Russia joins the European Union"
+concerns = ["European Union", "Russia"]
+types = ["nation.expansion", "nation.merger"]
+period = [2044-06-16, 2045-08-01]
+floor = "major"
+source = "recalled"
+note = "Core European Russia is prepared in the background for a full merger into the EU. See recollection/terra_invicta_narrative_transcript.md#13-eu--caliphate--russia-federation-and-african-union-2042: 'formally enter a federation'."
+
+[[entries]]
+title = "Russia cedes Siberia to the Pan-Asian Combine"
+concerns = ["Russia", "China"]
+types = ["nation.cession"]
+period = [2041-10-12, 2043-03-16]
+floor = "major"
+source = "recalled"
+note = "A peaceful transfer of non-core territory. See recollection/terra_invicta_narrative_transcript.md#13-eu--caliphate--russia-federation-and-african-union-2042: 'Siberia starts moving to the PAC'."
+
+[[entries]]
+title = "Russia cedes Central Asia to the Caliphate"
+concerns = ["Caliphate", "Kazakhstan"]
+types = ["nation.merger"]
+period = [2043-03-16, 2043-03-16]
+floor = "major"
+source = "recalled"
+note = "Kazakhstan, Tajikistan and Kyrgyzstan go to the Caliphate. See recollection/terra_invicta_narrative_transcript.md#13-eu--caliphate--russia-federation-and-african-union-2042: 'Central Asian states'."
+
+[[entries]]
+title = "The Resistance takes Ethiopia, Kenya and Tanzania"
+concerns = ["Resistance"]
+types = ["faction.takeover"]
+period = [2043-03-16, 2043-03-16]
+floor = "major"
+source = "recalled"
+note = "Formerly directed by Humanity First. See recollection/terra_invicta_narrative_transcript.md#13-eu--caliphate--russia-federation-and-african-union-2042: 'takes over the authoritarian regimes in Ethiopia, Kenya and Tanzania'."
+
+[[entries]]
+title = "Ethiopia, Kenya and Tanzania form the African Union"
+concerns = ["Ethiopia"]
+types = ["nation.merger"]
+period = [2044-02-01, 2044-02-01]
+floor = "major"
+source = "recalled"
+note = "Backed by the Security Bloc (EU, PAC, Japan, Caliphate). See recollection/terra_invicta_narrative_transcript.md#13-eu--caliphate--russia-federation-and-african-union-2042: 'form the African Union federation'."
+
+[[entries]]
+title = "The African Union claims the rest of Africa"
+concerns = ["Ethiopia"]
+types = ["nation.claims_declared"]
+period = [2043-03-16, 2043-03-16]
+floor = "major"
+source = "recalled"
+note = "Everything not under the Caliphate. See recollection/terra_invicta_narrative_transcript.md#13-eu--caliphate--russia-federation-and-african-union-2042: 'claims on the rest of Africa'."
+
+[[entries]]
+title = "The African Union conquers Central Africa"
+concerns = ["Ethiopia"]
+types = ["nation.merger", "war.arc"]
+period = [2043-03-16, 2046-10-08]
+floor = "major"
+source = "added"
+note = "Wars on Rwanda-Burundi, Cameroon, Nigeria and Congo, Angola and Botswana absorbed."
+
+[[entries]]
+title = "The Caliphate takes Tunisia and Israel"
+concerns = ["Caliphate"]
+types = ["nation.expansion", "nation.merger"]
+period = [2044-11-22, 2045-08-01]
+floor = "major"
+source = "added"
+note = "Tunisia absorbed (2044-11), then Israel's last region and a region of Nigeria taken (2045-08). Israel's two warheads go to zero in that save, but the Caliphate's count stays at 5: where they went is unclear."
+
+[[entries]]
+title = "The European Union releases England"
+concerns = ["European Union", "England"]
+types = ["nation.release"]
+period = [2041-10-12, 2044-02-01]
+floor = "major"
+source = "recalled"
+note = "England reborn. See recollection/terra_invicta_narrative_transcript.md#14-england-southern-cross-canada-and-the-united-states-2043: 'releases England as an independent nation'."
+
+[[entries]]
+title = "England claims the Commonwealth"
+concerns = ["England"]
+types = ["nation.claims_declared"]
+period = [2043-03-16, 2043-03-16]
+floor = "major"
+source = "recalled"
+note = "England's ambitions announced. See recollection/terra_invicta_narrative_transcript.md#14-england-southern-cross-canada-and-the-united-states-2043: 'reclaim its Commonwealth holdings'."
+
+[[entries]]
+title = "The Southern Cross unifies with England"
+concerns = ["England"]
+types = ["nation.merger"]
+period = [2044-11-22, 2044-11-22]
+floor = "major"
+source = "recalled"
+note = "Australia and New Zealand rejoin England. See recollection/terra_invicta_narrative_transcript.md#14-england-southern-cross-canada-and-the-united-states-2043: 'peacefully federates and later unifies with England'."
+
+[[entries]]
+title = "England reunifies with the European Union"
+concerns = ["England"]
+types = ["nation.cession", "nation.expansion", "nation.nuclear_disarmament"]
+period = [2044-06-16, 2045-08-01]
+floor = "major"
+source = "added"
+note = "All 18 of England's regions and its 2 warheads pass to the EU (EU 35 -> 37); England is left a name without territory."
+
+[[entries]]
+title = "England takes Canada"
+concerns = ["England", "Canada"]
+types = ["war.arc", "nation.merger", "nation.cession"]
+period = [2041-10-12, 2044-02-01]
+floor = "major"
+source = "recalled"
+note = "Protectorate-held Canada mobilises and holds out about a month, harder than earlier Japan-backed operations. See recollection/terra_invicta_narrative_transcript.md#14-england-southern-cross-canada-and-the-united-states-2043: 'forcefully taken over with the help of Japanese units'."
+
+[[entries]]
+title = "California and Texas break away from the United States"
+concerns = ["United States of America"]
+types = ["nation.breakaway"]
+period = [2044-11-22, 2044-11-22]
+floor = "major"
+source = "recalled"
+note = "Resistance-backed insurgency; the US does not recognise them; backed by the Security Bloc and more democratic than the US. See recollection/terra_invicta_narrative_transcript.md#14-england-southern-cross-canada-and-the-united-states-2043: 'breakaway states of California and Texas'."
+
+[[entries]]
+title = "The United States fractures and the Resistance retakes it"
+concerns = ["United States of America"]
+types = ["faction.takeover", "nation.breakaway", "nation.merger", "nation.release"]
+period = [2045-08-01, 2046-10-08]
+floor = "major"
+source = "added"
+note = "Cascadia, the Dominion of America and Jefferson break away; the Resistance takes the US from Humanity First and folds Texas back in, then releases it again."
