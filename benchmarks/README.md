@@ -257,8 +257,8 @@ far carries over to a campaign it was not made on, before any proposal cites it.
    must-tell list. Commit it with the sample.
 3. **Dissect the recollection**, if there is one, with the `recollection-dissection` skill. A recollection is
    optional; a campaign without one has no must-tell list.
-4. **Survey the sample** with the `calibration-survey` skill. A must-tell list that arrives later is surveyed the
-   same way.
+4. **Survey the sample** with the `calibration-survey` skill. A must-tell list that arrives later seeds a survey
+   of its own.
 
 A campaign whose [profile](#profile) marks it non-standard is admitted like any other. It counts for the must-tell
 checks, the coverage and the as-found report; the distribution view leaves it out unless given

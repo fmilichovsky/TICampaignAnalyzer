@@ -40,7 +40,8 @@ package** when the dev asks what needs doing most. Every seed reads the same thi
 
 It is your claim, so it comes before any view. Write the body: the seed, each reviewable campaign with its must-tell
 status and anything non-standard in its `profile`, the commit (`git rev-parse HEAD`) and the calibration state,
-which is the code's (no `--state` hash). For a newly admitted sample, add what its `as-found.md` reports. File it
+which is the code's (no `--state` hash). For a newly admitted sample or must-tell list, add what the campaign's
+`as-found.md` reports, when it has one: a late list's verdicts are new evidence on a package read without them. File it
 with every theme of `themes.toml`, as its scope is the whole package:
 
 ```sh
