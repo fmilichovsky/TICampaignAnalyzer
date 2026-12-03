@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LABEL = "calibration"
 MALFORMED_LABEL = "invalid"
 TRIAGE_LABEL = "needs-triage"
+READY_LABEL = "ready-for-agent"
 PARENT_TITLE = "Calibration reviews"
 REVIEW = "review"
 VALUE_PROPOSAL = "value proposal"
@@ -64,6 +65,19 @@ FORM_NOT_SURE = "Not sure"
 FORM_EMPTY = "_No response_"
 FORM_HEADING = re.compile(r"^### (.+?)\s*$")
 
+# Closes every request a calibration survey files, so the next session knows how to start and what was left to it.
+SURVEY_TAIL = """## Pick this up
+
+```
+/calibration-review {number}
+```
+
+## What the survey did and did not do
+
+The survey read the events behind these rows only far enough to name the kind that decides their level. It did not
+judge why they score as they do, which kind of change would fix them, or try any calibration state: that is the
+review's work."""
+
 Touches = dict[str, tuple[str, ...]]
 Runner = Callable[[Sequence[str]], str]
 
@@ -81,6 +95,7 @@ class Item:
     kind: str | None
     touches: Touches | None
     problems: tuple[str, ...] = field(default=())
+    labels: tuple[str, ...] = field(default=())
 
     @property
     def complete(self) -> bool:
@@ -97,6 +112,7 @@ class Item:
             "kind": self.kind,
             "touches": {group: list(values) for group, values in self.touches.items()} if self.touches else None,
             "problems": list(self.problems),
+            "labels": list(self.labels),
         }
 
 
@@ -192,6 +208,7 @@ def item_from_gh(record: Mapping[str, Any], *, is_pr: bool) -> Item:
         kind=kind,
         touches=touches,
         problems=problems,
+        labels=tuple(sorted(str(label["name"]) for label in record.get("labels") or [])),
     )
 
 
@@ -283,7 +300,9 @@ def build_registry(
             (
                 item
                 for item in sub_issues
-                if item.state == "open" and (item.touches is None or matches(item.touches, filters))
+                if item.state == "open"
+                and item.kind in (REVIEW, None)
+                and (item.touches is None or matches(item.touches, filters))
             ),
             key=lambda item: item.number,
         )
@@ -308,7 +327,7 @@ def _repo_arguments(repo: str | None) -> list[str]:
 
 def fetch(run: Runner, repo: str | None) -> tuple[list[Item], list[Item], Item | None]:
     """The labelled issues and PRs, the parent, and the parent's sub-issues."""
-    fields = "number,title,state,body,closedAt,url"
+    fields = "number,title,state,body,closedAt,url,labels"
     common = ["--label", LABEL, "--state", "all", "--limit", str(LIST_LIMIT), "--json", fields, *_repo_arguments(repo)]
     issues = [item_from_gh(record, is_pr=False) for record in json.loads(run(["issue", "list", *common]))]
     prs = [item_from_gh(record, is_pr=True) for record in json.loads(run(["pr", "list", *common]))]
@@ -332,7 +351,8 @@ def _touches_text(touches: Touches | None) -> str:
 def _row(item: Item) -> str:
     reference = f"{'PR ' if item.is_pr else ''}#{item.number}"
     kind = item.kind or "?"
-    return f"  {reference:<9} {item.state:<7} {kind:<18} {item.title}"
+    triage = next((f" [{label}]" for label in (TRIAGE_LABEL, READY_LABEL) if label in item.labels), "")
+    return f"  {reference:<9} {item.state:<7} {kind:<18} {item.title}{triage}"
 
 
 def render_text(registry: Registry) -> str:
@@ -688,6 +708,18 @@ def build_file_parser() -> argparse.ArgumentParser:
         help="the request a review sets out from; it is marked blocked by the review",
     )
     parser.add_argument(
+        "--raised-by",
+        type=int,
+        metavar="NUMBER",
+        help=f"the calibration survey that raised this {REQUEST}: the body opens with a line naming it and closes "
+        "with how to pick it up",
+    )
+    parser.add_argument(
+        "--ready",
+        action="store_true",
+        help=f"a {REQUEST} the dev approved: labelled {READY_LABEL} in place of {TRIAGE_LABEL}",
+    )
+    parser.add_argument(
         "--allow-unknown", action="store_true", help="accept a theme or principle this checkout does not know"
     )
     parser.add_argument("--dry-run", action="store_true", help="print the body that would be filed and file nothing")
@@ -708,6 +740,10 @@ def _filing_faults(
         faults.append(f"a {arguments.kind} always goes under the root issue; drop --parent")
     if arguments.seed is not None and arguments.kind != REVIEW:
         faults.append(f"--seed is for a {REVIEW}")
+    if arguments.raised_by is not None and arguments.kind != REQUEST:
+        faults.append(f"--raised-by is for a {REQUEST}; anything else a review raises goes under it with --parent")
+    if arguments.ready and arguments.kind != REQUEST:
+        faults.append(f"--ready is for a {REQUEST}")
     lines = list(_machine_lines(prose))
     if any(KIND_LINE.match(line) or TOUCHES_LINE.match(line) for line in lines):
         faults.append("the body already carries a Calibration or Touches line; the command writes both")
@@ -734,16 +770,36 @@ def file_main(argv: list[str], run: Runner, root_dir: Path = ROOT) -> int:
             print(f"calibration_registry: {fault}", file=sys.stderr)
         return EXIT_INVALID
 
-    body = f"{prose.rstrip()}\n\nCalibration: {arguments.kind}\nTouches: {_touches_text(touches)}\n"
+    def body_for(number: str | None) -> str:
+        parts = [prose.rstrip()]
+        if arguments.raised_by is not None:
+            parts.insert(0, f"Raised by calibration survey #{arguments.raised_by}.")
+            if number is not None:
+                parts.append(SURVEY_TAIL.format(number=number))
+        return "\n\n".join(parts) + f"\n\nCalibration: {arguments.kind}\nTouches: {_touches_text(touches)}\n"
+
     if arguments.dry_run:
-        print(body, end="")
+        print(body_for("<number>"), end="")
         return EXIT_OK
-    labels = [LABEL, TRIAGE_LABEL] if arguments.kind in TRIAGED_KINDS else [LABEL]
+    labels = [LABEL]
+    if arguments.ready:
+        labels.append(READY_LABEL)
+    elif arguments.kind in TRIAGED_KINDS:
+        labels.append(TRIAGE_LABEL)
     label_arguments = [argument for label in labels for argument in ("--label", label)]
     repo = arguments.repo
     try:
         created = run(
-            ["issue", "create", "--title", arguments.title, "--body", body, *label_arguments, *_repo_arguments(repo)]
+            [
+                "issue",
+                "create",
+                "--title",
+                arguments.title,
+                "--body",
+                body_for(None),
+                *label_arguments,
+                *_repo_arguments(repo),
+            ]
         )
     except RuntimeError as error:
         print(f"calibration_registry: {error}", file=sys.stderr)
@@ -753,6 +809,8 @@ def file_main(argv: list[str], run: Runner, root_dir: Path = ROOT) -> int:
     try:
         number = int(url.rsplit("/", 1)[1])
         record = json.loads(run(["api", _api(repo, f"issues/{number}")]))
+        if arguments.raised_by is not None:
+            run(["api", "-X", "PATCH", _api(repo, f"issues/{number}"), "-f", f"body={body_for(str(number))}"])
         parent = arguments.parent if arguments.parent is not None else find_root(run, repo)
         if parent is None:
             print(f'calibration_registry: no open issue titled "{PARENT_TITLE}"; not linked', file=sys.stderr)

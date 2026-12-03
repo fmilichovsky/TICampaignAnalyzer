@@ -1,0 +1,204 @@
+---
+name: calibration-survey
+description: Survey the whole narrator package against every sample campaign and hand what needs calibrating on as calibration requests, one per set of deciding event kinds, ranked by the must-tell entries at stake. Use when a sample or a must-tell list is newly admitted, or the dev asks for a whole-package survey; not for an open-ended ask (calibration) or a known theme or calibration item.
+argument-hint: "[sample | must-tell list | nothing: the whole package]"
+---
+
+# Calibration survey
+
+Read the whole narrator package of every reviewable sample campaign only deep enough to name the **deciding kind**
+behind each smell and each must-tell entry at stake, then hand each set of deciding kinds to a review of its own as
+an open issue. The survey's last word on any row is its deciding kind: why it scores that way, what class of change
+would fix it and every try are the work of the `calibration-review` each request seeds. The dev starts every survey.
+
+Read first, every run: [the editorial direction](../../../docs/editorial-direction.md) (what each level means to a
+reader, and the rule a structural finding names), then [skill friction](../../../docs/agents/skill-friction.md)
+(noting what slows the run). `CONTEXT.md` and `benchmarks/themes.toml` are for lookup. The views are documented on
+[the command page](../../../docs/commands/benchmark.md#views); read a view's section there before acting on what it
+prints.
+
+Every issue and comment you post ends with this line, in italics and on a line of its own:
+
+```markdown
+_Generated during agent-driven calibration review_
+```
+
+## Seed and scope
+
+Exactly one seed, named by the dev: a **newly admitted sample**, a **newly admitted must-tell list**, or **the whole
+package** when the dev asks what needs doing most. Every seed reads the same thing; the seed only says why now.
+
+- The scope is **every reviewable campaign**: each campaign in `benchmarks/samples/samples.json` without
+  `prefix_of`, every event type, no filter. A campaign without a must-tell list gives smells, never verdicts.
+- An **entry at stake** is a must-tell entry whose verdict is `missing` or `member`, or that an outranked-entry or
+  fragmentation smell names.
+- A **row** is one entry at stake, or one group of smells sharing a smell and a type across campaigns.
+
+## Steps
+
+### 1. Open the survey issue
+
+It is your claim, so it comes before any view. Write the body: the seed, each reviewable campaign with its must-tell
+status and anything non-standard in its `profile`, the commit (`git rev-parse HEAD`) and the calibration state,
+which is the code's (no `--state` hash). For a newly admitted sample or must-tell list, add what the campaign's
+`as-found.md` reports, when it has one: a late list's verdicts are new evidence on a package read without them. File it
+with every theme of `themes.toml`, as its scope is the whole package:
+
+```sh
+python scripts/calibration_registry.py file --kind review --title "Calibration survey: <seed>" \
+    --body-file body.md --theme "<theme>,<theme>,…"
+```
+
+From here on the body is the survey's record: a lean one, holding the commit and, from step 6, one row per request.
+The views can be rerun at the commit, so their output stays off the issue.
+
+Done when the script prints the issue's URL.
+
+### 2. The registry
+
+```sh
+python scripts/calibration_registry.py --json
+```
+
+Keep every open item with its Touches types: step 5 matches requests against them. An **open review** other than
+yours is never a stop for a survey: its types are its scope, and any row whose deciding kind it covers is left to
+it.
+
+Done when the survey issue names each open review and the types left to it.
+
+### 3. The rows
+
+At the code's state, every campaign:
+
+```sh
+tinarrative benchmark calibrate report --view period,tiers,smells
+tinarrative benchmark calibrate report --view must-tell
+tinarrative benchmark calibrate report
+```
+
+Keep the rows in a working file of your own. Group the smells into rows by smell and type; the outranked-entry and
+fragmentation smells belong to their entries' rows. Add each type the readout marks with a **stale** reason as a row
+of its own.
+
+Done when every smell the views print sits in a row and every entry at stake is a row.
+
+### 4. Name each row's deciding kind
+
+For a smell row, read its events at one period of one campaign that raised it, as JSON:
+
+```sh
+tinarrative benchmark calibrate report --view events --type <type> --campaign <campaign> --periods <period> \
+    --format json
+```
+
+Count `decided_by.kind` across those events. `share`, `rule` and `base`: the row's own type decides. `cited`: the
+cited event decides, and its type is the part of its `id` before the `/`. A row whose events split across deciders
+splits into one row per deciding kind.
+
+For an entry row, read the entry:
+
+```sh
+tinarrative benchmark calibrate report --view must-tell --campaign <campaign> --entry "<title>"
+```
+
+Its best candidate's deciding kind is the row's, read from that candidate's events as above. A concern is a name the
+entity held; look it up with `--view names --name <name> --campaign <campaign>`. Two outcomes take no deciding kind:
+
+- **Absent content**: no event in the package states the entry: no candidate, and nothing in its crowd states it.
+- **Data limit**: the episode falls before the first save, or inside a gap between saves too long for them to show
+  it.
+
+A verdict a matcher limit gets wrong is friction (`command-misled`), with the verdict the events support.
+
+Done when every row names its deciding kind, absent content or a data limit.
+
+### 5. Sets of kinds
+
+Group the rows by deciding kind. Kinds that move together, where one is decided by the other in every row, form one
+set. Every kind sits in exactly one set and every row in exactly one place: this is what keeps two later reviews off
+the same events.
+
+Each set then goes to exactly one of:
+
+- **Left to an open review** whose types include its kinds.
+- **A comment** on an existing item whose Touches types include **every** kind of the set and which asks the same
+  question.
+- **A new request**, otherwise. An existing item sharing some of its kinds, or a neighbouring question, is named in
+  it as related, not merged; the review it seeds settles how the two relate.
+
+Absent-content rows become **structural findings**, one per missing thing (three entries missing for want of one
+statistic are one finding). Data limits are noted on the survey issue and go nowhere else.
+
+**Rank** the requests, comments and findings by their entries at stake, most first, then by their smell rows.
+
+Done when every row sits in exactly one request, comment, finding, open review or data-limit note, and each has a
+rank.
+
+### 6. The checkpoint
+
+Once, before anything is filed. One table in rank order: rank, kinds, rows (smells compressed to a count per
+campaign, entries at stake by title), and where it goes (new request, comment on #N, finding, left to #N). Beside it,
+the [three live questions](../calibration-review/SKILL.md#6-the-triage-checkpoint) of a review's checkpoint; only
+these are asked, every other cell is your call.
+
+With the dev in the conversation, ask in chat. Each request the dev approves is filed `--ready`; each answer goes
+into the body of the request or finding it bears on, in the dev's words. The dev may move a row, merge or drop a
+set; redo the ranks after.
+
+Otherwise, post the table on the survey issue and file every request without `--ready`, each open live question in
+the body of the request it bears on.
+
+Done when every live question has the dev's answer or sits in a request body, and every set is approved, dropped or
+filed for triage.
+
+### 7. File
+
+Run `python scripts/skill_friction.py post` first; its printed text goes on the survey issue.
+
+**A request** per set, under the root:
+
+```sh
+python scripts/calibration_registry.py file --kind request --raised-by <survey> [--ready] \
+    --title "<kinds>: <what the rows show>" --body-file body.md --type <kinds> --theme <themes>
+```
+
+The body is facts, in this order: one sentence on what the rows show; the smell rows (smell, campaign, where,
+count); the entries at stake (entry, campaign, verdict, its best candidate's `decided_by`); the `decided_by` counts
+read in step 4; the dev's answers, quoted; related items, not merged; the rank (`<rank> of <n>: <entries> entries at
+stake, <rows> smell rows`). The script opens the body with the survey's number and closes it with how to pick the
+request up.
+
+**A structural finding** per absent thing, under the survey:
+
+```sh
+python scripts/calibration_registry.py file --kind "structural finding" --parent <survey> --title "…" \
+    --body-file body.md --type <types the entries name> --principle <id>
+```
+
+The body: the entries it leaves missing, what the package lacks to state them, the direction rule it breaks, and the
+dev's answers, quoted. Findings stay `needs-triage`: the dev plans each one further.
+
+**A comment** on each existing item a set goes to: its rows, its entries at stake and the survey's link.
+
+**The survey issue** then gets its closing comment: the ranked list, each line a link to its request, finding or
+comment with its entries at stake, then the rows left to open reviews and the data limits. Edit the body's table to
+carry the links, and close the survey.
+
+Done when every set is a filed request, finding or comment, the ranked list is posted, and the survey is closed.
+
+## Friction
+
+Note friction as `docs/agents/skill-friction.md` says, at the moment it happens. A fault a hard rule could forbid
+("a package never…") is friction; one that takes the editorial direction to call a fault is a structural finding.
+
+## Stops
+
+Whenever the run ends short of step 7, at a stop or anywhere else, run `python scripts/skill_friction.py post`
+while you still have control and put its text in what you leave behind.
+
+Whatever the seed, you never:
+
+- merge, or edit `docs/editorial-direction.md`; a gap in it is a structural finding ("the direction is missing a
+  rule");
+- turn a `pending` must-tell entry into `added`;
+- change a smell threshold, a share, a base level or `docs/calibration-principles.md`.

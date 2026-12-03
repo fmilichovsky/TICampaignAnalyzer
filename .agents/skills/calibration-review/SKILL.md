@@ -1,6 +1,7 @@
 ---
 name: calibration-review
-description: Review the narrator package's base levels, scalings and spread of levels against the sample campaigns, from one seed (a theme, a calibration item, or a newly admitted sample or must-tell list). Use when the dev starts a calibration review or asks how the package's levels hold up against the samples; not for one kind's values, ordinary scoring or code work.
+description: Review the narrator package's base levels, scalings and spread of levels against the sample campaigns, from one known seed (a theme, or a calibration item such as a request). Use when the dev names that seed; not for an open-ended ask (calibration), a new sample or must-tell list (calibration-survey), one kind's values, or code work.
+argument-hint: "<theme | calibration issue number>"
 ---
 
 # Calibration review
@@ -27,17 +28,14 @@ _Generated during agent-driven calibration review_
 
 Exactly one seed, named by the dev:
 
-| Seed | Seed filter | Ends in |
-| --- | --- | --- |
-| **Theme** | `--theme "<theme>"` | Proposals and findings |
-| **Calibration item** (a request, a scoring proposal, a finding) | its Touches line: `types=` as `--type`, `themes=` as `--theme` | Proposals and findings |
-| **Newly admitted sample**, or a sample's newly admitted must-tell list | none: the whole package | A **survey**: no proposals; a ranked list of themes and items to review next, each with the smell that put it there |
-
-A must-tell list that arrives after its sample's admission seeds a survey of that campaign, as its admission did:
-the list's verdicts are new evidence on a package already surveyed without them.
+| Seed | Seed filter |
+| --- | --- |
+| **Theme** | `--theme "<theme>"` |
+| **Calibration item** (a request, a scoring proposal, a finding) | its Touches line: `types=` as `--type`, `themes=` as `--theme` |
 
 A request whose Touches line says `unknown` has no filter yet: name the event types it is about from its text, and
-use those.
+use those. A request a calibration survey raised lists its smell rows and entries at stake: step 4 starts from them
+and checks each against the views at your commit.
 
 - The scope is **every reviewable campaign**: each campaign in `benchmarks/samples/samples.json` without
   `prefix_of`. A campaign without a must-tell list gives views and smells, never verdicts.
@@ -52,8 +50,7 @@ use those.
 
 It is your claim, so it comes before any view. Write the body: the seed, the campaigns, the commit
 (`git rev-parse HEAD`) and the calibration state, which is the code's (no `--state` hash). File it under
-"Calibration reviews" with the seed filter as its Touches line; a survey names every theme of `themes.toml`, as its
-scope is the whole package:
+"Calibration reviews" with the seed filter as its Touches line:
 
 ```sh
 python scripts/calibration_registry.py file --kind review --title "Calibration review: <seed>" \
@@ -71,7 +68,7 @@ Done when the script prints the issue's URL.
 python scripts/calibration_registry.py --theme "<theme>"
 ```
 
-Give it the seed filter (`--type <types>` for an item; nothing for a survey). Name every listed item on the review
+Give it the seed filter (`--type <types>` for an item). Name every listed item on the review
 issue as related or unrelated, including each unsorted request. **Stop** if an open review other than yours overlaps
 the scope: ask the dev before going on.
 
@@ -83,8 +80,7 @@ Read, for the review issue:
 
 - the theme's entry in `themes.toml`: its description and event types;
 - each reviewable campaign's `profile` in `samples.json` (`player_faction`, `non_standard`, `longest_gap_days`), and
-  whether it has a must-tell list;
-- for a survey, the seeded campaign's `as-found.md` beside its saves.
+  whether it has a must-tell list.
 
 Done when the review issue names each campaign with its must-tell status and anything non-standard in its profile.
 
@@ -99,8 +95,7 @@ tinarrative benchmark calibrate report --view distribution --theme "<theme>"
 tinarrative benchmark calibrate report --theme "<theme>"
 ```
 
-The theme view exists for a theme seed only; an item or a survey runs `--view period,tiers,smells` with its own
-filter. The must-tell view reads every type and refuses a filter: read the entries the theme view or the smells view
+The theme view exists for a theme seed only; an item runs `--view period,tiers,smells` with its own filter. The must-tell view reads every type and refuses a filter: read the entries the theme view or the smells view
 names. The readout (the last command) and the theme view give each type's coverage label and reason; the
 distribution view gives each scaling's.
 
@@ -150,8 +145,6 @@ Take the rows one by one:
    its build issue, not tried around.
 7. **Record** each rejected try on the review issue with its reason.
 
-A survey takes moves 1 and 2 only, and names the theme or item each smell belongs to.
-
 Done when every row has a deciding kind, a class and a reason, and every row outside the seed reads left alone or
 names the item it was commented on.
 
@@ -187,11 +180,8 @@ Run `python scripts/skill_friction.py post` first; its printed text goes on the 
 
   The body: what the package shows, the direction rule it breaks, why no value or scoring proposal fixes it, and
   options at most. `--principle` names each principle the item stands on. A fragmented episode links #573.
-- **A survey** files nothing: it posts the ranked list on the review issue, themes and items most likely to change
-  the seeded campaign's package first, each with its smell.
 - **The review issue** lists what was examined and left alone, what was tried and rejected, what waits on which
-  build issue, and every proposal and finding with its link. It closes when its proposals are merged or declined; a
-  survey, once its list is posted.
+  build issue, and every proposal and finding with its link. It closes when its proposals are merged or declined.
 
 Done when every row of the triage table is filed, commented, waiting or left alone on the review issue.
 

@@ -1,0 +1,73 @@
+---
+name: calibration
+description: Route calibration work to the skill and seed that fit it, then start that skill. Use when the dev wants calibration work done without naming a seed, asks what needs calibrating most, or is unsure how the calibration process goes.
+argument-hint: "[theme | issue or PR number | sample | nothing: what needs doing most]"
+---
+
+# Calibration
+
+Pick the one skill and seed that fit what the dev has, say in one line which and why, and invoke it. This skill
+holds no procedure: every step lives in the skill it routes to, so read that skill's `SKILL.md` before saying what
+it does or that a step can be skipped. `CONTEXT.md` defines the terms below.
+
+## The flow
+
+The main path, and what each stage leaves on the tracker:
+
+1. **`calibration-survey`** reads the whole package and files one **calibration request** per set of deciding
+   event kinds, ranked by the must-tell entries at stake; structural findings for content the package lacks.
+2. **`calibration-review`**, seeded by one request (or a theme, or another calibration item), classifies each smell
+   and files proposals and findings.
+3. **`kind-calibration`** works out a value or scoring question the review hands it: a value proposal PR, or a
+   scoring proposal issue.
+
+On-ramps onto that path:
+
+- **A new sample or must-tell list**: `recollection-dissection` turns a recollection into the must-tell list, then
+  `calibration-survey` reads what the new campaign changes.
+- **Something reads oddly in a narration**: a calibration request, filed with
+  `python scripts/calibration_registry.py file --kind request`
+  ([Filing a member](../../../scripts/calibration_registry.md#filing-a-member)); no review starts.
+- **A new event kind in a feature PR**, or a stale reason: `kind-calibration`.
+
+## Routes
+
+| The dev has… | Route |
+| --- | --- |
+| nothing specific, or "what needs doing most?" | [the registry](#the-open-ended-ask) |
+| a theme | `calibration-review`, seeded by the theme |
+| an issue or PR number | its `Calibration:` line decides: a request, scoring proposal or structural finding → `calibration-review` seeded by it; an open review → resume it from its body, with the skill its `Calibration survey` or `Calibration review` title names; a value proposal PR → `kind-calibration` |
+| one kind's values, a new kind in a feature PR, a stale reason | `kind-calibration` |
+| a newly admitted sample or must-tell list | `calibration-survey` |
+| a recollection without a must-tell list | `recollection-dissection`, then `calibration-survey` |
+| an oddity in a narration | file a calibration request |
+| narrator prompt or package-contract work | not calibration: `narrator-contract-iteration` |
+
+When nothing fits, explain the flow above in terms of what the dev has, and ask.
+
+## The open-ended ask
+
+Read the registry once:
+
+```sh
+python scripts/calibration_registry.py --json
+```
+
+Show the dev the state and one recommended next step, then wait for the dev's pick:
+
+- **An open review**: recommend resuming it, with its link; a second review of the same scope never starts beside
+  it.
+- **Requests labelled `ready-for-agent`**: recommend the top one. The order is the latest survey's closing list,
+  skipping closed requests, then any other ready request, oldest first.
+- **Requests labelled `needs-triage`**: list every one with a one-line summary, and recommend the one to triage
+  first: the most must-tell entries at stake (from its body, or its Touches types against the must-tell view),
+  then the fewest kinds in its Touches line, then the oldest. They are picked only after the dev triages them.
+- **Unsorted requests** (`Touches: unknown`): list them; a review seeded by one names their types itself.
+- **None of these**: recommend a `calibration-survey` of the whole package.
+
+## Session boundaries
+
+- A survey ends its session once its requests are filed.
+- Each request starts a fresh session: its body is the whole brief, and its "Pick this up" line is the command.
+- A review's hand-over to `kind-calibration` stays in the review's session, whose reading is the hand-over's
+  context.

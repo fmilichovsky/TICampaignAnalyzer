@@ -24,6 +24,7 @@ from scripts.calibration_registry import (
     LABEL,
     MALFORMED_LABEL,
     PARENT_TITLE,
+    READY_LABEL,
     REQUEST,
     REVIEW,
     TRIAGE_LABEL,
@@ -140,7 +141,7 @@ def test_the_parent_is_found_by_exact_title_and_is_no_item(capsys: pytest.Captur
     assert parent not in _numbers(registry["items"]) | _numbers(registry["needs_lines"])
 
 
-def test_open_reviews_come_from_the_parents_sub_issues(capsys: pytest.CaptureFixture[str]) -> None:
+def test_open_reviews_are_the_parents_open_sub_issues_that_are_reviews(capsys: pytest.CaptureFixture[str]) -> None:
     assert _numbers(_run(capsys)["reviews"]) == {701, 711}
 
 
@@ -448,6 +449,33 @@ def test_a_review_filed_from_a_seed_blocks_that_request(capsys: pytest.CaptureFi
     assert ("POST", "783/dependencies/blocked_by", "issue_id=9000") in tracker.writes()
 
 
+def test_a_request_a_survey_raised_names_the_survey_and_goes_under_the_root(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    tracker = FakeTracker()
+    assert _file(tracker, tmp_path, "--kind", REQUEST, "--type", "a.type", "--raised-by", "815") == EXIT_OK
+    body = tracker.written_body()
+    assert body.startswith("Raised by calibration survey #815.")
+    assert "/calibration-review 900" in body
+    assert parse_body(body) == (REQUEST, {"types": ("a.type",)}, ())
+    assert [path for _, path, _ in tracker.writes()] == ["900", f"{ROOT_NUMBER}/sub_issues"]
+
+
+def test_a_request_the_dev_approved_is_ready_for_an_agent_instead_of_triage(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    tracker = FakeTracker()
+    assert _file(tracker, tmp_path, "--kind", REQUEST, "--type", "a.type", "--ready") == EXIT_OK
+    created = _created(tracker)
+    assert READY_LABEL in created and TRIAGE_LABEL not in created
+
+
+def test_the_listing_carries_each_items_labels(capsys: pytest.CaptureFixture[str]) -> None:
+    listing = _run(capsys)
+    labels = {item["number"]: set(item["labels"]) for item in [*listing["items"], *listing["unsorted"]]}
+    assert TRIAGE_LABEL in labels[714] and READY_LABEL in labels[715]
+
+
 @pytest.mark.parametrize(
     "argv",
     [
@@ -456,8 +484,18 @@ def test_a_review_filed_from_a_seed_blocks_that_request(capsys: pytest.CaptureFi
         ("--kind", REQUEST, "--theme", "No such theme"),
         ("--kind", REQUEST, "--touches-unknown", "--parent", "701"),
         ("--kind", REQUEST, "--touches-unknown", "--seed", "701"),
+        ("--kind", "structural finding", "--type", "a.type", "--raised-by", "701"),
+        ("--kind", "structural finding", "--type", "a.type", "--ready"),
     ],
-    ids=["no touches", "unknown on a review", "unknown value", "parent on a request", "seed on a request"],
+    ids=[
+        "no touches",
+        "unknown on a review",
+        "unknown value",
+        "parent on a request",
+        "seed on a request",
+        "raised-by on a finding",
+        "ready on a finding",
+    ],
 )
 def test_a_faulty_filing_is_refused_before_anything_is_created(
     capsys: pytest.CaptureFixture[str], tmp_path: Path, argv: tuple[str, ...]

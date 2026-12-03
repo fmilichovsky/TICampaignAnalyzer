@@ -1,13 +1,14 @@
 ---
 name: recollection-dissection
 description: Dissect a dev's prose recollection of a sample campaign into that campaign's must-tell list, approved by the dev at one checkpoint. Use when a recollection in docs/game-data-notes/recollection/ should become a must-tell.toml; not for calibration reviews or kind work.
+argument-hint: "<sample>"
 ---
 
 # Recollection dissection
 
 Turn a dev's prose **recollection** of one sample campaign into `benchmarks/samples/<campaign>/must-tell.toml`,
 every entry an **episode** with one **outcome**, approved by the dev. It runs after the sample's admission and
-before its survey by `calibration-review` ([admitting a sample](../../../benchmarks/README.md#admitting-a-sample));
+before its `calibration-survey` ([admitting a sample](../../../benchmarks/README.md#admitting-a-sample));
 it calls neither.
 
 Read first, every run: [the must-tell list format](../../../benchmarks/README.md#must-tell-lists),

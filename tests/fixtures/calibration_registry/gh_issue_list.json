@@ -5,7 +5,12 @@
     "state": "OPEN",
     "closedAt": null,
     "url": "https://github.com/example/repo/issues/700",
-    "body": "Each review is a sub-issue of this one.\n\n```\nCalibration: review\nTouches: types=war.arc\n```\n"
+    "body": "Each review is a sub-issue of this one.\n\n```\nCalibration: review\nTouches: types=war.arc\n```\n",
+    "labels": [
+      {
+        "name": "calibration"
+      }
+    ]
   },
   {
     "number": 701,
@@ -13,7 +18,12 @@
     "state": "OPEN",
     "closedAt": null,
     "url": "https://github.com/example/repo/issues/701",
-    "body": "Calibration: review\nTouches: themes=Wars and conflicts; types=war.arc,war.declared\n\nSeed: one theme."
+    "body": "Calibration: review\nTouches: themes=Wars and conflicts; types=war.arc,war.declared\n\nSeed: one theme.",
+    "labels": [
+      {
+        "name": "calibration"
+      }
+    ]
   },
   {
     "number": 702,
@@ -21,7 +31,12 @@
     "state": "OPEN",
     "closedAt": null,
     "url": "https://github.com/example/repo/issues/702",
-    "body": "Calibration: scoring proposal\r\nTouches: types=`war.arc`; measures=power\r\n\r\nSummed power is the wrong quantity."
+    "body": "Calibration: scoring proposal\r\nTouches: types=`war.arc`; measures=power\r\n\r\nSummed power is the wrong quantity.",
+    "labels": [
+      {
+        "name": "calibration"
+      }
+    ]
   },
   {
     "number": 703,
@@ -29,7 +44,12 @@
     "state": "CLOSED",
     "closedAt": "2026-11-01T10:00:00Z",
     "url": "https://github.com/example/repo/issues/703",
-    "body": "Calibration: value proposal\nTouches: scalings=fleet; principles=trivial-is-a-role\n"
+    "body": "Calibration: value proposal\nTouches: scalings=fleet; principles=trivial-is-a-role\n",
+    "labels": [
+      {
+        "name": "calibration"
+      }
+    ]
   },
   {
     "number": 704,
@@ -37,7 +57,12 @@
     "state": "CLOSED",
     "closedAt": "2026-01-01T10:00:00Z",
     "url": "https://github.com/example/repo/issues/704",
-    "body": "Calibration: structural finding\nTouches: types=tech.completed\n"
+    "body": "Calibration: structural finding\nTouches: types=tech.completed\n",
+    "labels": [
+      {
+        "name": "calibration"
+      }
+    ]
   },
   {
     "number": 705,
@@ -45,7 +70,12 @@
     "state": "OPEN",
     "closedAt": null,
     "url": "https://github.com/example/repo/issues/705",
-    "body": "Written before the registry existed."
+    "body": "Written before the registry existed.",
+    "labels": [
+      {
+        "name": "calibration"
+      }
+    ]
   },
   {
     "number": 706,
@@ -53,7 +83,12 @@
     "state": "OPEN",
     "closedAt": null,
     "url": "https://github.com/example/repo/issues/706",
-    "body": "Calibration: structural finding\nTouches: types=colonization_wave; stakes=power\n"
+    "body": "Calibration: structural finding\nTouches: types=colonization_wave; stakes=power\n",
+    "labels": [
+      {
+        "name": "calibration"
+      }
+    ]
   },
   {
     "number": 714,
@@ -61,7 +96,15 @@
     "state": "OPEN",
     "closedAt": null,
     "url": "https://github.com/example/repo/issues/714",
-    "body": "A reader's note.\n\nCalibration: request\nTouches: unknown\n"
+    "body": "A reader's note.\n\nCalibration: request\nTouches: unknown\n",
+    "labels": [
+      {
+        "name": "calibration"
+      },
+      {
+        "name": "needs-triage"
+      }
+    ]
   },
   {
     "number": 715,
@@ -69,6 +112,14 @@
     "state": "OPEN",
     "closedAt": null,
     "url": "https://github.com/example/repo/issues/715",
-    "body": "Left by an implementor.\n\n- **Calibration:** Request\n- **Touches:** themes=Alien spread\n"
+    "body": "Left by an implementor.\n\n- **Calibration:** Request\n- **Touches:** themes=Alien spread\n",
+    "labels": [
+      {
+        "name": "calibration"
+      },
+      {
+        "name": "ready-for-agent"
+      }
+    ]
   }
 ]

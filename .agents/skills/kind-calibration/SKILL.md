@@ -1,6 +1,7 @@
 ---
 name: kind-calibration
 description: Calibrate one event kind's measure, base level, rise and drop shares, and reason against the sample campaigns. Use when a calibration review hands over a kind, on an open calibration item about one kind, in the feature PR that adds an event kind, or when a kind's reason is stale; not for ordinary scoring or code work.
+argument-hint: "<event type> [review or issue number]"
 ---
 
 # Kind calibration
