@@ -18,7 +18,8 @@ drives, and [skill friction](../../../docs/agents/skill-friction.md) (noting wha
 The recollection is the dev's own account. In a transcript, only the dev's turns are recollection, and within them
 only what the dev says happened: their questions to the other voice, its elaborations and the export's headings are
 not. Earlier work on the same campaign (`resist_must_tell_draft.md`) is prior work: its settled decisions win over
-this skill's defaults wherever they speak to a case; name the decision on the row it decides.
+this skill's defaults wherever they speak to a case; name the decision on the checkpoint table's row it decides,
+and in the PR.
 
 The drafts live in the list file itself, since the views read only that file. Every command takes
 `--campaign <campaign>`, and `--format json` carries what the text caps:
@@ -50,7 +51,9 @@ draft has:
   the span of the dated prose around it, flagged `undated`.
 - `floor`: `major`. `campaign_defining` only where the prose treats the episode as world-shaking; flag it.
 - `source = "recalled"`, and a `note`: why it matters, then the passage as the recollection's repo path with its
-  heading anchor and a few words quoted.
+  heading anchor and a few words quoted. The note outlives the run and the package, so it holds campaign facts and
+  the passage only; flags, checkpoint decisions, prior-work dates and what the package states go in the checkpoint
+  table and the PR.
 
 Three kinds of prose are not drafts. **Process** prose (a sustained trend, something that kept happening) waits for
 step 4. **Flavour** (motive, framing, mood) and **non-events** (a nation staying neutral, staying outside) go into
@@ -83,7 +86,8 @@ candidates, read that draft alone with `--entry "<title>"`. An event may be judg
 `judged`, each by its exact label as printed, or by its id where the view says two candidates share the label, and
 run again: the draft prints its period. Where no candidate states it, try
 fewer concerns first; still none, it gets `judged = []`, and its period is its snapped recalled dates, flagged
-`no candidate`.
+`no candidate`. A draft keeps the shape the recollection gives it whether or not an event states it: an episode
+the package leaves untold is a gap in the package, noted as friction (`event-missing`).
 
 Done when every draft prints a period.
 
