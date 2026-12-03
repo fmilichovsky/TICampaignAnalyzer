@@ -1,6 +1,6 @@
 ---
 name: calibration-review
-description: Review the narrator package's base levels, scalings and spread of levels against the sample campaigns, from one seed (a theme, a calibration item, or a newly admitted sample). Use when the dev starts a calibration review or asks how the package's levels hold up against the samples; not for one kind's values, ordinary scoring or code work.
+description: Review the narrator package's base levels, scalings and spread of levels against the sample campaigns, from one seed (a theme, a calibration item, or a newly admitted sample or must-tell list). Use when the dev starts a calibration review or asks how the package's levels hold up against the samples; not for one kind's values, ordinary scoring or code work.
 ---
 
 # Calibration review
@@ -31,7 +31,10 @@ Exactly one seed, named by the dev:
 | --- | --- | --- |
 | **Theme** | `--theme "<theme>"` | Proposals and findings |
 | **Calibration item** (a request, a scoring proposal, a finding) | its Touches line: `types=` as `--type`, `themes=` as `--theme` | Proposals and findings |
-| **Newly admitted sample** | none: the whole package | A **survey**: no proposals; a ranked list of themes and items to review next, each with the smell that put it there |
+| **Newly admitted sample**, or a sample's newly admitted must-tell list | none: the whole package | A **survey**: no proposals; a ranked list of themes and items to review next, each with the smell that put it there |
+
+A must-tell list that arrives after its sample's admission seeds a survey of that campaign, as its admission did:
+the list's verdicts are new evidence on a package already surveyed without them.
 
 A request whose Touches line says `unknown` has no filter yet: name the event types it is about from its text, and
 use those.
@@ -81,7 +84,7 @@ Read, for the review issue:
 - the theme's entry in `themes.toml`: its description and event types;
 - each reviewable campaign's `profile` in `samples.json` (`player_faction`, `non_standard`, `longest_gap_days`), and
   whether it has a must-tell list;
-- for a survey, the new campaign's `as-found.md` beside its saves.
+- for a survey, the seeded campaign's `as-found.md` beside its saves.
 
 Done when the review issue names each campaign with its must-tell status and anything non-standard in its profile.
 
@@ -185,7 +188,7 @@ Run `python scripts/skill_friction.py post` first; its printed text goes on the 
   The body: what the package shows, the direction rule it breaks, why no value or scoring proposal fixes it, and
   options at most. `--principle` names each principle the item stands on. A fragmented episode links #573.
 - **A survey** files nothing: it posts the ranked list on the review issue, themes and items most likely to change
-  the new campaign's package first, each with its smell.
+  the seeded campaign's package first, each with its smell.
 - **The review issue** lists what was examined and left alone, what was tried and rejected, what waits on which
   build issue, and every proposal and finding with its link. It closes when its proposals are merged or declined; a
   survey, once its list is posted.
