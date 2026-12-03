@@ -60,7 +60,8 @@ python scripts/calibration_registry.py file --kind review --seed 783 --title "â€
 ```
 
 The body file holds the prose only. The script writes both lines, applies the `calibration` label, adds
-`needs-triage` to a request, links the issue under `--parent` or else under the root, and prints the issue's URL.
+`needs-triage` to a request or a structural finding, links the issue under `--parent` or else under the root, and
+prints the issue's URL.
 `--seed` marks the request a review sets out from as blocked by the review. `--dry-run` prints the body and files
 nothing.
 
