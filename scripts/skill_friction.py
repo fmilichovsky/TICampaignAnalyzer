@@ -296,6 +296,11 @@ FIELD_LINE = re.compile(r"^(?P<key>[a-z]+):\s*(?P<value>.*)$")
 WHERE_PAIR = re.compile(r"(?:^|\s)(?P<key>\w+)=(?P<value>.*?)(?=\s\w+=|$)")
 LABELS: Mapping[str, str] = {TOOLING: "tooling", INSTRUCTIONS: "documentation", PACKAGE_DEFECT: "bug"}
 TRIAGE_LABEL = "needs-triage"
+SOURCE_URL = re.compile(r"https://github\.com/\S+?#issuecomment-\d+")
+MINIMIZE = (
+    "mutation($id: ID!, $classifier: ReportedContentClassifiers!) "
+    "{ minimizeComment(input: {subjectId: $id, classifier: $classifier}) { minimizedComment { isMinimized } } }"
+)
 FEATURE_LABEL = "enhancement"
 
 Executor = Callable[[Sequence[str], Path], tuple[int, str]]
@@ -306,6 +311,7 @@ class Comment:
     id: int
     url: str
     body: str
+    node_id: str = ""
 
     @property
     def first_line(self) -> str:
@@ -339,7 +345,12 @@ def _repo_path(repo: str | None) -> str:
 
 
 def _comment(record: Mapping[str, object]) -> Comment:
-    return Comment(id=int(str(record["id"])), url=str(record["html_url"]), body=str(record["body"]))
+    return Comment(
+        id=int(str(record["id"])),
+        url=str(record["html_url"]),
+        body=str(record["body"]),
+        node_id=str(record.get("node_id", "")),
+    )
 
 
 def list_comments(run: Runner, repo: str | None, collector: int) -> list[Comment]:
@@ -347,11 +358,13 @@ def list_comments(run: Runner, repo: str | None, collector: int) -> list[Comment
     return [_comment(json.loads(line)) for line in output.splitlines() if line.strip()]
 
 
-def scope_of(comments: Sequence[Comment], claim_id: int) -> Scope:
-    """The scope of the claim ``claim_id``; raises ``LookupError`` when no such claim is on the collector."""
-    position = next((index for index, comment in enumerate(comments) if comment.id == claim_id), None)
-    if position is None or not comments[position].is_claim:
-        raise LookupError(f"comment {claim_id} is no open claim on the collector")
+def scope_of(comments: Sequence[Comment], marker_id: int, result: bool = False) -> Scope:
+    """The scope of the claim ``marker_id``, or with ``result`` of that result marker; raises ``LookupError`` when
+    no such marker is on the collector."""
+    position = next((index for index, comment in enumerate(comments) if comment.id == marker_id), None)
+    found = position is not None and (comments[position].is_result if result else comments[position].is_claim)
+    if position is None or not found:
+        raise LookupError(f"comment {marker_id} is no {'result' if result else 'open claim'} on the collector")
     before = comments[:position]
     start = max((index + 1 for index, comment in enumerate(before) if comment.is_result), default=0)
     in_range = before[start:]
@@ -460,11 +473,59 @@ def scope_command(arguments: argparse.Namespace, run: Runner) -> int:
     return EXIT_OK
 
 
+def _minimize(run: Runner, comment: Comment, classifier: str) -> None:
+    """Hide ``comment`` on GitHub as ``classifier`` (RESOLVED, OUTDATED); its text and the API's view are unchanged."""
+    run(["api", "graphql", "-f", f"query={MINIMIZE}", "-f", f"id={comment.node_id}", "-f", f"classifier={classifier}"])
+
+
+def result_rows(body: str) -> list[tuple[str, tuple[str, ...]]]:
+    """Each row of a result marker's table as its outcome and its source comment urls."""
+    rows: list[tuple[str, tuple[str, ...]]] = []
+    columns: list[str] | None = None
+    for line in body.splitlines():
+        if not line.strip().startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if columns is None:
+            columns = [cell.lower() for cell in cells]
+            continue
+        if all(set(cell) <= set("-: ") for cell in cells) or "outcome" not in columns:
+            continue
+        outcome = cells[columns.index("outcome")] if len(cells) > columns.index("outcome") else ""
+        rows.append((outcome, tuple(SOURCE_URL.findall(line))))
+    return rows
+
+
+def _filed(outcome: str) -> bool:
+    return bool(outcome) and not outcome.lower().startswith("dropped")
+
+
+def resolve_command(arguments: argparse.Namespace, run: Runner) -> int:
+    collector = find_collector(run, arguments.repo)
+    comments = list_comments(run, arguments.repo, collector)
+    scope = scope_of(comments, arguments.claim, result=True)
+    rows = result_rows(scope.claim.body)
+    consumed = {url for _, urls in rows for url in urls}
+    kept_open = {url for outcome, urls in rows if not _filed(outcome) for url in urls}
+    for comment in scope.runs:
+        if comment.url not in consumed:
+            print(f"kept {comment.url}: no row of the result names it")
+        elif comment.url in kept_open:
+            print(f"kept {comment.url}: an entry of it has no filed outcome")
+        else:
+            _minimize(run, comment, "RESOLVED")
+            print(f"hid {comment.url} as resolved")
+    for url in sorted(consumed - {comment.url for comment in scope.runs}):
+        print(f"skill_friction: {url} is no run comment in this result's scope; left alone", file=sys.stderr)
+    return EXIT_OK
+
+
 def supersede_command(arguments: argparse.Namespace, run: Runner) -> int:
     claim = _fetch_claim(run, arguments.repo, arguments.claim)
     stale = _fetch_claim(run, arguments.repo, arguments.stale)
     _edit(run, arguments.repo, stale.id, f"{SUPERSEDED} {claim.url}")
-    print(f"superseded {stale.url}")
+    _minimize(run, stale, "OUTDATED")
+    print(f"superseded {stale.url} and hid it as outdated")
     return EXIT_OK
 
 
@@ -572,6 +633,10 @@ def triage_main(argv: Sequence[str], run: Runner, execute: Executor) -> int:
     result = command("result", "Edit your claim into the result: the marker line, then the body file's table.")
     result.add_argument("--claim", type=int, required=True, help="your claim's comment id")
     result.add_argument("--body-file", required=True, help="the result table, without the marker line")
+    resolve = command(
+        "resolve", "Hide as resolved each run comment of your result whose entries all have a filed outcome."
+    )
+    resolve.add_argument("--claim", type=int, required=True, help="your claim's comment id, now the result")
     filing = command("file", "File an approved cluster as a needs-triage issue labelled by its class.")
     filing.add_argument("--class", dest="friction_class", required=True, choices=list(LABELS), metavar="CLASS")
     filing.add_argument("--title", required=True)
@@ -590,6 +655,7 @@ def triage_main(argv: Sequence[str], run: Runner, execute: Executor) -> int:
         "supersede": supersede_command,
         "withdraw": withdraw_command,
         "result": result_command,
+        "resolve": resolve_command,
         "file": file_command,
     }
     if arguments.command == "reproduce":

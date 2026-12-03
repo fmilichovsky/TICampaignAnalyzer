@@ -226,9 +226,11 @@ class Collector:
 
     def __init__(self, bodies: Sequence[str]) -> None:
         self.comments = [
-            {"id": index + 1, "html_url": URL.format(index + 1), "body": body} for index, body in enumerate(bodies)
+            {"id": index + 1, "html_url": URL.format(index + 1), "body": body, "node_id": f"IC_{index + 1}"}
+            for index, body in enumerate(bodies)
         ]
         self.calls: list[list[str]] = []
+        self.hidden: dict[str, str] = {}
 
     def __call__(self, arguments: Sequence[str]) -> str:
         self.calls.append(list(arguments))
@@ -236,12 +238,18 @@ class Collector:
             return json.dumps([{"number": COLLECTOR, "title": COLLECTOR_TITLE}])
         if arguments[:2] == ["issue", "create"]:
             return "https://github.com/o/r/issues/901\n"
+        if arguments[:2] == ["api", "graphql"]:
+            values = dict(item.split("=", 1) for item in arguments if item.startswith(("id=", "classifier=")))
+            self.hidden[values["id"]] = values["classifier"]
+            return "{}"
         method = arguments[arguments.index("--method") + 1] if "--method" in arguments else "GET"
         path = next(argument for argument in arguments if argument.startswith("repos/"))
         body = next((argument.removeprefix("body=") for argument in arguments if argument.startswith("body=")), None)
         if path.endswith("/comments") and method == "POST":
             identifier = len(self.comments) + 1
-            self.comments.append({"id": identifier, "html_url": URL.format(identifier), "body": body})
+            self.comments.append(
+                {"id": identifier, "html_url": URL.format(identifier), "body": body, "node_id": f"IC_{identifier}"}
+            )
             return json.dumps(self.comments[-1])
         if path.endswith("/comments"):
             return "\n".join(json.dumps(comment) for comment in self.comments)
@@ -316,6 +324,7 @@ def test_supersede_and_result_edit_claims_only(tmp_path: Path, capsys: pytest.Ca
 
     assert _triage(gh, "supersede", "2", "--claim", "3") == EXIT_OK
     assert gh.body(2) == f"Friction triage: superseded by {URL.format(3)}"
+    assert gh.hidden == {"IC_2": "OUTDATED"}
     assert _triage(gh, "result", "--claim", "3", "--body-file", str(table)) == EXIT_OK
     assert gh.body(3) == "Friction triage: result\n\n| # | Cluster |\n"
 
@@ -382,3 +391,49 @@ def test_reproduce_runs_once_per_campaign_in_a_worktree_it_removes(capsys: pytes
     assert all("resist-long" not in run for run in runs)
     assert calls[-1][:3] == ["git", "worktree", "remove"]
     assert "dirty" in capsys.readouterr().out
+
+
+def _result(*rows: tuple[str, str]) -> str:
+    lines = [
+        "Friction triage: result",
+        "",
+        "| # | Cluster | Class | Count | Outcome | Source comments |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
+    lines += [
+        f"| {index} | c | tooling | 1 | {outcome} | {sources} |" for index, (outcome, sources) in enumerate(rows, 1)
+    ]
+    return "\n".join(lines)
+
+
+def test_resolve_hides_the_run_comments_whose_entries_all_have_a_filed_outcome(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    run = "Friction: 1 note from x"
+    result = _result(
+        ("#901", f"{URL.format(2)}, {URL.format(3)}"),
+        ("dropped: not reproduced", URL.format(3)),
+        ("#902", f"{URL.format(1)}"),
+    )
+    gh = Collector([run, "Friction triage: result\n\n| old |", run, run, run, result])
+
+    assert _triage(gh, "resolve", "--claim", "6") == EXIT_OK
+
+    assert gh.hidden == {}  # comment 2 is a marker and comment 1 is outside the scope, so neither is touched
+    output = capsys.readouterr()
+    assert f"kept {URL.format(3)}: an entry of it has no filed outcome" in output.out
+    assert f"kept {URL.format(4)}: no row" in output.out and f"kept {URL.format(5)}: no row" in output.out
+    assert URL.format(1) in output.err and URL.format(2) in output.err
+
+
+def test_resolve_hides_a_fully_filed_run_comment_as_resolved() -> None:
+    run = "Friction: 1 note from x"
+    gh = Collector([run, run, _result(("#901", URL.format(1)), ("dropped: duplicate", URL.format(2)))])
+    assert _triage(gh, "resolve", "--claim", "3") == EXIT_OK
+    assert gh.hidden == {"IC_1": "RESOLVED"}
+
+
+def test_resolve_refuses_a_marker_that_is_no_result() -> None:
+    gh = Collector(["Friction: 1 note from x", "Friction triage: claim"])
+    assert _triage(gh, "resolve", "--claim", "2") == EXIT_INVALID
+    assert gh.hidden == {}

@@ -148,7 +148,16 @@ One row per cluster: its running count, its outcome (the issue, comment or PR ur
 urls of the run comments it consumed. A dropped row's cluster text is what a later triage matches against, so name
 the problem, not the entry.
 
-Done when the claim reads `Friction triage: result` and every run comment in scope is named in a row.
+Then hide the run comments the triage settled. `resolve` hides as resolved each run comment whose entries all
+reached a filed outcome; one with a dropped entry stays in view. Hiding leaves the text as it is, and the next
+triage still reads it.
+
+```sh
+python scripts/skill_friction.py triage resolve --claim <id>
+```
+
+Done when the claim reads `Friction triage: result`, every run comment in scope is named in a row, and `resolve`
+has run.
 
 ## Stops
 
@@ -159,4 +168,4 @@ Whatever happens, you never:
 - file, comment or open a PR before the dev answers at the checkpoint;
 - apply the `calibration` label by hand;
 - close the collector;
-- edit or delete a run comment.
+- edit or delete a run comment; `resolve` only hides one.
