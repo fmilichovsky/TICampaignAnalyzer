@@ -11,7 +11,7 @@ or the kind's reason itself.
 
 Read first, every run: [the editorial direction](../../../docs/editorial-direction.md) (what each level means to a
 reader), then [the calibration principles](../../../docs/calibration-principles.md) (how a base level and a scaling
-are judged). `CONTEXT.md` and ADR-0011 are for lookup. The views are documented on
+are judged), then [skill friction](../../../docs/agents/skill-friction.md) (noting what slows the run). `CONTEXT.md` and ADR-0011 are for lookup. The views are documented on
 [the command page](../../../docs/commands/benchmark.md#benchmark-calibrate-report); read a view's section there
 before acting on what it prints.
 
@@ -148,6 +148,9 @@ Done when each event read sits at the level it deserves, or is listed with why n
 
 ### 5. The proposal
 
+Run `python scripts/skill_friction.py post` first; its printed text goes into the PR description, issue or comment
+below.
+
 - **Value proposal**: one PR, labelled `calibration`. Generate the evidence block from the tried state *before*
   changing the code, since on the changed code that state is the code's and the block shows no effect:
 
@@ -205,6 +208,9 @@ re-judge the kind under the new text:
   missing.
 
 ## Stops
+
+Whenever the run ends short of step 5, at a stop below or anywhere else, run `python scripts/skill_friction.py post`
+while you still have control and put its text in what you leave behind.
 
 Whatever the entry, you never:
 
