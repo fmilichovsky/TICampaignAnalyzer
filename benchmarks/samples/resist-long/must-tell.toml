@@ -678,15 +678,6 @@ source = "recalled"
 note = "Russia's realignment towards the bloc. See recollection/terra_invicta_narrative_transcript.md#11-russia-realignment-pac-unification-and-clean-energy-early-2040: 'ends rivalry in Terra Invicta terms'."
 
 [[entries]]
-title = "Georgia turns from Russia to the European Union"
-concerns = ["Georgia"]
-types = ["faction.takeover", "nation.diplomatic_realignment"]
-period = [2038-10-26, 2041-10-03]
-floor = "major"
-source = "recalled"
-note = "Resistance-held Georgia aligns more closely with the EU. See recollection/terra_invicta_narrative_transcript.md#11-russia-realignment-pac-unification-and-clean-energy-early-2040: 'leaves the Eurasian Federation'."
-
-[[entries]]
 title = "China unifies the Pan-Asian Combine into one nation"
 concerns = ["China"]
 types = ["nation.expansion", "nation.merger"]
