@@ -30,8 +30,10 @@ package** when the dev asks what needs doing most. Every seed reads the same thi
 
 - The scope is **every reviewable campaign**: each campaign in `benchmarks/samples/samples.json` without
   `prefix_of`, every event type, no filter. A campaign without a must-tell list gives smells, never verdicts.
-- An **entry at stake** is a must-tell entry whose verdict is `missing` or `member`, or that an outranked-entry or
-  fragmentation smell names.
+- An **entry at stake** is a must-tell entry whose verdict is `missing` or `member`, that a fragmentation smell
+  names, or that an outranked-entry smell names with at least one outranking event at a **higher level** than the
+  entry's best candidate. Outranking at the same level is crowding, not a lost entry: list it under the entry's set
+  as "same level, not at stake".
 - A **row** is one entry at stake, or one group of smells sharing a smell and a type across campaigns.
 
 ## Steps
@@ -92,8 +94,11 @@ tinarrative benchmark calibrate report --view events --type <type> --campaign <c
 ```
 
 Count `decided_by.kind` across those events. `share`, `rule` and `base`: the row's own type decides. `cited`: the
-cited event decides, and its type is the part of its `id` before the `/`. A row whose events split across deciders
-splits into one row per deciding kind.
+cited event decides, and its type is the part of its `id` before the `/`. A row splits into one row per deciding
+kind that decides **10% or more** of its events; a kind below that folds into the row's largest decider.
+
+A flat-scores row on a type none of whose events reach the top-level tier has no reader-visible effect: note it on
+the survey issue and give it no deciding kind.
 
 For an entry row, read the entry:
 
@@ -101,8 +106,10 @@ For an entry row, read the entry:
 tinarrative benchmark calibrate report --view must-tell --campaign <campaign> --entry "<title>"
 ```
 
-Its best candidate's deciding kind is the row's, read from that candidate's events as above. A concern is a name the
-entity held; look it up with `--view names --name <name> --campaign <campaign>`. Two outcomes take no deciding kind:
+An outranked entry's deciding kind is the type of its highest-scoring outranking event at a higher level: that event's
+level is what to question. Any other entry takes its best candidate's deciding kind, read from that candidate's events
+as above. A concern is a name the entity held; look it up with `--view names --name <name> --campaign <campaign>`. Two
+outcomes take no deciding kind:
 
 - **Absent content**: no event in the package states the entry: no candidate, and nothing in its crowd states it.
 - **Data limit**: the episode falls before the first save, or inside a gap between saves too long for them to show
@@ -110,7 +117,7 @@ entity held; look it up with `--view names --name <name> --campaign <campaign>`.
 
 A verdict a matcher limit gets wrong is friction (`command-misled`), with the verdict the events support.
 
-Done when every row names its deciding kind, absent content or a data limit.
+Done when every row names its deciding kind, absent content, a data limit or the no-effect note.
 
 ### 5. Sets of kinds
 
@@ -127,12 +134,11 @@ Each set then goes to exactly one of:
   it as related, not merged; the review it seeds settles how the two relate.
 
 Absent-content rows become **structural findings**, one per missing thing (three entries missing for want of one
-statistic are one finding). Data limits are noted on the survey issue and go nowhere else.
+statistic are one finding). Data limits and no-effect rows are noted on the survey issue and go nowhere else.
 
 **Rank** the requests, comments and findings by their entries at stake, most first, then by their smell rows.
 
-Done when every row sits in exactly one request, comment, finding, open review or data-limit note, and each has a
-rank.
+Done when every row sits in exactly one request, comment, finding, open review or note, and each has a rank.
 
 ### 6. The checkpoint
 
@@ -140,6 +146,10 @@ Once, before anything is filed. One table in rank order: rank, kinds, rows (smel
 campaign, entries at stake by title), and where it goes (new request, comment on #N, finding, left to #N). Beside it,
 the [three live questions](../calibration-review/SKILL.md#6-the-triage-checkpoint) of a review's checkpoint; only
 these are asked, every other cell is your call.
+
+The dev judges a set by the events it touches, so write it **legibly**: each entry at stake by its title with the
+event that tells it and, for an outranked entry, the events above it, each event by its label and level. A score,
+an event id or a type name stands only beside the label it qualifies.
 
 With the dev in the conversation, ask in chat. Each request the dev approves is filed `--ready`; each answer goes
 into the body of the request or finding it bears on, in the dev's words. The dev may move a row, merge or drop a
@@ -162,11 +172,12 @@ python scripts/calibration_registry.py file --kind request --raised-by <survey> 
     --title "<kinds>: <what the rows show>" --body-file body.md --type <kinds> --theme <themes>
 ```
 
-The body is facts, in this order: one sentence on what the rows show; the smell rows (smell, campaign, where,
-count); the entries at stake (entry, campaign, verdict, its best candidate's `decided_by`); the `decided_by` counts
-read in step 4; the dev's answers, quoted; related items, not merged; the rank (`<rank> of <n>: <entries> entries at
-stake, <rows> smell rows`). The script opens the body with the survey's number and closes it with how to pick the
-request up.
+The body is facts, legible as the checkpoint's, in this order: one sentence on what the rows show; the smell rows
+(smell, campaign, where, count); the entries at stake (entry, campaign, verdict, the event telling it with its level,
+the higher-level events above it, its best candidate's `decided_by`), then the same-level outranking, marked not at
+stake; the `decided_by` counts read in step 4; the dev's answers, quoted; related items, not merged; the rank (`<rank>
+of <n>: <entries> entries at stake, <rows> smell rows`). The script opens the body with the survey's number and closes
+it with how to pick the request up.
 
 **A structural finding** per absent thing, under the survey:
 
@@ -181,8 +192,8 @@ dev's answers, quoted. Findings stay `needs-triage`: the dev plans each one furt
 **A comment** on each existing item a set goes to: its rows, its entries at stake and the survey's link.
 
 **The survey issue** then gets its closing comment: the ranked list, each line a link to its request, finding or
-comment with its entries at stake, then the rows left to open reviews and the data limits. Edit the body's table to
-carry the links, and close the survey.
+comment with its entries at stake, then the rows left to open reviews, the data limits and the no-effect rows. Edit
+the body's table to carry the links, and close the survey.
 
 Done when every set is a filed request, finding or comment, the ranked list is posted, and the survey is closed.
 
