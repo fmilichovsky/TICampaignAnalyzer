@@ -53,6 +53,9 @@ worktree); `make` targets handle it themselves.
 ## Agent-only rules
 
 - Do not add agent attribution lines to commits or PR descriptions.
+- Never write a bare issue or PR number to the dev. In chat, link it with a few words of its subject, e.g.
+  `[#<n> <subject>](https://github.com/fmilichovsky/TICampaignAnalyzer/issues/<n>)`. On GitHub, `#<n>` links
+  itself.
 - The `calibration` label is reserved on issues. To report that something scores oddly, or to file any other
   calibration issue, run `python scripts/calibration_registry.py file`
   ([Filing a member](scripts/calibration_registry.md#filing-a-member)); never `gh issue create --label calibration`.

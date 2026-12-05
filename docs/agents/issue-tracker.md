@@ -16,6 +16,35 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
 
+## Triage in this repo
+
+`/triage` runs as written, with these rules on top.
+
+- **The category is the issue's Type, not a label.** A triaged issue has a Type: `Bug`, `Feature`, `Refactoring`
+  (structural work such as hardening, with little or no change in behavior) or `Task`. Read it as `.type.name` from
+  `gh api repos/{owner}/{repo}/issues/<n>`, and set it with `gh api -X PATCH repos/{owner}/{repo}/issues/<n> -f
+  type=<Type>`; `gh issue` cannot see it. The `bug` and `enhancement` labels are optional and never required:
+  `enhancement` marks end-user-visible feature work.
+- **Labels.** A triaged issue carries one state from [triage-labels.md](triage-labels.md) and every area label that
+  fits: `narrative`, `llm`, `tooling`, `optimization`, `ux`, `unknown-states`, and `experiment` for an exploration
+  whose outcome may be a decision rather than code.
+- **Trackers are never triaged.** An issue of Type `Tracker` stays open by design and collects other work. List
+  trackers with `gh api 'repos/{owner}/{repo}/issues?type=Tracker&state=open'`. A tracker carries no state label,
+  and discovery leaves it out, as it does an open `wayfinder:map`. What they collect is routed elsewhere: the
+  **Skill friction** run comments go to `/friction-triage`, and a map's children go to `/wayfinder`.
+- **Calibration members follow the registry.** Issues labelled `calibration` are
+  [registry](../../scripts/calibration_registry.md) members. In discovery they form a bucket of their own, read from
+  `python scripts/calibration_registry.py --json` and ordered as the [`calibration`](../../.agents/skills/calibration/SKILL.md)
+  skill orders `needs-triage` requests. On a member:
+  - set no Type; its `Calibration:` line is its kind;
+  - move it only from `needs-triage` to `ready-for-agent`, or close it as `wontfix` or `duplicate`;
+  - post no agent brief: the body is the brief, and a request's closing line says how to pick it up. Comment only on
+    what triage decided that the body lacks;
+  - never edit the `Calibration:` or `Touches:` line; the `Calibration registry` workflow checks both.
+
+  An unlabelled issue that turns out to be about significance gets the `calibration` label. The workflow then
+  repairs its body or marks it.
+
 ## Pull requests as a triage surface
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_
