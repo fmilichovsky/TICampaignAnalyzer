@@ -258,14 +258,14 @@ far carries over to a campaign it was not made on, before any proposal cites it.
 3. **Dissect the recollection**, if there is one, with the `recollection-dissection` skill. A recollection is
    optional; a campaign without one has no must-tell list.
 4. **Survey the sample** with the `calibration-survey` skill. A must-tell list that arrives later seeds a survey
-   of its own.
+   of its own, which records the list's verdicts; the as-found report stays as it is.
 
 A campaign whose [profile](#profile) marks it non-standard is admitted like any other. It counts for the must-tell
 checks, the coverage and the as-found report; the distribution view leaves it out unless given
 `--include-non-standard`.
 
 The campaigns that were samples before admission existed have no as-found report: the calibration so far was made on
-them.
+them. None is written for them afterwards, as it would read the calibration on the campaigns it was tuned on.
 
 A campaign that is a leading slice of another carries `"prefix_of": "<other campaign>"` in `samples.json`. A refresh
 keeps the field, as it keeps the description, and the calibration table extraction skips such a campaign, because its
