@@ -32,7 +32,7 @@ from .benchmarking.calibration import timing as calibration_timing
 from .benchmarking.calibration import views as calibration_views
 from .benchmarking.calibration.must_tell import MUST_TELL_FILE, MustTellError, parse_list
 from .benchmarking.calibration.must_tell import load_inputs as load_must_tell
-from .benchmarking.calibration.table import CalibrationTableError
+from .benchmarking.calibration.table import CalibrationTableError, read_nation_fields
 from .benchmarking.calibration.themes import THEMES_PATH, Theme, ThemeFile, ThemesError, load_themes, select_themes
 from .benchmarking.manifest import (
     MANIFEST,
@@ -283,7 +283,9 @@ EXIT_CODES: dict[str, ExitCodes] = {
             "share that is not a positive number or a drop share at or above its rise share, a scaling on another "
             "measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was "
             "made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown "
-            "period or tier, --period or --periods without --view, --name without the names view, --entry without "
+            "period or tier, --period or --periods without --view, --name without the names or nation-field view, "
+            "--field without the nation-field view, the nation-field view without --field or --name, "
+            "an unknown or map field, a name that is no nation, --entry without "
             "the must-tell view or naming no entry or draft, --tier, "
             "--concern or --one-line without the events view, --type or --theme with a view that reads every type, "
             "--format markdown with --view, an unknown or repeated principle, --principle without --format "
@@ -1259,7 +1261,9 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
             raise calibration_views.ViewError("--period and --periods choose the periods of a --view")
         names = cast("list[str] | None", args.name) or []
         if names and not views:
-            raise calibration_views.ViewError("--name belongs to the names view")
+            raise calibration_views.ViewError("--name belongs to the names and nation-field views")
+        if args.field is not None and not views:
+            raise calibration_views.ViewError("--field belongs to the nation-field view")
         if args.entry is not None and not views:
             raise calibration_views.ViewError("--entry belongs to the must-tell view")
         concerns = cast("list[str] | None", args.concern) or []
@@ -1310,6 +1314,12 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
                 concerns=concerns,
                 entry=cast("str | None", args.entry),
                 tiers=tiers,
+                field=cast("str | None", args.field),
+                nations=(
+                    {name: read_nation_fields(out, name) for name in state.campaigns}
+                    if "nation-field" in views
+                    else None
+                ),
             )
         else:
             result = calibration_replay.replay(index, tables, state, drafts)
@@ -3022,9 +3032,14 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
         action="append",
         metavar="NAME",
         help=(
-            "Look these nation or faction names up in the names view; comma-separated, repeatable (default: list the "
-            "renamed entities)."
+            "Look these nation or faction names up in the names view, or name the nations of the nation-field view; "
+            "comma-separated, repeatable (names view default: list the renamed entities)."
         ),
+    )
+    report.add_argument(
+        "--field",
+        metavar="FIELD",
+        help="The parsed nation field the nation-field view gives per save, by its save spelling (one per call).",
     )
     report.add_argument(
         "--entry",

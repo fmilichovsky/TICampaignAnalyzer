@@ -24,9 +24,11 @@ from tinarrative.benchmarking.calibration.table import (
     name_history,
     read_campaign,
     read_index,
+    read_nation_fields,
     reason_entry,
     type_kinds,
     write_campaign,
+    write_nation_fields,
 )
 from tinarrative.benchmarking.manifest import MANIFEST, extractable_campaigns, prefix_of
 from tinarrative.kinds import KINDS
@@ -318,3 +320,20 @@ def test_the_index_carries_each_campaigns_name_history() -> None:
 
     assert index["names"] == history
     assert build_index(["politics"], key="k", extracted_at="t", kinds={})["names"] == {}
+
+
+def test_the_extraction_keeps_each_saves_nation_values_in_the_tables_order(tmp_path: Path) -> None:
+    document = extract_campaign(saves())
+    kept = document["nation_fields"]
+
+    assert [save["save"] for save in kept] == [path.name for path in saves()]
+    assert all(save["nations"] for save in kept)
+    for save in kept:
+        for values in save["nations"].values():
+            assert all(not isinstance(value, dict) for value in values.values())
+            assert not any(name == "publicOpinion" or name.startswith("tracker_") for name in values)
+    out = tmp_path / "out"
+    write_nation_fields(out, "politics", kept)
+    assert read_nation_fields(out, "politics") == kept
+    with pytest.raises(CalibrationTableError, match="--rebuild"):
+        read_nation_fields(out, "missing")

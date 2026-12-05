@@ -37,6 +37,7 @@ from .narrative import (
     build_situation,
 )
 from .narrative.chronology import TIE_SEPARATOR, chronological, interval_keys, qualify
+from .narrative.nation_values import nation_values
 from .parsing.continuity import CampaignProfile
 from .parsing.errors import SaveLoadError
 from .parsing.normalization import normalize
@@ -149,6 +150,9 @@ class IntervalResult:
     after_shares: SaveShares | None = None
     """The shares of ``before`` and ``after``, built once per save beside its situation report; not part of
     ``to_dict``."""
+    before_nations: dict[str, dict[str, Any]] | None = None
+    after_nations: dict[str, dict[str, Any]] | None = None
+    """The parsed nation values of ``before`` and ``after`` (``narrative.nation_values``); not part of ``to_dict``."""
 
     def events(self) -> tuple[Event, ...]:
         return self.objective + (self.inferred or ())
@@ -399,7 +403,7 @@ def _interval_results(chunk: _Chunk, on_save: Callable[[int], None] | None) -> I
     first save of the plan once it is prepared). The first save of a later chunk is not reported again."""
     options = chunk.options
 
-    def prepared(offset: int) -> tuple[SaveSnapshot, SituationReport, SaveShares]:
+    def prepared(offset: int) -> tuple[SaveSnapshot, SituationReport, SaveShares, dict[str, dict[str, Any]]]:
         index = chunk.start + offset
         started = time.perf_counter()
         snapshot = options.load(chunk.saves[offset].source)
@@ -416,14 +420,14 @@ def _interval_results(chunk: _Chunk, on_save: Callable[[int], None] | None) -> I
                 shares=_seconds(built),
             ),
         )
-        return snapshot, situation, shares
+        return snapshot, situation, shares, nation_values(snapshot)
 
-    before, before_situation, before_shares = prepared(0)
+    before, before_situation, before_shares, before_nations = prepared(0)
     if on_save is not None and chunk.start == 0:
         on_save(0)
     for offset in range(1, len(chunk.saves)):
         index = chunk.start + offset
-        after, after_situation, after_shares = prepared(offset)
+        after, after_situation, after_shares, after_nations = prepared(offset)
         analysis = analyze_interval(
             before,
             after,
@@ -450,6 +454,8 @@ def _interval_results(chunk: _Chunk, on_save: Callable[[int], None] | None) -> I
             after_situation=after_situation,
             before_shares=before_shares,
             after_shares=after_shares,
+            before_nations=before_nations,
+            after_nations=after_nations,
         )
         logger.info(
             "interval done %s",
@@ -464,7 +470,7 @@ def _interval_results(chunk: _Chunk, on_save: Callable[[int], None] | None) -> I
         if on_save is not None:
             on_save(index)
         yield result
-        before, before_situation, before_shares = after, after_situation, after_shares
+        before, before_situation, before_shares, before_nations = after, after_situation, after_shares, after_nations
 
 
 def event_stream(intervals: Iterable[IntervalResult]) -> list[Event]:
@@ -491,6 +497,18 @@ def save_shares(intervals: Iterable[IntervalResult]) -> tuple[SaveShares, ...]:
             found.append(interval.before_shares)
         if interval.after_shares is not None:
             found.append(interval.after_shares)
+    return tuple(found)
+
+
+def nation_value_saves(intervals: Iterable[IntervalResult]) -> tuple[dict[str, dict[str, Any]], ...]:
+    """One map of the parsed nation values per save of the sequence, in its order (as ``situations``); empty when no
+    interval ran."""
+    found: list[dict[str, dict[str, Any]]] = []
+    for interval in intervals:
+        if not found and interval.before_nations is not None:
+            found.append(interval.before_nations)
+        if interval.after_nations is not None:
+            found.append(interval.after_nations)
     return tuple(found)
 
 
