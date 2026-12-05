@@ -32,6 +32,12 @@ from tinarrative.benchmarking.calibration.must_tell import (
     render_must_tell,
     render_names,
 )
+from tinarrative.benchmarking.calibration.nation_field_view import (
+    NationFieldError,
+    NationSaves,
+    nation_field_view,
+    render_nation_field,
+)
 from tinarrative.benchmarking.calibration.periods import (
     PERIODS,
     SpanSettings,
@@ -67,6 +73,7 @@ VIEWS: Final = (
     "must-tell",
     "blind-spots",
     "names",
+    "nation-field",
     "theme",
     "crowding",
     "smells",
@@ -81,7 +88,7 @@ PLACED_VIEWS: Final = (*PERIOD_VIEWS, "smells", "narrative")
 """The views that place events in periods; ``--period`` applies to these."""
 MUST_TELL_VIEWS: Final = ("must-tell", "blind-spots", "theme", "crowding", "smells", "narrative")
 """The views that read the must-tell lists."""
-UNTYPED_VIEWS: Final = ("must-tell", "blind-spots", "names", "narrative")
+UNTYPED_VIEWS: Final = ("must-tell", "blind-spots", "names", "nation-field", "narrative")
 """The views that read every event type: a type filter (``--type``, ``--theme``) is refused with them. The narrative
 view stays whole as ``benchmark calibrate compare`` pairs base and head by all of it."""
 TIERS: Final = ("top-level", "member", "cited only", "explained", "below")
@@ -352,6 +359,8 @@ def views_document(
     concerns: Sequence[str] = (),
     entry: str | None = None,
     tiers: Sequence[str] = ("top-level",),
+    field: str | None = None,
+    nations: NationSaves | None = None,
 ) -> dict[str, Any]:
     """The JSON document of ``views`` at ``state`` against the code's state on the same campaigns and types.
 
@@ -366,12 +375,18 @@ def views_document(
     of, from ``--concern``; ``ViewError`` when they come without that view or one stands for no entity. ``tiers``
     are the tiers the events view lists, from ``--tier``; ``ViewError`` when other than top-level without that view.
     ``entry`` keeps only the must-tell view's entry or draft of that title, from ``--entry``; ``ViewError`` without
-    that view.
+    that view. ``field`` is the nation field the nation-field view gives, from ``--field``, and ``nations`` the saves'
+    nation values it reads (``table.read_nation_fields``); ``ViewError`` for a field without that view, or that view
+    without a field, a name or the values, or for a field or name it cannot answer.
     """
     if "theme" in views and not themes:
         raise ViewError("the theme view needs --theme")
-    if names and "names" not in views:
-        raise ViewError("--name belongs to the names view")
+    if names and "names" not in views and "nation-field" not in views:
+        raise ViewError("--name belongs to the names and nation-field views")
+    if field is not None and "nation-field" not in views:
+        raise ViewError("--field belongs to the nation-field view")
+    if "nation-field" in views and (field is None or not names):
+        raise ViewError("the nation-field view needs --field and --name")
     if concerns and "events" not in views:
         raise ViewError("--concern belongs to the events view")
     if tuple(tiers) != ("top-level",) and "events" not in views:
@@ -476,6 +491,15 @@ def views_document(
             )
     if "names" in views:
         document["views"]["names"] = names_view(index, tables, state.campaigns, _items(names))
+    if "nation-field" in views:
+        if nations is None or field is None:
+            raise ViewError("the nation-field view needs the saves' nation values")
+        try:
+            document["views"]["nation-field"] = nation_field_view(
+                index, tables, nations, state.campaigns, _items(names), field
+            )
+        except NationFieldError as error:
+            raise ViewError(str(error)) from error
     if "events" in views:
         document["views"]["events"] = _events_view(
             index, tables, state, result, baseline, counted, types, chosen, concerns, frozenset(tiers)
@@ -794,6 +818,8 @@ def render_views(document: Mapping[str, Any], *, one_line: bool = False) -> str:
         lines += ["", *render_blind_spots(views["blind-spots"])]
     if "names" in views:
         lines += ["", *render_names(views["names"])]
+    if "nation-field" in views:
+        lines += ["", *render_nation_field(views["nation-field"])]
     if "theme" in views:
         lines += ["", *render_theme(views["theme"], document["code_state"])]
     if "crowding" in views:

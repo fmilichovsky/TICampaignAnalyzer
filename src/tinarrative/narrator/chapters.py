@@ -375,6 +375,7 @@ class _Planner:
         interval_position = self.interval_position
         self.starts = [filing_position(event, self.intervals, interval_position) for event in package["narrative"]]
         self.events: dict[str, Mapping[str, Any]] = {event["id"]: event for event in package["narrative"]}
+        self.narrative_ids = frozenset(self.events)
         self.placed: dict[str, set[int]] = {
             event["id"]: {interval_position[key] for key in event.get("intervals") or () if key in interval_position}
             for event in package["narrative"]
@@ -645,6 +646,13 @@ class _Planner:
         """
         return [
             self._view(event, chapter) if self._runs_past(event, chapter) else _told(event)
+            for event in self._filed(chapter)
+        ]
+
+    def _filed(self, chapter: Chapter) -> list[Mapping[str, Any]]:
+        """The package's narrative events filed in the chapter."""
+        return [
+            event
             for event, start in zip(self.package["narrative"], self.starts, strict=True)
             if chapter.first <= start <= chapter.last
         ]
@@ -664,7 +672,9 @@ class _Planner:
             for position, (event, start) in enumerate(zip(self.package["narrative"], self.starts, strict=True))
             if start < chapter.first and "member_of" not in event
         ]
-        continuing = [self._view(event, chapter) for _, event in before if self._inside(event["id"], chapter)]
+        views = [self._view(event, chapter) for _, event in before if self._inside(event["id"], chapter)]
+        active = self._active(views, chapter)
+        continuing = [view for view in views if view["id"] in active]
         told = {event["id"] for event in continuing}
         floor = SIGNIFICANCE.index(RECALLED_FROM)
         candidates = [
@@ -681,6 +691,28 @@ class _Planner:
             "earlier": [self._digest(narrative[position], chapter) for position in recalled],
             "earlier_omitted": len(candidates) - len(recalled),
         }
+
+    def _active(self, views: Sequence[Mapping[str, Any]], chapter: Chapter) -> set[str]:
+        """The IDs of the ``views`` with something the chapter tells (ADR-0025): a constituent filed in the chapter
+        or itself active there, or an atomic one. Without the atomic stream, an atomic constituent counts only for a
+        view with attributes; a member of a group told earlier never counts."""
+        filed = {event["id"] for event in self._filed(chapter)}
+        active: set[str] = set()
+        while True:
+            # A development active through another one waits for it; the set only grows, so this ends.
+            found = {
+                view["id"]
+                for view in views
+                if any(
+                    identifier in filed
+                    or identifier in active
+                    or (identifier not in self.narrative_ids and (chapter.atomic or "attributes" in view))
+                    for identifier in view["constituents"]
+                )
+            }
+            if found == active:
+                return active
+            active = found
 
     def _view(self, event: Mapping[str, Any], chapter: Chapter) -> dict[str, Any]:
         """A narrative event as ``chapter`` carries its own part of it, selected from its entry (ADR-0025):

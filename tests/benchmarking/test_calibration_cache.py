@@ -206,4 +206,7 @@ def test_a_removed_campaign_leaves_no_table_behind(copy: tuple[Path, Path]) -> N
 
     cache.refresh(samples, out, rebuild=True)
 
-    assert sorted(path.stem for path in (out / "tables").iterdir()) == table.read_index(out / "index.js")["campaigns"]
+    campaigns = table.read_index(out / "index.js")["campaigns"]
+    assert sorted(path.name for path in (out / "tables").iterdir()) == sorted(
+        [f"{name}.js" for name in campaigns] + [f"{name}.nations.js" for name in campaigns]
+    )
