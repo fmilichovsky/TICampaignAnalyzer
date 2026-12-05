@@ -403,10 +403,10 @@ are the event's. A chapter carries any development that runs past it as its stan
 _Avoid_: snapshot (the parsed save), partial event, interim state
 
 **Continuing development**:
-A narrative event told in an earlier chapter that has something happen inside this one. The chapter carries it as
-already told: its standing at the chapter's closing save, with only its own constituents inside the chapter. An
-open development with nothing in the chapter is not continuing there; a chapter carries only what it is expected
-to tell.
+A narrative event told in an earlier chapter with an event the chapter tells happening inside this one. The chapter
+carries it as already told: its standing at the chapter's closing save, with only its own constituents inside the
+chapter. An open development with nothing in the chapter, or only events the package leaves out, is not continuing
+there; a chapter carries only what it is expected to tell.
 _Avoid_: carried-over event, running event, open event (open means still running at the last save)
 
 **Councilor article**:
