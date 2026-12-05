@@ -37,9 +37,9 @@ from .narrative import (
     build_situation,
 )
 from .narrative.chronology import TIE_SEPARATOR, chronological, interval_keys, qualify
-from .narrative.nation_values import nation_values
 from .parsing.continuity import CampaignProfile
 from .parsing.errors import SaveLoadError
+from .parsing.nation_values import nation_values
 from .parsing.normalization import normalize
 from .parsing.survey import survey_metadata
 from .reconstruction import infer_events
@@ -152,7 +152,7 @@ class IntervalResult:
     ``to_dict``."""
     before_nations: dict[str, dict[str, Any]] | None = None
     after_nations: dict[str, dict[str, Any]] | None = None
-    """The parsed nation values of ``before`` and ``after`` (``narrative.nation_values``); not part of ``to_dict``."""
+    """The parsed nation values of ``before`` and ``after`` (``parsing.nation_values``); not part of ``to_dict``."""
 
     def events(self) -> tuple[Event, ...]:
         return self.objective + (self.inferred or ())

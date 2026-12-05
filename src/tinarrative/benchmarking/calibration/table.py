@@ -137,7 +137,7 @@ def extract_campaign(
 
 def nation_field_saves(intervals: Sequence[IntervalResult]) -> list[dict[str, Any]]:
     """Per save the table analyses, in its order: its file name, its game date (``None`` where unknown) and the parsed
-    nation values of every nation in it (``narrative.nation_values``), by nation ID."""
+    nation values of every nation in it (``parsing.nation_values``), by nation ID."""
     refs = [intervals[0].before, *(interval.after for interval in intervals)] if intervals else []
     return [
         {"save": Path(ref.source).name, "date": report.date if isinstance(report.date, str) else None, "nations": found}

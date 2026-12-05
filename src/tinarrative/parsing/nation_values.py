@@ -1,9 +1,5 @@
-"""The parsed values of every nation of one save, as the calibration table keeps them for its nation-field view.
-
-A scalar is kept as the save gives it, an entity reference as its identity and a list as its count. A map field
-(``publicOpinion``, the ``tracker_*`` maps) is not kept, nor is a value the save does not establish: a missing field
-is ``unknown`` to the view, never 0 (ADR-0005).
-"""
+"""The parsed values of every nation of one save, kept by the calibration table for its nation-field view: scalars as
+saved, references as identities, lists as counts; maps and values the save does not establish are left out."""
 
 from __future__ import annotations
 
@@ -12,7 +8,7 @@ from typing import Any, Final
 from ..model.entities import EntityRef
 from ..model.snapshot import SaveSnapshot
 from ..model.values import FrozenMap, Unknown
-from ..parsing.fields import ENTITY_FIELDS
+from .fields import ENTITY_FIELDS
 
 NATION_STATE: Final = "TINationState"
 MAP_FIELDS: Final = ("publicOpinion",)

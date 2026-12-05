@@ -7,7 +7,7 @@ from typing import Any, Final
 
 from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.must_tell import CampaignNames
-from tinarrative.narrative.nation_values import is_map_field, nation_fields
+from tinarrative.parsing.nation_values import is_map_field, nation_fields
 
 ABSENT: Final = "absent"
 """The nation is not in the save (before its release, after its absorption)."""

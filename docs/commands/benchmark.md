@@ -963,8 +963,7 @@ Without `--name`, the view lists the renamed entities.
 
 `--view nation-field --name NAME[,NAME…] --field FIELD` prints, per campaign, one row per save (its game date and file
 name) and one column per named nation, so a nation's value across a campaign is read without opening the saves. The
-saves and their order are exactly the table's. The view reads only the calibration table, which holds the values
-since schema 10 (`tables/<campaign>.nations.js`); a table at an older schema asks for `--rebuild`.
+saves and their order are exactly the table's. A table built before the view existed asks for `--rebuild`.
 
 `--field` takes one parsed `TINationState` field by its save spelling (`numNuclearWeapons`, `sustainability`,
 `armies`, the statistics, …), never a situation-report value. A cell is:
@@ -975,8 +974,7 @@ since schema 10 (`tables/<campaign>.nations.js`); a table at an older schema ask
 - `unknown` where the nation is in the save but lacks the field. Neither is ever 0.
 
 `--name` resolves exactly, by any name the nation ever held, through the names view's resolver; there is no fuzzy
-matching. Map fields (`publicOpinion`, the `tracker_*` maps) are refused. The view marks nothing about a reload that
-interleaves the saves.
+matching. Map fields (`publicOpinion`, the `tracker_*` maps) are refused.
 
 ```sh
 tinarrative benchmark calibrate report --view nation-field --name Iran,Caliphate --field numNuclearWeapons --campaign resist-long
