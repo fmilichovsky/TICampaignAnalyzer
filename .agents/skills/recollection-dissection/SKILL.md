@@ -66,10 +66,11 @@ Done when every sentence of the dev's account sits in a draft, a process held fo
 
 ### 2. Resolve names and choose concerns
 
-An event counts for a draft only when **every** concern is its actor or one of its few targets (the role rule of
-the must-tell view). Write the fewest concerns that name the outcome: its actor, and its target where the outcome
-has one. A bloc is no entity: name the member that acts. A federation's members and a released or absorbed nation
-are often no concern of the event that states them; the names view and step 3 show which. An episode about the
+An event counts for a draft only when **every** concern holds one of its roles with few holders
+([the role rule](../../../docs/commands/benchmark.md#the-role-rule)). Write the fewest concerns that name the
+outcome: its actor, and its target where the outcome has one. A bloc is no entity: name the member that acts. A
+federation's members, or one nation among many in a wave, are often no concern of the event that states them; the
+names view and step 3 show which. An episode about the
 **whole world**, such as a global technology no nation or faction holds, has `concerns = []` and `types` naming the
 kinds that state it.
 

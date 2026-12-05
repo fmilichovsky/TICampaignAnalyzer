@@ -248,7 +248,9 @@ def test_a_row_lists_its_entities_as_id_and_name_or_null() -> None:
     ]
 
 
-def test_a_narrative_row_names_each_entitys_role_the_target_count_and_its_interval_dates(rows: list[dict]) -> None:
+def test_a_narrative_row_names_each_entitys_role_the_holders_of_each_role_and_its_interval_dates(
+    rows: list[dict],
+) -> None:
     takeover = next(row for row in rows if row["id"].startswith("faction.takeover/nation:20/faction:15@"))
     claims = next(row for row in rows if row["id"].startswith("nation.claims_declared/"))
     atomic_row = next(row for row in rows if row["tier"] == "atomic")
@@ -258,12 +260,13 @@ def test_a_narrative_row_names_each_entitys_role_the_target_count_and_its_interv
         "nation:20": "target",
         "faction:16": "loser",
     }
-    assert takeover["targets"] == claims["targets"] == 1
+    assert takeover["roles"] == {"actor": ["faction:15"], "target": ["nation:20"], "loser": ["faction:16"]}
+    assert len(claims["roles"]["target"]) == 1
     assert takeover["intervals"] == [
         {"key": "2032-04-01T00:00:00", "start": "2032-01-01T00:00:00", "end": "2032-04-01T00:00:00"}
     ]
     assert {entity["role"] for entity in atomic_row["entities"]} <= {None}
-    assert atomic_row["targets"] is None
+    assert atomic_row["roles"] is None
     assert [item["key"] for item in atomic_row["intervals"]] == [atomic_row["interval"]]
 
 

@@ -10,6 +10,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any, Final, NamedTuple
 
+from tinarrative.benchmarking.calibration.concerns import concerned
 from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.crowding import (
     Placement,
@@ -22,7 +23,6 @@ from tinarrative.benchmarking.calibration.distribution import distribution_view,
 from tinarrative.benchmarking.calibration.must_tell import (
     CampaignNames,
     MustTellInputs,
-    concerned,
     event_date,
     must_tell_reading,
     must_tell_view,
@@ -706,9 +706,8 @@ def _events_view(
     tiers: frozenset[str] = frozenset({"top-level"}),
 ) -> dict[str, Any]:
     """The events in one of ``tiers`` at the replayed or the code's state, per campaign and period, each with its
-    tier at both and what set its level; the reason of every type listed. With ``concerns``, only the narrative events
-    that concern every name under the must-tell view's role rule, as atomic and reconstructed rows have no roles;
-    ``ViewError`` for a name no campaign has."""
+    tier at both and what set its level; the reason of every type listed. With ``concerns``, only the events that
+    concern every name under the role rule; ``ViewError`` for a name no campaign has."""
     tried = replace(state, types=(), focus=None)
     campaigns: dict[str, Any] = {}
     listed: set[str] = set()

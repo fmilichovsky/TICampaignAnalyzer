@@ -1,5 +1,5 @@
 {
-  "schema_version": 10,
+  "schema_version": 11,
   "key": "must-tell",
   "hash": "code",
   "code_state": true,
@@ -279,6 +279,7 @@
                     ],
                     "shared": [],
                     "crowd": [],
+                    "past_cap": null,
                     "no_candidate_hint": false,
                     "relation": "best"
                   },
@@ -343,6 +344,7 @@
                     ],
                     "shared": [],
                     "crowd": [],
+                    "past_cap": null,
                     "no_candidate_hint": false,
                     "relation": "names"
                   },
@@ -419,6 +421,7 @@
                         "at": "2030-10-01"
                       }
                     ],
+                    "past_cap": null,
                     "no_candidate_hint": false,
                     "relation": "best"
                   },
@@ -501,6 +504,7 @@
                       }
                     ],
                     "crowd": [],
+                    "past_cap": null,
                     "no_candidate_hint": false,
                     "relation": "best"
                   },
@@ -562,6 +566,7 @@
                     ],
                     "shared": [],
                     "crowd": [],
+                    "past_cap": null,
                     "no_candidate_hint": false,
                     "relation": "types"
                   }

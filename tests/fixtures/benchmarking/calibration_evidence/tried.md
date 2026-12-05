@@ -41,7 +41,7 @@ Top-level events, the campaign and each period whose count changes:
 #### Crowding
 
 ```text
-crowding view - span margin 3 months, few-target cap 3
+crowding view - span margin 3 months, few-holder cap 3
 
 c - 2030-H2 - entered 1, left 3
   entered

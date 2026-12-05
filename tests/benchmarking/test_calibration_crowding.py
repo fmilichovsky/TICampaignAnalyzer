@@ -61,8 +61,8 @@ def rows() -> list[dict[str, Any]]:
         event("visit", SECOND, "major", 2, ("nation:7", "Italy", "actor"), ("nation:2", "France", "target")),
         # France is one of four targets: a bloc is about its actor.
         event("bloc", SECOND, "major", 2, ("nation:6", "Brazil", "actor"), ("nation:2", "France", "target"), *many),
-        # A location is no concern.
-        event("aside", SECOND, "major", 2, ("nation:8", "Chile", "actor"), ("nation:2", "France", "location")),
+        # A location is a region, no nation or faction: no concern.
+        event("aside", SECOND, "major", 2, ("nation:8", "Chile", "actor"), ("region:2", "Ile-de-France", "location")),
         # Within the widened window, in the next period.
         event("rally", SECOND, "major", 4, FRANCE),
         # Out of the window.
@@ -112,7 +112,7 @@ def test_an_entered_event_crowds_what_shares_a_concern_by_the_role_rule_within_t
 
     # France's actor and its one-target visitor, the rally just past the period, and the must-tell best match below.
     assert crowd == ["paris", "rally", "visit", "accord"]
-    # The bloc names France among four targets, the aside as a location, and the far event falls out of the window.
+    # The bloc names France among four targets, the aside only a region, and the far event falls out of the window.
     assert not {"bloc", "aside", "far"} & set(crowd)
     # The events built from the reform hold it rather than crowd it.
     assert not {"cover", "wider"} & set(crowd)
@@ -192,7 +192,7 @@ def test_the_text_groups_moved_events_with_nothing_to_show_and_caps_the_crowd() 
         for n in range(CROWD_CAP + 2)
     ]
     view = {
-        "settings": {"span_margin_months": 3, "few_targets": 3},
+        "settings": {"span_margin_months": 3, "few_holders": 3},
         "campaigns": {
             "c": {
                 "list": True,
