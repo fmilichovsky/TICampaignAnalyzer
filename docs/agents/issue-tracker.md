@@ -20,11 +20,10 @@ Infer the repo from `git remote -v`; `gh` does this automatically when run insid
 
 `/triage` runs as written, with these rules on top.
 
-- **The category is the issue's Type, not a label.** A triaged issue has a Type: `Bug`, `Feature`, `Refactoring`
-  (structural work such as hardening, with little or no change in behavior) or `Task`. Read it as `.type.name` from
-  `gh api repos/{owner}/{repo}/issues/<n>`, and set it with `gh api -X PATCH repos/{owner}/{repo}/issues/<n> -f
-  type=<Type>`; `gh issue` cannot see it. The `bug` and `enhancement` labels are optional and never required:
-  `enhancement` marks end-user-visible feature work.
+- **No category is required.** Add `bug` to something broken, or `enhancement` to end-user-visible feature work,
+  only when one fits. Structural work such as refactoring or hardening carries neither.
+- **The issue Type belongs to the maintainers.** Triage never sets or changes it. It only reads the Type to find
+  trackers.
 - **Labels.** A triaged issue carries one state from [triage-labels.md](triage-labels.md) and every area label that
   fits: `narrative`, `llm`, `tooling`, `optimization`, `ux`, `unknown-states`, and `experiment` for an exploration
   whose outcome may be a decision rather than code.
@@ -36,7 +35,7 @@ Infer the repo from `git remote -v`; `gh` does this automatically when run insid
   [registry](../../scripts/calibration_registry.md) members. In discovery they form a bucket of their own, read from
   `python scripts/calibration_registry.py --json` and ordered as the [`calibration`](../../.agents/skills/calibration/SKILL.md)
   skill orders `needs-triage` requests. On a member:
-  - set no Type; its `Calibration:` line is its kind;
+  - add no category label; its `Calibration:` line is its kind;
   - move it only from `needs-triage` to `ready-for-agent`, or close it as `wontfix` or `duplicate`;
   - post no agent brief: the body is the brief, and a request's closing line says how to pick it up. Comment only on
     what triage decided that the body lacks;
