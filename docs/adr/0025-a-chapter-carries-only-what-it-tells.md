@@ -15,9 +15,13 @@ little that was new.
 - **A development is filed where it starts.** Every narrative event belongs to the chapter holding the interval in
   which it starts.
 - **A chapter carries only what it is expected to tell.** An earlier development continues in a chapter only when
-  something of it happens there. The chapter carries it as already told, with its constituents inside the
-  chapter's span. An earlier development that is still open but has nothing in the chapter appears only in the
-  capped digest of earlier chapters.
+  something of it happens there that the chapter tells: an event the package lists, or a development the chapter
+  tells. The chapter carries it as already told, with its constituents inside the chapter's span. An event the
+  package leaves out, or a member of a group told earlier, is not enough, so no development continues with nothing
+  inside the chapter. An earlier development that is still open but has nothing in the chapter appears only in the
+  capped digest of earlier chapters. A chapter that drops its atomic stream still carries a development whose
+  events it leaves out when the development has figures there to tell: the missing events are the reduction's
+  loss, not the development's.
 - **A development that runs past a chapter is carried as its standing at the chapter's closing save.** This holds
   whether the development starts in the chapter or continues there. The standing holds its attributes, who it
   concerns, its end and whether it is open, judged only from its own constituents and the saves up to that one.
