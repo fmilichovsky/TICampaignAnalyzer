@@ -28,6 +28,7 @@ nations never change (see the
 | `TINationState.history*` (20 arrays) | Acknowledged `derived_history` | 32 recent samples | observed; not a long series |
 | `TINationState.historyWarStatus` | Acknowledged | unknown quantity | not the strength estimate below |
 | `TIRegionState.populationInMillions` | Yes | the only population figure | observed |
+| `TINationState.sustainability` | Yes (`nation.statistic_shifted`) | the pollution multiplier, 0 to 10, lower is cleaner; 0 is where a nation starts cleaning ([sustainability](#sustainability)) | observed; the game's rule is published |
 | `TIRegionState.boostPerYear_dekatons`, `missionControl`, `antiSpaceDefenses`, `numSTOFighters` | Yes, unused | space-support assets per region | observed |
 | `TIArmyState.deploymentType` | Yes, copied raw | `Standard` or `Naval`; navies are armies | observed |
 | `TIRegionState.occupations`, `leadOccupier` | Yes (`occupations` as a nation -> fraction map) | occupation | observed; `leadOccupier` set only on a fully occupied region ([strength](#armies-navies-and-a-strength-estimate)) |
@@ -229,6 +230,77 @@ the rest-value filter, the hold and carrier suppression. Over the private saves 
   trajectory of the matching direction. The sixth fell from 1 to 0.55 over the campaign without any 20-quarter
   window below -21 %: a gradual decline over more than five years is not a slump under this rule.
 - Every trend quarter date lies within its interval or, for `before_sequence`, before the first save.
+
+## Sustainability
+
+### The game's rule
+
+**Published** (Terra Invicta wiki, Nations page, Sustainability section, transcribed 2026-12-05):
+
+- **Pollution multiplier.** Every nation has one, capped at 10. It multiplies the greenhouse gases the nation
+  emits each month and those it emits on each completion of the Spoils priority.
+- **The displayed Sustainability is its reciprocal.** It is 1 / multiplier, and 10 when the multiplier is 0 (shown
+  as 9.9+ or 9.99+ just below that).
+- **A minimum the multiplier can't go below.** It starts at 0.3325, and five global technologies lower it:
+  Arrival International Development, Designer Lifeforms and Integrated Earth-Space Economy by 0.05 each, Clean
+  Energy and Climate Change Mitigation by 0.1 each. With all five researched it reaches 0.
+- **What moves it.** For a nation of 50 million:
+  - each completion of Spoils adds 0.0005, plus 0.0005 per oil or mining region;
+  - each completion of the Environment priority removes 0.005. The removal is multiplied by multiplier / 2 when the
+    multiplier is above 2, and by max(0.25, multiplier / 0.5) when it is below 0.5, so it slows near the bottom. It
+    is divided by the number of nuclear fallout layers in the nation, if it has any.
+
+  Population scaling speeds these up or slows them down for other sizes. Region damage, from disasters or war,
+  can raise the multiplier quickly.
+- **At 0 the nation turns from emitter to cleaner.** Once the multiplier reaches 0 (Sustainability 10), each
+  completion of the Environment priority removes greenhouse gases from the atmosphere. The population scaling then
+  inverts: the removal grows with population, as (population / 50 million) ^ 0.35.
+
+**Maintainer knowledge** (2026-12-05): 0 is the threshold that matters to the story. A nation there is net-neutral
+or better in emissions and starts cleaning the environment.
+
+### What the save carries
+
+`TINationState.sustainability` is the **pollution multiplier**, not the displayed Sustainability. Lower is cleaner,
+and 0 is the clean end. **Observed** (2026-12-05, every save of the Resist (resist-long) and Protectorate samples):
+
+- **The range matches the multiplier.** The values run from 0 to 10. One nation of the first Resist save held
+  23.6, which became exactly 10 in the 2027-12 save. Clean nations sit near 0, not near 10.
+- **The minimum.** `TIGlobalValuesState.initialSustainabilityMin` is 0.3149606 in every save of both campaigns, and
+  never changes as technologies complete. The published starting minimum is 0.3325, so the game build of these
+  saves differs. Until the first of the five technologies was researched, no nation held a region with a value
+  below 0.315.
+- **The minimum drops as the technologies complete.** `TIGlobalResearchState.finishedTechsNames` dates them:
+  - In Resist, Arrival International Development completed by 2031-01, and the lowest value then dipped to 0.27,
+    which is the minimum less 0.05.
+  - The last Protectorate save, with three of the five, has a lowest value of 0.20; that minimum is 0.165.
+  - In Resist, Climate Change Mitigation completed fifth, between the 2039-07 and 2039-09 saves. Before it, the
+    lowest value never went under 0.315 for long. After it, values fell within one or two intervals. The largest
+    federation went 0.47 → 0.42 → 0.23 → 0.09 → 0.03 → 0, reaching 0 by 2041-10, and two other great powers fell
+    to 0.89 and 0.31 over the same months. The number of nations at 0 grew to 5 by the last save (2046-10).
+  - `TIGlobalValuesState.earthAtmosphericCO2_ppm` rose from 426 to 474 over the Resist saves, and still rose after
+    nations reached 0.
+- **How it moves between saves.** Most moves are small. Across the Resist saves, 44 moves of a nation holding
+  regions exceeded 0.2 in one interval. They are of three sorts:
+  - **Territory changes**, where a nation's value jumps as it gains or loses regions: +0.87 on gaining 26
+    regions, 0 → 0.76 on gaining 17, 1.97 → 0 on losing 8 of 9.
+  - **Rises with no territory change**, up to +0.8 on one-region nations, which fit the published region-damage
+    rise.
+  - **Falls**, mostly after the fifth technology.
+
+  One more move is the cap: 23.6 → 10.
+- **The current statistic threshold catches the wrong moves.** `nation.statistic_shifted` reads the field with a
+  threshold of 0.5 absolute, or 0.15 a month if larger. In Resist it fired 6 times:
+  - the cap;
+  - two territory jumps;
+  - one nation regaining regions after holding none, from 1.0;
+  - two one-region nations rising by +0.8 to the same value, 1.802375, in the same interval. None of them is part of the fall after the fifth technology. That fall
+  stays under the threshold in every interval; the largest federation's whole fall, 0.47, is below the 0.5 floor
+  on its own.
+
+*Hypothesis:* the fall after the fifth technology comes from nations already running the Environment priority,
+held at the old minimum until it dropped. Neither campaign holds evidence of the priority choices that would
+confirm it. `TIControlPoint.controlPointPriorities` holds the weights but not completions.
 
 ## Nuclear weapons and programs
 
