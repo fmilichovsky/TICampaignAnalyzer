@@ -90,5 +90,10 @@ no documented campaign semantics. The filesystem time is read only to resolve
   attempt's autosaves too. Lines
   ([ADR-0017](../adr/0017-reloads-split-a-campaign-into-lines.md)) split such a group with the
   [witness records](domain-field-map.md#witnesses-across-a-reload).
+  The `resist-long` benchmark sample holds one reload (observed 2026-12-05 from the save names and dates):
+  `Resistsave00071_2041-10-7` is followed by `Resistsave00072_2041-10-3`, a later save number at an earlier game
+  date, then `Resistsave00073_2041-10-8`. Ordered by game time, the campaign runs 00070, 00072, 00071, 00073.
+  Which attempt 00073 continues is undetermined until lines land (#216), so an event in the two intervals around
+  2041-10-07 may compare two timelines. The sample is kept as it is.
 - Multiplayer, modded, migrated, or damaged saves may contain zero or more
   than one non-AI player. They intentionally fall into the unclassified path.
