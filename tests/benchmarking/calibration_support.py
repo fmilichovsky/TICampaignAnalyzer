@@ -41,7 +41,7 @@ ROW_FIELDS = {
     "rule",
     "shares",
     "entities",
-    "targets",
+    "roles",
     "explained_by",
     "intervals",
     "start",
@@ -127,6 +127,14 @@ def base(level: str) -> int:
     return (low + high) // 2
 
 
+def holders(held: Sequence[tuple[str, str]]) -> dict[str, list[str]]:
+    """A narrative row's ``roles`` from each (role, entity id) it holds, as the table writes them."""
+    found: dict[str, list[str]] = {}
+    for role, entity in held:
+        found.setdefault(role, []).append(entity)
+    return found
+
+
 def row(
     id: str,
     type: str = "atomic.thing",
@@ -149,7 +157,7 @@ def row(
         "rule": rule,
         "shares": [{"measure": measure, "share": share} for measure, share in shares],
         "entities": [{"id": entity, "name": None, "role": None} for entity in entities],
-        "targets": None,
+        "roles": None,
         "explained_by": None,
         "intervals": [],
         "start": None,

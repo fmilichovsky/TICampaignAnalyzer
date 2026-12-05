@@ -56,7 +56,7 @@ from tinarrative.sequence import (
 )
 from tinarrative.workers import default_jobs
 
-SCHEMA_VERSION: Final = 9
+SCHEMA_VERSION: Final = 10
 CAMPAIGN_PREFIX: Final = 'window.TI_CALIBRATION.campaigns["'
 INDEX_PREFIX: Final = "window.TI_CALIBRATION.index = "
 STATUS_PREFIX: Final = "window.TI_CALIBRATION.status = "
@@ -254,8 +254,9 @@ def _row(
 ) -> dict[str, Any]:
     """One row of a campaign file. Beside the id, type, tier, scores and citations, it carries:
 
-    - ``entities[].role`` and ``targets``: a narrative event's role for each entity (``actor``, ``target``, ...) and
-      its number of target entities; both ``None`` for an atomic or reconstructed event, which has no roles;
+    - ``entities[].role`` and ``roles``: a narrative event's highest-ranking role for each entity (``actor``,
+      ``target``, ...) and the entity ids holding each of its roles, by role in rank order; ``None`` for an atomic or
+      reconstructed event, which has no roles;
     - ``explained_by``: the ID of the narrative event that explains the event without citing it, ``None`` for an
       event nothing explains (the rules' own tests, see ``explained_by`` above);
     - ``intervals``: the key, start and end date (the dates of its two saves) of each interval the event spans;
@@ -282,7 +283,7 @@ def _row(
             {"id": str(ref.entity_id), "name": ref.name or None, "role": roles.get(ref.entity_id)}
             for ref in event.entities
         ],
-        "targets": sum(1 for role in roles.values() if role == Role.TARGET.value) if narrative else None,
+        "roles": _holders(event) if narrative else None,
         "explained_by": explainers.get(event.id),
         "intervals": [
             {"key": key, "start": dates[key][0], "end": dates[key][1]}
@@ -310,6 +311,16 @@ def _roles(event: Event) -> dict[EntityId, str]:
         if ref.entity_id not in found or role.rank < found[ref.entity_id].rank:
             found[ref.entity_id] = role
     return {entity: role.value for entity, role in found.items()}
+
+
+def _holders(event: Event) -> dict[str, list[str]]:
+    """The entity ids holding each role of a narrative event, by role in rank order."""
+    found: dict[str, list[str]] = {}
+    for role, ref in event.roles:
+        held = found.setdefault(role.value, [])
+        if str(ref.entity_id) not in held:
+            held.append(str(ref.entity_id))
+    return found
 
 
 def name_history(reports: Sequence[SituationReport]) -> dict[str, list[dict[str, str]]]:

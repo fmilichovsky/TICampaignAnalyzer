@@ -1,6 +1,6 @@
 state  the code's state
 
-must-tell view - span margin 3 months, few-target cap 3
+must-tell view - span margin 3 months, few-holder cap 3
 
 c - cut-off 2031-01-01 - 6 entries
 balance  the Resistance: 2 entries (stated 1, member 1); the rest: 4 entries (stated 1, low 1, buried 1, missing 1)

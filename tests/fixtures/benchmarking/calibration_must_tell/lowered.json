@@ -1,5 +1,5 @@
 {
-  "schema_version": 9,
+  "schema_version": 10,
   "key": "must-tell",
   "hash": "lowered",
   "code_state": false,
@@ -32,7 +32,7 @@
     "must-tell": {
       "settings": {
         "span_margin_months": 3,
-        "few_targets": 3
+        "few_holders": 3
       },
       "campaigns": {
         "c": {
@@ -95,6 +95,7 @@
               ],
               "shared": [],
               "crowd": [],
+              "past_cap": null,
               "no_candidate_hint": false
             },
             {
@@ -155,6 +156,7 @@
               ],
               "shared": [],
               "crowd": [],
+              "past_cap": null,
               "no_candidate_hint": false
             },
             {
@@ -230,6 +232,7 @@
                   "at": "2030-10-01"
                 }
               ],
+              "past_cap": null,
               "no_candidate_hint": false
             },
             {
@@ -311,6 +314,7 @@
                 }
               ],
               "crowd": [],
+              "past_cap": null,
               "no_candidate_hint": false
             },
             {
@@ -371,6 +375,7 @@
               ],
               "shared": [],
               "crowd": [],
+              "past_cap": null,
               "no_candidate_hint": false
             },
             {
@@ -431,6 +436,7 @@
               ],
               "shared": [],
               "crowd": [],
+              "past_cap": null,
               "no_candidate_hint": false
             }
           ],

@@ -9,8 +9,9 @@ from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from typing import Any, Final
 
+from tinarrative.benchmarking.calibration.concerns import concerned
 from tinarrative.benchmarking.calibration.coverage import Tables
-from tinarrative.benchmarking.calibration.must_tell import concerned, event_date, shift_months
+from tinarrative.benchmarking.calibration.must_tell import event_date, shift_months
 from tinarrative.benchmarking.calibration.replay import LEVELS
 from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS, SMELL_THRESHOLDS, ReportSettings
 from tinarrative.benchmarking.calibration.stats import percentiles
