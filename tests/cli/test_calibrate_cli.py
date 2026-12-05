@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 
 from tests.benchmark_support import synthetic_samples
+from tests.benchmarking.calibration_support import SEQUENCE
 from tinarrative import cli
 from tinarrative.benchmarking.calibration import drafts, table
 from tinarrative.benchmarking.calibration.drafts import DraftShare
@@ -592,3 +593,36 @@ def test_finalize_needs_a_campaign_with_a_list(paths: tuple[Path, Path]) -> None
 
     assert code == cli.EXIT_USAGE_ERROR
     assert "must-tell.toml" in stderr
+
+
+def test_the_nation_field_view_prints_a_row_per_save_and_the_same_values_in_json(paths: tuple[Path, Path]) -> None:
+    flags = ("--view", "nation-field", "--name", "Fixture Northland", "--field", "armies", "--campaign", "politics")
+    campaign = report_json(paths, *flags)["views"]["nation-field"]["campaigns"]["politics"]
+    code, text, stderr = report(paths, *flags)
+
+    assert code == cli.EXIT_SUCCESS, stderr
+    assert len(campaign["saves"]) == len(SEQUENCE)
+    assert [column["name"] for column in campaign["columns"]] == ["Fixture Northland"]
+    for save in campaign["saves"]:
+        assert save["save"] in text
+        assert all(isinstance(value, int) or value in {"absent", "unknown"} for value in save["values"])
+
+
+@pytest.mark.parametrize(
+    ("flags", "message"),
+    [
+        (["--view", "nation-field", "--name", "Fixture Northland"], "needs --field and --name"),
+        (["--view", "nation-field", "--field", "armies"], "needs --field and --name"),
+        (["--field", "armies"], "--field belongs to the nation-field view"),
+        (["--view", "period", "--field", "armies"], "--field belongs to the nation-field view"),
+        (["--view", "period", "--name", "Fixture Northland"], "--name belongs"),
+        (["--view", "nation-field", "--name", "Fixture Northland", "--field", "nope"], "accepted fields"),
+        (["--view", "nation-field", "--name", "Fixture Northland", "--field", "publicOpinion"], "is a map"),
+        (["--view", "nation-field", "--name", "Atlantis", "--field", "armies"], "--view names --name"),
+    ],
+)
+def test_invalid_nation_field_flags_are_usage_errors(paths: tuple[Path, Path], flags: list[str], message: str) -> None:
+    code, _, stderr = report(paths, *flags)
+
+    assert code == cli.EXIT_USAGE_ERROR
+    assert message in stderr

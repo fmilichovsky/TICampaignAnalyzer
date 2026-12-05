@@ -45,9 +45,11 @@ from tinarrative.narrative.shares import SaveShares
 from tinarrative.narrative.significance import IntervalShares, decide, score_event
 from tinarrative.narrative.situation import SituationReport
 from tinarrative.sequence import (
+    IntervalResult,
     SaveRef,
     SurveyFailure,
     narrative_events,
+    nation_value_saves,
     plan_sequence,
     run_sequence,
     save_shares,
@@ -56,8 +58,9 @@ from tinarrative.sequence import (
 )
 from tinarrative.workers import default_jobs
 
-SCHEMA_VERSION: Final = 9
+SCHEMA_VERSION: Final = 10
 CAMPAIGN_PREFIX: Final = 'window.TI_CALIBRATION.campaigns["'
+NATIONS_PREFIX: Final = 'window.TI_CALIBRATION.nations["'
 INDEX_PREFIX: Final = "window.TI_CALIBRATION.index = "
 STATUS_PREFIX: Final = "window.TI_CALIBRATION.status = "
 SUFFIX: Final = ";"
@@ -128,7 +131,18 @@ def extract_campaign(
         "drafts": shadows,
         "names": name_history(situations(intervals)),
         "world": world_quantities(save_shares(intervals)),
+        "nation_fields": nation_field_saves(intervals),
     }
+
+
+def nation_field_saves(intervals: Sequence[IntervalResult]) -> list[dict[str, Any]]:
+    """Per save the table analyses, in its order: its file name, its game date (``None`` where unknown) and the parsed
+    nation values of every nation in it (``parsing.nation_values``), by nation ID."""
+    refs = [intervals[0].before, *(interval.after for interval in intervals)] if intervals else []
+    return [
+        {"save": Path(ref.source).name, "date": report.date if isinstance(report.date, str) else None, "nations": found}
+        for ref, report, found in zip(refs, situations(intervals), nation_value_saves(intervals), strict=True)
+    ]
 
 
 WORLD_MEASURES: Final = (
@@ -480,6 +494,29 @@ def write_campaign(directory: Path, name: str, document: Mapping[str, Any]) -> P
     return path
 
 
+def write_nation_fields(directory: Path, name: str, saves: Sequence[Mapping[str, Any]]) -> Path:
+    """Write ``tables/<name>.nations.js`` under ``directory``: the per-save nation values the nation-field view reads,
+    apart from the rows so the page, which loads ``<name>.js`` only, does not carry them."""
+    path = directory / "tables" / f"{name}.nations.js"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f'{NATIONS_PREFIX}{name}"] = {_dumps({"saves": list(saves)})}{SUFFIX}\n', encoding="utf-8")
+    return path
+
+
+def read_nation_fields(directory: Path, name: str) -> list[dict[str, Any]]:
+    """The per-save nation values of campaign ``name`` under ``directory``; ``CalibrationTableError`` for a missing
+    or malformed file."""
+    path = directory / "tables" / f"{name}.nations.js"
+    try:
+        text = path.read_text(encoding="utf-8").rstrip("\n")
+    except OSError as error:
+        raise CalibrationTableError(f"{path.name}: cannot be read ({error}); run --rebuild") from error
+    saves = _unwrap(text, f'{NATIONS_PREFIX}{name}"] = ', path).get("saves")
+    if not isinstance(saves, list):
+        raise CalibrationTableError(f"{path.name}: the document has no saves")
+    return saves
+
+
 def read_campaign(path: Path) -> dict[str, Any]:
     """The document of a campaign file, by stripping the wrapper; ``CalibrationTableError`` for any other shape."""
     text = path.read_text(encoding="utf-8").rstrip("\n")
@@ -545,6 +582,7 @@ def extract_all(
             decompress_samples(files, Path(scratch))
             document = extract_campaign(sorted(Path(scratch).iterdir()), chosen, campaign, jobs=workers)
         write_campaign(directory, name, document)
+        write_nation_fields(directory, name, document["nation_fields"])
         campaign.phase("done")
         names.append(name)
         histories[name] = document["names"]

@@ -491,8 +491,8 @@ tinarrative benchmark calibrate report [--samples PATH] [--out PATH] [--rebuild]
                                        [--rise SCALING=VALUE] [--drop SCALING=VALUE]
                                        [--scaling TYPE=SCALING] [--campaign NAME]
                                        [--type EVENT_TYPE] [--theme NAME] [--base TYPE=LEVEL]
-                                       [--state HASH] [--view VIEW] [--name NAME] [--entry TITLE]
-                                       [--concern NAME] [--tier TIER] [--one-line]
+                                       [--state HASH] [--view VIEW] [--name NAME] [--field FIELD]
+                                       [--entry TITLE] [--concern NAME] [--tier TIER] [--one-line]
                                        [--period {year,half,quarter}] [--periods KEY]
                                        [--include-non-standard] [--principle ID]
                                        [--format {text,json,markdown}]
@@ -563,12 +563,13 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | `--drop SCALING=VALUE` | A scaling's drop share, below its rise share; comma-separated, repeatable (default: the code's). |
 | `--scaling TYPE=SCALING` | Move an event type to another scaling on its measure, or to its own name to split it off into a scaling of its own, starting as a copy; comma-separated, repeatable (default: the code's). |
 | `--campaign NAME` | Replay only these sample campaigns; comma-separated, repeatable (default: every one). |
-| `--type EVENT_TYPE` | Count only these event types in the readout and the period, tiers, theme, crowding, smells, events and distribution views; comma-separated, repeatable (default: every type). The must-tell, blind-spots, names and narrative views read every type and refuse it. |
+| `--type EVENT_TYPE` | Count only these event types in the readout and the period, tiers, theme, crowding, smells, events and distribution views; comma-separated, repeatable (default: every type). The must-tell, blind-spots, names, nation-field and narrative views read every type and refuse it. |
 | `--theme NAME` | Count only the event types of these themes of themes.toml, beside --type; comma-separated, repeatable (default: every theme). Refused where --type is. |
 | `--base TYPE=LEVEL` | Try a base level on an event type; comma-separated, repeatable (default: the code's). |
 | `--state HASH` | A calibration page's URL hash; the other flags override what it sets. |
-| `--view VIEW` | Print these views of the narrator package instead of the readout (period, tiers, must-tell, blind-spots, names, theme, crowding, smells, events, distribution, narrative); comma-separated, repeatable. |
-| `--name NAME` | Look these nation or faction names up in the names view; comma-separated, repeatable (default: list the renamed entities). |
+| `--view VIEW` | Print these views of the narrator package instead of the readout (period, tiers, must-tell, blind-spots, names, nation-field, theme, crowding, smells, events, distribution, narrative); comma-separated, repeatable. |
+| `--name NAME` | Look these nation or faction names up in the names view, or name the nations of the nation-field view; comma-separated, repeatable (names view default: list the renamed entities). |
+| `--field FIELD` | The parsed nation field the nation-field view gives per save, by its save spelling (one per call). |
 | `--entry TITLE` | Print only the must-tell view's entry or draft of this exact title, its lists uncut. |
 | `--concern NAME` | Keep only the events view's events that concern every one of these nation or faction names, as the must-tell view's role rule reads concern; comma-separated, repeatable. Keeps narrative events only. |
 | `--tier TIER` | List the events view's events in these tiers, as the tiers view counts them, atomic and reconstructed rows included (top-level, member, cited-only, explained, below, or all); comma-separated, repeatable (default: top-level). |
@@ -584,7 +585,7 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | Code | When |
 | --- | --- |
 | 0 | The readout, the views or the evidence block were printed. |
-| 2 | Usage error, a sample that does not match samples.json, an unknown scaling, campaign or type, a share that is not a positive number or a drop share at or above its rise share, a scaling on another measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown period or tier, --period or --periods without --view, --name without the names view, --entry without the must-tell view or naming no entry or draft, --tier, --concern or --one-line without the events view, --type or --theme with a view that reads every type, --format markdown with --view, an unknown or repeated principle, --principle without --format markdown, a table at another schema version (run with --rebuild), an invalid must-tell list (the entry named), or a failed extraction (status.js says failed; the old table stays). |
+| 2 | Usage error, a sample that does not match samples.json, an unknown scaling, campaign or type, a share that is not a positive number or a drop share at or above its rise share, a scaling on another measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown period or tier, --period or --periods without --view, --name without the names or nation-field view, --field without the nation-field view, the nation-field view without --field or --name, an unknown or map field, a name that is no nation, --entry without the must-tell view or naming no entry or draft, --tier, --concern or --one-line without the events view, --type or --theme with a view that reads every type, --format markdown with --view, an unknown or repeated principle, --principle without --format markdown, a table at another schema version (run with --rebuild), an invalid must-tell list (the entry named), or a failed extraction (status.js says failed; the old table stays). |
 | 4 | --samples is not a directory or its samples.json cannot be read. |
 | 9 | --out cannot be written. |
 <!-- end generated -->
@@ -631,6 +632,7 @@ both only the types in each count. The must-tell, blind-spots, names and narrati
 | `must-tell` | Per campaign with a [must-tell list](../../benchmarks/README.md#must-tell-lists), each entry's verdict, candidates, fragmentation and crowd: see [The must-tell view](#the-must-tell-view). |
 | `blind-spots` | Per campaign with a must-tell list, the top-level events no entry matches, over the whole campaign: see [Drafting a must-tell list](#drafting-a-must-tell-list). |
 | `names` | Per campaign, the entities each `--name` stands for, with every name each held and when: see [Drafting a must-tell list](#drafting-a-must-tell-list). |
+| `nation-field` | Per campaign, one parsed nation field per save for the nations each `--name` stands for: see [The nation-field view](#the-nation-field-view). |
 | `theme` | Per theme named by `--theme`, its event types, its events per level per period and the must-tell entries that name or match it: see [The theme view](#the-theme-view). |
 | `crowding` | Per campaign and period, the events the tried state moves across major and what each crowds out: see [The crowding view](#the-crowding-view). |
 | `smells` | One line per calibration smell raised, with where, its numbers and its threshold; raised and cleared at a tried state: see [The smells view](#the-smells-view). |
@@ -956,6 +958,31 @@ matched for the crowd and the blind spots.
 matches with: every entity that ever held the name or, only when none did, every entity holding a name that contains
 it, marked as one the matcher would not find by it. Each prints with every name it held and the saves it held each from and to.
 Without `--name`, the view lists the renamed entities.
+
+### The nation-field view
+
+`--view nation-field --name NAME[,NAME…] --field FIELD` prints, per campaign, one row per save (its game date and file
+name) and one column per named nation, so a nation's value across a campaign is read without opening the saves. The
+saves and their order are exactly the table's. A table built before the view existed asks for `--rebuild`.
+
+`--field` takes one parsed `TINationState` field by its save spelling (`numNuclearWeapons`, `sustainability`,
+`armies`, the statistics, …), never a situation-report value. A cell is:
+
+- a scalar as the save gives it, unrounded; an entity reference (`capital`, `federation`) as its identity;
+- a list field (`armies`, `regions`, `allies`, `claims`, …) as its count;
+- `absent` where the nation is not in that save (before its release, after its absorption);
+- `unknown` where the nation is in the save but lacks the field. Neither is ever 0.
+
+`--name` resolves exactly, by any name the nation ever held, through the names view's resolver; there is no fuzzy
+matching. Map fields (`publicOpinion`, the `tracker_*` maps) are refused.
+
+```sh
+tinarrative benchmark calibrate report --view nation-field --name Iran,Caliphate --field numNuclearWeapons --campaign resist-long
+```
+
+An unknown field names it and lists the accepted ones; an unknown nation names it and points to `--view names --name …`;
+a faction name says the view lists nations. All exit with code 2, as does `--field` without the view or the view
+without `--field` or `--name`. `--format json` carries the same values.
 
 **The blind-spots view** lists, over the whole campaign and not only up to the cut-off, the top-level events at the
 replayed state that match no entry, in the crowd's sense, nor a draft's judged candidate, campaign-defining first,
