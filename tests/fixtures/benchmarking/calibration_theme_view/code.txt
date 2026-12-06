@@ -44,9 +44,9 @@ Spain fights on
   * cover @2030-07-01 - nation.expansion - major 62 - top-level
   crowd 0
 
-  [best]
+  [types]
 The Resistance takes Japan
-  recalled - floor major - 2030-10-01 - Resistance, Japan
+  recalled - floor major - 2030-10-01 - Resistance, Japan - types faction.takeover
   verdict  member
   fragmentation 0
   candidates 1, best first; * needs judgement

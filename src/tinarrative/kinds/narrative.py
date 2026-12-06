@@ -25,6 +25,8 @@ def narrative_kind(
     scaling: Scaling | None = None,
     digests_members: bool = False,
     exclusive_constituents: bool = False,
+    split_roles: frozenset[Role] = frozenset(),
+    shared_roles: frozenset[Role] = frozenset(),
 ) -> EventKind:
     """A narrative-event kind, scored from its ``base`` and context ``rule``, scaled by its ``share`` through its
     ``scaling``; a kind with ``metric_shifts`` may also carry ``metric_shifts_omitted``."""
@@ -42,6 +44,8 @@ def narrative_kind(
         narrative=True,
         digests_members=digests_members,
         exclusive_constituents=exclusive_constituents,
+        split_roles=split_roles,
+        shared_roles=shared_roles,
         base=base,
         reason=reason,
     )

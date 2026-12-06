@@ -354,6 +354,7 @@ _SMELL_KEYS: Final[Mapping[str, Callable[[Mapping[str, Any]], tuple[Hashable, ..
     "outranked entry": lambda item: (item["entry"],),
     "flat scores": lambda item: (item["type"],),
     "inverted pyramid": lambda item: (item["period"], item["level"]),
+    "undeclared role": lambda item: (item["type"], item["role"]),
 }
 
 

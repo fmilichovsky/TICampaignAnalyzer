@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections import Counter
+from dataclasses import replace
+from typing import Any
 
 import pytest
 
@@ -14,6 +16,7 @@ from tinarrative.kinds import KINDS, attributes, describe_event, is_evidence, ki
 from tinarrative.kinds.campaign import INTERSTATE_WARS_CHANGED, NOTIFICATION_ENTRY, NOTIFICATION_UNKNOWN_TEMPLATE
 from tinarrative.kinds.nations import BAND_SHIFTS
 from tinarrative.kinds.registry import FAMILIES, PREFIX_KINDS
+from tinarrative.model.events import Role
 from tinarrative.model.kinds import UNEXAMINED, EventKind, EvidenceRole, Reason, ReasonStatus, ShareOf, reason_status
 from tinarrative.model.principles import Principle
 from tinarrative.model.values import Unknown
@@ -236,3 +239,41 @@ def test_a_reason_is_judged_at_a_revision_its_principle_has() -> None:
     for revision in (0, Principle.TRIVIAL_IS_A_ROLE.revision + 1):
         with pytest.raises(ValueError, match="judged at"):
             Reason(Principle.TRIVIAL_IS_A_ROLE, "organization churn", revision=revision)
+
+
+def test_the_kinds_declare_how_their_roles_with_several_holders_divide_into_statements() -> None:
+    declared = {
+        event_type: (
+            sorted(role.value for role in kind.split_roles),
+            sorted(role.value for role in kind.shared_roles),
+        )
+        for event_type, kind in KINDS.items()
+        if kind.split_roles or kind.shared_roles
+    }
+
+    assert declared == {
+        "war.arc": ([], ["actor", "target"]),
+        "world.ranking_changed": ([], ["beneficiary", "loser"]),
+        "faction.space_campaign": ([], ["side"]),
+        "nation.diplomatic_realignment": (["target"], []),
+        "faction.takeover_wave": (["target"], []),
+        "nation.claims_declared": (["target"], []),
+        "nation.expansion": (["target"], []),
+        "nation.breakaway": (["target"], []),
+        "nation.merger": (["target"], []),
+    }
+
+
+@pytest.mark.parametrize(
+    ("declared", "problem"),
+    [
+        (
+            {"narrative": True, "split_roles": frozenset({Role.TARGET}), "shared_roles": frozenset({Role.TARGET})},
+            "both",
+        ),
+        ({"split_roles": frozenset({Role.TARGET})}, "narrative-event kind"),
+    ],
+)
+def test_a_role_is_split_or_shared_on_a_narrative_event_kind_only(declared: dict[str, Any], problem: str) -> None:
+    with pytest.raises(ValueError, match=problem):
+        replace(KIND, **declared)

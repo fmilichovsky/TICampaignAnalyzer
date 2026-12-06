@@ -24,6 +24,7 @@ from tinarrative.kinds.describe import describe_event
 from tinarrative.kinds.registry import kind_for
 from tinarrative.model.entities import EntityId
 from tinarrative.model.events import (
+    ROLE_ORDER,
     SCORE_BANDS,
     SCORE_MAX,
     SCORE_MIN,
@@ -58,7 +59,7 @@ from tinarrative.sequence import (
 )
 from tinarrative.workers import default_jobs
 
-SCHEMA_VERSION: Final = 11
+SCHEMA_VERSION: Final = 12
 CAMPAIGN_PREFIX: Final = 'window.TI_CALIBRATION.campaigns["'
 NATIONS_PREFIX: Final = 'window.TI_CALIBRATION.nations["'
 INDEX_PREFIX: Final = "window.TI_CALIBRATION.index = "
@@ -271,6 +272,9 @@ def _row(
     - ``entities[].role`` and ``roles``: a narrative event's highest-ranking role for each entity (``actor``,
       ``target``, ...) and the entity ids holding each of its roles, by role in rank order; ``None`` for an atomic or
       reconstructed event, which has no roles;
+    - ``declared_roles``: a narrative event's split and shared roles as its kind declares them, ``split`` or
+      ``shared`` by role in rank order, whether or not the event holds them; ``None`` for an atomic or reconstructed
+      event (the role rule, ``concerns``);
     - ``explained_by``: the ID of the narrative event that explains the event without citing it, ``None`` for an
       event nothing explains (the rules' own tests, see ``explained_by`` above);
     - ``intervals``: the key, start and end date (the dates of its two saves) of each interval the event spans;
@@ -298,6 +302,7 @@ def _row(
             for ref in event.entities
         ],
         "roles": _holders(event) if narrative else None,
+        "declared_roles": _declared_roles(event) if narrative else None,
         "explained_by": explainers.get(event.id),
         "intervals": [
             {"key": key, "start": dates[key][0], "end": dates[key][1]}
@@ -335,6 +340,18 @@ def _holders(event: Event) -> dict[str, list[str]]:
         if str(ref.entity_id) not in held:
             held.append(str(ref.entity_id))
     return found
+
+
+def _declared_roles(event: Event) -> dict[str, str]:
+    """How the kind of a narrative event declares its roles, ``split`` or ``shared``, by role in rank order."""
+    kind = kind_for(event.event_type)
+    if kind is None:
+        raise CalibrationTableError(f"event type {event.event_type} is declared by no kind")
+    return {
+        role.value: "split" if role in kind.split_roles else "shared"
+        for role in ROLE_ORDER
+        if role in kind.split_roles | kind.shared_roles
+    }
 
 
 def name_history(reports: Sequence[SituationReport]) -> dict[str, list[dict[str, str]]]:

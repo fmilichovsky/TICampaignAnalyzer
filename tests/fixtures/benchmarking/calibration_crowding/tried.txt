@@ -1,6 +1,6 @@
 state  #tried (delta against the code's state)
 
-crowding view - span margin 3 months, few-holder cap 3
+crowding view - span margin 3 months
 
 c - 2030 - entered 1, left 3
   entered

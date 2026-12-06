@@ -192,7 +192,7 @@ def test_the_text_groups_moved_events_with_nothing_to_show_and_caps_the_crowd() 
         for n in range(CROWD_CAP + 2)
     ]
     view = {
-        "settings": {"span_margin_months": 3, "few_holders": 3},
+        "settings": {"span_margin_months": 3},
         "campaigns": {
             "c": {
                 "list": True,
@@ -238,6 +238,14 @@ def test_the_narrative_view_lists_every_narrative_event_with_its_key_and_crowd()
     assert reform["crowds"] == entered["crowds"]
     # Below the package level an event carries no crowd.
     assert "crowds" not in listed["accord"]
+
+
+def test_a_takeover_wave_s_key_holds_its_faction_alone_whatever_the_number_of_nations_taken() -> None:
+    found = document(views=("narrative",))
+    listed = {item["id"]: item for item in found["views"]["narrative"]["campaigns"]["c"]["events"]}
+
+    # The wave takes four nations, each in a statement of its own: it centers on the Resistance alone.
+    assert listed["wave"]["concerns"] == ["faction:1"]
 
 
 def test_the_narrative_view_text_counts_what_the_json_lists() -> None:

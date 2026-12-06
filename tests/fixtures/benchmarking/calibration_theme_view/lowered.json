@@ -1,5 +1,5 @@
 {
-  "schema_version": 11,
+  "schema_version": 12,
   "key": "must-tell",
   "hash": "lowered",
   "code_state": false,
@@ -293,7 +293,7 @@
                     ],
                     "shared": [],
                     "crowd": [],
-                    "past_cap": null,
+                    "unlinked": null,
                     "no_candidate_hint": false,
                     "relation": "best"
                   },
@@ -358,7 +358,7 @@
                     ],
                     "shared": [],
                     "crowd": [],
-                    "past_cap": null,
+                    "unlinked": null,
                     "no_candidate_hint": false,
                     "relation": "names"
                   },
@@ -388,7 +388,9 @@
                         ]
                       }
                     ],
-                    "types": null,
+                    "types": [
+                      "faction.takeover"
+                    ],
                     "theme": null,
                     "note": "Japan becomes the bloc's arm.",
                     "verdict": "member",
@@ -435,9 +437,9 @@
                         "at": "2030-10-01"
                       }
                     ],
-                    "past_cap": null,
+                    "unlinked": null,
                     "no_candidate_hint": false,
-                    "relation": "best"
+                    "relation": "types"
                   },
                   {
                     "title": "France reforms",
@@ -518,7 +520,7 @@
                       }
                     ],
                     "crowd": [],
-                    "past_cap": null,
+                    "unlinked": null,
                     "no_candidate_hint": false,
                     "relation": "best"
                   },
@@ -580,7 +582,7 @@
                     ],
                     "shared": [],
                     "crowd": [],
-                    "past_cap": null,
+                    "unlinked": null,
                     "no_candidate_hint": false,
                     "relation": "types"
                   }

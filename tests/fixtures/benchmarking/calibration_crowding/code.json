@@ -1,5 +1,5 @@
 {
-  "schema_version": 11,
+  "schema_version": 12,
   "key": "must-tell",
   "hash": "code",
   "code_state": true,
@@ -29,8 +29,7 @@
   "views": {
     "crowding": {
       "settings": {
-        "span_margin_months": 3,
-        "few_holders": 3
+        "span_margin_months": 3
       },
       "campaigns": {
         "c": {

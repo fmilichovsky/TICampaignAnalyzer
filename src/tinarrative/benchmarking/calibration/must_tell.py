@@ -14,7 +14,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Final
 
-from tinarrative.benchmarking.calibration.concerns import concerned, concerns_match, holdings, is_counted
+from tinarrative.benchmarking.calibration.concerns import centers_on, concerns_match, links, mentions
 from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.replay import LEVELS, CampaignResult, Replay, ReplayError
 from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS, ReportSettings
@@ -481,7 +481,7 @@ def must_tell_reading(
         )
     return MustTellReading(
         view={
-            "settings": {"span_margin_months": settings.span_margin_months, "few_holders": settings.few_holders},
+            "settings": {"span_margin_months": settings.span_margin_months},
             "campaigns": found,
         },
         blind_spots={"campaigns": blind},
@@ -542,21 +542,22 @@ def _campaign(
     narrative = [row for row in rows if row["tier"] == "narrative" and row_span(row) is not None]
     by_id = {row["id"]: row for row in rows}
     spans = {row["id"]: row_span(row) for row in narrative}
-    concerning = {row["id"]: concerned(row, settings) for row in narrative}
+    concerning = {row["id"]: centers_on(row) for row in narrative}
     candidates = [
         [
             row["id"]
             for row in narrative
             if meets(spans[row["id"]], item.window)
             and (item.types is None or row["type"] in item.types)
-            and concerns_match(row, item.concerns, settings)
+            and concerns_match(row, item.concerns)
         ]
         for item in matched
     ]
+    central = [_central(concerning, item.concerns, ids) for item, ids in zip(matched, candidates, strict=True)]
     now, then = (_state(rows, result, found) for result, found in zip(results, tiers, strict=True))
-    read = [_read(now, chosen.entries[number].floor, ids) for number, ids in enumerate(candidates)]
-    coded = [_read(then, chosen.entries[number].floor, ids) for number, ids in enumerate(candidates)]
-    context = _Context(narrative, spans, by_id, saves, now)
+    read = [_read(now, chosen.entries[number].floor, ids, central[number]) for number, ids in enumerate(candidates)]
+    coded = [_read(then, chosen.entries[number].floor, ids, central[number]) for number, ids in enumerate(candidates)]
+    context = _Context(narrative, spans, by_id, saves, now, concerning)
     drafts = [_draft(chosen, draft, names, context, inputs, settings) for draft in chosen.drafts]
     judged = [item["id"] for draft in drafts for item in draft["candidates"] if item["judged"]]
     listed = {identifier for ids in candidates for identifier in ids}
@@ -608,8 +609,8 @@ def _campaign(
                     )
                 ],
                 "crowd": [_event(by_id, now, identifier) for identifier in crowd],
-                "past_cap": _past_cap(item, by_id, now, settings) if reading.verdict == "missing" else None,
-                # No event names every concern, yet some share one: the entry may be what is wrong.
+                "unlinked": _unlinked(item, by_id, now, concerning) if reading.verdict == "missing" else None,
+                # No event links every concern, yet some share one: the entry may be what is wrong.
                 "no_candidate_hint": not ids and bool(crowd),
             }
         )
@@ -641,44 +642,47 @@ def _campaign(
     }, blind
 
 
-def _past_cap(
+def _unlinked(
     item: _Matched,
     rows: Mapping[str, Mapping[str, Any]],
     state: _State,
-    settings: ReportSettings,
+    concerning: Mapping[str, frozenset[str]],
 ) -> dict[str, Any] | None:
-    """Why a missing entry has no candidate when the few-holder cap is the reason: the best top-level event of its
-    types within its window, ranked as candidates are, that names every concern but holds some only in a role past
-    the cap, with each such concern's role and the role's holder count; ``None`` when no event does."""
-    if not item.concerns:
+    """Why a missing entry with several concerns has no candidate when its parties sit in separate statements: the
+    best top-level event of its types within its window, ranked as candidates are, that mentions every concern but
+    links them in no statement, with the concerns' names; ``None`` when no event does."""
+    if len(item.concerns) < 2:
         return None
-    found: dict[str, list[dict[str, Any]]] = {}
-    for identifier in state.top:
-        row = rows[identifier]
-        if not meets(row_span(row), item.window) or (item.types is not None and row["type"] not in item.types):
-            continue
-        held = holdings(row)
-        named = [[held[entity] for entity in ids if entity in held] for _, ids in item.concerns]
-        if not all(named):
-            continue
-        past = [
-            {"name": name, "role": best.role, "holders": best.holders}
-            for (name, _), holding in zip(item.concerns, named, strict=True)
-            if not any(is_counted(each, settings) for each in holding)
-            for best in (min(holding, key=lambda each: each.holders),)
-        ]
-        if past:
-            found[identifier] = past
+    found = sorted(
+        identifier
+        for identifier in state.top
+        if meets(row_span(rows[identifier]), item.window)
+        and (item.types is None or rows[identifier]["type"] in item.types)
+        and all(mentions(rows[identifier]) & set(ids) for _, ids in item.concerns)
+        and not links(rows[identifier], [ids for _, ids in item.concerns])
+    )
     if not found:
         return None
-    best = _read(state, item.entry.floor, sorted(found)).ranked[0]
-    return {"event": _event(rows, state, best), "concerns": found[best], "cap": settings.few_holders}
+    best = _read(state, item.entry.floor, found, _central(concerning, item.concerns, found)).ranked[0]
+    return {"event": _event(rows, state, best), "concerns": [name for name, _ in item.concerns]}
+
+
+def _central(
+    concerning: Mapping[str, frozenset[str]], concerns: Sequence[tuple[str, Sequence[str]]], candidates: Sequence[str]
+) -> frozenset[str]:
+    """The candidates that center on every concern, which rank first within a verdict; every candidate of an entry
+    about the whole world."""
+    return frozenset(
+        identifier
+        for identifier in candidates
+        if all(concerning.get(identifier, frozenset()) & set(ids) for _, ids in concerns)
+    )
 
 
 def _spot(
     row: Mapping[str, Any], state: _State, concerning: Mapping[str, frozenset[str]], inputs: MustTellInputs
 ) -> dict[str, Any]:
-    """A blind spot: the event, its themes and the names of what it concerns under the role rule."""
+    """A blind spot: the event, its themes and the names of what it centers on by the role rule."""
     concerns: list[str] = []
     for ref in row["entities"]:
         named = ref["name"] or ref["id"]
@@ -736,13 +740,14 @@ def _types(types: tuple[str, ...], theme: str | None, inputs: MustTellInputs) ->
 @dataclass(frozen=True)
 class _Context:
     """What matching a draft reads of its campaign: the dated narrative rows, their spans, every row by id, the
-    saves, and the replayed state."""
+    saves, the replayed state, and what each narrative row centers on by the role rule."""
 
     narrative: Sequence[Mapping[str, Any]]
     spans: Mapping[str, tuple[str, str] | None]
     rows: Mapping[str, Mapping[str, Any]]
     saves: Sequence[str]
     state: _State
+    concerning: Mapping[str, frozenset[str]]
 
 
 def _snap(saves: Sequence[str], first: str, last: str) -> tuple[str, str]:
@@ -791,9 +796,9 @@ def _draft(
         if (concerns or not draft.concerns)
         and meets(context.spans[row["id"]], window)
         and (types is None or row["type"] in types)
-        and concerns_match(row, concerns, settings)
+        and concerns_match(row, concerns)
     ]
-    ranked = _read(context.state, draft.floor, candidates).ranked
+    ranked = _read(context.state, draft.floor, candidates, _central(context.concerning, concerns, candidates)).ranked
     chosen_ids = None if draft.judged is None else _judged_ids(where, draft.judged, ranked, context.rows)
     flags: set[str] = set()
     period: tuple[str, str] | None
@@ -908,8 +913,9 @@ def _verdict(state: _State, floor: str, identifier: str) -> str:
     return _TIER_CLASSES[tier]
 
 
-def _read(state: _State, floor: str, candidates: Sequence[str]) -> _Reading:
-    """The best candidate gives the verdict, assumed to state the entry. The agent must judge every top-level
+def _read(state: _State, floor: str, candidates: Sequence[str], central: frozenset[str]) -> _Reading:
+    """The best candidate gives the verdict, assumed to state the entry. Candidates rank by verdict, then those
+    that center on every concern (``central``) first, then by score. The agent must judge every top-level
     candidate (each decides the verdict and the fragmentation count), or with none, every candidate of the best
     verdict short of missing. Fragmentation counts the top-level candidates and every top-level event reaching a
     candidate that several top-level events reach (a shared constituent)."""
@@ -918,6 +924,7 @@ def _read(state: _State, floor: str, candidates: Sequence[str]) -> _Reading:
         placed,
         key=lambda identifier: (
             VERDICTS.index(_verdict(state, floor, identifier)),
+            identifier not in central,
             -state.scores[identifier],
             identifier,
         ),
@@ -1032,10 +1039,7 @@ _LEVEL_NAMES: Final = {"campaign_defining": "defining"}
 def render_must_tell(view: Mapping[str, Any], code_state: bool) -> list[str]:
     """The view as text lines: per campaign, the cut-off, balance and ratio lines, then each entry."""
     settings = view["settings"]
-    lines = [
-        f"must-tell view - span margin {settings['span_margin_months']} months, "
-        f"few-holder cap {settings['few_holders']}"
-    ]
+    lines = [f"must-tell view - span margin {settings['span_margin_months']} months"]
     for name, campaign in view["campaigns"].items():
         lines.append("")
         if not campaign["list"]:
@@ -1199,7 +1203,7 @@ def entry_text(entry: Mapping[str, Any], code_state: bool, *, uncapped: bool = F
         f"{entry['title']}",
         f"  {entry['source']} - floor {_level(entry['floor'])} - {period} - {concerns}{narrowed}",
         f"  verdict  {verdict}",
-        *_past_cap_text(entry.get("past_cap")),
+        *_unlinked_text(entry.get("unlinked")),
         f"  fragmentation {fragmentation}",
         *(_event_text(item) for item in entry["shared"][:cap]),
     ]
@@ -1216,29 +1220,23 @@ def entry_text(entry: Mapping[str, Any], code_state: bool, *, uncapped: bool = F
     crowd = entry["crowd"]
     lines.append(f"  crowd {len(crowd)}")
     if entry["no_candidate_hint"]:
-        lines.append("    no event names every concern; the crowd may hold it")
+        lines.append("    no event links every concern; the crowd may hold it")
     lines += [_event_text(item) for item in crowd[:crowd_cap]]
     if crowd_cap is not None and len(crowd) > crowd_cap:
         lines.append(f"    ... {len(crowd) - crowd_cap} more cut; --format json or --entry lists all")
     return lines
 
 
-_ROLE_PLURALS: Final = {"beneficiary": "beneficiaries", "assisting": "assisting parties", "body": "bodies"}
-"""The plural of each role whose plural is not the role with an s."""
-_ROLELESS: Final = "nations, factions and federations"
-"""How the text names the holders of a roleless row's one role."""
-
-
-def _past_cap_text(past: Mapping[str, Any] | None) -> list[str]:
-    """The line naming the event the few-holder cap keeps from being a candidate, if any."""
-    if past is None:
+def _unlinked_text(unlinked: Mapping[str, Any] | None) -> list[str]:
+    """The line naming the event that mentions every concern in separate statements, if any."""
+    if unlinked is None:
         return []
-    held = " and ".join(
-        f"{item['name']} as one of {item['holders']} "
-        + (_ROLELESS if item["role"] is None else _ROLE_PLURALS.get(item["role"], f"{item['role']}s"))
-        for item in past["concerns"]
-    )
-    return [f"    {past['event']['label']} names {held}, past the few-holder cap ({past['cap']})"]
+    return [f"    {unlinked['event']['label']} mentions {_and(unlinked['concerns'])} in separate statements"]
+
+
+def _and(names: Sequence[str]) -> str:
+    """Names joined as prose: ``A``, ``A and B``, ``A, B and C``."""
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
 def _event_text(event: Mapping[str, Any]) -> str:

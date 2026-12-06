@@ -367,6 +367,7 @@ TAKEOVER_WAVE = narrative_kind(
     share=ShareOf.TARGETS,
     scaling=Scaling.POWER,
     digests_members=True,
+    split_roles=frozenset({Role.TARGET}),
 )
 
 KINDS = (

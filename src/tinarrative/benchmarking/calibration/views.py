@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any, Final, NamedTuple
 
-from tinarrative.benchmarking.calibration.concerns import concerned
+from tinarrative.benchmarking.calibration.concerns import links
 from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.crowding import (
     Placement,
@@ -59,7 +59,6 @@ from tinarrative.benchmarking.calibration.replay import (
     replayed_reason,
     type_scaling,
 )
-from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS
 from tinarrative.benchmarking.calibration.smells import Placement as SmellPlacement
 from tinarrative.benchmarking.calibration.smells import Reading, render_smells, smells_view
 from tinarrative.benchmarking.calibration.theme_view import render_theme, theme_view
@@ -733,7 +732,7 @@ def _events_view(
             if chosen and item.period not in chosen:
                 continue
             row, event = rows[item.id], now[item.id]
-            if wanted is not None and not all(concerned(row, REPORT_SETTINGS) & ids for ids in wanted[name]):
+            if wanted is not None and not links(row, wanted[name]):
                 continue
             group = members.get(item.id)
             kept = [named.ref(each, item.period) for each in (group["kept"] if group else ())]

@@ -547,6 +547,7 @@ SPACE_CAMPAIGN = narrative_kind(
     reason=UNEXAMINED,
     share=ShareOf.SPACE_CAMPAIGN,
     scaling=Scaling.SPACE_LOSS,
+    shared_roles=frozenset({Role.SIDE}),
 )
 COLONISATION_WAVE = narrative_kind(
     "faction.colonisation_wave",

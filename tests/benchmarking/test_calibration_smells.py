@@ -134,10 +134,9 @@ def repeated(span: int, level: str = "major") -> list[dict[str, Any]]:
 def test_repeats_are_raised_for_events_of_a_type_on_one_concern_within_the_window() -> None:
     rows = [
         *repeated(SETTINGS.repeats_months),
-        # Minor, of another type, or naming France among four targets: no repeat.
+        # Minor or of another type: no repeat.
         dated("minor", ARC, "minor", 1, FRANCE),
         dated("other", BUILDUP, "major", 1, FRANCE),
-        dated("bloc", ARC, "major", 1, nation(8), *(nation(n, "target") for n in (2, 20, 21, 22))),
     ]
 
     found = standing(views(rows), "repeats")
@@ -149,13 +148,25 @@ def test_repeats_are_raised_for_events_of_a_type_on_one_concern_within_the_windo
     assert found[0]["threshold"] == {"count": SETTINGS.repeats_count, "months": SETTINGS.repeats_months}
 
 
-def test_repeats_count_a_target_of_a_few_target_event_as_a_concern() -> None:
+def test_repeats_count_every_belligerent_a_war_centers_on_however_many_share_it() -> None:
     rows = [
         *repeated(SETTINGS.repeats_months)[1:],
-        dated("visit", ARC, "major", 0, nation(7), ("nation:2", "France", "target")),
+        # France is one of four defenders: the war's one statement holds them all.
+        dated("bloc", ARC, "major", 0, nation(7), *(nation(n, "target") for n in (2, 20, 21, 22))),
     ]
 
     assert [item["concern"]["name"] for item in standing(views(rows), "repeats")] == ["France"]
+
+
+def test_repeats_do_not_count_a_holder_of_a_split_role_the_event_does_not_center_on() -> None:
+    realign = "nation.diplomatic_realignment"
+    rows = [
+        dated(f"r{n}", realign, "major", n, nation(7 + n), ("nation:2", "France", "target"), nation(30 + n, "target"))
+        for n in range(SETTINGS.repeats_count)
+    ]
+
+    # Each realignment centers on its own actor; France is a partner of each, in a statement of its own.
+    assert not standing(views(rows), "repeats")
 
 
 def test_repeats_are_not_raised_when_the_events_span_more_than_the_window() -> None:
@@ -370,3 +381,33 @@ def test_the_smells_view_is_current(
 
     assert_golden(render_views(found), GOLDEN / f"{name}.txt")
     assert_golden(json.dumps(found, indent=2) + "\n", GOLDEN / f"{name}.json")
+
+
+# --- Undeclared role ------------------------------------------------------------------------------------------------
+
+
+def test_an_undeclared_role_is_raised_for_a_role_several_concerns_hold_that_the_kind_declared_neither_way() -> None:
+    takeover = "faction.takeover"
+    rows = [
+        dated(
+            "pair",
+            takeover,
+            "major",
+            1,
+            ("faction:1", "the Resistance", "actor"),
+            nation(2, "target"),
+            nation(3, "target"),
+        ),
+        dated("one", takeover, "major", 2, ("faction:1", "the Resistance", "actor"), nation(4, "target")),
+        # A war shares its sides: declared, never raised.
+        dated("bloc", ARC, "major", 1, nation(7), nation(8), nation(9, "target")),
+    ]
+
+    document = views(rows)
+    (found,) = standing(document, "undeclared role")
+
+    assert (found["type"], found["role"], found["count"]) == (takeover, "target", 1)
+    assert [item["id"] for item in found["events"]] == ["pair"]
+    assert "faction.takeover target - 1 events with several holders, declared neither split nor shared" in render_views(
+        document
+    )

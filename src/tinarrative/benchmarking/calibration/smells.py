@@ -9,14 +9,22 @@ from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from typing import Any, Final
 
-from tinarrative.benchmarking.calibration.concerns import concerned
+from tinarrative.benchmarking.calibration.concerns import centers_on, undeclared_roles
 from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.must_tell import event_date, shift_months
 from tinarrative.benchmarking.calibration.replay import LEVELS
 from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS, SMELL_THRESHOLDS, ReportSettings
 from tinarrative.benchmarking.calibration.stats import percentiles
 
-SMELLS: Final = ("flood", "repeats", "fragmentation", "outranked entry", "flat scores", "inverted pyramid")
+SMELLS: Final = (
+    "flood",
+    "repeats",
+    "fragmentation",
+    "outranked entry",
+    "flat scores",
+    "inverted pyramid",
+    "undeclared role",
+)
 """The smells, in the order the view prints them."""
 NAMED_CAP: Final = 5
 """Events the text names on a smell's line before it counts the rest."""
@@ -104,6 +112,7 @@ def _smells(
         *_must_tell(rows, reading, types),
         *_flat(rows, reading, types, settings),
         *_pyramids(rows, placement, reading, types, settings),
+        *_undeclared(rows, reading, types),
     )
     return {key: {**item, "campaign": name} for key, item in raised}
 
@@ -163,15 +172,15 @@ def _floods(
 def _repeats(
     rows: Sequence[Mapping[str, Any]], reading: Reading, types: frozenset[str], settings: ReportSettings
 ) -> Iterator[Raised]:
-    """The most events of one type, at major or above, on one concern by the role rule, within the repeats window,
-    when they are at least the repeats count."""
+    """The most events of one type, at major or above, centering on one concern by the role rule, within the repeats
+    window, when they are at least the repeats count."""
     on: dict[tuple[str, str], list[tuple[str, Mapping[str, Any]]]] = {}
     for row in rows:
         placed = reading.placed.get(row["id"])
         day = event_date(row)
         if placed is None or day is None or LEVELS.index(placed[0]) < _MAJOR or not _kept(row["type"], types):
             continue
-        for entity in sorted(concerned(row, settings)):
+        for entity in sorted(centers_on(row)):
             on.setdefault((row["type"], entity), []).append((day, row))
     for (event_type, entity), dated in sorted(on.items()):
         dated.sort(key=lambda item: (item[0], item[1]["id"]))
@@ -306,6 +315,29 @@ def _pyramids(
             )
 
 
+def _undeclared(rows: Sequence[Mapping[str, Any]], reading: Reading, types: frozenset[str]) -> Iterator[Raised]:
+    """Every role of an event type that several nations, factions or federations hold in some narrative event and
+    its kind declared neither split nor shared: the role rule reads it as split, so the kind owes a declaration."""
+    on: dict[tuple[str, str], list[Mapping[str, Any]]] = {}
+    for row in rows:
+        if row["tier"] != "narrative" or not _kept(row["type"], types):
+            continue
+        for role in undeclared_roles(row):
+            on.setdefault((row["type"], role), []).append(row)
+    for (event_type, role), found in sorted(on.items()):
+        found.sort(key=lambda row: (event_date(row) or "", row["id"]))
+        yield (
+            (event_type, role),
+            {
+                "smell": "undeclared role",
+                "type": event_type,
+                "role": role,
+                "count": len(found),
+                "events": [_ref(row, reading) for row in found],
+            },
+        )
+
+
 def _ref(row: Mapping[str, Any], reading: Reading) -> dict[str, Any]:
     event = reading.events[row["id"]]
     return {
@@ -394,6 +426,13 @@ def _pyramid_text(item: Mapping[str, Any]) -> str:
     )
 
 
+def _undeclared_text(item: Mapping[str, Any]) -> str:
+    return (
+        f"{item['type']} {item['role']} - {item['count']} events with several holders, declared neither split nor"
+        f" shared, read as split: {_names(item['events'])} - threshold any (fixed)"
+    )
+
+
 _TEXT: Final = {
     "flood": _flood_text,
     "repeats": _repeats_text,
@@ -401,6 +440,7 @@ _TEXT: Final = {
     "outranked entry": _outranked_text,
     "flat scores": _flat_text,
     "inverted pyramid": _pyramid_text,
+    "undeclared role": _undeclared_text,
 }
 
 
