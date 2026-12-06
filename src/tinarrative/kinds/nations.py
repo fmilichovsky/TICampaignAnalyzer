@@ -590,6 +590,7 @@ EXPANSION = narrative_kind(
     share=ShareOf.REGIONS,
     scaling=Scaling.POPULATION,
     exclusive_constituents=True,
+    split_roles=frozenset({Role.TARGET}),
 )
 CESSION = narrative_kind(
     "nation.cession",
@@ -612,6 +613,7 @@ MERGER = narrative_kind(
     share=ShareOf.TARGETS,
     scaling=Scaling.POWER,
     exclusive_constituents=True,
+    split_roles=frozenset({Role.TARGET}),
 )
 _INDEPENDENCE = frozenset({"parents", "releasing_nation", "executive_faction", "metric_shifts"})
 # Trivial: the independence or claims change they cite sets their level.
@@ -632,6 +634,7 @@ BREAKAWAY = narrative_kind(
     reason=UNEXAMINED,
     share=ShareOf.INDEPENDENT_NATION,
     scaling=Scaling.POWER,
+    split_roles=frozenset({Role.TARGET}),
 )
 CLAIMS_DECLARED = narrative_kind(
     "nation.claims_declared",
@@ -641,6 +644,7 @@ CLAIMS_DECLARED = narrative_kind(
     reason=UNEXAMINED,
     share=ShareOf.REGIONS,
     scaling=Scaling.POPULATION,
+    split_roles=frozenset({Role.TARGET}),
 )
 
 _BAND_SHIFT = SHIFTED | {"statistic", "before", "after", "from_band", "to_band", "bands_crossed"}
@@ -716,6 +720,7 @@ DIPLOMATIC_REALIGNMENT = narrative_kind(
     reason=UNEXAMINED,
     share=ShareOf.ACTOR,
     scaling=Scaling.POWER,
+    split_roles=frozenset({Role.TARGET}),
 )
 _ARSENAL = frozenset({"before", "after", "gdp_rank", "strength_rank"})
 NUCLEAR_ARMAMENT = narrative_kind(
@@ -771,6 +776,7 @@ RANKING_CHANGED = narrative_kind(
     required=frozenset({"metric", "top", "entrants", "leavers"}),
     base=Significance.MAJOR,
     reason=UNEXAMINED,
+    shared_roles=frozenset({Role.BENEFICIARY, Role.LOSER}),
 )
 
 KINDS = (

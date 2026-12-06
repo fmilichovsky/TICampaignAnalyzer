@@ -133,8 +133,10 @@ def test_a_draft_lists_its_candidates_in_the_widened_window_and_waits_for_judgem
 
     # Two years either side of mid-2031 runs past both ends of the campaign: the window is every save.
     assert japan["window"] == ["2030-01-01", "2033-01-01"]
+    # The wave links the Resistance to Japan in one of its statements, as the takeover it keeps does.
     assert [(item["id"], item["first"], item["last"]) for item in japan["candidates"]] == [
-        ("take-3", "2030-10-01", "2030-10-01")
+        ("wave", "2030-10-01", "2030-10-01"),
+        ("take-3", "2030-10-01", "2030-10-01"),
     ]
     assert (japan["status"], japan["period"], japan["flags"]) == ("unjudged", None, [])
 
@@ -153,7 +155,7 @@ def test_the_judged_candidates_give_the_period_they_span() -> None:
     ]
 
     assert (japan["status"], japan["period"], japan["flags"]) == ("judged", ["2030-10-01", "2030-10-01"], [])
-    assert [item["judged"] for item in japan["candidates"]] == [True]
+    assert [item["judged"] for item in japan["candidates"]] == [False, True]
 
 
 @pytest.mark.parametrize(("days", "flags"), [(FAR_DAYS, []), (FAR_DAYS + 1, ["far from recalled"])])
@@ -194,7 +196,7 @@ def test_a_draft_may_be_judged_by_an_exact_label_among_its_candidates() -> None:
     japan = drafts(document(text, labels=labels))["The Resistance takes Japan, recalled"]
 
     assert (japan["status"], japan["period"]) == ("judged", ["2030-10-01", "2030-10-01"])
-    assert [(item["id"], item["judged"]) for item in japan["candidates"]] == [("take-3", True)]
+    assert [(item["id"], item["judged"]) for item in japan["candidates"]] == [("wave", False), ("take-3", True)]
     # A label resolves among the draft's own candidates only: the Academy's takeover is none of them.
     with pytest.raises(MustTellError, match="Japan, recalled.*Japan falls to the Academy"):
         document(judged("The Resistance takes Japan, recalled", '"Japan falls to the Academy"'), labels=labels)

@@ -154,6 +154,7 @@ ARC = narrative_kind(
     reason=UNEXAMINED,
     share=ShareOf.WAR_SIDES,
     scaling=Scaling.POWER,
+    shared_roles=frozenset({Role.ACTOR, Role.TARGET}),
 )
 
 KINDS = (

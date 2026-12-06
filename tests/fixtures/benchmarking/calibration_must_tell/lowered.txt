@@ -1,6 +1,6 @@
 state  #lowered (delta against the code's state)
 
-must-tell view - span margin 3 months, few-holder cap 3
+must-tell view - span margin 3 months
 
 c - cut-off 2031-01-01 - 6 entries
 balance  the Resistance: 2 entries (stated 1, member 1); the rest: 4 entries (low 1, buried 1, missing 2)
@@ -23,7 +23,7 @@ Spain fights on
   crowd 0
 
 The Resistance takes Japan
-  recalled - floor major - 2030-10-01 - Resistance, Japan
+  recalled - floor major - 2030-10-01 - Resistance, Japan - types faction.takeover
   verdict  member
   fragmentation 0
   candidates 1, best first; * needs judgement

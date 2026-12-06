@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 from tests.benchmarking.calibration_support import FIRST, GROUP, MEMBER, SECOND, THIRD
-from tests.benchmarking.test_calibration_must_tell import LIST, index_of, inputs, table
+from tests.benchmarking.test_calibration_must_tell import JAPAN, LIST, index_of, inputs, table
 from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
 from tinarrative.benchmarking.calibration.readout import override_state
@@ -135,15 +135,26 @@ def test_the_must_tell_entries_that_name_or_match_the_theme_come_with_verdict_an
     document = theme_document(text=THEMED_LIST)
     entries = {entry["title"]: entry for entry in of(document)["campaigns"]["c"]["must_tell"]["entries"]}
 
-    # "Spain fights on" names the theme; the takeover and the milestone entries are stated by a type of it.
+    # "Spain fights on" names the theme; the takeover entry is narrowed to a type of it.
     assert entries["Spain fights on"]["relation"] == "names"
-    assert entries["The Resistance takes Japan"]["relation"] == "best"
+    assert entries["The Resistance takes Japan"]["relation"] == "types"
     assert entries["Germany after the war"]["relation"] == "types"
     # Narrowed to a type outside the theme, with a best candidate outside it too.
     assert "The Resistance's first milestone" not in entries
     japan = entries["The Resistance takes Japan"]
     assert japan["verdict"] == "member" and [event["id"] for event in japan["crowd"]] == ["academy"]
     assert "code_verdict" in japan and "fragmentation" in japan
+
+
+def test_an_entry_whose_best_candidate_is_of_the_theme_matches_by_its_best() -> None:
+    text = THEMED_LIST.replace(JAPAN, 'concerns = ["Japan"]')
+    entries = {
+        entry["title"]: entry for entry in of(theme_document(text=text))["campaigns"]["c"]["must_tell"]["entries"]
+    }
+
+    # The Academy's takeover centers on Japan and so outranks the wave, no theme's type, that takes it among others.
+    japan = entries["The Resistance takes Japan"]
+    assert japan["relation"] == "best" and japan["best"]["id"] == "academy"
 
 
 def test_an_entry_narrowed_to_types_of_the_theme_matches_by_its_types() -> None:

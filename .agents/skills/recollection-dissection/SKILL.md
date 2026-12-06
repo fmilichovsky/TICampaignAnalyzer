@@ -66,11 +66,11 @@ Done when every sentence of the dev's account sits in a draft, a process held fo
 
 ### 2. Resolve names and choose concerns
 
-An event counts for a draft only when **every** concern holds one of its roles with few holders
+An event counts for a draft only when one of its statements holds **every** concern
 ([the role rule](../../../docs/commands/benchmark.md#the-role-rule)). Write the fewest concerns that name the
-outcome: its actor, and its target where the outcome has one. A bloc is no entity: name the member that acts. A
-federation's members, or one nation among many in a wave, are often no concern of the event that states them; the
-names view and step 3 show which. An episode about the
+outcome: its actor, and its target where the outcome has one. A bloc is no entity: name the member that acts. Two
+nations taken by one wave, or two partners of one realignment, sit in separate statements, so no event of that kind
+states them together; the names view and step 3 show which. An episode about the
 **whole world**, such as a global technology no nation or faction holds, has `concerns = []` and `types` naming the
 kinds that state it.
 
@@ -102,7 +102,7 @@ narrowed to the nations and factions it concerns, one line per event:
 tinarrative benchmark calibrate report --view events --theme "<theme>" --concern "<name>,<name>" --campaign <campaign> --one-line
 ```
 
-`--concern` keeps the events that concern every named entity under the role rule, by any name it held; drop it, or
+`--concern` keeps the events that link every named entity under the role rule, by any name it held; drop it, or
 `--one-line` for `--format json`, when you need what set an event's level.
 
 - **Traceable, ending in an outcome**: an episode. Draft it as in step 1 and run steps 2 and 3 on it. Orbital

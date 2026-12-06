@@ -14,7 +14,6 @@ class ReportSettings:
 
     span_margin_months: int = 3
     draft_window_months: int = 24
-    few_holders: int = 3
     flood_share: float = 0.5
     flood_minimum: int = 6
     repeats_count: int = 3
@@ -35,5 +34,5 @@ SMELL_THRESHOLDS: Final = (
     "pyramid_minimum",
 )
 """The settings that are the smells view's thresholds: they decide when a smell is raised, never a score."""
-UNEXAMINED_SETTINGS: Final = ("few_holders", *SMELL_THRESHOLDS)
+UNEXAMINED_SETTINGS: Final = SMELL_THRESHOLDS
 """The settings whose default no review has judged yet; the command page marks them."""

@@ -9,7 +9,17 @@ from typing import Any
 
 import pytest
 
-from tests.benchmarking.calibration_support import FIRST, GROUP, MEMBER, SECOND, THIRD, holders, row, synthetic_kinds
+from tests.benchmarking.calibration_support import (
+    FIRST,
+    GROUP,
+    MEMBER,
+    SECOND,
+    THIRD,
+    declared_roles,
+    holders,
+    row,
+    synthetic_kinds,
+)
 from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
 from tinarrative.benchmarking.calibration.must_tell import (
@@ -60,6 +70,7 @@ def event(
         "intervals": [{"key": SAVES[at], "start": SAVES[at - 1], "end": SAVES[at]}],
         "entities": [{"id": entity, "name": name, "role": role} for entity, name, role in entities],
         "roles": holders([(role, entity) for entity, _, role in entities]),
+        "declared_roles": declared_roles(event_type),
     }
 
 
@@ -83,11 +94,11 @@ def table() -> list[dict[str, Any]]:
         event("academy", MEMBER, "major", 3, ("faction:2", "the Academy", "actor"), ("nation:3", "Japan", "target")),
         event("summit", SECOND, "major", 3, ("nation:5", "Korea", "actor"), ("region:3", "Kanto", "location")),
         event("milestone", THIRD, "major", 3, RESISTANCE),
-        {**event("quiet", "atomic.thing", "minor", 4), "tier": "atomic", "roles": None},
+        {**event("quiet", "atomic.thing", "minor", 4), "tier": "atomic", "roles": None, "declared_roles": None},
     ]
 
 
-LIST = """
+LIST = f"""
 cutoff = 2031-01-01
 
 [[entries]]
@@ -110,6 +121,7 @@ note = "World-shaking, the dev says."
 title = "The Resistance takes Japan"
 period = [2030-10-01, 2030-10-01]
 concerns = ["Resistance", "Japan"]
+types = ["{MEMBER}"]
 source = "recalled"
 note = "Japan becomes the bloc's arm."
 
@@ -278,15 +290,31 @@ def test_each_verdict_and_its_best_candidate() -> None:
     )
 
 
-def test_the_role_rule_counts_the_holders_of_a_role_with_few_holders_only() -> None:
+JAPAN = f'concerns = ["Resistance", "Japan"]\ntypes = ["{MEMBER}"]'
+
+
+def test_the_role_rule_reads_the_statements_an_event_makes() -> None:
     japan = entries(view())["The Resistance takes Japan"]
 
-    # The wave names the Resistance as actor but Japan as one of four targets, above the cap: no candidate.
+    # Of the entry's type, only the matched takeover links the Resistance and Japan.
     assert [candidate["id"] for candidate in japan["candidates"]] == ["take-3"]
     # The summit's location is a region, no nation or faction: it shares no concern under the rule.
     assert "summit" not in [event["id"] for event in japan["crowd"]]
-    # A candidate stands: no past-the-cap explanation.
-    assert japan["past_cap"] is None
+    # A candidate stands: nothing to explain.
+    assert japan["unlinked"] is None
+    # The wave splits its targets: each statement links the Resistance to one nation taken, Japan among them.
+    any_type = entries(view(LIST.replace(JAPAN, 'concerns = ["Resistance", "Japan"]')))["The Resistance takes Japan"]
+    assert any_type["verdict"] == "stated" and any_type["best"]["id"] == "wave"
+
+
+def test_candidates_that_center_on_every_concern_rank_first_within_a_verdict() -> None:
+    text = LIST.replace(JAPAN, 'concerns = ["Japan"]')
+    japan = entries(view(text, bases=(f"{GROUP}=campaign_defining",)))["The Resistance takes Japan"]
+
+    # The wave outscores the Academy's takeover, but names Japan in one of its statements only.
+    ranked = [candidate["id"] for candidate in japan["candidates"]]
+    assert ranked.index("academy") < ranked.index("wave")
+    assert japan["best"]["id"] == "academy"
 
 
 def test_the_crowd_holds_unlisted_top_level_events_on_a_concern_within_the_window_up_to_the_cutoff() -> None:
@@ -330,7 +358,7 @@ def test_an_entry_about_the_whole_world_matches_only_events_that_name_no_nation_
     world = entries(document)["The world's first milestone"]
 
     # The Resistance's milestone (an actor) and Spain's event (an actor) share the type but concern someone, and the
-    # ranking names four nations, past the cap yet named: only the event naming no nation or faction is a candidate.
+    # ranking mentions four nations: only the event mentioning no nation or faction is a candidate.
     # Nothing shares a concern, so no crowd.
     assert world["concerns"] == []
     assert [candidate["id"] for candidate in world["candidates"]] == ["global"]
@@ -345,23 +373,20 @@ def test_an_entry_about_the_whole_world_reads_missing_when_only_actor_events_sta
     assert world["candidates"] == [] and world["verdict"] == "missing"
 
 
-def test_a_missing_entry_names_the_event_the_few_holder_cap_keeps_from_being_a_candidate() -> None:
-    text = LIST.replace(
-        'concerns = ["Resistance", "Japan"]', f'concerns = ["Resistance", "Philippines"]\ntypes = ["{GROUP}"]'
-    )
+def test_a_missing_entry_names_the_event_that_mentions_its_concerns_in_separate_statements() -> None:
+    text = LIST.replace(JAPAN, f'concerns = ["Japan", "Philippines"]\ntypes = ["{GROUP}"]')
     document = view(text)
-    philippines = entries(document)["The Resistance takes Japan"]
+    pair = entries(document)["The Resistance takes Japan"]
 
-    # The wave names the Resistance as its actor and the Philippines as one of its four targets, past the cap.
-    assert philippines["verdict"] == "missing" and philippines["candidates"] == []
-    assert philippines["past_cap"] == {
-        "event": {**philippines["past_cap"]["event"], "id": "wave"},
-        "concerns": [{"name": "Philippines", "role": "target", "holders": 4}],
-        "cap": REPORT_SETTINGS.few_holders,
+    # The wave takes both, each in a statement of its own: it links neither to the other.
+    assert pair["verdict"] == "missing" and pair["candidates"] == []
+    assert pair["unlinked"] == {
+        "event": {**pair["unlinked"]["event"], "id": "wave"},
+        "concerns": ["Japan", "Philippines"],
     }
-    assert any("wave" in line and "Philippines" in line for line in render_views(document).splitlines())
-    # An entry with a candidate, or one no event names every concern of, has none.
-    assert all(entry["past_cap"] is None for title, entry in entries(view()).items())
+    assert "    wave mentions Japan and Philippines in separate statements" in render_views(document).splitlines()
+    # An entry with a candidate, or one with a lone concern, has none.
+    assert all(entry["unlinked"] is None for title, entry in entries(view()).items())
 
 
 def test_fragmentation_counts_top_level_events_through_a_shared_constituent() -> None:
@@ -426,10 +451,7 @@ def test_a_campaign_without_a_list_says_so() -> None:
 
 
 def test_the_settings_are_carried() -> None:
-    assert view()["views"]["must-tell"]["settings"] == {
-        "span_margin_months": REPORT_SETTINGS.span_margin_months,
-        "few_holders": REPORT_SETTINGS.few_holders,
-    }
+    assert view()["views"]["must-tell"]["settings"] == {"span_margin_months": REPORT_SETTINGS.span_margin_months}
 
 
 GAP = "https://github.com/fmilichovsky/TICampaignAnalyzer/issues/174"
@@ -498,7 +520,7 @@ def events_document(rows: list[dict[str, Any]], **flags: Any) -> dict[str, Any]:
     return views_document(index, {"c": rows}, None, state, views=("events",), **flags)
 
 
-def test_the_events_concern_filter_keeps_the_events_concerning_every_name_under_the_role_rule() -> None:
+def test_the_events_concern_filter_keeps_the_events_linking_every_name_under_the_role_rule() -> None:
     rows = table()
     every = events_listed(events_document(rows))
 
@@ -507,20 +529,25 @@ def test_the_events_concern_filter_keeps_the_events_concerning_every_name_under_
     # By any name the entity held: the old and the new name stand for the same nation.
     assert germany == events_listed(events_document(rows, concerns=["Greater Germany"]))
     assert {"unites", "past"} <= germany and not {"reform", "cover"} & germany
-    # A target counts while the event has few targets; a location never does.
+    # A lone name keeps every event that mentions it, as one target of a wave; a location never counts.
     japan = events_listed(events_document(rows, concerns=["Japan"]))
-    assert japan == {"academy"}
-    # Every named entity must be concerned, across repeated or comma-separated names alike.
+    assert japan == {"academy", "wave"}
+    # Several names must share a statement, across repeated or comma-separated names alike.
     assert events_listed(events_document(rows, concerns=["the Academy", "Japan"])) == {"academy"}
     assert events_listed(events_document(rows, concerns=["the Academy", "Germany"])) == set()
-    # Many targets do not count: the wave concerns its actor alone.
-    assert "wave" in events_listed(events_document(rows, concerns=["the Resistance"]))
-    assert "wave" not in events_listed(events_document(rows, concerns=["Philippines"]))
+    # The wave links its faction to each nation taken, but no two of those nations.
+    assert "wave" in events_listed(events_document(rows, concerns=["the Resistance", "Philippines"]))
+    assert "wave" not in events_listed(events_document(rows, concerns=["Japan", "Philippines"]))
 
 
-def test_the_concern_filter_reads_an_atomic_row_s_nations_and_factions_as_one_more_role() -> None:
+def test_the_concern_filter_reads_an_atomic_row_s_nations_and_factions_as_one_shared_statement() -> None:
     def atomic(identifier: str, *entities: tuple[str, str]) -> dict[str, Any]:
-        found = {**event(identifier, "atomic.thing", "minor", 1), "tier": "atomic", "roles": None}
+        found = {
+            **event(identifier, "atomic.thing", "minor", 1),
+            "tier": "atomic",
+            "roles": None,
+            "declared_roles": None,
+        }
         return {**found, "entities": [{"id": entity, "name": name, "role": None} for entity, name in entities]}
 
     losses = atomic("losses", ("nation:1", "Germany"), ("nation:2", "France"), ("ship:1", "a ship"), ("ship:2", "b"))
@@ -529,10 +556,10 @@ def test_the_concern_filter_reads_an_atomic_row_s_nations_and_factions_as_one_mo
     cited = ["losses", "crowded"]
     rows = [{**item, "cited": cited} if item["id"] == "unites" else item for item in table()] + [losses, crowded]
 
-    # Its ships are no concern and do not count against the cap: Germany and France are concerned.
+    # Its ships are no concern: Germany and France share its one statement.
     assert "losses" in events_listed(events_document(rows, concerns=["Germany", "France"], tiers=TIERS))
-    # Four nations are past the cap.
-    assert "crowded" not in events_listed(events_document(rows, concerns=["Germany"], tiers=TIERS))
+    # However many nations it names, they all share it.
+    assert "crowded" in events_listed(events_document(rows, concerns=["Germany", "Korea"], tiers=TIERS))
 
 
 def test_a_concern_that_stands_for_no_entity_stops_the_report() -> None:
@@ -595,7 +622,7 @@ def test_a_known_gap_matches_no_event_and_is_counted_apart() -> None:
     # Korea's summit names Korea as its actor within the window, yet a placeholder matches nothing.
     assert (gap["verdict"], gap["code_verdict"], gap["known_gap"]) == ("missing", "missing", GAP)
     assert gap["candidates"] == [] and gap["best"] is None
-    assert gap["crowd"] == [] and gap["past_cap"] is None and gap["no_candidate_hint"] is False
+    assert gap["crowd"] == [] and gap["unlinked"] is None and gap["no_candidate_hint"] is False
     # Counted apart: on no verdict count of the balance.
     rest = campaign["balance"]["rest"]
     assert (rest["entries"], rest["verdicts"]["missing"], rest["known_gaps"]) == (5, 1, 1)

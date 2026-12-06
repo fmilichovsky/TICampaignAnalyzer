@@ -1,67 +1,106 @@
 from __future__ import annotations
 
-from dataclasses import replace
+from collections.abc import Mapping
 from typing import Any
 
 from tests.benchmarking.calibration_support import holders, row
-from tinarrative.benchmarking.calibration.concerns import Holding, concerned, concerns_match, holdings
-from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS
+from tinarrative.benchmarking.calibration.concerns import (
+    centers_on,
+    concerns_match,
+    links,
+    mentions,
+    statements,
+    undeclared_roles,
+)
 
-CAP = REPORT_SETTINGS.few_holders
+SHARED, SPLIT = "shared", "split"
 
 
-def narrative(*held: tuple[str, str]) -> dict[str, Any]:
-    """A narrative row holding each (role, entity id)."""
+def narrative(*held: tuple[str, str], declared: Mapping[str, str] | None = None) -> dict[str, Any]:
+    """A narrative row holding each (role, entity id), its kind declaring ``declared``."""
     found = row("event", "faction.takeover", tier="narrative", entities=tuple(dict.fromkeys(e for _, e in held)))
-    return {**found, "roles": holders(held)}
+    return {**found, "roles": holders(held), "declared_roles": dict(declared or {})}
 
 
 def nations(count: int, start: int = 10) -> list[str]:
     return [f"nation:{n}" for n in range(start, start + count)]
 
 
-def test_every_role_counts_its_nations_and_factions_while_it_has_no_more_holders_than_the_cap() -> None:
-    released = narrative(("actor", "nation:1"), ("beneficiary", "nation:2"))
-    takeover = narrative(("actor", "faction:1"), ("target", "nation:3"), ("loser", "faction:2"))
-    campaign = narrative(("side", "faction:1"), ("side", "faction:3"), ("body", "space body:4"))
+def test_a_shared_role_puts_all_its_holders_in_one_statement() -> None:
+    # A war arc with four attackers: one statement every belligerent shares.
+    war = narrative(
+        *(("actor", entity) for entity in nations(4)),
+        ("target", "federation:1"),
+        declared={"actor": SHARED, "target": SHARED},
+    )
 
-    assert concerned(released, REPORT_SETTINGS) == {"nation:1", "nation:2"}
-    assert concerned(takeover, REPORT_SETTINGS) == {"faction:1", "nation:3", "faction:2"}
-    # A body is no nation or faction: it never counts.
-    assert concerned(campaign, REPORT_SETTINGS) == {"faction:1", "faction:3"}
-
-
-def test_a_role_past_the_cap_counts_none_of_its_holders_and_the_actor_counts_because_it_is_held_alone() -> None:
-    wave = narrative(("actor", "faction:1"), *(("target", entity) for entity in nations(CAP + 1)))
-    ranking = narrative(*(("beneficiary", entity) for entity in nations(CAP + 3)), ("loser", "nation:1"))
-
-    assert concerned(wave, REPORT_SETTINGS) == {"faction:1"}
-    assert concerned(ranking, REPORT_SETTINGS) == {"nation:1"}
-    # At the cap a role still counts; the cap is the setting's.
-    at_cap = narrative(*(("target", entity) for entity in nations(CAP)))
-    assert concerned(at_cap, REPORT_SETTINGS) == set(nations(CAP))
-    assert concerned(wave, replace(REPORT_SETTINGS, few_holders=CAP + 1)) == {"faction:1", *nations(CAP + 1)}
+    assert statements(war) == (frozenset({*nations(4), "federation:1"}),)
+    assert centers_on(war) == mentions(war) == {*nations(4), "federation:1"}
+    assert links(war, [("nation:10",), ("nation:13",), ("federation:1",)])
 
 
-def test_an_entity_counts_through_its_role_with_the_fewest_holders() -> None:
-    both = narrative(*(("target", entity) for entity in nations(CAP + 1)), ("loser", "nation:10"))
+def test_a_split_role_gives_each_holder_a_statement_with_the_other_roles() -> None:
+    wave = narrative(
+        ("actor", "faction:1"), *(("target", entity) for entity in nations(12)), declared={"target": SPLIT}
+    )
 
-    assert concerned(both, REPORT_SETTINGS) == {"nation:10"}
-    assert holdings(both)["nation:10"] == Holding("nation:10", "loser", 1)
-    assert holdings(both)["nation:11"] == Holding("nation:11", "target", CAP + 1)
-
-
-def test_a_roleless_row_is_one_more_role_over_its_nations_and_factions() -> None:
-    losses = row("losses", entities=("faction:1", "faction:2", "ship:1", "ship:2", "space object:3", "ship:4"))
-    crowded = row("crowded", entities=tuple(nations(CAP + 1)))
-
-    # The ships and habs are no concern and do not count against the cap.
-    assert concerned(losses, REPORT_SETTINGS) == {"faction:1", "faction:2"}
-    assert holdings(losses)["faction:1"] == Holding("faction:1", None, 2)
-    assert concerned(crowded, REPORT_SETTINGS) == set()
+    assert len(statements(wave)) == 12
+    # The wave centers on its faction alone, whatever the number of nations taken.
+    assert centers_on(wave) == {"faction:1"}
+    assert mentions(wave) == {"faction:1", *nations(12)}
+    # It links its faction to each nation taken, but no two of those nations.
+    assert links(wave, [("faction:1",), ("nation:15",)])
+    assert not links(wave, [("nation:10",), ("nation:11",)])
 
 
-def test_an_entry_with_concerns_matches_an_event_concerning_each_of_them() -> None:
+def test_a_realignment_with_several_partners_links_none_of_them_to_each_other() -> None:
+    realigned = narrative(
+        ("actor", "nation:1"), *(("target", entity) for entity in nations(5)), declared={"target": SPLIT}
+    )
+
+    assert links(realigned, [("nation:1",), ("nation:10",)])
+    assert not links(realigned, [("nation:10",), ("nation:14",)])
+    # A lone concern is linked wherever it is mentioned.
+    assert links(realigned, [("nation:14",)])
+
+
+def test_a_role_its_kind_declared_neither_way_reads_as_split_and_is_reported() -> None:
+    undeclared = narrative(("actor", "nation:1"), ("target", "nation:2"), ("target", "nation:3"))
+    single = narrative(("actor", "nation:1"), ("target", "nation:2"))
+
+    assert centers_on(undeclared) == {"nation:1"}
+    assert not links(undeclared, [("nation:2",), ("nation:3",)])
+    assert undeclared_roles(undeclared) == ("target",)
+    # A role with one holder makes the same statements either way and owes no declaration.
+    assert undeclared_roles(single) == ()
+    assert centers_on(single) == {"nation:1", "nation:2"}
+
+
+def test_only_nations_factions_and_federations_are_in_a_statement() -> None:
+    campaign = narrative(
+        ("side", "faction:1"),
+        ("side", "faction:3"),
+        ("body", "space body:4"),
+        ("body", "space body:5"),
+        declared={"side": SHARED},
+    )
+
+    # A body is no concern: it neither makes statements nor owes a declaration.
+    assert statements(campaign) == (frozenset({"faction:1", "faction:3"}),)
+    assert undeclared_roles(campaign) == ()
+
+
+def test_a_roleless_row_is_one_shared_statement_of_its_nations_factions_and_federations() -> None:
+    losses = row("losses", entities=("faction:1", "faction:2", "ship:1", "ship:2", "space object:3"))
+    crowded = row("crowded", entities=tuple(nations(5)))
+
+    assert statements(losses) == (frozenset({"faction:1", "faction:2"}),)
+    assert centers_on(crowded) == set(nations(5))
+    assert undeclared_roles(crowded) == ()
+    assert statements(row("ships", entities=("ship:1",))) == ()
+
+
+def test_an_entry_with_concerns_matches_an_event_linking_them_all() -> None:
     released = narrative(("actor", "nation:1"), ("beneficiary", "nation:2"))
 
     assert concerns_match(released, (("Saudi Arabia", ("nation:1",)), ("Caliphate", ("nation:2", "nation:9"))))
@@ -71,17 +110,16 @@ def test_an_entry_with_concerns_matches_an_event_concerning_each_of_them() -> No
 def test_a_federation_is_a_concern_as_lists_name_blocs() -> None:
     founded = narrative(("actor", "federation:1"))
 
-    assert concerned(founded, REPORT_SETTINGS) == {"federation:1"}
+    assert centers_on(founded) == {"federation:1"}
     assert concerns_match(founded, (("Akhand Bharat", ("federation:1",)),))
 
 
-def test_an_entry_about_the_world_matches_only_events_naming_no_concern_entity_in_any_role() -> None:
+def test_an_entry_about_the_world_matches_only_events_mentioning_nobody() -> None:
     milestone = narrative()
     colonised = narrative(("body", "space body:1"))
-    ranking = narrative(*(("beneficiary", entity) for entity in nations(CAP + 3)))
+    ranking = narrative(*(("beneficiary", entity) for entity in nations(6)), declared={"beneficiary": SHARED})
 
     assert concerns_match(milestone, ())
     assert concerns_match(colonised, ())
-    # The entrants are past the cap, yet a ranking change names nations: it is no world event.
     assert not concerns_match(ranking, ())
     assert not concerns_match(row("atomic", entities=("nation:1",)), ())

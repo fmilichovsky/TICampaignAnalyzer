@@ -439,7 +439,7 @@ code's state by `benchmark calibrate report --view narrative,must-tell,smells,di
 the view outputs, never the tables. A base file that is missing, unreadable or lacks one of those views (a base that
 predates them) gives a comment saying there is no base to compare.
 
-Events are matched by a **stable key**: the same event type, the same concerns by the
+Events are matched by a **stable key**: the same event type, the same entities it centers on by the
 [role rule](#the-role-rule), and a span that meets the other's span widened by the span margin,
 as a must-tell candidate meets its entry's period. An event without dates matches none. The comment holds:
 
@@ -571,7 +571,7 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | `--name NAME` | Look these nation or faction names up in the names view, or name the nations of the nation-field view; comma-separated, repeatable (names view default: list the renamed entities). |
 | `--field FIELD` | The parsed nation field the nation-field view gives per save, by its save spelling (one per call). |
 | `--entry TITLE` | Print only the must-tell view's entry or draft of this exact title, its lists uncut. |
-| `--concern NAME` | Keep only the events view's events that concern every one of these nation, faction or federation names under the role rule, in every tier; comma-separated, repeatable. |
+| `--concern NAME` | Keep only the events view's events that link every one of these nation, faction or federation names under the role rule, in every tier; comma-separated, repeatable. |
 | `--tier TIER` | List the events view's events in these tiers, as the tiers view counts them, atomic and reconstructed rows included (top-level, member, cited-only, explained, below, or all); comma-separated, repeatable (default: top-level). |
 | `--one-line` | Print the events view as one line per event, uncut, for scanning (default: three lines and a cap). |
 | `--period year\|half\|quarter` | The periods a view counts by (default: from each campaign's span). |
@@ -679,8 +679,8 @@ tinarrative benchmark calibrate report --view events --campaign resist-long --pe
 tinarrative benchmark calibrate report --view events --type nation.cession --tier all --one-line
 ```
 
-`--concern NAME` (comma-separated, repeatable) keeps only the events that concern **every** named entity under the
-[role rule](#the-role-rule), in every tier, atomic and reconstructed rows included.
+`--concern NAME` (comma-separated, repeatable) keeps only the events that link **every** named entity by the
+[role rule](#the-role-rule), or mention a lone one, in every tier, atomic and reconstructed rows included.
 A name resolves through the [names view's](#drafting-a-must-tell-list) resolver, by any name the entity ever held, so
 an old and a new name find the same events; a name that stands for no entity stops the report with exit code 2. In
 a campaign without that entity no event is kept. `--one-line` prints the events view as one line per event, uncut and without the reasons, for scanning:
@@ -746,7 +746,7 @@ tinarrative benchmark calibrate report --view theme --theme "Blocs and unions" -
 something moved in, as the [period view](#views) places events, it lists:
 
 - **entered**: the narrative events that rose to major or above, each with what it **crowds**: the events whose score is now at or
-  below its own, whatever their level, that share a concern with it by the [role rule](#the-role-rule), and whose spans meet its own once
+  below its own, whatever their level, that center on an entity it centers on by the [role rule](#the-role-rule), and whose spans meet its own once
   each is widened by the span margin ([report settings](#report-settings)). Those are the top-level events and the
   must-tell entries' best matches, a best match marked with its entry and verdict. An event built from the entered
   one, or one it is built from, holds it rather than crowds it and is left out;
@@ -778,16 +778,17 @@ smell marks.
 | Smell | Raised when |
 | --- | --- |
 | `flood` | One event type is at least `flood_share` of a level in a period, and that level holds at least `flood_minimum` events. |
-| `repeats` | `repeats_count` or more events of one type, at major or above, on one concern within `repeats_months`. |
+| `repeats` | `repeats_count` or more events of one type, at major or above, centering on one concern within `repeats_months`. |
 | `fragmentation` | Two or more top-level events state one must-tell entry: its fragmentation, as the [must-tell view](#the-must-tell-view) counts it. |
-| `outranked entry` | An event of a must-tell entry's crowd (top-level, unlisted, sharing a concern with it, within its widened period) scores at or above the entry's best candidate. |
+| `outranked entry` | An event of a must-tell entry's crowd (top-level, unlisted, centering on one of its concerns, within its widened period) scores at or above the entry's best candidate. |
 | `flat scores` | A kind has at least `flat_instances` instances in a campaign and its 10th to 90th percentile scores span `flat_span` points or less. |
 | `inverted pyramid` | A period holds more events at a level than at the level below, and at least `pyramid_minimum` at the higher level. |
+| `undeclared role` | A role of an event type that several nations, factions or federations hold in some narrative event, and that its kind declared neither split nor shared: the [role rule](#the-role-rule) reads it as split until the kind declares it. |
 
 A level's events are those the [period view](#views) counts at it, over every tier: evidence the package cites at a
 level is at that level, so a flood of it (an atomic kind cited at minor in every period) is itself a lead. Flood and inverted pyramid count
-minor, major and campaign-defining only: trivial is a role, evidence and churn, not a size. A concern is one by the
-[role rule](#the-role-rule); an event's
+minor, major and campaign-defining only: trivial is a role, evidence and churn, not a size. An event centers on a
+concern by the [role rule](#the-role-rule); an event's
 date is its own, else its start, else its last save. Fragmentation and outranked entry are pure comparisons with no
 threshold; on a campaign without a must-tell list they are skipped, and the view says so.
 
@@ -795,7 +796,7 @@ The view follows `--campaign`, `--type` and `--theme`, so a theme review sees on
 
 - flood counts the whole level but is raised only for a type the filter keeps;
 - inverted pyramid counts only the types the filter keeps;
-- repeats and flat scores are raised only for those types;
+- repeats, flat scores and undeclared role are raised only for those types;
 - a must-tell smell is raised when the entry is narrowed to a type the filter keeps, or an event it names is of one.
 
 `--period` sets the periods as for the period view; the view reads every period, and `--periods` does not apply. A
@@ -852,23 +853,30 @@ tinarrative benchmark calibrate report --view distribution --type war.arc,federa
 
 ### The role rule
 
-The **role rule** decides which nations, factions and federations an event **concerns**, for the must-tell view's
-candidates, crowd and blind spots, the events view's `--concern`, the crowding view, the smells view's repeats and the
-compare comment's stable key. It is calibration tooling only; the narrator package does not read it.
+The **role rule** decides which nations, factions and federations an event is about, by the **statements** it makes
+(ADR-0027). It is calibration tooling only; the narrator package does not read it.
 
-- **Counted**: for each role of a narrative event, the nations, factions and federations holding it are concerns when
-  that role has no more such holders than the few-holder cap (`few_holders`, [report settings](#report-settings)).
-  The actor counts because it is held alone, not because it is the actor; a released nation (`beneficiary`), a
-  takeover's loser and both sides of a space campaign count the same way. A takeover wave over a dozen nations
-  concerns its actor alone, and a war arc with four attackers none of them. Where an entity holds several roles, the
-  one with the fewest holders decides.
-- **Roleless rows**: an atomic or reconstructed event has no roles, so its nation, faction and federation entities
-  are one more role under the same cap, counted over those entities alone. A space loss concerns its destroyer and
-  its victim; its ships and habs are ignored.
-- **Nobody else**: any other entity never counts, as a must-tell concern names a nation, a faction or a federation
-  (a bloc); a location or a body concerns nobody.
-- **Concerning nobody**: an event names nobody when no nation, faction or federation holds any of its roles (or,
-  roleless, is among its entities), whatever the cap. Only such events match a must-tell entry about the whole world.
+- **Split and shared roles**: each event kind declares its roles with several holders. A **split** role gives each
+  holder a statement of its own, so a takeover wave over four nations makes four statements, each holding its
+  faction and one nation. A **shared** role puts all its holders in one statement: a war arc makes one statement,
+  holding every attacker and defender. The roles a kind does not declare, each held once, are in every statement.
+- **Undeclared roles**: a role that several nations, factions or federations hold, and that its kind declared
+  neither way, reads as split. The [smells view](#the-smells-view) raises it as `undeclared role`, and the samples'
+  tests fail on it; nothing stops a user's save.
+- **Roleless rows**: an atomic or reconstructed event has no roles. It is one shared statement of its nations,
+  factions and federations, so a space loss holds its destroyer and its victim.
+- **Nobody else**: no other entity is in a statement, because a must-tell concern names a nation, a faction or a
+  federation (a bloc). A location or a body is never one.
+
+From its statements, an event **mentions** every entity in any of them, **centers on** the entities in every one of
+them, and **links** a set when one statement holds them all. A wave centers on its faction and links it to each nation
+taken, but links no two of those nations; a war centers on and links every belligerent. The readers:
+
+| Reader | Reads |
+| --- | --- |
+| The must-tell view's candidates and drafts, the events view's `--concern` | links every concern; a lone concern, mentions |
+| The must-tell view's crowd and blind spots, the crowding view, the smells view's repeats, the compare comment's stable key | centers on |
+| A must-tell entry about the whole world | mentions nobody |
 
 ### The must-tell view
 
@@ -878,20 +886,20 @@ narrator package at the replayed state. It reads the lists afresh on every run, 
 list says so and prints no verdicts. Nothing fails: every line is a finding to read.
 
 An entry's **candidates** are the narrative events within its period, widened by the span margin on each side, of
-its types or theme if it names one, and **concerning every one of its concerns** by the [role rule](#the-role-rule).
+its types or theme if it names one, and **linking every one of its concerns** by the [role rule](#the-role-rule).
 A name stands for the entities that held it within the widened period, else for the entity that held it at another
 time and still exists then (a rename: `Russia` finds the Eurasian Union); a name that stands for none stops the
 report with exit code 2, naming the entry.
 
 An entry with no concerns is about the **whole world**, such as a global technology no nation or faction holds: its
-candidates are the narrative events of its types or theme within its widened period that name **no** nation,
-faction or federation in any role, whatever the few-holder cap, so a faction's project of the same type, or a ranking change among
-six nations, is not a candidate. It prints `the world` in place of its concerns, has no crowd, and counts with the
-rest on the balance line. A draft is the same. An episode that only events naming a nation, faction or
+candidates are the narrative events of its types or theme within its widened period that mention **no** nation,
+faction or federation, so a faction's project of the same type, or a ranking change among six nations, is not a
+candidate. It prints `the world` in place of its concerns, has no crowd, and counts with the
+rest on the balance line. A draft is the same. An episode that only events mentioning a nation, faction or
 federation state therefore reads `missing`.
 
-Each candidate sits in a [tier](#views), and the best one, ranked by verdict and then by score, gives the entry's
-**verdict**:
+Each candidate sits in a [tier](#views). The best one gives the entry's **verdict**. Candidates rank by verdict, then
+those that center on every concern ahead of those that do not, then by score:
 
 | Verdict | The best candidate |
 | --- | --- |
@@ -906,12 +914,10 @@ kind can tell yet: it matches no event, so it reads `missing` at every state, pr
 link and nothing below, and asks for no judgement. The JSON carries the entry's `known_gap`, the link, `null`
 otherwise. A draft marked so matches no event either, and prints its link under its period.
 
-A `missing` entry with concerns whose best explanation is the few-holder cap says so under its verdict: the best
-top-level event of its types within its widened period, ranked as candidates are, that names every concern but holds
-some only in a role past the cap, with each such concern's role and the role's holder count, for example
-`<label> names Iran as one of 6 beneficiaries, past the few-holder cap (3)`. The JSON carries it as the entry's
-`past_cap` (the event, each concern's `name`, `role` and `holders`, and the `cap`), `null` otherwise, so the cap can
-be judged across lists.
+A `missing` entry with several concerns says so under its verdict when an event mentions them all but links them in
+no statement. It names the best such top-level event of its types within its widened period, ranked as candidates
+are, for example `<label> mentions European Union and Japan in separate statements`. The JSON carries it as the
+entry's `unlinked` (the event and the concerns' names), `null` otherwise.
 
 The view assumes the best candidate states the entry. The agent reads every candidate marked `*` and records its
 judgement on the review, never in the list: each top-level candidate, as each decides the verdict and the count
@@ -921,11 +927,11 @@ below, or, with none, each candidate of the best verdict short of `missing`.
   that reaches a candidate several top-level events reach through their citations (a **shared constituent**, such
   as one expansion cited by a dozen war arcs). The count through a shared constituent prints beside it, and those
   events print under it, marked `*`: the agent judges them too.
-- **Crowd**: the top-level events that share at least one concern with the entry under the [role rule](#the-role-rule), within
+- **Crowd**: the top-level events that center on at least one of the entry's concerns by the [role rule](#the-role-rule), within
   its widened period and starting by the cut-off, and match no entry (neither a candidate of one, nor counted in its
   fragmentation, nor built from a candidate, like the group keeping a matched member), highest score first. An entry
-  with no candidate but a crowd prints `no event names every concern; the crowd may hold it`: a concern in a role
-  that does not count, or concerns no single event names, can make the entry, not the package, the thing to fix.
+  with no candidate but a crowd prints `no event links every concern; the crowd may hold it`: concerns that no single
+  statement holds can make the entry, not the package, the thing to fix.
 
 Per campaign, the view prints the **cut-off** save; a **balance** line, the entries that concern the player's faction
 (the `player_faction` of the sample profile, by the game's name for it) against the rest, with their verdicts and
@@ -1017,7 +1023,7 @@ without `--field` or `--name`. `--format json` carries the same values.
 
 **The blind-spots view** lists, over the whole campaign and not only up to the cut-off, the top-level events at the
 replayed state that match no entry, in the crowd's sense, nor a draft's judged candidate, campaign-defining first,
-each with its event themes from `themes.toml`, the names it concerns by the [role rule](#the-role-rule), and `first` and `at`, the first
+each with its event themes from `themes.toml`, the names it centers on by the [role rule](#the-role-rule), and `first` and `at`, the first
 and last save showing it. Every event the must-tell view's JSON prints carries the same `first` beside `at`. Those starting past the
 cut-off are a block of their own. A campaign without a list says so.
 
@@ -1103,7 +1109,7 @@ Top-level events, the campaign and each period whose count changes:
 #### Crowding
 
 ```text
-crowding view - span margin 3 months, few-holder cap 3
+crowding view - span margin 3 months
 
 c - 2030-H2 - entered 1, left 3
   entered
@@ -1150,7 +1156,6 @@ its reason. The smell thresholds change only with a reason about noise, never be
 | --- | --- | --- | --- |
 | `span_margin_months` | 3 | decided | How far an entry's period is widened on each side before events are compared with it: saves are months apart, and an event is only known to fall between two of them. |
 | `draft_window_months` | 24 | decided | How far a [draft entry](#drafting-a-must-tell-list)'s recalled dates are widened on each side before its candidates are searched: memory places an episode within a couple of years. |
-| `few_holders` | 3 | unexamined | The most holders a role may have for its nations, factions and federations to count as concerns under the [role rule](#the-role-rule). A war arc or a merger names few targets; a diplomatic realignment or a takeover wave often names dozens and is about its actor. |
 | `flood_share` | 0.5 | unexamined | The [smells view](#the-smells-view)'s flood threshold: the share of a level one event type must reach. |
 | `flood_minimum` | 6 | unexamined | The flood threshold: the fewest events a level may hold for a flood in it. |
 | `repeats_count` | 3 | unexamined | The repeats threshold: the fewest events of one type on one concern at major or above. |

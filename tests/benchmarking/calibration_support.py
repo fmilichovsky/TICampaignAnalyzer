@@ -12,11 +12,12 @@ from typing import Any
 
 from tests.fixtures import fixture_path
 from tinarrative.benchmarking.calibration import server
+from tinarrative.benchmarking.calibration.concerns import undeclared_roles
 from tinarrative.benchmarking.calibration.drafts import ROW_PREFIX, DraftShare, draft_row_id
 from tinarrative.benchmarking.calibration.replay import default_state, replay
 from tinarrative.benchmarking.calibration.table import build_index, layers, reason_entry, type_kinds
 from tinarrative.kinds.registry import kind_for
-from tinarrative.model.events import SCORE_BANDS, Significance
+from tinarrative.model.events import ROLE_ORDER, SCORE_BANDS, Significance
 from tinarrative.model.kinds import UNEXAMINED, Measure, ShareOf
 from tinarrative.narrative.scalings import midpoint
 from tinarrative.narrative.significance import SHARE_IMPLEMENTATIONS, ShareReading
@@ -42,6 +43,7 @@ ROW_FIELDS = {
     "shares",
     "entities",
     "roles",
+    "declared_roles",
     "explained_by",
     "intervals",
     "start",
@@ -54,8 +56,9 @@ ROW_FIELDS = {
 
 
 def check_rows(rows: list[dict[str, Any]], drafts: Sequence[dict[str, Any]] = ()) -> None:
-    """Every row has the schema, a score inside its level's band, and cites only rows of an earlier layer; a draft
-    row is a narrative row with ``ruled``, cites only real rows and is cited by none."""
+    """Every row has the schema, a score inside its level's band, cites only rows of an earlier layer, and holds no
+    role with several nations, factions or federations its kind declared neither split nor shared; a draft row is a
+    narrative row with ``ruled``, cites only real rows and is cited by none."""
     assert rows
     by_id = {row["id"]: row for row in rows}
     assert len(by_id) == len(rows)
@@ -76,6 +79,7 @@ def check_rows(rows: list[dict[str, Any]], drafts: Sequence[dict[str, Any]] = ()
         assert set(row) == ROW_FIELDS
         assert row["rule"] in {None, kinds[row["type"]]["rule"]}
         assert row["tier"] in {"atomic", "reconstructed", "narrative"}
+        assert not undeclared_roles(row), f"{row['type']} declares neither split nor shared {undeclared_roles(row)}"
         low, high = SCORE_BANDS[Significance(row["level"])]
         assert low <= row["score"] <= high
         if row["tier"] != "narrative":
@@ -127,6 +131,19 @@ def base(level: str) -> int:
     return (low + high) // 2
 
 
+def declared_roles(event_type: str) -> dict[str, str]:
+    """A narrative row's ``declared_roles`` as the table writes them for its type: its kind's split and shared roles,
+    none for a type no kind declares."""
+    kind = kind_for(event_type)
+    if kind is None:
+        return {}
+    return {
+        role.value: "split" if role in kind.split_roles else "shared"
+        for role in ROLE_ORDER
+        if role in kind.split_roles | kind.shared_roles
+    }
+
+
 def holders(held: Sequence[tuple[str, str]]) -> dict[str, list[str]]:
     """A narrative row's ``roles`` from each (role, entity id) it holds, as the table writes them."""
     found: dict[str, list[str]] = {}
@@ -158,6 +175,7 @@ def row(
         "shares": [{"measure": measure, "share": share} for measure, share in shares],
         "entities": [{"id": entity, "name": None, "role": None} for entity in entities],
         "roles": None,
+        "declared_roles": None,
         "explained_by": None,
         "intervals": [],
         "start": None,

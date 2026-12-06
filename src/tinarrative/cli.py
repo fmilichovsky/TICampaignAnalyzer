@@ -3051,7 +3051,7 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
         action="append",
         metavar="NAME",
         help=(
-            "Keep only the events view's events that concern every one of these nation, faction or federation names "
+            "Keep only the events view's events that link every one of these nation, faction or federation names "
             "under the role rule, in every tier; comma-separated, repeatable."
         ),
     )

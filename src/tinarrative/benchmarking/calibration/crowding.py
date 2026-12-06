@@ -8,7 +8,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
-from tinarrative.benchmarking.calibration.concerns import concerned
+from tinarrative.benchmarking.calibration.concerns import centers_on
 from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.must_tell import event_date, meets, row_span, widen
 from tinarrative.benchmarking.calibration.replay import LEVELS, Replay
@@ -54,7 +54,7 @@ def crowding_view(
     moved events, never the crowd, and ``chosen`` the periods printed."""
     package = LEVELS.index(index["constants"]["package_level"])
     return {
-        "settings": {"span_margin_months": settings.span_margin_months, "few_holders": settings.few_holders},
+        "settings": {"span_margin_months": settings.span_margin_months},
         "campaigns": {
             name: _campaign(
                 tables[name],
@@ -104,7 +104,7 @@ def narrative_view(
                 "label": row["label"],
                 "type": row["type"],
                 "actor": _actor(row),
-                "concerns": sorted(crowd.roles[identifier]),
+                "concerns": sorted(crowd.centered[identifier]),
                 "span": None if span is None else list(span),
                 "window": None if window is None else list(window),
                 "period": period,
@@ -119,7 +119,7 @@ def narrative_view(
         campaigns[name] = {"list": bool(must_tell[name]["list"]), "events": events}
     return {
         "package_level": index["constants"]["package_level"],
-        "settings": {"span_margin_months": settings.span_margin_months, "few_holders": settings.few_holders},
+        "settings": {"span_margin_months": settings.span_margin_months},
         "campaigns": campaigns,
     }
 
@@ -127,13 +127,13 @@ def narrative_view(
 @dataclass(frozen=True)
 class _Crowd:
     """One campaign's crowd rule at one state: an event crowds the events whose score is at or below its own that
-    share a concern with it by the role rule and whose widened spans meet its own, among the top-level events and
-    the must-tell entries' best matches, leaving out what it is built from or what is built from it."""
+    center on a concern it centers on by the role rule and whose widened spans meet its own, among the top-level
+    events and the must-tell entries' best matches, leaving out what it is built from or what is built from it."""
 
     by_id: Mapping[str, Mapping[str, Any]]
     now: Mapping[str, Mapping[str, Any]]
     placement: Placement
-    roles: Mapping[str, frozenset[str]]
+    centered: Mapping[str, frozenset[str]]
     windows: Mapping[str, tuple[str, str]]
     closure: Mapping[str, frozenset[str]]
     best_of: Mapping[str, list[dict[str, str]]]
@@ -166,7 +166,7 @@ class _Crowd:
             by_id={row["id"]: row for row in rows},
             now=now,
             placement=placement,
-            roles={row["id"]: concerned(row, settings) for row in narrative},
+            centered={row["id"]: centers_on(row) for row in narrative},
             windows={row["id"]: widen(span, settings) for row in narrative if (span := row_span(row)) is not None},
             closure=_closure(rows),
             best_of=best_of,
@@ -185,7 +185,7 @@ class _Crowd:
         return None if placed is None else placed[1]
 
     def crowds(self, identifier: str, period: str) -> list[dict[str, Any]]:
-        own, window, score = self.roles[identifier], self.windows.get(identifier), self.now[identifier]["score"]
+        own, window, score = self.centered[identifier], self.windows.get(identifier), self.now[identifier]["score"]
         if window is None:
             return []
         return [
@@ -200,7 +200,7 @@ class _Crowd:
             for other in self.rivals
             if other != identifier
             and self.now[other]["score"] <= score
-            and self.roles.get(other, frozenset()) & own
+            and self.centered.get(other, frozenset()) & own
             and meets(self.windows.get(other), window)
             and other not in self.closure[identifier]
             and identifier not in self.closure[other]
@@ -302,9 +302,7 @@ def render_crowding(view: Mapping[str, Any], code_state: bool) -> list[str]:
     settings = view["settings"]
     if code_state:
         return ["crowding view - the code's state: no event moves across the package level, nothing is crowded"]
-    lines = [
-        f"crowding view - span margin {settings['span_margin_months']} months, few-holder cap {settings['few_holders']}"
-    ]
+    lines = [f"crowding view - span margin {settings['span_margin_months']} months"]
     for name, campaign in view["campaigns"].items():
         if not campaign["list"]:
             lines += ["", f"{name} - no must-tell list; no best matches or verdicts"]

@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from enum import Enum, StrEnum
 from typing import Final
 
-from .events import Event, Significance
+from .events import Event, Role, Significance
 from .principles import Principle
 
 
@@ -183,7 +183,9 @@ class EventKind:
     possibly ``Unknown``; an attribute whose presence depends on the save is ``optional``. A narrative-event kind
     that ``digests_members`` groups the narrative events it cites as its members: the listing tells such a member
     as a digest under it. A narrative-event kind with ``exclusive_constituents`` cites them as its own: no
-    narrative event of another kind may cite them (ADR-0002).
+    narrative event of another kind may cite them (ADR-0002). A narrative-event kind declares how the holders of
+    each role with several divide it into statements: a ``split_roles`` holder each makes a statement of its own,
+    the ``shared_roles`` holders are all part of one statement (ADR-0027).
     """
 
     event_type: str
@@ -201,6 +203,10 @@ class EventKind:
     narrative: bool = False
     digests_members: bool = False
     exclusive_constituents: bool = False
+    split_roles: frozenset[Role] = frozenset()
+    """The roles whose holders each get a statement of their own (a takeover wave's targets)."""
+    shared_roles: frozenset[Role] = frozenset()
+    """The roles whose holders all share one statement (a war's attackers)."""
 
     @property
     def is_prefix(self) -> bool:
@@ -217,3 +223,8 @@ class EventKind:
             raise ValueError(f"kind {self.event_type}: {sorted(shared)} are both required and optional")
         if (self.share is None) != (self.scaling is None):
             raise ValueError(f"kind {self.event_type}: a share and a scaling are declared together or not at all")
+        both = self.split_roles & self.shared_roles
+        if both:
+            raise ValueError(f"kind {self.event_type}: {sorted(both)} are both split and shared roles")
+        if not self.narrative and (self.split_roles or self.shared_roles):
+            raise ValueError(f"kind {self.event_type}: only a narrative-event kind declares split or shared roles")
