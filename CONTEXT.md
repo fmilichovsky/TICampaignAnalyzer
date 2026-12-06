@@ -291,6 +291,11 @@ data, the nations and factions it concerns (none for an episode about the whole 
 no nation or faction at all can state) and the lowest level it must reach. A sustained process with no outcome is not an entry; it belongs to a theme's description.
 _Avoid_: expected event (an entry is an episode, which events state), must-tell event, thread
 
+**Known gap**:
+A must-tell entry the package cannot tell at all yet, marked with the issue that will make it tellable. It reads
+`missing` and matches no event: a placeholder until that issue is resolved.
+_Avoid_: unsupported entry, todo
+
 **Concern**:
 A nation, faction or federation a must-tell entry names: a party that every event stating the entry must involve.
 An entry's concerns are not everyone its episode touched. An event can state an entry only when it links all the

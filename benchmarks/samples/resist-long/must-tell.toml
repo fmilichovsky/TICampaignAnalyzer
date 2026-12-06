@@ -230,7 +230,7 @@ note = "Israel's regional expansion: Jordan brought into a federation it leads."
 [[entries]]
 title = "The EU, China and Japan form a security bloc"
 concerns = ["European Union", "Japan"]
-types = ["nation.diplomatic_realignment"]
+known_gap = "https://github.com/fmilichovsky/TICampaignAnalyzer/issues/174"
 period = [2029-08-16, 2034-01-11]
 floor = "major"
 source = "recalled"

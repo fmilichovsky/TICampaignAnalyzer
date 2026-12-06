@@ -162,7 +162,10 @@ further round on its comments.
 Run `python scripts/skill_friction.py post` first; its printed text goes into the PR description.
 
 Before finalizing, give each `no candidate` draft `types` naming the kinds that should state it, so its entry reads
-`missing` instead of borrowing a verdict from whatever shares its period. Then write the list:
+`missing` instead of borrowing a verdict from whatever shares its period. Where no kind can tell it yet (a bloc
+forming, with no event type for it), give it `known_gap` instead: the link to the issue that will make it tellable,
+filed if none exists, with "clear the marker" in its acceptance criteria. A known gap names no `types`, matches no
+event and needs no `judged`. Then write the list:
 
 - the drafts, with `benchmark calibrate must-tell finalize --campaign <campaign>`; where it refuses, fix the draft
   it names and run it again;
