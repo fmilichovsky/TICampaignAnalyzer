@@ -20,7 +20,7 @@ prints.
 Every issue and comment you post ends with this line, in italics and on a line of its own:
 
 ```markdown
-_Generated during agent-driven calibration review_
+> _Generated during agent-driven calibration review_
 ```
 
 ## Seed and scope
