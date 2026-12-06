@@ -110,6 +110,29 @@ Evidence that supports an event without being what it is about. It can date the 
 its confidence.
 _Avoid_: constituent (a constituent is what the event tells)
 
+**Role**:
+The part an entity plays in a narrative event, such as its actor or one of its targets. Several entities may hold
+one role.
+
+**Statement**:
+One thing a narrative event says happened, with the entities it happened between. A takeover wave over four nations
+makes four statements, one per nation taken; a war makes one, which all its belligerents share.
+_Avoid_: fact, claim (a nation's claim on a region), constituent (an event the narrative event cites; a statement
+is what the event itself says)
+
+**Split role** and **shared role**:
+How the holders of a role divide a narrative event into statements, declared by its event kind. A split role gives
+each holder a statement of its own, as a takeover wave's targets or a realignment's partners. A shared role puts
+all its holders in one statement, as a war's attackers.
+_Avoid_: held severally, held jointly, list role, party
+
+**Mentions**, **centers on** and **links**:
+What a narrative event does with the entities in its roles. It mentions every entity in any of its statements. It
+centers on the entities in every one of its statements: a takeover wave on its faction, a war on each belligerent.
+It links a set of entities when its statements connect them to each other: a wave links its faction to each nation
+taken, but no two of those nations.
+_Avoid_: names, is about, relates, concerns (what a must-tell entry does)
+
 ### Control of nations
 
 **Takeover**:
@@ -267,6 +290,12 @@ One item of a must-tell list: an episode with an outcome, however long it runs. 
 data, the nations and factions it concerns (none for an episode about the whole world, which only events naming
 no nation or faction at all can state) and the lowest level it must reach. A sustained process with no outcome is not an entry; it belongs to a theme's description.
 _Avoid_: expected event (an entry is an episode, which events state), must-tell event, thread
+
+**Concern**:
+A nation, faction or federation a must-tell entry names: a party that every event stating the entry must involve.
+An entry's concerns are not everyone its episode touched. An event can state an entry only when it links all the
+entry's concerns, or mentions the only one.
+_Avoid_: participant, subject, involved party
 
 **Theme**:
 An area of a campaign that its history should follow, such as blocs and unions or alien activity on Earth. It has a
