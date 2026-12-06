@@ -260,6 +260,7 @@
                     "types": null,
                     "theme": null,
                     "note": "The first union.",
+                    "known_gap": null,
                     "verdict": "missing",
                     "code_verdict": "stated",
                     "best": {
@@ -325,6 +326,7 @@
                     ],
                     "theme": "Blocs",
                     "note": "World-shaking, the dev says.",
+                    "known_gap": null,
                     "verdict": "low",
                     "code_verdict": "low",
                     "best": {
@@ -391,6 +393,7 @@
                     "types": null,
                     "theme": null,
                     "note": "Japan becomes the bloc's arm.",
+                    "known_gap": null,
                     "verdict": "member",
                     "code_verdict": "member",
                     "best": {
@@ -462,6 +465,7 @@
                     "types": null,
                     "theme": null,
                     "note": "Proposed by an agent.",
+                    "known_gap": null,
                     "verdict": "buried",
                     "code_verdict": "buried",
                     "best": {
@@ -547,6 +551,7 @@
                     ],
                     "theme": null,
                     "note": "Written under its old name.",
+                    "known_gap": null,
                     "verdict": "missing",
                     "code_verdict": "missing",
                     "best": {

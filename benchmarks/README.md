@@ -337,6 +337,7 @@ source = "recalled"                    # recalled, added or pending
 note = "Japan becomes the bloc's military arm. See recollection/resist.md."
 types = ["faction.takeover"]           # optional: only these event types state it
 # theme = "Blocs and unions"           # optional instead of types: the event types of a theme in themes.toml
+# known_gap = "https://github.com/<owner>/<repo>/issues/<n>"  # optional instead of types: no kind tells it yet
 ```
 
 | Field | Meaning |
@@ -349,6 +350,7 @@ types = ["faction.takeover"]           # optional: only these event types state 
 | `source` | `recalled` (the dev's memory), `added` (one the dev accepted after drafting or a review showed it), `pending` (proposed by an agent; only the dev turns it into `added`). |
 | `note` | Why it matters; may link the recollection passage. |
 | `types`, `theme` | Optional, one or the other: narrow the candidates to these event types. |
+| `known_gap` | Optional: the link to the GitHub issue that will make the episode tellable, when no event kind can tell it yet. Names no `types` or `theme`. |
 
 While a list is drafted, an entry may carry `recalled_dates` (a date, or `[first, last]`; any day, not a save) in
 place of `period`, and `judged`, the candidates that state it, each by its event id or its exact label: a **draft**,
@@ -359,3 +361,9 @@ describes. A finished list has no draft and no event id; drafts become entries w
 An entry pins no event id: it is a selector, matched as [the must-tell view](../docs/commands/benchmark.md#the-must-tell-view)
 describes. A list that departs from this format, or a date that is no save of the campaign, stops the report with
 exit code 2, naming the entry. Verdicts are recorded on the review, never in the list.
+
+A [known gap](../CONTEXT.md) is the one exception: `known_gap` records that the package cannot tell the episode at
+all yet. The entry is a placeholder that matches no event
+([the must-tell view](../docs/commands/benchmark.md#the-must-tell-view)), so nothing in the tooling notices when
+the gap closes: the issue a marker links carries "clear the marker" in its acceptance criteria, and the pull request
+that resolves it removes the marker. A note still never says what the package misses.

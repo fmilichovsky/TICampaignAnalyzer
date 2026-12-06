@@ -153,6 +153,17 @@ def test_an_entry_with_no_candidate_borrows_nothing() -> None:
     assert PEACE not in borrowed(ready())
 
 
+def test_a_known_gap_draft_becomes_an_entry_unjudged_keeping_its_marker() -> None:
+    gap = 'known_gap = "https://github.com/fmilichovsky/TICampaignAnalyzer/issues/174"\n'
+    # Matching no event, the draft needs no judgement to make an entry.
+    text = ready().replace(f'title = "{JAPAN}"\njudged = ["take-3"]\n', f'title = "{JAPAN}"\n{gap}')
+
+    found = finalize(text, campaign)
+
+    assert JAPAN not in {item["title"] for item in found.borrowed}
+    assert entries(found.text)[JAPAN]["known_gap"] == "https://github.com/fmilichovsky/TICampaignAnalyzer/issues/174"
+
+
 def test_only_the_entries_made_from_drafts_are_checked_whatever_their_titles() -> None:
     # The finished entry of this title is decided by the wave; the draft sharing it judged its own event.
     text = ready().replace(f'title = "{JAPAN}"', 'title = "The Resistance takes Japan"')
