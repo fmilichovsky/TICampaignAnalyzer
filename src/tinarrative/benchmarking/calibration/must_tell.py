@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import bisect
 import json
+import re
 import tomllib
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
@@ -44,8 +45,22 @@ FACTION_NAMES: Final = {
 }
 """The name the game gives each faction, by the template a sample profile records as the player's."""
 _ENTRY_KEYS: Final = frozenset(
-    {"title", "period", "recalled_dates", "judged", "concerns", "floor", "source", "note", "types", "theme"}
+    {
+        "title",
+        "period",
+        "recalled_dates",
+        "judged",
+        "concerns",
+        "floor",
+        "source",
+        "note",
+        "types",
+        "theme",
+        "known_gap",
+    }
 )
+_ISSUE: Final = re.compile(r"https://github\.com/[^/\s]+/[^/\s]+/issues/[1-9][0-9]*")
+"""A known gap's link: an issue on GitHub."""
 DRAFT_FLAGS: Final = ("no candidate", "unresolved name", "far from recalled")
 """The flags a draft entry may carry, in the order they print."""
 FAR_DAYS: Final = 365
@@ -72,6 +87,8 @@ class Entry:
     note: str
     types: tuple[str, ...] = ()
     theme: str | None = None
+    known_gap: str | None = None
+    """The link to the issue that will make the episode tellable: the package cannot tell it yet."""
 
 
 @dataclass(frozen=True)
@@ -88,6 +105,7 @@ class Draft:
     note: str
     types: tuple[str, ...] = ()
     theme: str | None = None
+    known_gap: str | None = None
     judged: tuple[str, ...] | None = None
     """Each an event id or an event's exact label, resolved among the draft's candidates."""
 
@@ -184,6 +202,14 @@ def _entry(item: Any, where: str) -> Entry | Draft:
         raise MustTellError(f"{where}: theme must be a theme's name")
     if theme is not None and types:
         raise MustTellError(f"{where}: narrow by types or by a theme, not both")
+    known_gap = item.get("known_gap")
+    if known_gap is not None and (not isinstance(known_gap, str) or not _ISSUE.fullmatch(known_gap)):
+        raise MustTellError(f"{where}: known_gap must link the issue that will make it tellable ({known_gap!r})")
+    if known_gap is not None and (types or theme is not None):
+        # The kind that would tell it does not exist yet: any type named, or a theme's, would match something else.
+        raise MustTellError(f"{where}: a known gap names no types, nor a theme's")
+    if known_gap is not None and item.get("judged"):
+        raise MustTellError(f"{where}: a known gap has no judged candidates")
     if not concerns and not types and theme is None:
         # An entry about the whole world, such as a global technology, names no one: only its types select it.
         raise MustTellError(f"{where}: concerns must name a nation or faction, or be empty beside types or a theme")
@@ -195,6 +221,7 @@ def _entry(item: Any, where: str) -> Entry | Draft:
         "note": note.strip(),
         "types": tuple(types),
         "theme": theme,
+        "known_gap": known_gap,
     }
     if "period" in item:
         return Entry(period=span, **shared)
@@ -551,6 +578,9 @@ def _campaign(
             and (item.types is None or row["type"] in item.types)
             and concerns_match(row, item.concerns)
         ]
+        # A known gap is a placeholder no event can tell yet: it matches none.
+        if item.entry.known_gap is None
+        else []
         for item in matched
     ]
     central = [_central(concerning, item.concerns, ids) for item, ids in zip(matched, candidates, strict=True)]
@@ -571,17 +601,19 @@ def _campaign(
     )
     entries = []
     for item, ids, reading, code in zip(matched, candidates, read, coded, strict=True):
+        entry = item.entry
+        gap = entry.known_gap is not None
         crowd = sorted(
             (
                 identifier
                 for identifier in now.top - listed
-                if concerning.get(identifier, frozenset()) & item.ids
+                if not gap
+                and concerning.get(identifier, frozenset()) & item.ids
                 and meets(spans[identifier], item.window)
                 and _starts_by(spans[identifier], chosen.cutoff)
             ),
             key=lambda identifier: (-now.scores[identifier], identifier),
         )
-        entry = item.entry
         entries.append(
             {
                 "title": entry.title,
@@ -593,6 +625,7 @@ def _campaign(
                 "types": None if item.types is None else sorted(item.types),
                 "theme": entry.theme,
                 "note": entry.note,
+                "known_gap": entry.known_gap,
                 "verdict": reading.verdict,
                 "code_verdict": code.verdict,
                 "best": None if not reading.ranked else _event(by_id, now, reading.ranked[0], reading.marked),
@@ -609,7 +642,9 @@ def _campaign(
                     )
                 ],
                 "crowd": [_event(by_id, now, identifier) for identifier in crowd],
-                "unlinked": _unlinked(item, by_id, now, concerning) if reading.verdict == "missing" else None,
+                "unlinked": (
+                    _unlinked(item, by_id, now, concerning) if reading.verdict == "missing" and not gap else None
+                ),
                 # No event links every concern, yet some share one: the entry may be what is wrong.
                 "no_candidate_hint": not ids and bool(crowd),
             }
@@ -793,7 +828,8 @@ def _draft(
     candidates = [
         row["id"]
         for row in context.narrative
-        if (concerns or not draft.concerns)
+        if draft.known_gap is None
+        and (concerns or not draft.concerns)
         and meets(context.spans[row["id"]], window)
         and (types is None or row["type"] in types)
         and concerns_match(row, concerns)
@@ -827,6 +863,7 @@ def _draft(
         "types": None if types is None else sorted(types),
         "theme": draft.theme,
         "note": draft.note,
+        "known_gap": draft.known_gap,
         "candidates": [
             {
                 **_event(context.rows, context.state, identifier),
@@ -990,9 +1027,12 @@ def _balance(
 
 
 def _tally(entries: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """The entries, and the verdicts of those not a known gap; the known gaps apart."""
+    told = [entry for entry in entries if entry["known_gap"] is None]
     return {
         "entries": len(entries),
-        "verdicts": {verdict: sum(1 for entry in entries if entry["verdict"] == verdict) for verdict in VERDICTS},
+        "verdicts": {verdict: sum(1 for entry in told if entry["verdict"] == verdict) for verdict in VERDICTS},
+        "known_gaps": len(entries) - len(told),
     }
 
 
@@ -1100,6 +1140,8 @@ def _draft_text(draft: Mapping[str, Any], *, uncapped: bool = False) -> list[str
         f"  window   {window}",
         f"  period   {period}",
     ]
+    if draft["known_gap"] is not None:
+        lines.append(f"  known gap {draft['known_gap']}")
     if draft["flags"]:
         lines.append(f"  flags    {'; '.join(draft['flags'])}")
     candidates = draft["candidates"]
@@ -1172,8 +1214,10 @@ def _held_text(entity: Mapping[str, Any]) -> str:
 
 
 def _tally_text(tally: Mapping[str, Any]) -> str:
-    counts = ", ".join(f"{verdict} {count}" for verdict, count in tally["verdicts"].items() if count)
-    return f"{tally['entries']} entries" + (f" ({counts})" if counts else "")
+    counts = [f"{verdict} {count}" for verdict, count in tally["verdicts"].items() if count]
+    if tally["known_gaps"]:
+        counts.append(f"known gap {tally['known_gaps']}")
+    return f"{tally['entries']} entries" + (f" ({', '.join(counts)})" if counts else "")
 
 
 def _count(now: int, then: int) -> str:
@@ -1194,14 +1238,19 @@ def entry_text(entry: Mapping[str, Any], code_state: bool, *, uncapped: bool = F
     verdict = entry["verdict"]
     if not code_state and entry["code_verdict"] != verdict:
         verdict += f" (code: {entry['code_verdict']})"
+    concerns = ", ".join(item["name"] for item in entry["concerns"]) or WORLD
+    head = [
+        f"{entry['title']}",
+        f"  {entry['source']} - floor {_level(entry['floor'])} - {period} - {concerns}{narrowed}",
+    ]
+    if entry["known_gap"] is not None:
+        return [*head, f"  verdict  {verdict}, known gap {entry['known_gap']}"]
     fragments = entry["fragmentation"]
     fragmentation = _count(fragments["replay"], fragments["code"])
     if fragments["shared"]:
         fragmentation += f" ({fragments['shared']} through a shared constituent)"
-    concerns = ", ".join(item["name"] for item in entry["concerns"]) or WORLD
     lines = [
-        f"{entry['title']}",
-        f"  {entry['source']} - floor {_level(entry['floor'])} - {period} - {concerns}{narrowed}",
+        *head,
         f"  verdict  {verdict}",
         *_unlinked_text(entry.get("unlinked")),
         f"  fragmentation {fragmentation}",

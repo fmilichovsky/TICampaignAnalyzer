@@ -414,6 +414,7 @@ def test_the_campaign_lines_balance_and_ratio() -> None:
         "faction": "the Resistance",
         "entries": 2,
         "verdicts": {"stated": 1, "low": 0, "member": 1, "buried": 0, "missing": 0},
+        "known_gaps": 0,
     }
     assert campaign["balance"]["rest"]["entries"] == 4
     # Seven top-level events start up to the cut-off: the union, both Spanish events, the wave, the Academy's
@@ -453,9 +454,43 @@ def test_the_settings_are_carried() -> None:
     assert view()["views"]["must-tell"]["settings"] == {"span_margin_months": REPORT_SETTINGS.span_margin_months}
 
 
-@pytest.mark.parametrize(("name", "bases"), [("code", ()), ("lowered", (f"{FIRST}=minor",))])
-def test_the_must_tell_view_is_current(name: str, bases: tuple[str, ...], assert_golden: AssertGolden) -> None:
-    document = view(bases=bases)
+GAP = "https://github.com/fmilichovsky/TICampaignAnalyzer/issues/174"
+GAP_ENTRY = f"""
+[[entries]]
+title = "Korea forms a bloc"
+period = [2030-10-01, 2030-10-01]
+concerns = ["Korea"]
+known_gap = "{GAP}"
+source = "recalled"
+note = "No event tells a bloc forming."
+"""
+"""A known gap whose concern Korea's summit, at save 3 within its window, names."""
+
+
+GAPS = (
+    LIST
+    + GAP_ENTRY
+    + f"""
+[[entries]]
+title = "France forms a bloc"
+recalled_dates = 2030-07-01
+concerns = ["France"]
+known_gap = "{GAP}"
+source = "recalled"
+note = "A draft no event can tell yet."
+"""
+)
+"""A known gap entry and a known gap draft."""
+
+
+@pytest.mark.parametrize(
+    ("name", "bases", "text"),
+    [("code", (), LIST), ("lowered", (f"{FIRST}=minor",), LIST), ("gaps", (f"{FIRST}=minor",), GAPS)],
+)
+def test_the_must_tell_view_is_current(
+    name: str, bases: tuple[str, ...], text: str, assert_golden: AssertGolden
+) -> None:
+    document = view(text, bases=bases)
     document = {**document, "hash": name}
 
     assert_golden(render_views(document), GOLDEN / f"{name}.txt")
@@ -561,3 +596,46 @@ def test_the_events_view_lists_the_tiers_asked_for_beside_the_must_tell_views() 
 
     assert "late" in listed("events")
     assert listed("must-tell", "events") == listed("events")
+
+
+# --- Known gaps ---------------------------------------------------------------------------------------------------
+
+
+def test_a_known_gap_parses_as_a_link_to_an_issue_and_names_no_types() -> None:
+    found = parse_list(LIST + GAP_ENTRY, "c")
+
+    assert found.entries[-1].known_gap == GAP
+    assert found.entries[0].known_gap is None
+    with pytest.raises(MustTellError, match="Korea forms a bloc.*types"):
+        parse_list(LIST + GAP_ENTRY.replace("known_gap", f'types = ["{FIRST}"]\nknown_gap'), "c")
+    with pytest.raises(MustTellError, match="Korea forms a bloc.*types"):
+        parse_list(LIST + GAP_ENTRY.replace("known_gap", 'theme = "Blocs"\nknown_gap'), "c")
+    with pytest.raises(MustTellError, match="Korea forms a bloc.*issue"):
+        parse_list(LIST + GAP_ENTRY.replace(GAP, "#174"), "c")
+
+
+def test_a_known_gap_matches_no_event_and_is_counted_apart() -> None:
+    document = view(LIST + GAP_ENTRY)
+    gap = entries(document)["Korea forms a bloc"]
+    campaign = document["views"]["must-tell"]["campaigns"]["c"]
+
+    # Korea's summit names Korea as its actor within the window, yet a placeholder matches nothing.
+    assert (gap["verdict"], gap["code_verdict"], gap["known_gap"]) == ("missing", "missing", GAP)
+    assert gap["candidates"] == [] and gap["best"] is None
+    assert gap["crowd"] == [] and gap["unlinked"] is None and gap["no_candidate_hint"] is False
+    # Counted apart: on no verdict count of the balance.
+    rest = campaign["balance"]["rest"]
+    assert (rest["entries"], rest["verdicts"]["missing"], rest["known_gaps"]) == (5, 1, 1)
+
+
+def test_an_event_naming_a_known_gap_s_concerns_stays_a_blind_spot() -> None:
+    reading_views = ("must-tell", "blind-spots")
+    chosen = table()
+    index = index_of(chosen)
+    document = views_document(
+        index, {"c": chosen}, None, default_state(index), views=reading_views, must_tell=inputs(LIST + GAP_ENTRY)
+    )
+
+    # The summit is a blind spot of the list without the gap, and stays one beside it.
+    blind = document["views"]["blind-spots"]["campaigns"]["c"]["within"]
+    assert "summit" in [spot["id"] for spot in blind]

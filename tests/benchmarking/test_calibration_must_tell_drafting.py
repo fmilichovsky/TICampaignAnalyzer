@@ -478,3 +478,17 @@ def test_every_must_tell_and_blind_spot_event_has_its_first_save() -> None:
         events += draft["candidates"]
 
     assert events and all("first" in item and item["first"] <= (item["at"] or item["first"]) for item in events)
+
+
+GAP = "https://github.com/fmilichovsky/TICampaignAnalyzer/issues/174"
+
+
+def test_a_draft_carries_its_known_gap_and_matches_no_event() -> None:
+    marker = 'title = "France and Spain make peace"\n'
+    text = (LIST + DRAFTS).replace(marker, f'{marker}known_gap = "{GAP}"\n')
+    found = document(text)
+
+    peace = drafts(found)["France and Spain make peace"]
+    assert (peace["known_gap"], peace["candidates"], peace["status"]) == (GAP, [], "no candidate")
+    with pytest.raises(MustTellError, match="make peace.*judged"):
+        parse_list(text.replace(marker, f'{marker}judged = ["reform"]\n'), "c")

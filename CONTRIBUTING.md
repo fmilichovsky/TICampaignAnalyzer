@@ -44,8 +44,8 @@ Each fact has exactly one home. Point to it; do not restate it.
   mechanics and never says what is implemented, which only the roadmap says. A reversed decision gets a new ADR,
   and the old one a first line `Superseded by ADR-NNNN`; no other edit to an old ADR.
 - **Plans live in issues.** A `docs/roadmap.md` entry is one headline line plus its issue number, ticked in the PR
-  that completes it. Issue and PR numbers appear nowhere else except explicit `TODO`s and an ADR's closing
-  `Tracked in` line.
+  that completes it. Issue and PR numbers appear nowhere else except explicit `TODO`s, an ADR's closing
+  `Tracked in` line and a must-tell entry's `known_gap` link.
 - **Observations live in `docs/game-data-notes/`.** A format fact is documented only after it was checked against
   real data, labeled observed vs. hypothesis. Nowhere else cites save samples, counts or dates. Known state types
   match the inventory there

@@ -909,6 +909,11 @@ those that center on every concern ahead of those that do not, then by score:
 | `buried` | An event the package reaches only as evidence: cited only, or explained. |
 | `missing` | Below the package, or no candidate. The best one below still prints. |
 
+An entry marked a [known gap](../../benchmarks/README.md#must-tell-lists) is a placeholder for an episode no event
+kind can tell yet: it matches no event, so it reads `missing` at every state, prints `missing, known gap` with its
+link and nothing below, and asks for no judgement. The JSON carries the entry's `known_gap`, the link, `null`
+otherwise. A draft marked so matches no event either, and prints its link under its period.
+
 A `missing` entry with several concerns says so under its verdict when an event mentions them all but links them in
 no statement. It names the best such top-level event of its types within its widened period, ranked as candidates
 are, for example `<label> mentions European Union and Japan in separate statements`. The JSON carries it as the
@@ -929,8 +934,8 @@ below, or, with none, each candidate of the best verdict short of `missing`.
   statement holds can make the entry, not the package, the thing to fix.
 
 Per campaign, the view prints the **cut-off** save; a **balance** line, the entries that concern the player's faction
-(the `player_faction` of the sample profile, by the game's name for it) against the rest, with their verdicts, as a
-readout and no quota; and a **ratio** line, the top-level events starting by the cut-off per entry. The ratio is a
+(the `player_faction` of the sample profile, by the game's name for it) against the rest, with their verdicts and
+the known gaps counted apart, as a readout and no quota; and a **ratio** line, the top-level events starting by the cut-off per entry. The ratio is a
 readout only: the list is incomplete by design, and no bound follows from it.
 
 At a tried state each verdict prints with the code's beside it (`missing (code: stated)`), and the fragmentation and

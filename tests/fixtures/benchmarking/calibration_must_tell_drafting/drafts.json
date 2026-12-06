@@ -59,6 +59,7 @@
               "types": null,
               "theme": null,
               "note": "The first union.",
+              "known_gap": null,
               "verdict": "stated",
               "code_verdict": "stated",
               "best": {
@@ -120,6 +121,7 @@
               ],
               "theme": null,
               "note": "World-shaking, the dev says.",
+              "known_gap": null,
               "verdict": "low",
               "code_verdict": "low",
               "best": {
@@ -187,6 +189,7 @@
               ],
               "theme": null,
               "note": "Japan becomes the bloc's arm.",
+              "known_gap": null,
               "verdict": "member",
               "code_verdict": "member",
               "best": {
@@ -257,6 +260,7 @@
               "types": null,
               "theme": null,
               "note": "Proposed by an agent.",
+              "known_gap": null,
               "verdict": "buried",
               "code_verdict": "buried",
               "best": {
@@ -341,6 +345,7 @@
               ],
               "theme": null,
               "note": "Written under its old name.",
+              "known_gap": null,
               "verdict": "missing",
               "code_verdict": "missing",
               "best": {
@@ -402,6 +407,7 @@
               ],
               "theme": null,
               "note": "A first.",
+              "known_gap": null,
               "verdict": "stated",
               "code_verdict": "stated",
               "best": {
@@ -470,6 +476,7 @@
               "types": null,
               "theme": null,
               "note": "Recalled for mid-2031.",
+              "known_gap": null,
               "candidates": [
                 {
                   "id": "wave",
@@ -533,6 +540,7 @@
               "types": null,
               "theme": null,
               "note": "No event names both.",
+              "known_gap": null,
               "candidates": [],
               "status": "no candidate",
               "period": [
@@ -569,6 +577,7 @@
               "types": null,
               "theme": null,
               "note": "One name the campaign never had.",
+              "known_gap": null,
               "candidates": [
                 {
                   "id": "past",
@@ -612,7 +621,8 @@
                 "member": 1,
                 "buried": 0,
                 "missing": 0
-              }
+              },
+              "known_gaps": 0
             },
             "rest": {
               "entries": 4,
@@ -622,7 +632,8 @@
                 "member": 0,
                 "buried": 1,
                 "missing": 1
-              }
+              },
+              "known_gaps": 0
             }
           },
           "ratio": {
