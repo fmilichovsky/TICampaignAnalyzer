@@ -299,8 +299,15 @@ _Avoid_: unsupported entry, todo
 **Concern**:
 A nation, faction or federation a must-tell entry names: a party that every event stating the entry must involve.
 An entry's concerns are not everyone its episode touched. An event can state an entry only when it links all the
-entry's concerns, or mentions the only one.
+entry's concerns, or mentions the only one. A concern may name the role it must hold, in the event's own role
+names: an event where it holds another role does not state the entry.
 _Avoid_: participant, subject, involved party
+
+**Series**:
+The nations, factions or federations a must-tell entry must be told with one at a time, each a **part**: the
+neighbours one nation conquers war by war. Every part needs a statement that holds it with all the entry's
+concerns, in one event or in several, and the weakest part decides the entry's verdict.
+_Avoid_: alternatives (a takeover's rival takeovers; and every part is needed, not any one), targets (a role)
 
 **Theme**:
 An area of a campaign that its history should follow, such as blocs and unions or alien activity on Earth. It has a
