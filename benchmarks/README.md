@@ -352,6 +352,15 @@ types = ["faction.takeover"]           # optional: only these event types state 
 | `types`, `theme` | Optional, one or the other: narrow the candidates to these event types. |
 | `known_gap` | Optional: the link to the GitHub issue that will make the episode tellable, when no event kind can tell it yet. Names no `types` or `theme`. |
 
+An entry describes the episode, not what the package states today:
+
+1. **`concerns` name every party the episode involves**, also those that no event carries in a role. An entry the
+   package cannot then match reads `missing`, and that is the finding.
+2. **`types` name the event types that should state the episode**, not the ones that happen to. An episode no
+   event kind can tell yet names none and is marked a [known gap](#must-tell-lists).
+3. **Notable parties that are told separately get an entry each.** An episode that is one telling keeps one entry
+   and names all its parties.
+
 While a list is drafted, an entry may carry `recalled_dates` (a date, or `[first, last]`; any day, not a save) in
 place of `period`, and `judged`, the candidates that state it, each by its event id or its exact label: a **draft**,
 which the must-tell view reads as [the command page](../docs/commands/benchmark.md#drafting-a-must-tell-list)
