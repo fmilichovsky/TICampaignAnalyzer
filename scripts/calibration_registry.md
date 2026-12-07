@@ -100,7 +100,8 @@ python scripts/calibration_registry.py check --all --json
 ```
 
 The `Calibration registry` workflow runs `check --apply` whenever a labelled issue or PR is opened, edited or
-relabelled, and on a manual run for every open member. `--apply`:
+relabelled, and on a manual run for every open member. A PR from a fork is skipped, since its token cannot write;
+a manual run covers it. `--apply`:
 
 - links a parentless issue under the root;
 - turns a filled-in request form into the two lines;

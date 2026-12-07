@@ -9,8 +9,9 @@ on:
   workflow_dispatch:
   issues:
     types: [opened, edited, labeled, unlabeled, reopened]
-  # The base branch's script runs, never the pull request's code, so a fork's PR can be commented on safely.
-  pull_request_target:
+  # Plain `pull_request`: `pull_request_target` is disallowed by default on a public repo, and the registry needs
+  # no more than a write token on this repo's own PRs. A fork's PR gets a read-only token, so it is skipped below.
+  pull_request:
     types: [opened, edited, labeled, unlabeled, reopened]
 
 permissions:
@@ -26,7 +27,8 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch'
       || contains(github.event.issue.labels.*.name, 'calibration')
-      || contains(github.event.pull_request.labels.*.name, 'calibration')
+      || (contains(github.event.pull_request.labels.*.name, 'calibration')
+          && github.event.pull_request.head.repo.full_name == github.repository)
       || (github.event.action == 'unlabeled' && github.event.label.name == 'calibration')
     runs-on: ubuntu-latest
     permissions:
