@@ -99,6 +99,7 @@ LIFECYCLE = narrative_kind(
     reason=UNEXAMINED,
     share=ShareOf.MEMBERS,
     scaling=Scaling.POWER,
+    shared_roles=frozenset({Role.SIDE}),
 )
 
 KINDS = (APPEARED, DISAPPEARED, MEMBERS_CHANGED, RENAMED, NATION_FEDERATION_CHANGED, LIFECYCLE)

@@ -257,6 +257,7 @@ def test_the_kinds_declare_how_their_roles_with_several_holders_divide_into_stat
         "war.arc": ([], ["actor", "target"]),
         "world.ranking_changed": ([], ["beneficiary", "loser"]),
         "faction.space_campaign": ([], ["side"]),
+        "federation.lifecycle": ([], ["side"]),
         "nation.diplomatic_realignment": (["target"], []),
         "faction.takeover_wave": (["target"], []),
         "nation.claims_declared": (["target"], []),
