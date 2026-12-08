@@ -424,9 +424,15 @@ trade, transfers, `Effect.*`, org trades, rewards and hashed labels are counted 
     Caliphate in 2045-08 while the Caliphate's count did not change; the save does not explain it.
   - *Armies and space assets in annexations* (the dev's account, 2026-12-08). Armies do not transfer on an
     annexation: the defender's armies must be destroyed before its capital falls, and any left idle are destroyed
-    with the annexation. Armies pass only on a unification. Boost, mission control and space defences belong to
-    regions (`TIRegionState.boostPerYear_dekatons`, `missionControl`, `antiSpaceDefenses`, `numSTOFighters`), so
-    what a conquest brings, partial or whole, is exactly what the regions gained held before.
+    with the annexation. Armies pass only on a unification. Boost and mission control belong to regions
+    (`TIRegionState.boostPerYear_dekatons`, `missionControl`), so what a conquest brings, partial or whole, is
+    exactly what the regions gained held before.
+  - *Space defences travel with their region* (observed 2026-12-08, every consecutive save pair of the three sample
+    campaigns). `antiSpaceDefenses` and `numSTOFighters` are fields of `TIRegionState` only (all 363 regions of the
+    last Resist-long save; no nation state has either). Of the 16 defended regions that changed nation (5 in
+    Protectorate, 11 in Resist-long), 13 arrived with both fields unchanged; 3 arrived with one STO fighter fewer
+    (1 to 0), and no region lost `antiSpaceDefenses` on the way. One undefended region arrived defended
+    (Protectorate).
 
   Implemented as the unification rule of `reconstruction/territorial.py` (holder only, `executive_since` as
   context) and the `nation.merger` rule of `narrative/geopolitics.py`, which carries the absorbed nation's side
