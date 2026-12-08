@@ -279,7 +279,7 @@ def test_an_executive_change_is_a_takeover_with_its_points_records_and_the_loser
     assert (takeover.status, takeover.confidence, takeover.significance) == (
         EventStatus.INFERRED,
         Confidence.MEDIUM,
-        Significance.MAJOR,
+        Significance.MINOR,
     )
     assert takeover.id == f"faction.takeover/nation:20/faction:16@{K1}"
     assert describe_event(takeover) == (
@@ -414,7 +414,7 @@ def test_a_takeover_scales_with_its_nations_power_share_before_it() -> None:
     great, micro = takeovers[NORTH], takeovers[SOUTH]
     assert great.significance is Significance.CAMPAIGN_DEFINING
     assert great.significance_basis == SignificanceBasis(
-        base=Significance.MAJOR.base,
+        base=Significance.MINOR.base,
         measure=Measure.POWER,
         share=pytest.approx(0.4),
         scale=TAKEOVER_GREAT_SCALE,
@@ -474,7 +474,8 @@ def test_a_campaign_defining_takeover_stays_out_of_the_wave_while_minor_ones_joi
 
 def test_a_gate_admitting_levels_only_up_to_minor_excludes_a_major_takeover_from_the_members() -> None:
     stream = [_seized(K1, nation_ref) for nation_ref in (NORTH, SOUTH, EAST, WEST)]
-    situations = plain(K0, K1)
+    # Each a tenth of the world's power: a nation of global weight, short of a superstate.
+    situations = [powers(K0, *((item, 100.0) for item in (NORTH, SOUTH, EAST, WEST))), powers(K1)]
     takeovers = of_type(built(stream, situations), TAKEOVER)
     assert {item.significance for item in takeovers} == {Significance.MAJOR}
     assert only(built(stream, situations), "faction.takeover_wave").attribute("count") == 4

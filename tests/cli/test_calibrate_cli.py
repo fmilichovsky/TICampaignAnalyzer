@@ -380,9 +380,13 @@ note = "Why."
 
     view = report_json(paths, "--view", "must-tell")["views"]["must-tell"]["campaigns"]["politics"]
 
-    # The names, dates and roles of a real extraction resolve; the matcher's rules are the stage tests'.
-    assert [entry["verdict"] for entry in view["entries"]] == ["stated"]
-    assert view["entries"][0]["crowd"]
+    # The names, dates and roles of a real extraction resolve; the matcher's rules are the stage tests'. The verdict
+    # depends on the takeover's calibrated level, so it is not asserted here.
+    (entry,) = view["entries"]
+    assert [concern["ids"] for concern in entry["concerns"]] == [["faction:15"], ["nation:20"]]
+    assert entry["window"] == ["2032-01-01", "2032-07-01"]
+    assert entry["best"]["id"] == "faction.takeover/nation:20/faction:15@2032-04-01T00:00:00"
+    assert entry["crowd"]
 
 
 def test_the_crowding_view_reads_the_must_tell_lists(paths: tuple[Path, Path]) -> None:

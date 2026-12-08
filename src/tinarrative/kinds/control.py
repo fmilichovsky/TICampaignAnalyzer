@@ -356,10 +356,10 @@ TAKEOVER = narrative_kind(
     ),
     # Takeovers sharing an anchor interval: the derived order, else both ambiguous.
     optional=frozenset({"succeeds", "succeeded_by", "ambiguous", "alternatives"}),
-    base=Significance.MAJOR,
+    base=Significance.MINOR,
     reason=Reason(
         Principle.THE_ORDINARY_INSTANCE,
-        "a faction takes the government of a regional power such as Türkiye or Mexico",
+        "a faction takes the government of a regional power such as Türkiye or Mexico, one without global weight",
         revision=1,
     ),
     share=ShareOf.TARGETS,
