@@ -68,6 +68,8 @@ def test_every_geopolitics_nation_nuclear_and_scaled_space_kind_declares_its_sha
     assert nation == {
         *(kind.event_type for kind in BAND_SHIFTS.values()),
         "nation.economic_trajectory",
+        "nation.pollution_decline",
+        "nation.emissions_neutral",
         "nation.diplomatic_realignment",
         "nation.military_buildup",
         "nation.demobilization",

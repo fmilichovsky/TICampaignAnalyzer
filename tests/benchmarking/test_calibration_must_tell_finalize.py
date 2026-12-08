@@ -186,3 +186,28 @@ def test_finalize_refuses_a_list_that_would_not_read_once_finished() -> None:
 
     with pytest.raises(MustTellError, match=f"would not read.*{PEACE}"):
         finalize(text, campaign)
+
+
+def test_a_draft_with_roles_and_a_series_becomes_an_entry_keeping_them() -> None:
+    series = """
+[[entries]]
+title = "The Resistance takes Japan and Korea"
+recalled_dates = 2030-10-01
+concerns = [{ name = "Resistance", role = "actor" }]
+series = ["Japan", "Korea"]
+judged = ["wave"]
+source = "recalled"
+note = "One wave, two nations."
+"""
+    text, before = finalized(ready(LIST + DRAFTS + series))
+
+    draft = next(item for item in before["drafts"] if item["title"] == "The Resistance takes Japan and Korea")
+    assert draft["concerns"] == [{"name": "Resistance", "role": "actor", "ids": ["faction:1"]}]
+    assert [part["name"] for part in draft["series"]] == ["Japan", "Korea"]
+    # Each part's takeovers and the wave telling both are candidates; the Academy's takeover of Japan is not.
+    assert {item["id"] for item in draft["candidates"]} == {"take-3", "take-10", "wave"}
+    entry = entries(text)["The Resistance takes Japan and Korea"]
+    assert entry["concerns"] == [{"name": "Resistance", "role": "actor"}]
+    assert entry["series"] == ["Japan", "Korea"]
+    finished = next(item for item in parse_list(text, "c").entries if item.series)
+    assert [part.name for part in finished.series] == ["Japan", "Korea"]

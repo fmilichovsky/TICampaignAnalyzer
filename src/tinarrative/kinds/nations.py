@@ -113,6 +113,10 @@ def _statistic_shifted(event: Event) -> str:
     return f"{subject_label(event)} {transition_label(event, label)}"
 
 
+def _sustainability_moved(event: Event) -> str:
+    return f"{subject_label(event)} {transition_label(event, 'pollution multiplier')}"
+
+
 def _policy_changed(event: Event) -> str:
     return f"{subject_label(event)} {transition_label(event, 'policy ' + attribute_text(event, 'policy'))}"
 
@@ -377,6 +381,14 @@ STATISTIC_SHIFTED = EventKind(
     base=Significance.TRIVIAL,
     reason=Reason(Principle.TRIVIAL_IS_A_ROLE, "evidence for the readings that cite the shift", revision=1),
 )
+SUSTAINABILITY_MOVED = EventKind(
+    "nation.sustainability_moved",
+    _sustainability_moved,
+    BOOKKEEPING,  # Summarized in pollution declines and emissions neutrality; kept as an audit constituent.
+    required=frozenset({"before", "after", "interval_days"}),
+    base=Significance.TRIVIAL,
+    reason=Reason(Principle.TRIVIAL_IS_A_ROLE, "evidence for the pollution readings that cite the move", revision=1),
+)
 POPULATION_CHANGED = EventKind(
     "nation.population_changed",
     _population_changed,
@@ -525,6 +537,20 @@ def _economic_trajectory(event: Event) -> str:
     return (
         f"{role(event, Role.ACTOR)} per-capita GDP {attribute_text(event, 'direction')}: "
         f"{attribute_label(event, 'first_value')} -> {attribute_label(event, 'last_value')}"
+    )
+
+
+def _pollution_decline(event: Event) -> str:
+    return (
+        f"{role(event, Role.ACTOR)} cut its pollution: multiplier {attribute_label(event, 'first_value')} -> "
+        f"{attribute_label(event, 'last_value')}"
+    )
+
+
+def _emissions_neutral(event: Event) -> str:
+    return (
+        f"{role(event, Role.ACTOR)} stopped adding emissions: pollution multiplier "
+        f"{attribute_label(event, 'before')} -> 0, so it can now clean the atmosphere"
     )
 
 
@@ -702,6 +728,32 @@ ECONOMIC_TRAJECTORY = narrative_kind(
     share=ShareOf.ACTOR,
     scaling=Scaling.POWER,
 )
+POLLUTION_DECLINE = narrative_kind(
+    "nation.pollution_decline",
+    _pollution_decline,
+    required=frozenset({"first_value", "last_value", "gdp_rank"}),
+    base=Significance.MAJOR,
+    reason=Reason(
+        Principle.THE_ORDINARY_INSTANCE,
+        "a regional power turning its economy clean over years is a lasting change in how it lives",
+        revision=1,
+    ),
+    share=ShareOf.ACTOR,
+    scaling=Scaling.POWER,
+)
+EMISSIONS_NEUTRAL = narrative_kind(
+    "nation.emissions_neutral",
+    _emissions_neutral,
+    required=frozenset({"before", "gdp_rank"}),
+    base=Significance.MAJOR,
+    reason=Reason(
+        Principle.THE_ORDINARY_INSTANCE,
+        "a regional power that stops adding greenhouse gases turns from a cause of the warming into a remedy",
+        revision=1,
+    ),
+    share=ShareOf.ACTOR,
+    scaling=Scaling.POWER,
+)
 DIPLOMATIC_REALIGNMENT = narrative_kind(
     "nation.diplomatic_realignment",
     _diplomatic_realignment,
@@ -798,6 +850,7 @@ KINDS = (
     BAND_CROSSED,
     PCGDP_TREND,
     STATISTIC_SHIFTED,
+    SUSTAINABILITY_MOVED,
     POPULATION_CHANGED,
     SPACE_ASSETS_CHANGED,
     RANK_CHANGED,
@@ -815,6 +868,8 @@ KINDS = (
     *BAND_SHIFTS.values(),
     POPULATION_COLLAPSE,
     ECONOMIC_TRAJECTORY,
+    POLLUTION_DECLINE,
+    EMISSIONS_NEUTRAL,
     DIPLOMATIC_REALIGNMENT,
     NUCLEAR_ARMAMENT,
     NUCLEAR_BUILDUP,

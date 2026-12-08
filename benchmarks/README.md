@@ -331,13 +331,23 @@ cutoff = 2033-01-16              # the save past which unlisted episodes are unk
 [[entries]]
 title = "The Resistance takes Japan"   # one line, as a reader would name the episode
 period = [2031-02-16, 2031-08-01]      # first and last save the episode spans in the data
-concerns = ["Resistance", "Japan"]     # nations and factions, by name
+concerns = [{ name = "Resistance", role = "actor" }, "Japan"]  # by name, each with the role it must hold or any
 floor = "major"                        # lowest level it must reach as a top-level event (default major)
 source = "recalled"                    # recalled, added or pending
 note = "Japan becomes the bloc's military arm. See recollection/resist.md."
 types = ["faction.takeover"]           # optional: only these event types state it
 # theme = "Blocs and unions"           # optional instead of types: the event types of a theme in themes.toml
 # known_gap = "https://github.com/<owner>/<repo>/issues/<n>"  # optional instead of types: no kind tells it yet
+
+[[entries]]
+title = "The Caliphate conquers Yemen and Oman"
+period = [2034-11-21, 2037-10-01]
+concerns = [{ name = "Caliphate", role = "actor" }]
+series = ["Yemen", "Oman"]             # optional: parts told one at a time, each with every concern
+floor = "major"
+source = "recalled"
+note = "One war per neighbour."
+types = ["war.arc"]
 ```
 
 | Field | Meaning |
@@ -345,7 +355,8 @@ types = ["faction.takeover"]           # optional: only these event types state 
 | `cutoff` | A save date (`YYYY-MM-DD`) of the campaign. The dev keeps the list complete up to it. |
 | `title` | The episode, as a reader would name it. An entry is always an episode with an outcome; a process with none belongs to a theme's description. |
 | `period` | The first and last save the episode spans **in the data**, both save dates of the campaign. A recalled date goes in the note. |
-| `concerns` | The nations and factions, by any name they held: case does not matter, nor a leading "the", and a renamed entity is found by its old or new name. Empty (`[]`) for an episode about the whole world, such as a global technology, which then needs `types` or `theme` and matches only events that concern no nation or faction (no actor, no counted target). |
+| `concerns` | The nations, factions and federations, by any name they held: case does not matter, nor a leading "the", and a renamed entity is found by its old or new name. Each is a name, or `{ name, role }` with the role it must hold in a stating event, in the events' own role names: `actor`, `target`, `side`, `beneficiary`, `loser`, `assisting`, `location` or `body`. An event where it holds another role does not state the entry. Empty (`[]`) for an episode about the whole world, such as a global technology, which then needs `types` or `theme` and matches only events that mention no nation, faction or federation. |
+| `series` | Optional: the **parts** the episode is told with one at a time, each in the shape of a concern: the neighbours one nation conquers war by war. Every part needs an event that links it with all the concerns, one event telling several parts or one event each. At least two parts, beside at least one concern. |
 | `floor` | `major` (default) or `campaign_defining`. |
 | `source` | `recalled` (the dev's memory), `added` (one the dev accepted after drafting or a review showed it), `pending` (proposed by an agent; only the dev turns it into `added`). |
 | `note` | Why it matters; may link the recollection passage. |
