@@ -3,19 +3,63 @@
 
 Base `base` against head `head`, each at its own code's state.
 
-### Top-level events
+<details><summary>Reproduce</summary>
+
+```sh
+# at base
+tinarrative benchmark calibrate report --view narrative,must-tell,smells,distribution --format json > base.json
+# at head
+tinarrative benchmark calibrate report --view narrative,must-tell,smells,distribution --format json > head.json
+tinarrative benchmark calibrate compare base.json head.json
+```
+
+</details>
+
+<details><summary><strong>Top-level events</strong>: c 16 (no base)</summary>
+
+```sh
+tinarrative benchmark calibrate report --view tiers
+```
+
+At `head`; run it at `base` too for the other side.
 
 - **c**: 16 (no base)
 
-### Must-tell verdicts
+</details>
+
+<details open><summary><strong>Must-tell verdicts</strong>: 3 no base</summary>
+
+```sh
+tinarrative benchmark calibrate report --view must-tell
+```
+
+At `head`; run it at `base` too for the other side.
 
 - c "Germany unites": stated (no base)
 - c "The French accord": missing (no base)
 - c "The Resistance's first milestone": stated (no base)
 
-### Crowding
+</details>
 
-**c - 2030** (no base) - entered 0, left 0, new at head 17, gone at head 0
+<details><summary><strong>Crowding</strong>: entered 0, left 0, new at head 20, gone at head 0</summary>
+
+```sh
+tinarrative benchmark calibrate report --view crowding
+```
+
+At `head`; run it at `base` too for the other side.
+
+<details><summary>c (no base): entered 0, left 0, new at head 20, gone at head 0</summary>
+
+```sh
+tinarrative benchmark calibrate report --view crowding --campaign c
+```
+
+<details><summary>2030: entered 0, left 0, new at head 17, gone at head 0</summary>
+
+```sh
+tinarrative benchmark calibrate report --view crowding --campaign c --periods 2030
+```
 
 - new at head
   - academy - `faction.takeover` - major, score 62 - top-level
@@ -45,25 +89,58 @@ Base `base` against head `head`, each at its own code's state.
     - crowds at head: paris major 62, rally @2031-01-01 major 62, accord minor 37 (best match of "The French accord")
   - … 2 more cut; the run's artifact holds both reports
 
-**c - 2031** (no base) - entered 0, left 0, new at head 1, gone at head 0
+</details>
+
+<details><summary>2031: entered 0, left 0, new at head 1, gone at head 0</summary>
+
+```sh
+tinarrative benchmark calibrate report --view crowding --campaign c --periods 2031
+```
 
 - new at head
   - rally - `nation.expansion` - major, score 62 - top-level
     - crowds at head: paris @2030-07-01 major 62, visit @2030-07-01 major 62, accord @2030-07-01 minor 37 (best match of "The French accord")
 
-**c - 2033** (no base) - entered 0, left 0, new at head 2, gone at head 0
+</details>
+
+<details><summary>2033: entered 0, left 0, new at head 2, gone at head 0</summary>
+
+```sh
+tinarrative benchmark calibrate report --view crowding --campaign c --periods 2033
+```
 
 - new at head
   - far - `nation.expansion` - major, score 62 - top-level
   - past - `nation.expansion` - major, score 62 - top-level
 
+</details>
 
-### Smells
+</details>
+
+</details>
+
+<details><summary><strong>Smells</strong>: 0 raised, 0 cleared, 5 standing</summary>
+
+```sh
+tinarrative benchmark calibrate report --view smells
+```
+
+At `head`; run it at `base` too for the other side.
 
 A smell is a trigger to look, never a reason or a target.
 
 No smell raised or cleared; 5 standing.
 
-### Distribution
+</details>
+
+<details><summary><strong>Distribution</strong>: no change</summary>
+
+```sh
+tinarrative benchmark calibrate report --view distribution
+```
+
+At `head`; run it at `base` too for the other side.
 
 No share distribution changes.
+
+</details>

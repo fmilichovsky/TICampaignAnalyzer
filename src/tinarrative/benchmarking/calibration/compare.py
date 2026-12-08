@@ -4,8 +4,10 @@ the command page (``benchmark calibrate compare``), why it reads views and never
 
 from __future__ import annotations
 
+import shlex
 from collections import Counter
 from collections.abc import Callable, Hashable, Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Final
 
@@ -14,7 +16,7 @@ from tinarrative.benchmarking.calibration.distribution import render_distributio
 from tinarrative.benchmarking.calibration.must_tell import VERDICTS, meets
 from tinarrative.benchmarking.calibration.periods import period_bounds
 from tinarrative.benchmarking.calibration.replay import LEVELS
-from tinarrative.benchmarking.calibration.smells import smell_text
+from tinarrative.benchmarking.calibration.smells import SMELLS, smell_text
 
 MARKER: Final = "<!-- calibration-evidence -->"
 """The first line of the comment, by which the workflow finds it to update in place."""
@@ -61,34 +63,117 @@ def compare(
         "",
         *([f"[View workflow run]({run_url})", ""] if run_url else []),
         f"Base `{base_label}` against head `{label}`, each at its own code's state.",
+        "",
     ]
+    sides = _Sides(base_label, label)
     if base is None or any(view not in base.get("views", {}) for view in COMPARED_VIEWS):
         lines += [
-            "",
             f"No base to compare: the base revision predates the calibration views this comment reads "
             f"({', '.join(COMPARED_VIEWS)}).",
+            "",
+            *_reproduce(sides, with_base=False).render(),
         ]
-        return "\n".join(lines) + "\n"
+        return "\n".join(lines)
     old, new = base["views"], head["views"]
-    lines += [
-        "",
-        *_toplevel_name(old["narrative"], new["narrative"]),
-        "",
-        *_must_tell(old["must-tell"], new["must-tell"]),
-        "",
-        *_crowding(old["narrative"], new["narrative"]),
-        "",
-        *_smells(old["smells"], new["smells"]),
-        "",
-        *_distribution(old["distribution"], new["distribution"]),
+    blocks = [
+        _reproduce(sides, with_base=True),
+        _toplevel_name(old["narrative"], new["narrative"], sides),
+        _must_tell(old["must-tell"], new["must-tell"], sides),
+        _crowding(old["narrative"], new["narrative"], sides),
+        _smells(old["smells"], new["smells"], sides),
+        _distribution(old["distribution"], new["distribution"], sides),
     ]
-    text = "\n".join(lines) + "\n"
-    if len(text) > COMMENT_LIMIT:
-        text = (
-            text[:COMMENT_LIMIT].rsplit("\n", 1)[0]
-            + "\n\n… cut at the comment limit; the run's artifact holds it all.\n"
-        )
-    return text
+    return _fit(lines, blocks)
+
+
+# --- Blocks -------------------------------------------------------------------------------------------------------
+
+
+@dataclass
+class _Block:
+    """One collapsible section or subsection: its summary, the lines it opens with, its subsections, and the
+    lines after them."""
+
+    summary: str
+    body: list[str] = field(default_factory=list)
+    children: list[_Block] = field(default_factory=list)
+    after: list[str] = field(default_factory=list)
+    open: bool = False
+
+    def render(self) -> list[str]:
+        lines = [f"<details{' open' if self.open else ''}><summary>{self.summary}</summary>", ""]
+        if self.body:
+            lines += [*self.body, ""]
+        for child in self.children:
+            lines += child.render()
+        if self.after:
+            lines += [*self.after, ""]
+        return [*lines, "</details>", ""]
+
+
+@dataclass(frozen=True)
+class _Sides:
+    base: str
+    head: str
+
+
+def _fit(lines: list[str], blocks: list[_Block]) -> str:
+    """The comment, its last subsections dropped whole until it fits ``COMMENT_LIMIT``, so every tag stays closed
+    and every section keeps its summary."""
+    cut = 0
+    while True:
+        text = "\n".join([*lines, *(line for block in blocks for line in block.render())])
+        if cut:
+            text += f"\n… {cut} subsection(s) cut at the comment limit; the run's artifact holds both reports.\n"
+        if len(text) <= COMMENT_LIMIT:
+            return text
+        last = _last_subsection(blocks)
+        if last is None:
+            return text[:COMMENT_LIMIT].rsplit("\n", 1)[0] + "\n\n… cut at the comment limit.\n"
+        last.children.pop()
+        cut += 1
+
+
+def _last_subsection(blocks: Sequence[_Block]) -> _Block | None:
+    """The block whose last child is the comment's last subsection, the deepest one first."""
+    for block in reversed(blocks):
+        if block.children:
+            return _last_subsection(block.children[-1:]) or block
+    return None
+
+
+def _command(*arguments: str, at: str | None = None) -> list[str]:
+    line = "tinarrative benchmark calibrate " + " ".join(arguments)
+    return ["```sh", *([f"# at {at}"] if at else []), line, "```"]
+
+
+def _report(view: str, *, campaign: str | None = None, period: str | None = None, at: str | None = None) -> list[str]:
+    arguments = ["report", "--view", view]
+    if campaign is not None:
+        arguments += ["--campaign", shlex.quote(campaign)]
+    if period is not None:
+        arguments += ["--periods", shlex.quote(period)]
+    return _command(*arguments, at=at)
+
+
+def _section(title: str, counts: str, view: str, sides: _Sides) -> _Block:
+    """A section headed by the report command of the view it reads, at head."""
+    return _Block(
+        f"<strong>{title}</strong>: {counts}",
+        [*_report(view), "", f"At `{sides.head}`; run it at `{sides.base}` too for the other side."],
+    )
+
+
+def _reproduce(sides: _Sides, *, with_base: bool) -> _Block:
+    """The commands that write this comment: each side's report at its own revision, then the compare."""
+    views = f"--view {','.join(COMPARED_VIEWS)} --format json"
+    head = _command(f"report {views} > head.json", at=sides.head)
+    if not with_base:
+        return _Block("Reproduce", head)
+    base = _command(f"report {views} > base.json", at=sides.base)
+    return _Block(
+        "Reproduce", [*base[:-1], *head[1:-1], "tinarrative benchmark calibrate compare base.json head.json", "```"]
+    )
 
 
 # --- Matching -----------------------------------------------------------------------------------------------------
@@ -145,62 +230,76 @@ def _distance(first: tuple[str, str] | None, second: tuple[str, str] | None) -> 
 # --- Sections -----------------------------------------------------------------------------------------------------
 
 
-def _toplevel_name(old: Mapping[str, Any], new: Mapping[str, Any]) -> list[str]:
+def _toplevel_name(old: Mapping[str, Any], new: Mapping[str, Any], sides: _Sides) -> _Block:
     """The top-level count of each campaign, and of each period whose count changes."""
-    lines = ["### Top-level events", ""]
+    lines: list[str] = []
+    totals: list[str] = []
     for name in _names(old["campaigns"], new["campaigns"]):
         then, now = old["campaigns"].get(name), new["campaigns"].get(name)
         if now is None:
             lines.append(f"- **{name}**: gone at head")
+            totals.append(f"{name} gone at head")
             continue
         counted = _top_counts(now)
         if then is None:
             lines.append(f"- **{name}**: {sum(counted.values())} (no base)")
+            totals.append(f"{name} {sum(counted.values())} (no base)")
             continue
         before = _top_counts(then)
         total = f"{sum(before.values())} → {sum(counted.values())}" if before != counted else str(sum(counted.values()))
         lines.append(f"- **{name}**: {total}")
+        totals.append(f"{name} {total}")
         keys = _periods(set(before) | set(counted))
         changed = [f"{key} {before[key]} → {counted[key]}" for key in keys if before[key] != counted[key]]
         if changed:
             lines.append("  - " + "; ".join(changed))
-    return lines
+    block = _section("Top-level events", ", ".join(totals) or "no campaigns", "tiers", sides)
+    block.body += ["", *lines]
+    return block
 
 
 def _top_counts(campaign: Mapping[str, Any]) -> Counter[str]:
     return Counter(event["period"] for event in campaign["events"] if event["tier"] == "top-level")
 
 
-def _must_tell(old: Mapping[str, Any], new: Mapping[str, Any]) -> list[str]:
+def _must_tell(old: Mapping[str, Any], new: Mapping[str, Any], sides: _Sides) -> _Block:
     """Each entry's verdict per side, compared per entry: the changes, worsened first, then the entries one side
-    alone has."""
-    lines = ["### Must-tell verdicts", ""]
+    alone has. The one section open by default."""
     changes: list[tuple[int, str]] = []
     alone: list[str] = []
-    unchanged = 0
+    counts: Counter[str] = Counter()
     for name in _names(old["campaigns"], new["campaigns"]):
         then = _entries(old["campaigns"].get(name))
         now = _entries(new["campaigns"].get(name))
         for title in [*now, *(title for title in then if title not in now)]:
             if title not in then:
                 alone.append(f'- {name} "{title}": {now[title]["verdict"]} (no base)')
+                counts["no base"] += 1
             elif title not in now:
                 alone.append(f'- {name} "{title}": gone at head (was {then[title]["verdict"]})')
+                counts["gone at head"] += 1
             elif then[title]["verdict"] == now[title]["verdict"]:
-                unchanged += 1
+                counts["unchanged"] += 1
             else:
                 step = VERDICTS.index(now[title]["verdict"]) - VERDICTS.index(then[title]["verdict"])
                 mark = "worse" if step > 0 else "better"
+                counts[mark] += 1
                 changes.append(
                     (-step, f'- {name} "{title}": {then[title]["verdict"]} → {now[title]["verdict"]} ({mark})')
                 )
     changes.sort(key=lambda change: change[0])
-    lines += [line for _, line in changes] + alone
+    lines = [line for _, line in changes] + alone
     if not changes and not alone:
-        lines.append("No verdict changes." if unchanged else "No must-tell lists.")
-    elif unchanged:
-        lines.append(f"- {unchanged} more unchanged")
-    return lines
+        lines.append("No verdict changes." if counts["unchanged"] else "No must-tell lists.")
+    elif counts["unchanged"]:
+        lines.append(f"- {counts['unchanged']} more unchanged")
+    summary = ", ".join(
+        f"{counts[key]} {key}" for key in ("worse", "better", "no base", "gone at head", "unchanged") if counts[key]
+    )
+    block = _section("Must-tell verdicts", summary or "no must-tell lists", "must-tell", sides)
+    block.body += ["", *lines]
+    block.open = True
+    return block
 
 
 def _entries(campaign: Mapping[str, Any] | None) -> dict[str, Mapping[str, Any]]:
@@ -209,16 +308,15 @@ def _entries(campaign: Mapping[str, Any] | None) -> dict[str, Mapping[str, Any]]
     return {entry["title"]: entry for entry in campaign["entries"]}
 
 
-def _crowding(old: Mapping[str, Any], new: Mapping[str, Any]) -> list[str]:
+def _crowding(old: Mapping[str, Any], new: Mapping[str, Any], sides: _Sides) -> _Block:
     """Per campaign and period, the events at the package level or above that entered, left, are new at head or
     are gone at head, each with the events it crowds on its own side."""
-    lines = ["### Crowding", ""]
-    printed = False
+    campaigns: list[_Block] = []
+    total: Counter[str] = Counter()
     for name in _names(old["campaigns"], new["campaigns"]):
         then, now = old["campaigns"].get(name), new["campaigns"].get(name)
         if now is None:
-            lines += [f"**{name}** - gone at head", ""]
-            printed = True
+            campaigns.append(_Block(f"{name}: gone at head", _report("crowding", campaign=name, at=sides.base)))
             continue
         alone = " (no base)" if then is None else ""
         found = crossings(
@@ -227,18 +325,33 @@ def _crowding(old: Mapping[str, Any], new: Mapping[str, Any]) -> list[str]:
             base_package=_package(old if then is not None else new),
             head_package=_package(new),
         )
+        if not found:
+            continue
+        campaign = _Block("", _report("crowding", campaign=name))
+        counted: Counter[str] = Counter()
         for key in _periods(set(found)):
             lists = found[key]
-            counts = ", ".join(f"{title} {len(lists[category])}" for category, title, _ in CATEGORIES)
-            lines += [f"**{name} - {key}**{alone} - {counts}", ""]
+            period = Counter({category: len(lists[category]) for category, _, _ in CATEGORIES})
+            counted += period
+            lines: list[str] = []
             for category, title, _ in CATEGORIES:
                 if lists[category]:
                     lines += [f"- {title}", *_moved(lists[category], category)]
-            lines.append("")
-            printed = True
-    if not printed:
-        lines.append("No event moves across the package level.")
-    return lines
+            campaign.children.append(
+                _Block(f"{key}: {_categories(period)}", [*_report("crowding", campaign=name, period=key), "", *lines])
+            )
+        campaign.summary = f"{name}{alone}: {_categories(counted)}"
+        total += counted
+        campaigns.append(campaign)
+    block = _section("Crowding", _categories(total) if campaigns else "no moves", "crowding", sides)
+    if not campaigns:
+        block.body += ["", "No event moves across the package level."]
+    block.children = campaigns
+    return block
+
+
+def _categories(counts: Counter[str]) -> str:
+    return ", ".join(f"{title} {counts[category]}" for category, title, _ in CATEGORIES)
 
 
 def _package(view: Mapping[str, Any]) -> int:
@@ -330,21 +443,30 @@ def _crowded(item: Mapping[str, Any]) -> str:
     return f"{item['label']}{at} {level_name(item['level'])} {item['score']}{best}"
 
 
-def _smells(old: Mapping[str, Any], new: Mapping[str, Any]) -> list[str]:
-    """The smells head raises that base does not, and those it clears; as context, never a reason."""
-    lines = ["### Smells", "", "A smell is a trigger to look, never a reason or a target.", ""]
+def _smells(old: Mapping[str, Any], new: Mapping[str, Any], sides: _Sides) -> _Block:
+    """The smells head raises that base does not, and those it clears, by smell; as context, never a reason."""
     then = Counter(_smell_key(item) for item in old["smells"])
     now = Counter(_smell_key(item) for item in new["smells"])
     raised = _surplus(new["smells"], now - then)
     cleared = _surplus(old["smells"], then - now)
-    lines += [f"- raised: {_smell_line(item)}" for item in raised]
-    lines += [f"- cleared: {_smell_line(item)}" for item in cleared]
     standing = sum((now & then).values())
+    block = _section("Smells", f"{len(raised)} raised, {len(cleared)} cleared, {standing} standing", "smells", sides)
+    block.body += ["", "A smell is a trigger to look, never a reason or a target."]
+    for title, items in (("raised", raised), ("cleared", cleared)):
+        if not items:
+            continue
+        group = _Block(f"{title}: {len(items)}")
+        for smell in sorted({item["smell"] for item in items}, key=_smell_order):
+            lines = [f"- {_smell_line(item)}" for item in items if item["smell"] == smell]
+            group.children.append(_Block(f"{smell}: {len(lines)}", lines))
+        block.children.append(group)
     if not raised and not cleared:
-        lines.append(f"No smell raised or cleared; {standing} standing.")
-    elif standing:
-        lines.append(f"- {standing} standing")
-    return lines
+        block.body += ["", f"No smell raised or cleared; {standing} standing."]
+    return block
+
+
+def _smell_order(smell: str) -> tuple[int, str]:
+    return (SMELLS.index(smell), smell) if smell in SMELLS else (len(SMELLS), smell)
 
 
 _SMELL_KEYS: Final[Mapping[str, Callable[[Mapping[str, Any]], tuple[Hashable, ...]]]] = {
@@ -382,21 +504,20 @@ def _smell_line(item: Mapping[str, Any]) -> str:
         return f"{item['smell']} - {item.get('campaign')}"
 
 
-def _distribution(old: Mapping[str, Any], new: Mapping[str, Any]) -> list[str]:
+def _distribution(old: Mapping[str, Any], new: Mapping[str, Any], sides: _Sides) -> _Block:
     """Per scaling both sides have, each kind's pooled median share and the level it lands on where they changed;
     a scaling or kind only head has (a new measure, a new draft share) prints in full, marked as having no base."""
-    lines = ["### Distribution", ""]
-    printed = False
+    lines: list[str] = []
+    fulls: list[_Block] = []
+    gone = 0
     for name, scaling in new["scalings"].items():
         before = old["scalings"].get(name)
         if before is None:
-            lines += _full(new, name, scaling, f"scaling `{name}` (no base)")
-            printed = True
+            fulls.append(_full(new, name, scaling, f"scaling `{name}` (no base)"))
             continue
         fresh = {kind: found for kind, found in scaling["kinds"].items() if kind not in before["kinds"]}
         if fresh:
-            lines += _full(new, name, {**scaling, "kinds": fresh}, f"scaling `{name}`: new kinds (no base)")
-            printed = True
+            fulls.append(_full(new, name, {**scaling, "kinds": fresh}, f"scaling `{name}`: new kinds (no base)"))
         for kind, found in scaling["kinds"].items():
             then = before["kinds"].get(kind)
             if then is None:
@@ -407,19 +528,31 @@ def _distribution(old: Mapping[str, Any], new: Mapping[str, Any]) -> list[str]:
                     f"- `{name}` `{kind}`: median share {_share(was)} → {_share(now)},"
                     f" lands on {then.get('lands_on') or '-'} → {found.get('lands_on') or '-'}"
                 )
-                printed = True
     for name in old["scalings"]:
         if name not in new["scalings"]:
             lines.append(f"- scaling `{name}`: gone at head")
-            printed = True
-    if not printed:
-        lines.append("No share distribution changes.")
-    return lines
+            gone += 1
+    changed = len(lines) - gone
+    summary = ", ".join(
+        text
+        for count, text in (
+            (changed, f"{changed} kind(s) changed"),
+            (len(fulls), f"{len(fulls)} with no base"),
+            (gone, f"{gone} scaling(s) gone at head"),
+        )
+        if count
+    )
+    block = _section("Distribution", summary or "no change", "distribution", sides)
+    block.body += ["", *(lines or ([] if fulls else ["No share distribution changes."]))]
+    if not block.body[-1]:
+        block.body.pop()
+    block.children = fulls
+    return block
 
 
-def _full(view: Mapping[str, Any], name: str, scaling: Mapping[str, Any], title: str) -> list[str]:
+def _full(view: Mapping[str, Any], name: str, scaling: Mapping[str, Any], title: str) -> _Block:
     text = render_distribution({**view, "left_out": {}, "scalings": {name: scaling}})
-    return [f"<details><summary>{title}</summary>", "", "```", *text, "```", "", "</details>", ""]
+    return _Block(title, ["```", *text, "```"])
 
 
 def _median(kind: Mapping[str, Any]) -> float | None:

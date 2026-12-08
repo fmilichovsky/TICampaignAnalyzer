@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+import tinarrative.benchmarking.calibration.compare as compare_module
 from tests.benchmarking.calibration_support import FIRST, SECOND, THIRD, power, row, synthetic_kinds
 from tests.benchmarking.test_calibration_crowding import FRANCE, LIST, TRIED, rows
 from tests.benchmarking.test_calibration_must_tell import event, index_of, inputs
@@ -191,6 +192,21 @@ def test_the_comment_is_current(assert_golden: AssertGolden) -> None:
 
     assert text.startswith(MARKER + "\n")
     assert_golden(text, GOLDEN / "comment.md")
+
+
+def test_a_comment_over_the_limit_drops_its_last_subsections_whole(monkeypatch: pytest.MonkeyPatch) -> None:
+    base = report(rows())
+    head = report(rows(), TRIED)
+    whole = compare(base, head)
+    monkeypatch.setattr(compare_module, "COMMENT_LIMIT", len(whole) - 1)
+
+    text = compare(base, head)
+
+    assert len(text) < len(whole)
+    assert "subsection(s) cut at the comment limit" in text
+    assert text.count("<details") == text.count("</details>")
+    for title in ("Top-level events", "Must-tell verdicts", "Crowding", "Smells", "Distribution"):
+        assert f"<strong>{title}</strong>" in text
 
 
 def test_a_campaign_only_head_has_prints_without_a_base(assert_golden: AssertGolden) -> None:
