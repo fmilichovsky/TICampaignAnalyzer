@@ -12,6 +12,7 @@ from tinarrative.identity import STATE_PREFIX
 from tinarrative.io.save_loader import load_raw_save
 from tinarrative.model.changes import ChangeKind, MapDetail
 from tinarrative.model.entities import EntityDomain, EntityId, EntityRef, IdentityConfidence
+from tinarrative.model.records import NotificationEntry
 from tinarrative.model.snapshot import EntityState, ResearchState, SaveSnapshot
 from tinarrative.model.values import FrozenMap, Unknown, UnknownReason, freeze
 from tinarrative.parsing.errors import UnsupportedSaveShapeError
@@ -1120,11 +1121,32 @@ def test_the_notification_queue_normalizes_as_one_entity_owning_the_notification
     assert queue.ref.entity_id == EntityId(EntityDomain.NOTIFICATION_QUEUE, "80")
     assert queue.location is not None and queue.location.path == f"/gamestates/{NOTIFICATION_QUEUE_TYPE}/0/Value"
     fields = dict(queue.fields)
-    for acknowledged in ("alienEvents", "firstTimeTracker", "panelSummaryQueue", "timerNotificationQueue"):
+    for acknowledged in ("alienEvents", "firstTimeTracker", "timerNotificationQueue"):
         assert acknowledged not in fields
-    (log,) = [record for record in snapshot.records if record.owner.entity_id == queue.ref.entity_id]
-    assert log.field == "notificationSummaryQueue" and "notificationSummaryQueue" not in fields
+    records = {record.field: record for record in snapshot.records if record.owner.entity_id == queue.ref.entity_id}
+    assert set(records) == {"notificationSummaryQueue", "panelSummaryQueue"} and not set(records) & set(fields)
+    log = records["notificationSummaryQueue"]
     assert not isinstance(log.entries, Unknown) and len(log.entries) == 8
+
+
+def test_the_panel_queue_decodes_the_inline_entries_of_its_decoded_categories_and_skips_pointers() -> None:
+    snapshot = normalize(load_raw_save(fixture_path(*FIXTURE_SET, "notifications_after.json")))
+    (panel,) = [record for record in snapshot.records if record.field == "panelSummaryQueue"]
+    assert not isinstance(panel.entries, Unknown)
+    (entry,) = panel.entries
+    assert isinstance(entry, NotificationEntry)
+    assert (entry.category, entry.index, entry.template) == ("EarthEvents", 1, "LogArmyConquersNation")
+    assert isinstance(entry.subject, EntityRef) and entry.subject.entity_id == EntityId(EntityDomain.REGION, "40")
+    path = panel.entry_location(entry).path
+    assert path is not None and path.endswith("/panelSummaryQueue/EarthEvents/1")
+
+
+def test_an_unknown_panel_category_is_reported() -> None:
+    panel = {"EarthEvents": [], "NewCategory": []}
+    _, report = collect(fragment_raw({NOTIFICATION_QUEUE_TYPE: [pair(80, panelSummaryQueue=panel)]}))
+    assert [key for key in keys(report) if "panelSummaryQueue" in key[2]] == [
+        ("unknown_field", "TINotificationQueueState", "panelSummaryQueue.NewCategory", "")
+    ]
 
 
 def test_a_second_notification_queue_entry_is_reported_and_kept() -> None:

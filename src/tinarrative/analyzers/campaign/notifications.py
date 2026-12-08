@@ -1,4 +1,5 @@
-"""The game's own notification log (``TINotificationQueueState.notificationSummaryQueue``).
+"""The game's own notification log (``TINotificationQueueState``: ``notificationSummaryQueue`` and the decoded
+``panelSummaryQueue`` categories).
 
 Each added entry is an objective ``notification.<templateName>`` event dated by its own ``dateTime``. The log is
 player-centric and pruned (``domain-field-map.md``), so an absent entry proves nothing and a removed one is reported
@@ -31,6 +32,8 @@ from ..common import (
 
 DOMAIN = EntityDomain.NOTIFICATION_QUEUE
 LOG = "notificationSummaryQueue"
+PANEL = "panelSummaryQueue"
+LOGS = frozenset({LOG, PANEL})
 
 PREFIX = NOTIFICATION_PREFIX
 QUEUE_APPEARED = "notification.queue_appeared"
@@ -66,7 +69,7 @@ class NotificationAnalyzer:
         for change in diff.changes:
             if change.domain != DOMAIN.value or change.field is None or change.entity_id is None:
                 continue
-            if change.field == LOG and change.kind is ChangeKind.RECORDS and isinstance(change.detail, RecordsDetail):
+            if change.field in LOGS and change.kind is ChangeKind.RECORDS and isinstance(change.detail, RecordsDetail):
                 events.extend(_log_events(change, change.detail, lookup, build))
             else:
                 event = _value_changed(change, lookup, build)
@@ -99,6 +102,13 @@ def _entry_attributes(entry: NotificationEntry) -> tuple[tuple[str, Observed], .
     )
 
 
+def _id_parts(owner_id: EntityId, entry: NotificationEntry) -> tuple[object, ...]:
+    """The index tells identical entries apart; a panel entry's category keeps its index apart from the log's."""
+    if entry.category is None:
+        return (owner_id, entry.index)
+    return (owner_id, entry.category, entry.index)
+
+
 def _confidence(entry: NotificationEntry) -> Confidence:
     return Confidence.LOW if is_unresolved(entry.subject) else Confidence.HIGH
 
@@ -106,8 +116,9 @@ def _confidence(entry: NotificationEntry) -> Confidence:
 def _log_events(change: StateChange, detail: RecordsDetail, lookup: Lookup, build: EventBuilder) -> list[Event]:
     """One event per entry added (dated by the entry), removed or changed (both dated by the interval)."""
     owner_id, owner = _owner(change, lookup)
-    after_set = lookup.record_set(owner_id, LOG, Side.AFTER)
-    before_set = lookup.record_set(owner_id, LOG, Side.BEFORE)
+    assert change.field is not None
+    after_set = lookup.record_set(owner_id, change.field, Side.AFTER)
+    before_set = lookup.record_set(owner_id, change.field, Side.BEFORE)
     events: list[Event] = []
     for entry in detail.added:
         if not isinstance(entry, NotificationEntry):
@@ -122,7 +133,7 @@ def _log_events(change: StateChange, detail: RecordsDetail, lookup: Lookup, buil
             build.event(
                 event_kind,
                 type_id=event_type if event_kind.is_prefix else None,
-                id_parts=(owner_id, entry.index),  # the index tells identical entries apart
+                id_parts=_id_parts(owner_id, entry),
                 sources=(_source(change, after_set, entry),),
                 entities=(owner, lookup.resolve(entry.subject)),
                 attributes=_entry_attributes(entry),
@@ -136,7 +147,7 @@ def _log_events(change: StateChange, detail: RecordsDetail, lookup: Lookup, buil
         events.append(
             build.event(
                 campaign_kinds.NOTIFICATION_ENTRY_REMOVED,
-                id_parts=(owner_id, entry.index),
+                id_parts=_id_parts(owner_id, entry),
                 sources=(_source(change, before_set, entry),),
                 entities=(owner, lookup.resolve(entry.subject)),
                 attributes=(*_entry_attributes(entry), ("logged_on", entry.date)),
@@ -149,7 +160,7 @@ def _log_events(change: StateChange, detail: RecordsDetail, lookup: Lookup, buil
         events.append(
             build.event(
                 campaign_kinds.NOTIFICATION_ENTRY_CHANGED,
-                id_parts=(owner_id, new.index),
+                id_parts=_id_parts(owner_id, new),
                 sources=(_source(change, after_set, new),),
                 entities=(owner, lookup.resolve(old.subject), lookup.resolve(new.subject)),
                 attributes=(

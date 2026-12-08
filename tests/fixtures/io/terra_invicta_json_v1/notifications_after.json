@@ -490,7 +490,46 @@
           "panelSummaryQueue": {
             "Missions": [],
             "CouncilorSightings": [],
-            "EarthEvents": [],
+            "EarthEvents": [
+              {
+                "$ref": "1"
+              },
+              {
+                "templateName": "LogArmyConquersNation",
+                "itemSummary": "Fixture summary: a nation is conquered.",
+                "dateTimeString": "2/12/2032 12:00:00 AM",
+                "dateTime": {
+                  "year": 2032,
+                  "month": 2,
+                  "day": 12,
+                  "hour": 0,
+                  "minute": 0,
+                  "second": 0,
+                  "millisecond": 0
+                },
+                "outcome": "None",
+                "gotoGameState": {
+                  "$type": "PavonisInteractive.TerraInvicta.TIRegionState",
+                  "value": 40
+                },
+                "alienRelated": false,
+                "timerFactions": [],
+                "newsFeedFactions": [
+                  {
+                    "value": 15
+                  }
+                ],
+                "summaryLogFactions": [],
+                "iconResource": "fixture/icon",
+                "iconBackgroundResource": "fixture/background",
+                "backgroundColor": {
+                  "r": 0.0,
+                  "g": 0.0,
+                  "b": 0.0,
+                  "a": 1.0
+                }
+              }
+            ],
             "SpaceEvents": [
               {
                 "$ref": "1"

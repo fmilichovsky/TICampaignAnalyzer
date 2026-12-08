@@ -42,7 +42,7 @@ from tinarrative.model.kinds import Measure
 from tinarrative.model.values import FrozenMap, Observed, Unknown
 from tinarrative.narrative import NARRATIVE_RULES, default_member_gates, narrative_rules, rule_layers
 from tinarrative.narrative.geopolitics import TakeoverWaveRule
-from tinarrative.narrative.rulekit import bounded_shifts
+from tinarrative.narrative.rulekit import bounded_shifts, refs_attribute
 from tinarrative.narrative.situation import SituationReport
 
 K0 = "2032-01-01T00:00:00"
@@ -1246,6 +1246,66 @@ def merged(key: str, gainer: EntityRef, absorbed: EntityRef, region: EntityRef) 
     ]
 
 
+def late(key: str, gainer: EntityRef, absorbed: EntityRef, signal: str, unifier: EntityRef | None) -> Event:
+    """A unification read from the absorption itself, one per absorbed nation, as the reconstruction emits it."""
+    reading = unification(key, gainer, absorbed, not_before=PREVIOUS[key], unifier=unifier)
+    return replace(
+        reading,
+        id=reading.id.replace(f"{gainer.entity_id}@", f"{gainer.entity_id}/{absorbed.entity_id}@"),
+        attributes=(*reading.attributes, ("signals", (signal,))),
+        confidence=Confidence.LOW,
+    )
+
+
+def test_a_nation_absorbed_without_a_war_reads_as_absorbed_not_as_a_cession() -> None:
+    reading = late(K1, NORTH, SOUTH, "holder_at_merger", RESISTANCE)
+    territories = transfer(K1, NORTH, SOUTH, SOUTH_REGION)
+
+    events = built([reading, *territories], plain(K0, K1))
+
+    merger = only(events, "nation.merger")
+    assert set(merger.constituents) == {reading.id, *(item.id for item in territories)}
+    assert merger.attribute("unifying_faction") == RESISTANCE
+    assert of_type(events, "nation.cession") == []
+
+
+def gains_from_both(reading: Sequence[Event]) -> list[Event]:
+    """``reading`` with North's one gained aggregate taking South's region and East's."""
+    return [
+        *reading,
+        territory("nation.territory_gained", K1, NORTH, [SOUTH, EAST], [SOUTH_REGION, EAST_REGION]),
+        territory("nation.territory_lost", K1, SOUTH, [NORTH], [SOUTH_REGION]),
+        territory("nation.territory_lost", K1, EAST, [NORTH], [EAST_REGION]),
+    ]
+
+
+def test_one_gainers_unifications_of_an_interval_are_one_merger_led_by_the_earlier_saves_reading() -> None:
+    published = unification(K1, NORTH, SOUTH, not_before=K0, unifier=RESISTANCE)
+    absorbed = late(K1, NORTH, EAST, "merge_log", SERVANTS)
+    stream = gains_from_both([absorbed, published])
+
+    events = built(stream, plain(K0, K1))
+
+    merger = only(events, "nation.merger")
+    assert set(merger.constituents) == {item.id for item in stream}
+    assert {ref.entity_id for ref in refs_attribute(merger, "absorbed")} == {SOUTH.entity_id, EAST.entity_id}
+    assert merger.attribute("unifying_faction") == RESISTANCE
+    bases = merger.attribute("bases")
+    assert isinstance(bases, tuple) and len(bases) == 2
+    assert of_type(events, "nation.cession") == []
+
+
+def test_a_reading_leaves_the_gainers_other_transfers_of_the_interval_to_be_cessions() -> None:
+    reading, *_ = annexation(K1, NORTH, SOUTH, SOUTH_REGION)
+    stream = gains_from_both([reading])
+
+    events = built(stream, plain(K0, K1))
+
+    cession = only(events, "nation.cession")
+    assert roles(cession) == [(Role.ACTOR, "nation:22"), (Role.BENEFICIARY, "nation:20"), (Role.LOCATION, "region:41")]
+    assert set(cession.constituents) == {stream[1].id, stream[3].id}
+
+
 def test_a_merger_carries_the_absorbed_nations_losses_and_both_nations_changes() -> None:
     reading = merged(K1, NORTH, SOUTH, SOUTH_REGION)
     lost_executive = control(K1, "executive", RESISTANCE, None, subject=SOUTH)
@@ -1295,7 +1355,7 @@ def test_a_cession_by_the_absorbing_nation_to_a_third_nation_is_not_part_of_its_
     assert roles(cession) == [(Role.ACTOR, "nation:20"), (Role.BENEFICIARY, "nation:22"), (Role.LOCATION, "region:40")]
 
 
-def test_an_absorbed_nations_loss_to_a_third_nation_as_well_stays_with_the_merger() -> None:
+def test_an_absorbed_nations_regions_that_went_to_a_third_nation_are_a_cession_citing_only_that_gain() -> None:
     reading = unification(K1, NORTH, SOUTH, not_before=PREVIOUS[K1], unifier=RESISTANCE)
     territories = [
         territory("nation.territory_gained", K1, NORTH, [SOUTH], [SOUTH_REGION]),
@@ -1306,7 +1366,9 @@ def test_an_absorbed_nations_loss_to_a_third_nation_as_well_stays_with_the_merge
     events = built([reading, *territories, third], plain(K0, K1))
 
     assert set(only(events, "nation.merger").constituents) == {reading.id, *(item.id for item in territories)}
-    assert of_type(events, "nation.cession") == []
+    cession = only(events, "nation.cession")
+    assert cession.entities[:2] == (SOUTH, EAST)
+    assert cession.constituents == (third.id,)
 
 
 def test_absorbing_a_micro_state_ranks_below_absorbing_a_great_power_and_is_not_campaign_defining() -> None:

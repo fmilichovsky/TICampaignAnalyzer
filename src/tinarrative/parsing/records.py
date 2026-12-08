@@ -32,7 +32,15 @@ from ..model.snapshot import EntityState
 from ..model.values import FrozenMap, Observed, Unknown, UnknownReason, freeze
 from .containers import StateEntry, decode_pair_map, entry_path
 from .dates import iso_date
-from .fields import RECORD_ENTRY_MEMBERS, RECORD_FIELDS, RECORD_MEMBER_TARGETS, RecordField, entry_member_name
+from .fields import (
+    NOTIFICATION_PANEL_DECODED,
+    NOTIFICATION_PANEL_SKIPPED,
+    RECORD_ENTRY_MEMBERS,
+    RECORD_FIELDS,
+    RECORD_MEMBER_TARGETS,
+    RecordField,
+    entry_member_name,
+)
 from .references import ExpectedDomains, ReferenceIndex
 from .unknowns import PAIR_MAP, UnknownCollector, check_reference
 
@@ -42,6 +50,9 @@ OBJECT = "object"
 ARRAY = "array"
 ARRAY_OF_OBJECTS = "array_of_objects"
 """``field_shape`` details for a record field, or a list element inside one, of the wrong JSON type."""
+
+REF_MEMBER = "$ref"
+"""The only member of a JSON.NET pointer to an object serialized elsewhere."""
 
 Entries = tuple[RecordEntry, ...] | Unknown
 
@@ -221,30 +232,51 @@ def _notification_log(raw: Any, ctx: _Context) -> Entries:
     """A member outside ``RECORD_ENTRY_MEMBERS`` is reported as ``Field[].member``; ``itemSummary`` is never logged."""
     if not isinstance(raw, list):
         return ctx.unparseable(ARRAY, raw)
-    known = RECORD_ENTRY_MEMBERS.get(ctx.state_type, {}).get(ctx.field, frozenset())
+    return tuple(_notification_entry(position, item, None, ctx) for position, item in enumerate(raw))
+
+
+def _notification_panel(raw: Any, ctx: _Context) -> Entries:
+    """The inline entries of the decoded categories; a ``$ref`` pointer names an entry decoded elsewhere."""
+    if not isinstance(raw, dict):
+        return ctx.unparseable(OBJECT, raw)
     entries: list[RecordEntry] = []
-    for position, item in enumerate(raw):
-        if not isinstance(item, dict):
-            bad = ctx.unparseable(ARRAY_OF_OBJECTS, item)
-            entries.append(NotificationEntry(position, bad, bad, bad, bad, bad, bad, bad, bad))
+    for category, items in raw.items():
+        if category in NOTIFICATION_PANEL_SKIPPED:
             continue
-        for name, value in item.items():
-            if name not in known:
-                ctx.collector.field(ctx.state_type, entry_member_name(ctx.field, str(name)), value)
-        entries.append(
-            NotificationEntry(
-                position,
-                template=ctx.member(item, "templateName"),
-                date=ctx.member_date(item, "dateTime"),
-                summary=ctx.member(item, "itemSummary"),
-                outcome=ctx.member(item, "outcome"),
-                subject=ctx.member_reference(item, "gotoGameState"),
-                alien_related=ctx.member(item, "alienRelated"),
-                news_feed_factions=ctx.member_references(item, "newsFeedFactions"),
-                summary_log_factions=ctx.member_references(item, "summaryLogFactions"),
-            )
-        )
+        if category not in NOTIFICATION_PANEL_DECODED:
+            ctx.collector.field(ctx.state_type, f"{ctx.field}.{category}", items)
+            continue
+        if not isinstance(items, list):
+            ctx.collector.field_shape(ctx.state_type, ctx.field, ARRAY, items)
+            ctx.shape_findings += 1
+            continue
+        for position, item in enumerate(items):
+            if isinstance(item, dict) and set(item) == {REF_MEMBER}:
+                continue
+            entries.append(_notification_entry(position, item, str(category), ctx))
     return tuple(entries)
+
+
+def _notification_entry(position: int, item: Any, category: str | None, ctx: _Context) -> NotificationEntry:
+    if not isinstance(item, dict):
+        bad = ctx.unparseable(ARRAY_OF_OBJECTS, item)
+        return NotificationEntry(position, bad, bad, bad, bad, bad, bad, bad, bad, category)
+    known = RECORD_ENTRY_MEMBERS.get(ctx.state_type, {}).get(ctx.field, frozenset())
+    for name, value in item.items():
+        if name not in known:
+            ctx.collector.field(ctx.state_type, entry_member_name(ctx.field, str(name)), value)
+    return NotificationEntry(
+        position,
+        template=ctx.member(item, "templateName"),
+        date=ctx.member_date(item, "dateTime"),
+        summary=ctx.member(item, "itemSummary"),
+        outcome=ctx.member(item, "outcome"),
+        subject=ctx.member_reference(item, "gotoGameState"),
+        alien_related=ctx.member(item, "alienRelated"),
+        news_feed_factions=ctx.member_references(item, "newsFeedFactions"),
+        summary_log_factions=ctx.member_references(item, "summaryLogFactions"),
+        category=category,
+    )
 
 
 def _combat_log(raw: Any, ctx: _Context) -> Entries:
@@ -331,6 +363,8 @@ def _entries(spec: RecordField, raw: Any, ctx: _Context) -> Entries:
         return _labelled_references(raw, spec, ctx)
     if kind is RecordKind.NOTIFICATION_LOG:
         return _notification_log(raw, ctx)
+    if kind is RecordKind.NOTIFICATION_PANEL:
+        return _notification_panel(raw, ctx)
     if kind is RecordKind.COMBAT_LOG:
         return _combat_log(raw, ctx)
     if kind is RecordKind.COUNTER:

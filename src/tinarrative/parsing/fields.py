@@ -30,6 +30,11 @@ GLOBAL_VALUES_STATE_TYPE = "TIGlobalValuesState"
 NOTIFICATION_QUEUE_STATE_TYPE = "TINotificationQueueState"
 """Normalized as a one-entity collection that owns the notification log record."""
 NOTIFICATION_LOG = "notificationSummaryQueue"
+NOTIFICATION_PANEL = "panelSummaryQueue"
+NOTIFICATION_PANEL_DECODED = frozenset({"EarthEvents"})
+"""Panel categories whose inline entries are decoded; nation-level events are logged only there."""
+NOTIFICATION_PANEL_SKIPPED = frozenset({"Missions", "CouncilorSightings", "SpaceEvents", "Bombardment"})
+"""Panel categories known and not decoded: no rule reads them yet, and each is a capped list of short retention."""
 COMBAT_LOG = "CombatLogs"
 
 _ARMY_FIELDS = COMMON_FIELDS + (
@@ -527,6 +532,7 @@ RECORD_FIELDS: dict[str, dict[str, RecordField]] = {
     },
     NOTIFICATION_QUEUE_STATE_TYPE: {
         NOTIFICATION_LOG: RecordField(RecordKind.NOTIFICATION_LOG),
+        NOTIFICATION_PANEL: RecordField(RecordKind.NOTIFICATION_PANEL),
     },
 }
 """Dated logs and cumulative counters not derivable from the snapshot (``domain-field-map.md``, "Save-carried
@@ -541,6 +547,11 @@ RECORD_MEMBER_TARGETS: dict[str, ExpectedDomains] = {
     ),
     f"{NOTIFICATION_LOG}.newsFeedFactions": EntityDomain.FACTION,
     f"{NOTIFICATION_LOG}.summaryLogFactions": EntityDomain.FACTION,
+    f"{NOTIFICATION_PANEL}.gotoGameState": frozenset(
+        domain for domain in EntityDomain if domain is not EntityDomain.TECHNOLOGY
+    ),
+    f"{NOTIFICATION_PANEL}.newsFeedFactions": EntityDomain.FACTION,
+    f"{NOTIFICATION_PANEL}.summaryLogFactions": EntityDomain.FACTION,
     f"{COMBAT_LOG}.Ships": EntityDomain.FACTION,
     f"{COMBAT_LOG}.HabFaction": EntityDomain.FACTION,
     f"{COMBAT_LOG}.winner": EntityDomain.FACTION,
@@ -552,6 +563,7 @@ A notification's ``gotoGameState`` can point at almost any domain, so it resolve
 
 UNTRACKED_REFERENCE_TARGETS: dict[str, frozenset[str]] = {
     f"{NOTIFICATION_LOG}.gotoGameState": frozenset(("TIGlobalResearchState", "TIMissionPhaseState")),
+    f"{NOTIFICATION_PANEL}.gotoGameState": frozenset(("TIGlobalResearchState", "TIMissionPhaseState")),
 }
 """Known target state types of a record reference member that have no in-save-ID domain.
 
@@ -587,6 +599,7 @@ RECORD_ENTRY_MEMBERS: dict[str, dict[str, frozenset[str]]] = {
     },
     NOTIFICATION_QUEUE_STATE_TYPE: {
         NOTIFICATION_LOG: frozenset(NOTIFICATION_ENTRY_MEMBERS + NOTIFICATION_ACKNOWLEDGED_MEMBERS),
+        NOTIFICATION_PANEL: frozenset(NOTIFICATION_ENTRY_MEMBERS + NOTIFICATION_ACKNOWLEDGED_MEMBERS),
     },
 }
 """Known members of open-ended record entries; any other is reported as the unknown field ``Field[].member``."""
@@ -1324,7 +1337,6 @@ ACKNOWLEDGED_FIELDS: dict[str, dict[str, UnsupportedReason]] = {
         (UnsupportedReason.RUNTIME_INTERNAL, ("useHarshTree",)),
     ),
     NOTIFICATION_QUEUE_STATE_TYPE: _reasons(
-        (UnsupportedReason.REFERENCE_GRAPH, ("panelSummaryQueue",)),
         (UnsupportedReason.RUNTIME_INTERNAL, ("alienEvents", "firstTimeTracker", "timerNotificationQueue")),
     ),
 }
