@@ -119,6 +119,11 @@ class NationMetricsSettings:
     """Nuclear arsenal shifts of one nation chain into one arc while each follows the previous one this soon."""
     nuclear_buildup_min: int = _int(5, 1)
     """A nuclear buildup gains at least this many weapons, or half the arsenal it started from."""
+    pollution_window_days: int = _int(365, 0)
+    """Falls of one nation's pollution multiplier chain into one decline while each follows the previous one this
+    soon."""
+    pollution_decline_min: float = _float(0.3, 0.0)
+    """A pollution decline lowers the multiplier by at least this much from its first value to its last."""
     ranking_top_n: int = _int(10, 1)
     """A ranking change is a change of the top this many by a metric (at most 20, the places the analyzer reports);
     reports list this many spaceports."""
@@ -307,7 +312,12 @@ def load_settings(path: Path | None) -> Settings:
             "significance": {"w_space": weight},
             "geopolitics": {"expansion_gap_days": gap, "realignment_window_days": gap},
             "space": {"campaign_gap_days": gap},
-            "nation_metrics": {"space_assets_window_days": gap, "nuclear_window_days": gap, "ranking_top_n": top},
+            "nation_metrics": {
+                "space_assets_window_days": gap,
+                "nuclear_window_days": gap,
+                "pollution_window_days": gap,
+                "ranking_top_n": top,
+            },
         }
         normalized["narrator"] = {"recalled_narrative_events": recalled}
     if llm:

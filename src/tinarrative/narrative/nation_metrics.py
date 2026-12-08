@@ -1,4 +1,4 @@
-"""The nation metric narrative rules: band shifts, population collapse, per-capita GDP trajectory, nuclear arcs.
+"""The nation metric narrative rules: band shifts, population collapse, GDP trajectory, nuclear arcs, pollution.
 
 No rule names why a value changed: tracked causes are carried as ``causes`` for the narrator.
 """
@@ -21,11 +21,12 @@ from ..model.events import Event, Role
 from ..model.kinds import EventKind
 from ..model.values import FrozenMap, Observed, number
 from .aggregation import AsOf, Join, NarrativeBuilder, Summary, interval_reports
-from .chronology import interval_of
+from .chronology import interval_of, interval_sort_key
 from .geopolitics import (
     BREAKAWAY,
     CESSION,
     EXPANSION,
+    MERGED_TERRITORY,
     MERGER,
     RELEASE,
     TAKEOVER,
@@ -37,6 +38,7 @@ from .rulekit import (
     by_type,
     chained,
     earliest,
+    event_order,
     intervals_of,
     last_date,
     latest,
@@ -46,6 +48,7 @@ from .rulekit import (
     shifted,
     sorted_keys,
     subject,
+    subject_id,
     within,
 )
 from .situation import SituationReport
@@ -54,6 +57,10 @@ from .stream import EventStream
 BAND_CROSSED = nation_kinds.BAND_CROSSED.event_type
 POPULATION_COLLAPSE = nation_kinds.POPULATION_COLLAPSE.event_type
 ECONOMIC_TRAJECTORY = nation_kinds.ECONOMIC_TRAJECTORY.event_type
+POLLUTION_DECLINE = nation_kinds.POLLUTION_DECLINE.event_type
+EMISSIONS_NEUTRAL = nation_kinds.EMISSIONS_NEUTRAL.event_type
+POLLUTION_CAP = 10.0
+"""The game caps the pollution multiplier here; a fall from above it is the cap applied, not a decline."""
 NUCLEAR_STRIKES_CHANGED = NUCLEAR_STRIKES_CHANGED_KIND.event_type
 NUCLEAR_ARC = "nation.nuclear_arc"
 NUCLEAR_ARMAMENT = nation_kinds.NUCLEAR_ARMAMENT.event_type
@@ -431,12 +438,175 @@ class NuclearArcRule:
         )
 
 
-def nation_metric_rules(
-    settings: NarrativeSettings,
-) -> tuple[BandShiftRule | PopulationCollapseRule | EconomicTrajectoryRule | NuclearArcRule, ...]:
+def _territory_intervals(stream: EventStream) -> dict[EntityId, set[str]]:
+    """The intervals in which each nation gained or lost regions."""
+    changed: dict[EntityId, set[str]] = {}
+    for event in by_type(stream, *MERGED_TERRITORY):
+        nation = subject_id(event)
+        if nation is not None:
+            changed.setdefault(nation, set()).add(interval_of(event.id))
+    return changed
+
+
+def _moves(stream: EventStream) -> dict[EntityId, list[Event]]:
+    """Each nation's sustainability moves, in date order."""
+    moves = [event for event in by_type(stream, nation_kinds.SUSTAINABILITY_MOVED.event_type) if stream.citable(event)]
+    return {nation: sorted(events, key=event_order) for nation, events in by_subject(moves).items()}
+
+
+def _values(event: Event) -> tuple[float, float] | None:
+    before, after = number(event.attribute("before")), number(event.attribute("after"))
+    return None if before is None or after is None else (before, after)
+
+
+@dataclass(frozen=True)
+class PollutionDeclineRule:
+    """``nation.pollution_decline``: a nation's pollution multiplier fell over consecutive intervals.
+
+    Each fall continues from where the previous one ended; an interval in which the nation gained or lost regions
+    neither counts nor is crossed.
+    """
+
+    settings: NationMetricsSettings
+    name: str = POLLUTION_DECLINE
+    emitted_types: frozenset[str] = frozenset({POLLUTION_DECLINE})
+    reads: frozenset[str] = frozenset()
+    explains: frozenset[str] = frozenset()
+
+    @property
+    def window_days(self) -> int:
+        return self.settings.pollution_window_days
+
+    def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
+        changed = _territory_intervals(stream)
+        summarize = partial(self._decline, interval_reports(situations))
+        built = []
+        grouped = _moves(stream)
+        for nation_id in sorted_keys(grouped):
+            moves, territory = grouped[nation_id], changed.get(nation_id, set())
+            for run in self._runs(moves, territory):
+                first, last = _values(run[0]), _values(run[-1])
+                if first is None or last is None or first[0] - last[1] < self.settings.pollution_decline_min:
+                    continue
+                built.append(
+                    build.summarized(
+                        nation_kinds.POLLUTION_DECLINE,
+                        summarize,
+                        id_parts=[nation_id],
+                        constituents=run,
+                        join=Join.ENTITY,
+                    )
+                )
+        return built
+
+    def _runs(self, moves: Sequence[Event], territory: set[str]) -> list[list[Event]]:
+        runs: list[list[Event]] = []
+        for event in moves:
+            values = _values(event)
+            if values is None or not values[1] < values[0] <= POLLUTION_CAP or interval_of(event.id) in territory:
+                continue
+            previous = runs[-1][-1] if runs else None
+            if previous is not None and self._continues(previous, event, values[0], territory):
+                runs[-1].append(event)
+            else:
+                runs.append([event])
+        return runs
+
+    def _continues(self, previous: Event, event: Event, before: float, territory: set[str]) -> bool:
+        """Whether the value held from ``previous`` to ``event``, soon enough and with the regions unchanged."""
+        held = _values(previous)
+        low, high = interval_sort_key(interval_of(previous.id)), interval_sort_key(interval_of(event.id))
+        return (
+            held is not None
+            and held[1] == before
+            and within(latest(previous), earliest(event), self.settings.pollution_window_days)
+            and not any(low < interval_sort_key(key) < high for key in territory)
+        )
+
+    def _decline(self, reports: Mapping[str, tuple[SituationReport, SituationReport]], as_of: AsOf) -> Summary:
+        """The run's first ``before`` to its latest ``after``, ranked at its latest fall's save."""
+        run = as_of.constituents
+        nation = _actor(run[0])
+        pair = reports.get(interval_of(run[-1].id))
+        return Summary(
+            roles=((Role.ACTOR, nation),),
+            attributes=(
+                ("first_value", number(run[0].attribute("before"))),
+                ("last_value", number(run[-1].attribute("after"))),
+                ("gdp_rank", pair[1].rank(nation.entity_id, GDP) if pair is not None else None),
+            ),
+            open=within(latest(run[-1]), last_date(as_of.situations), self.settings.pollution_window_days),
+        )
+
+
+@dataclass(frozen=True)
+class EmissionsNeutralRule:
+    """``nation.emissions_neutral``: a nation's pollution multiplier reached 0, so it can now clean the atmosphere.
+
+    Reaching 0 while gaining or losing regions does not count, nor does a return to 0 after the nation last left it
+    while gaining or losing regions.
+    """
+
+    name: str = EMISSIONS_NEUTRAL
+    emitted_types: frozenset[str] = frozenset({EMISSIONS_NEUTRAL})
+    reads: frozenset[str] = frozenset()
+    explains: frozenset[str] = frozenset()
+    window_days: int | None = 0
+
+    def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
+        changed = _territory_intervals(stream)
+        reports = interval_reports(situations)
+        built = []
+        grouped = _moves(stream)
+        for nation_id in sorted_keys(grouped):
+            moves, territory = grouped[nation_id], changed.get(nation_id, set())
+            left_with_regions = False
+            for move in moves:
+                values, nation, key = _values(move), subject(move), interval_of(move.id)
+                if values is None or nation is None:
+                    continue
+                before, after = values
+                if before == 0 < after:
+                    left_with_regions = key in territory
+                    continue
+                if not after == 0 < before:
+                    continue
+                if key not in territory and not left_with_regions:
+                    pair = reports.get(key)
+                    built.append(
+                        build.event(
+                            nation_kinds.EMISSIONS_NEUTRAL,
+                            id_parts=[nation_id],
+                            constituents=[move],
+                            roles=[(Role.ACTOR, nation)],
+                            join=Join.ENTITY,
+                            attributes=(
+                                ("before", before),
+                                ("gdp_rank", pair[1].rank(nation_id, GDP) if pair is not None else None),
+                            ),
+                            open=False,
+                        )
+                    )
+                left_with_regions = False
+        return built
+
+
+NationMetricRule = (
+    BandShiftRule
+    | PopulationCollapseRule
+    | EconomicTrajectoryRule
+    | NuclearArcRule
+    | PollutionDeclineRule
+    | EmissionsNeutralRule
+)
+
+
+def nation_metric_rules(settings: NarrativeSettings) -> tuple[NationMetricRule, ...]:
     return (
         *(BandShiftRule(statistic, settings.nation_metrics, settings.geopolitics) for statistic in BANDS),
         PopulationCollapseRule(settings.geopolitics),
         EconomicTrajectoryRule(),
         NuclearArcRule(settings.nation_metrics),
+        PollutionDeclineRule(settings.nation_metrics),
+        EmissionsNeutralRule(),
     )

@@ -129,6 +129,14 @@ How to read the fields:
   `nation.population_collapse` is a fall in population that territory
   changes do not explain; `nuked_regions` names regions struck by nuclear
   weapons, and without them the package does not say why.
+- A nation's pollution multiplier scales the greenhouse gases it emits:
+  lower is cleaner, and 0 is the clean end.  A `nation.pollution_decline`
+  is that multiplier falling over consecutive periods, from `first_value`
+  to `last_value`, with no territory change behind it: the nation cut its
+  emissions.  A `nation.emissions_neutral` is the multiplier reaching 0
+  from `before`: the nation stopped adding emissions and can now draw
+  greenhouse gases out of the atmosphere.  It says the nation can, not that
+  it did.
 - `nation.military_buildup` and `nation.demobilization` are a nation's
   standard armies growing or shrinking, `before` to `after`;
   `nation.navy_established` is its first naval army.  `strength` and
