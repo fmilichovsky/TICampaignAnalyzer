@@ -11,8 +11,8 @@ theme Blocs
       unexamined
     nation.expansion   base major - scaling population - thin (3: c 3)
       unexamined
-    faction.takeover   base major - scaling faction.takeover - thin (5: c 5)
-      The ordinary instance — a faction takes the government of a regional power such as Türkiye or Mexico
+    faction.takeover   base major - scaling power - thin (5: c 5)
+      unexamined
     nation.nothing   base none - scaling no scaling - thin (0: c 0)
       unexamined
 

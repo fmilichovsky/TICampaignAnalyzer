@@ -13,7 +13,6 @@
 | space_loss | space_loss | 0.1778279410038923 | default | 0.1778279410038923 / default |
 | faction | faction | 2.540399157198461 | default | 2.540399157198461 / default |
 | nuclear | nuclear | 0.1778279410038923 | default | 0.1778279410038923 / default |
-| faction.takeover | power | 0.1778279410038923 | 0.005 | 0.1778279410038923 / 0.005 |
 
 Every event type is on its code scaling.
 
@@ -132,10 +131,6 @@ No cut-off.
 No cut-off.
 
 ### nuclear
-
-No cut-off.
-
-### faction.takeover
 
 No cut-off.
 

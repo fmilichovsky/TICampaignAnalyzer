@@ -133,7 +133,7 @@ SCALINGS: Mapping[Scaling, ScalingSpec] = {
     Scaling.NUCLEAR: _starting(0.01, Measure.NUCLEAR),
     Scaling.FACTION_TAKEOVER: ScalingSpec(
         Measure.POWER,
-        rise=0.1778279410038923,
+        rise=0.18,
         drop=0.005,
         reason=Reason(
             Principle.A_SHARE_IS_A_GAME_QUANTITY,

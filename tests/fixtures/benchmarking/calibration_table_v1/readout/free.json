@@ -12,12 +12,9 @@
       "battle": 0.058683220531284455,
       "space_loss": 0.1778279410038923,
       "faction": 2.540399157198461,
-      "nuclear": 0.1778279410038923,
-      "faction.takeover": 0.1778279410038923
+      "nuclear": 0.1778279410038923
     },
-    "drops": {
-      "faction.takeover": 0.005
-    },
+    "drops": {},
     "scalings": {},
     "campaigns": [
       "beta"
@@ -399,8 +396,7 @@
     "battle": [],
     "space_loss": [],
     "faction": [],
-    "nuclear": [],
-    "faction.takeover": []
+    "nuclear": []
   },
   "drafts": [
     {

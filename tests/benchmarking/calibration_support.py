@@ -19,7 +19,7 @@ from tinarrative.benchmarking.calibration.table import build_index, layers, reas
 from tinarrative.kinds.registry import kind_for
 from tinarrative.model.events import ROLE_ORDER, SCORE_BANDS, Significance
 from tinarrative.model.kinds import UNEXAMINED, Measure, ShareOf
-from tinarrative.narrative.scalings import midpoint
+from tinarrative.narrative.scalings import SCALINGS, midpoint
 from tinarrative.narrative.significance import SHARE_IMPLEMENTATIONS, ShareReading
 
 SEQUENCE = ("politics_before.json", "politics_after.json", "politics_reverted.json")
@@ -115,7 +115,26 @@ def check_parity(
 
 # --- Hand-built rows ---------------------------------------------------------------------------------------
 
-INDEX = build_index(["one", "two"], key="", extracted_at="", kinds=type_kinds(("war.arc", "faction.takeover")))
+SPLIT_OFF = frozenset(scaling.value for scaling in SCALINGS) - frozenset(measure.value for measure in Measure)
+"""The code's scalings split off for one kind, which a hand-built index leaves out."""
+TAKEOVER_STAND_IN = {"base": "major", "reason": reason_entry(UNEXAMINED), "rule": None, "scaling": "power"}
+"""What the takeover wave's member type is calibrated at in a hand-built index: the starting calibration."""
+
+
+def hand_built_index(campaigns: Sequence[str], **arguments: Any) -> dict[str, Any]:
+    """``build_index`` over the starting scalings only, so a scaling the code splits off for one kind, and its drop
+    share, does not reach the hand-built tables and the states their tests write by hand."""
+    index = build_index(campaigns, **arguments)
+    index["scalings"] = {name: spec for name, spec in index["scalings"].items() if name not in SPLIT_OFF}
+    return index
+
+
+INDEX = hand_built_index(
+    ["one", "two"],
+    key="",
+    extracted_at="",
+    kinds={**type_kinds(("war.arc",)), "faction.takeover": TAKEOVER_STAND_IN},
+)
 CONSTANTS = INDEX["constants"]
 POWER = midpoint(INDEX["scalings"]["power"]["rise"], None)
 """The power share that leaves a score at its base: the starting power scaling's midpoint."""
@@ -193,9 +212,11 @@ STAND_INS: dict[str, dict[str, Any]] = {
     FIRST: {"base": "major", "reason": reason_entry(UNEXAMINED), "rule": None, "scaling": "population"},
     SECOND: {"base": "major", "reason": reason_entry(UNEXAMINED), "rule": None, "scaling": "population"},
     THIRD: {"base": "campaign_defining", "reason": reason_entry(UNEXAMINED), "rule": None, "scaling": None},
+    MEMBER: TAKEOVER_STAND_IN,
 }
-"""What the layer stand-ins ``FIRST``, ``SECOND`` and ``THIRD`` are calibrated at in the fixture tables, so a
-calibration change to the real kinds they borrow a layer from does not reach the tests that use them."""
+"""What the layer stand-ins ``FIRST``, ``SECOND`` and ``THIRD`` and the member type ``MEMBER`` are calibrated at in
+the fixture tables, so a calibration change to the real kinds they borrow a layer or a member gate from does not
+reach the tests that use them."""
 
 
 def synthetic_kinds(tables: Mapping[str, Sequence[dict[str, Any]]]) -> dict[str, dict[str, Any]]:

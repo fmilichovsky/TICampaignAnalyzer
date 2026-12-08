@@ -13,7 +13,6 @@
       "space_loss": 0.1778279410038923,
       "faction": 2.540399157198461,
       "nuclear": 0.1778279410038923,
-      "faction.takeover": 0.1778279410038923,
       "atomic.near": 0.5623413251903492
     },
     "drops": {
@@ -248,10 +247,10 @@
         "campaign_defining": 1
       },
       "reason": {
-        "principle": "the-ordinary-instance",
-        "because": "a faction takes the government of a regional power such as T\u00fcrkiye or Mexico",
-        "revision": 1,
-        "status": "examined"
+        "principle": null,
+        "because": null,
+        "revision": null,
+        "status": "unexamined"
       }
     },
     "faction.takeover_wave": {
@@ -1488,7 +1487,6 @@
     "space_loss": [],
     "faction": [],
     "nuclear": [],
-    "faction.takeover": [],
     "atomic.near": [
       {
         "step": 1,
