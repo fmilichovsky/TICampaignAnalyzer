@@ -53,11 +53,13 @@
               "concerns": [
                 {
                   "name": "Germany",
+                  "role": null,
                   "ids": [
                     "nation:1"
                   ]
                 }
               ],
+              "series": [],
               "types": null,
               "theme": null,
               "note": "The first union.",
@@ -96,6 +98,7 @@
               "shared": [],
               "crowd": [],
               "unlinked": null,
+              "misroled": null,
               "no_candidate_hint": false
             },
             {
@@ -113,11 +116,13 @@
               "concerns": [
                 {
                   "name": "Spain",
+                  "role": null,
                   "ids": [
                     "nation:4"
                   ]
                 }
               ],
+              "series": [],
               "types": [
                 "nation.expansion"
               ],
@@ -158,6 +163,7 @@
               "shared": [],
               "crowd": [],
               "unlinked": null,
+              "misroled": null,
               "no_candidate_hint": false
             },
             {
@@ -175,17 +181,20 @@
               "concerns": [
                 {
                   "name": "Resistance",
+                  "role": null,
                   "ids": [
                     "faction:1"
                   ]
                 },
                 {
                   "name": "Japan",
+                  "role": null,
                   "ids": [
                     "nation:3"
                   ]
                 }
               ],
+              "series": [],
               "types": [
                 "faction.takeover"
               ],
@@ -237,6 +246,7 @@
                 }
               ],
               "unlinked": null,
+              "misroled": null,
               "no_candidate_hint": false
             },
             {
@@ -254,11 +264,13 @@
               "concerns": [
                 {
                   "name": "France",
+                  "role": null,
                   "ids": [
                     "nation:2"
                   ]
                 }
               ],
+              "series": [],
               "types": null,
               "theme": null,
               "note": "Proposed by an agent.",
@@ -320,6 +332,7 @@
               ],
               "crowd": [],
               "unlinked": null,
+              "misroled": null,
               "no_candidate_hint": false
             },
             {
@@ -337,11 +350,13 @@
               "concerns": [
                 {
                   "name": "Germany",
+                  "role": null,
                   "ids": [
                     "nation:1"
                   ]
                 }
               ],
+              "series": [],
               "types": [
                 "nation.cession"
               ],
@@ -382,6 +397,7 @@
               "shared": [],
               "crowd": [],
               "unlinked": null,
+              "misroled": null,
               "no_candidate_hint": false
             },
             {
@@ -399,11 +415,13 @@
               "concerns": [
                 {
                   "name": "the Resistance",
+                  "role": null,
                   "ids": [
                     "faction:1"
                   ]
                 }
               ],
+              "series": [],
               "types": [
                 "campaign.first_milestone"
               ],
@@ -444,6 +462,7 @@
               "shared": [],
               "crowd": [],
               "unlinked": null,
+              "misroled": null,
               "no_candidate_hint": false
             }
           ],
