@@ -133,12 +133,12 @@ SCALINGS: Mapping[Scaling, ScalingSpec] = {
     Scaling.NUCLEAR: _starting(0.01, Measure.NUCLEAR),
     Scaling.FACTION_TAKEOVER: ScalingSpec(
         Measure.POWER,
-        rise=0.18,
-        drop=0.005,
+        rise=0.017,
+        drop=0.0016,
         reason=Reason(
             Principle.A_SHARE_IS_A_GAME_QUANTITY,
-            "it rises at a superstate holding about a sixth of the world's power, beyond any great power at the start, "
-            "and drops at a middle power such as the Netherlands or Malaysia",
+            "it rises at the smallest nation of global weight, a great economy or a nuclear-armed state such as "
+            "Japan or Israel, and its next level begins at a superstate holding about a sixth of the world's power",
             revision=1,
         ),
     ),
