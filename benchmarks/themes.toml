@@ -3,9 +3,9 @@
 [[themes]]
 name = "Nations' internal fortunes"
 description = """
-How each nation fares within its own borders: its economy, population, education, inequality, cohesion and unrest,
-its government and leadership, its armed forces and nuclear arsenal, its standing among nations, and the regions
-that break away or win independence from it.
+How each nation fares within its own borders: its economy, population, education, inequality, cohesion, unrest and
+pollution, its government and leadership, its armed forces and nuclear arsenal, its standing among nations, and the
+regions that break away or win independence from it.
 """
 event_types = [
   "nation.band_crossed",
@@ -17,6 +17,7 @@ event_types = [
   "nation.demobilization",
   "nation.economic_trajectory",
   "nation.education_shift",
+  "nation.emissions_neutral",
   "nation.government_shift",
   "nation.independence",
   "nation.inequality_shift",
@@ -30,12 +31,14 @@ event_types = [
   "nation.nuclear_program_changed",
   "nation.pcgdp_trend",
   "nation.policy_changed",
+  "nation.pollution_decline",
   "nation.population_changed",
   "nation.population_collapse",
   "nation.rank_changed",
   "nation.release",
   "nation.renamed",
   "nation.statistic_shifted",
+  "nation.sustainability_moved",
   "nation.unrest_attempts_changed",
   "nation.unrest_shift",
   "world.ranking_changed",

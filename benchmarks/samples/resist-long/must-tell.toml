@@ -770,7 +770,7 @@ note = "North Korea cedes its last region to South Korea, its warhead with it (S
 [[entries]]
 title = "The European Union turns to clean energy"
 concerns = ["European Union"]
-types = ["nation.statistic_shifted"]
+types = ["nation.pollution_decline"]
 period = [2039-10-16, 2040-10-16]
 floor = "major"
 source = "recalled"
@@ -779,7 +779,7 @@ note = "Heavy investment in clean energy cuts its greenhouse emissions: its sust
 [[entries]]
 title = "The Pan-Asian Combine turns to clean energy"
 concerns = ["Pan-Asian Combine"]
-types = ["nation.statistic_shifted"]
+types = ["nation.pollution_decline"]
 period = [2039-10-16, 2040-10-16]
 floor = "major"
 source = "recalled"
@@ -788,7 +788,7 @@ note = "Heavy investment in clean energy cuts its greenhouse emissions: its sust
 [[entries]]
 title = "India turns to clean energy"
 concerns = ["India"]
-types = ["nation.statistic_shifted"]
+types = ["nation.pollution_decline"]
 period = [2039-10-16, 2040-10-16]
 floor = "major"
 source = "recalled"

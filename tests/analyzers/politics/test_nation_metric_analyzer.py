@@ -12,7 +12,7 @@ from tinarrative.analyzers.politics.nation_metrics import (
     interval_days,
     is_shift,
 )
-from tinarrative.kinds.nations import STATISTIC_SHIFTED
+from tinarrative.kinds.nations import STATISTIC_SHIFTED, SUSTAINABILITY_MOVED
 from tinarrative.model.entities import EntityDomain
 from tinarrative.model.events import SourceRole
 from tinarrative.model.snapshot import SaveSnapshot
@@ -209,3 +209,34 @@ def test_is_shift_applies_the_larger_of_the_floor_and_the_scaled_rate(
     before: float, after: float, threshold: StatisticThreshold, days: float | None, expected: bool
 ) -> None:
     assert is_shift(before, after, threshold, days) is expected
+
+
+# --- Sustainability moves ----------------------------------------------------------------------------------------
+
+
+def test_any_fall_in_sustainability_is_a_move_citing_the_field_whatever_the_shift_threshold() -> None:
+    before, after = nation_pair(
+        {"regions": REGIONS, "sustainability": 0.47}, {"regions": REGIONS, "sustainability": 0.42}
+    )
+    (event,) = analyze(ANALYZER, before, after)
+    assert event.event_type == SUSTAINABILITY_MOVED.event_type
+    assert event.id == "nation.sustainability_moved/nation:20"
+    assert dict(event.attributes) == {"before": 0.47, "after": 0.42, "interval_days": QUARTER}
+    assert [(s.role, s.change.field) for s in event.sources] == [(SourceRole.PRIMARY, "sustainability")]
+
+
+def test_a_rise_in_sustainability_is_a_move_only_when_it_leaves_zero() -> None:
+    before, after = nation_pair(
+        {"regions": REGIONS, "sustainability": 0.3}, {"regions": REGIONS, "sustainability": 0.32}
+    )
+    assert analyze(ANALYZER, before, after) == []
+    before, after = nation_pair(
+        {"regions": REGIONS, "sustainability": 0.0}, {"regions": REGIONS, "sustainability": 0.02}
+    )
+    (event,) = analyze(ANALYZER, before, after)
+    assert (event.attribute("before"), event.attribute("after")) == (0.0, 0.02)
+
+
+def test_a_placeholder_nation_has_no_sustainability_move() -> None:
+    before, after = nation_pair({"regions": (), "sustainability": 0.5}, {"regions": (), "sustainability": 0.1})
+    assert analyze(ANALYZER, before, after) == []
