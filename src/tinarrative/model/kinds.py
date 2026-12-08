@@ -18,7 +18,6 @@ class Rule(StrEnum):
     COUNCILOR_PRESENCE = "councilor_presence"
     RELATION_CHANGED = "relation_changed"
     CLAIMS_CHANGED = "claims_changed"
-    EXECUTIVE_CHANGE = "executive_change"
     POPULATION_CHANGED = "population_changed"
     SPACE_ASSETS_CHANGED = "space_assets_changed"
     ARMY_PRESENCE = "army_presence"

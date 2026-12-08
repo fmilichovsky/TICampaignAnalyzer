@@ -237,7 +237,6 @@ EXECUTIVE_CHANGE_RECORDED = EventKind(
     BOOKKEEPING,
     required=frozenset({"new_executive", "recorded_on", "cause"}),
     optional=frozenset({"previous_executive", "previous_recorded_on", "previous_cause"}),
-    rule=Rule.EXECUTIVE_CHANGE,
     share=ShareOf.NATION,
     scaling=Scaling.POWER,
     base=Significance.MINOR,
