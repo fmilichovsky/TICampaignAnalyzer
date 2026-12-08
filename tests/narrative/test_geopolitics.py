@@ -1046,6 +1046,30 @@ def test_a_federation_lifecycle_lists_its_member_timeline_and_is_objective() -> 
     )
 
 
+def test_a_federation_lifecycle_gives_every_member_it_ever_had_a_side_role() -> None:
+    # Forms with two members, gains a third and dissolves: all three hold its side, beside the federation as actor.
+    situations = [
+        situation(K0),
+        situation(K1, federations=[federation_row(UNION, [NORTH, SOUTH])]),
+        situation(K2, federations=[federation_row(UNION, [NORTH, SOUTH, EAST])]),
+        situation(K3),
+    ]
+    stream = [
+        federation_event("federation.appeared", K1),
+        federation_event("federation.members_changed", K2, EAST),
+        federation_event("federation.disappeared", K3),
+    ]
+
+    lifecycle = only(built(stream, situations), "federation.lifecycle")
+
+    assert roles(lifecycle) == [
+        (Role.ACTOR, str(UNION.entity_id)),
+        (Role.SIDE, "nation:20"),
+        (Role.SIDE, "nation:21"),
+        (Role.SIDE, "nation:22"),
+    ]
+
+
 def test_a_federation_lifecycle_standing_takes_the_members_listed_at_its_save() -> None:
     situations = [
         situation(K0, federations=[federation_row(UNION, [NORTH])]),

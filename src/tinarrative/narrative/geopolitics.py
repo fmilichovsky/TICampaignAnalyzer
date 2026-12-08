@@ -609,6 +609,8 @@ def _membership_windows(
 class FederationLifecycleRule:
     """``federation.lifecycle``: a federation's formation, member changes, renames and dissolution, by its ID.
 
+    The federation is its actor, and every nation that was a member up to the save shares one ``side``: those listed
+    when it formed or first reported, those that joined or left, and those listed when it dissolved or last reported.
     A federation no event mentions is not reported.
     """
 
@@ -674,10 +676,16 @@ class FederationLifecycleRule:
             for event in events
             if event.event_type == FEDERATION_MEMBERS_CHANGED.event_type and ref_attribute(event, "member") is not None
         )
-        members = {ref.entity_id for ref in initial} | {ref.entity_id for ref in final}
-        members |= {ref.entity_id for event in events for ref in event.entities[1:]}
+        held = unique_refs(
+            (
+                *initial,
+                *final,
+                *(ref for event in events for ref in event.entities[1:] if ref.entity_id.domain is EntityDomain.NATION),
+            )
+        )
+        members = {ref.entity_id for ref in held}
         windows = _membership_windows(reports, federation.entity_id, members)
-        roles = ((Role.ACTOR, federation),)
+        roles = ((Role.ACTOR, federation), *((Role.SIDE, member) for member in held))
         shifts = metric_shifts(stream, members, intervals_of(events), windows)
         last = as_of.situations[-1] if as_of.situations else None
         return Summary(
