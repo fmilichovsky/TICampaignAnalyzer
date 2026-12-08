@@ -295,6 +295,26 @@ def test_first_space_defences_are_established_and_later_ones_are_not() -> None:
     assert describe_event(defences) == "Northland (nation:20) established space defences (2 regions)"
 
 
+@pytest.mark.parametrize("reading", ["unification", "annexation"])
+def test_space_defences_that_only_came_with_gained_regions_are_not_established(reading: str) -> None:
+    anchor = (
+        unification(K1, NORTH, SOUTH, not_before=K0)
+        if reading == "unification"
+        else annexation_reading(K1, NORTH, SOUTH, not_before=K0)
+    )
+    stream = [anchor, space(K1, "spaceDefences", 0, 2, 2.0, gained=2.0)]
+
+    assert built(stream, reports({}, {}), SPACE_DEFENCES_ESTABLISHED) == []
+
+
+def test_space_defences_built_beside_gained_ones_are_established_and_name_the_transferred() -> None:
+    stream = [unification(K1, NORTH, SOUTH, not_before=K0), space(K1, "spaceDefences", 0, 3, 2.0, gained=2.0)]
+
+    (defences,) = built(stream, reports({}, {}), SPACE_DEFENCES_ESTABLISHED)
+
+    assert (defences.attribute("regions"), defences.attribute("transferred")) == (3, 2.0)
+
+
 def test_a_top_change_confirmed_by_the_next_report_lists_entrants_and_leavers() -> None:
     stream = [rank(K1, NORTH, 2, 1), rank(K1, SOUTH, 1, 2)]
     situations = reports({}, {"gdp": 200.0}, {"gdp": 200.0})

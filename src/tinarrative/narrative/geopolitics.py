@@ -131,10 +131,8 @@ MERGED_ABSORBED = frozenset(
     }
 )
 """Events of the absorbed nation only that are the merger's exclusive constituents in its interval. The absorbing
-nation's own arsenal, armies, boost and mission control are told by the rules that tell them, net of what the
+nation's own arsenal, armies and space assets are told by the rules that tell them, net of what the
 absorption brought (``Absorptions``)."""
-GAINED_DEFENCES = "spaceDefences"
-"""The absorbing nation's space-defence change is the merger's: its defended regions came with the absorbed ones."""
 MERGED_POINTS = frozenset({CONTROLLER_CHANGED, POINT_DISAPPEARED, POINT_LOSS_RECORDED})
 MERGED_ARMIES = frozenset({ARMY_APPEARED, ARMY_DISAPPEARED, DEPLOYMENT_TYPE_CHANGED})
 """Army events that are the merger's exclusive constituents when the army's home is an absorbed nation. An army that
@@ -936,8 +934,6 @@ def _merger_constituent(event: Event, gainer: EntityId, absorbed: Collection[Ent
         return _between_merged(event, {gainer, *absorbed})
     if event.event_type in MERGED_EITHER:
         return nation == gainer or nation in absorbed
-    if event.event_type == SPACE_ASSETS_CHANGED and nation == gainer:
-        return event.attribute("statistic") == GAINED_DEFENCES
     if event.event_type in MERGED_ABSORBED:
         return nation in absorbed
     if event.event_type in MERGED_POINTS:

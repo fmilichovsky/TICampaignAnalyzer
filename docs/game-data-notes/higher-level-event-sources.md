@@ -424,9 +424,9 @@ trade, transfers, `Effect.*`, org trades, rewards and hashed labels are counted 
     Caliphate in 2045-08 while the Caliphate's count did not change; the save does not explain it.
   - *Armies and space assets in annexations* (the dev's account, 2026-12-08). Armies do not transfer on an
     annexation: the defender's armies must be destroyed before its capital falls, and any left idle are destroyed
-    with the annexation. Armies pass only on a unification. Boost and mission control belong to regions
-    (`TIRegionState.boostPerYear_dekatons`, `missionControl`), so what a conquest brings, partial or whole, is
-    exactly what the regions gained held before.
+    with the annexation. Armies pass only on a unification. Boost, mission control and space defences belong to
+    regions (`TIRegionState.boostPerYear_dekatons`, `missionControl`, `antiSpaceDefenses`, `numSTOFighters`), so
+    what a conquest brings, partial or whole, is exactly what the regions gained held before.
 
   Implemented as the unification rule of `reconstruction/territorial.py` (holder only, `executive_since` as
   context) and the `nation.merger` rule of `narrative/geopolitics.py`, which carries the absorbed nation's side

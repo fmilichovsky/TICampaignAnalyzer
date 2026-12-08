@@ -1558,6 +1558,13 @@ def test_a_merger_leaves_the_absorbing_nations_own_arsenal_space_assets_and_army
             NORTH,
             attributes=(("statistic", "boost"), ("direction", "growth"), ("before", 1.0), ("after", 2.0)),
         ),
+        event(
+            "nation.space_assets_changed",
+            K1,
+            NORTH,
+            "spaceDefences",
+            attributes=(("statistic", "spaceDefences"), ("before", 0), ("after", 2)),
+        ),
         event("nation.armies_changed", K1, NORTH),
     ]
 

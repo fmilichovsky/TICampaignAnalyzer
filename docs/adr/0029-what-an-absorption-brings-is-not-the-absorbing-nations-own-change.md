@@ -14,8 +14,8 @@ absorption brings is subtracted from the absorbing nation's change, and the rest
   - Warheads pass on a unification and on a whole annexation. A defender usually launches them before a hostile
     absorption ends, but the ones left pass.
   - Armies pass only on a unification. The defender's armies are destroyed in an annexation.
-  - Boost and mission control belong to regions, so the regions gained bring exactly what they held before. This
-    holds for any gain of regions.
+  - Boost, mission control and space defences belong to regions, so the regions gained bring exactly what they
+    held before. This holds for any gain of regions.
 - **A nation absorbed whole is not told declining in the interval it ceased to exist.** That holds even where the
   save does not show where its warheads went.
 

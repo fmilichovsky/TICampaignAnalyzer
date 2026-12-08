@@ -147,8 +147,10 @@ How to read the fields:
   mission control growing; `entered_top` says it reached the leading
   space nations, and `boost_territory_share` near 1 that the growth came
   with regions it gained, not from building; `boost_transferred` and
-  `mission_control_transferred` are what the regions it gained brought.  `nation.space_defences_established` is a nation's first
-  regions defended against attack from orbit.  A `world.ranking_changed`
+  `mission_control_transferred` are what the regions it gained brought.
+  `nation.space_defences_established` is a nation's first regions defended
+  against attack from orbit; `transferred` counts those that came with
+  regions it gained.  A `world.ranking_changed`
   lists the nations that entered (`entrants`) and left (`leavers`) the top
   `top` by `metric` (`GDP`, `strength`, `boost` or `mission_control`), with
   their places; a leaver's place is the one it held before leaving.

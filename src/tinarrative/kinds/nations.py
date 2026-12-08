@@ -824,6 +824,7 @@ SPACE_DEFENCES_ESTABLISHED = narrative_kind(
     "nation.space_defences_established",
     _space_defences_established,
     required=frozenset({"regions"}),
+    optional=TRANSFERRED,
     base=Significance.MAJOR,
     reason=UNEXAMINED,
 )

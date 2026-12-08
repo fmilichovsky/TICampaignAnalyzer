@@ -334,7 +334,10 @@ def _territory_share(moves: Sequence[Event]) -> float | None:
 
 @dataclass(frozen=True)
 class SpaceDefencesEstablishedRule:
-    """``nation.space_defences_established``: a nation's first regions with space defences or STO fighters."""
+    """``nation.space_defences_established``: a nation's first regions with space defences or STO fighters.
+
+    Defended regions it gained are ``transferred``, never its own: only regions it defended itself establish them.
+    """
 
     name: str = SPACE_DEFENCES_ESTABLISHED
     emitted_types: frozenset[str] = frozenset({SPACE_DEFENCES_ESTABLISHED})
@@ -351,8 +354,10 @@ class SpaceDefencesEstablishedRule:
                 or not stream.citable(event)
                 or event.attribute("statistic") != SPACE_DEFENCES_STATISTIC
                 or event.attribute("before") != 0
+                or not _own_growth(event)
             ):
                 continue
+            transferred = _gained(event)
             built.append(
                 build.event(
                     nation_kinds.SPACE_DEFENCES_ESTABLISHED,
@@ -360,7 +365,10 @@ class SpaceDefencesEstablishedRule:
                     constituents=[event],
                     roles=[(Role.ACTOR, nation)],
                     join=Join.ENTITY,
-                    attributes=(("regions", event.attribute("after")),),
+                    attributes=(
+                        ("regions", event.attribute("after")),
+                        *((("transferred", transferred),) if transferred else ()),
+                    ),
                     open=False,
                 )
             )
