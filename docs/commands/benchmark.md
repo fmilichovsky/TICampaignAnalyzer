@@ -441,22 +441,29 @@ predates them) gives a comment saying there is no base to compare.
 
 Events are matched by a **stable key**: the same event type, the same entities it centers on by the
 [role rule](#the-role-rule), and a span that meets the other's span widened by the span margin,
-as a must-tell candidate meets its entry's period. An event without dates matches none. The comment holds:
+as a must-tell candidate meets its entry's period. An event without dates matches none.
 
-- **Top-level events**: each campaign's count, and each period's whose count changes.
-- **Must-tell verdicts**: computed per side and compared per entry, worsened first; an entry only head has prints
-  with `(no base)`, so a new kind that finally states an entry shows as an improved verdict.
-- **Crowding**, at the package level or above, per campaign and period: **entered** and **left** (a matched event
-  that rose to the package level or fell below it), **new at head** and **gone at head** (an unmatched one). Each
-  lists the events it crowds, by the [crowding view](#the-crowding-view)'s rule, on the side it is at the package
-  level on. A rule that regroups events shows as some gone and some new in one period. The caps are the crowding
-  view's.
-- **Smells** raised and cleared, matched by where each is raised, never by its numbers; as context, never a reason.
-- **Distribution**: each kind's pooled median share and the level it lands on, where they changed. A scaling or a
-  kind only head has (a new measure, a new draft share) prints in full, marked `(no base)`.
+The comment opens with a collapsed **Reproduce** block: each side's report command at its own revision, then the
+compare. Each section is collapsed too, its summary carrying its counts; only Must-tell verdicts starts open. A
+section starts with the report command of the view it reads at head, for example `--view crowding`, and a
+subsection with the same narrowed by `--campaign` and `--periods` where those name it. The sections:
 
-A campaign only head has prints as having no base, its events at the package level as new at head. The comment is
-cut at 60,000 characters, below GitHub's limit; the run's artifact holds both reports.
+- **Top-level events** (`tiers`): each campaign's count, and each period's whose count changes.
+- **Must-tell verdicts** (`must-tell`): computed per side and compared per entry, worsened first; an entry only
+  head has prints with `(no base)`, so a new kind that finally states an entry shows as an improved verdict.
+- **Crowding** (`crowding`), at the package level or above, per campaign and period: **entered** and **left** (a
+  matched event that rose to the package level or fell below it), **new at head** and **gone at head** (an unmatched
+  one). Each lists the events it crowds, by the [crowding view](#the-crowding-view)'s rule, on the side it is at the
+  package level on. A rule that regroups events shows as some gone and some new in one period. The caps are the
+  crowding view's.
+- **Smells** (`smells`) raised and cleared, by smell, matched by where each is raised, never by its numbers; as
+  context, never a reason.
+- **Distribution** (`distribution`): each kind's pooled median share and the level it lands on, where they
+  changed. A scaling or a kind only head has (a new measure, a new draft share) prints in full, marked `(no base)`.
+
+A campaign only head has prints as having no base, its events at the package level as new at head. Over 60,000
+characters, below GitHub's limit, the comment drops its last subsections whole and says how many; every section
+keeps its summary, and the run's artifact holds both reports.
 
 ```sh
 tinarrative benchmark calibrate report --view narrative,must-tell,smells,distribution --format json > head.json
