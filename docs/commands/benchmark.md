@@ -870,11 +870,14 @@ The **role rule** decides which nations, factions and federations an event is ab
 
 From its statements, an event **mentions** every entity in any of them, **centers on** the entities in every one of
 them, and **links** a set when one statement holds them all. A wave centers on its faction and links it to each nation
-taken, but links no two of those nations; a war centers on and links every belligerent. The readers:
+taken, but links no two of those nations; a war centers on and links every belligerent. A statement keeps the role
+each entity holds in it, so a must-tell concern that names a role is linked only where it holds that role: a takeover
+links its taker as `actor` and the faction it took from as `loser`, and a war's attackers are each `actor`. An atomic
+row holds no role. The readers:
 
 | Reader | Reads |
 | --- | --- |
-| The must-tell view's candidates and drafts, the events view's `--concern` | links every concern; a lone concern, mentions |
+| The must-tell view's candidates and drafts, the events view's `--concern` | links every concern, each in its role where one is named; a lone concern without a role, mentions |
 | The must-tell view's crowd and blind spots, the crowding view, the smells view's repeats, the compare comment's stable key | centers on |
 | A must-tell entry about the whole world | mentions nobody |
 
@@ -886,7 +889,9 @@ narrator package at the replayed state. It reads the lists afresh on every run, 
 list says so and prints no verdicts. Nothing fails: every line is a finding to read.
 
 An entry's **candidates** are the narrative events within its period, widened by the span margin on each side, of
-its types or theme if it names one, and **linking every one of its concerns** by the [role rule](#the-role-rule).
+its types or theme if it names one, and **linking every one of its concerns** by the [role rule](#the-role-rule),
+each in the role it names, if any. A role that is not one of the role names stops the report with exit code 2,
+naming the entry.
 A name stands for the entities that held it within the widened period, else for the entity that held it at another
 time and still exists then (a rename: `Russia` finds the Eurasian Union); a name that stands for none stops the
 report with exit code 2, naming the entry.
@@ -917,7 +922,21 @@ otherwise. A draft marked so matches no event either, and prints its link under 
 A `missing` entry with several concerns says so under its verdict when an event mentions them all but links them in
 no statement. It names the best such top-level event of its types within its widened period, ranked as candidates
 are, for example `<label> mentions European Union and Japan in separate statements`. The JSON carries it as the
-entry's `unlinked` (the event and the concerns' names), `null` otherwise.
+entry's `unlinked` (the event and the concerns' names), `null` otherwise. A `missing` entry that names a role says so
+too when an event links its concerns in other roles: the best such event of its types within its widened period, in
+any tier of the package, as a reversed takeover is often a member, for example `<label> links them with Resistance
+as loser, not actor`. The JSON carries it as the entry's `misroled` (the event, and per concern that names a role, that
+role and the roles the event gives it), `null` otherwise.
+
+An entry with a **series** reads each part on its own: the part's candidates link it with every concern, and its
+verdict is the best of them, whether one event tells every part (a wave whose split role holds them all) or each part
+has its own. The entry's verdict and best candidate are its weakest part's. Under the verdict the view prints how
+many parts are stated, then each part's verdict, best candidate and hints, for example `series   3 of 5 parts
+stated` and `    Yemen: stated - <label>`. The candidates are every part's, ranked as one entry's, and the
+fragmentation counts the top-level events across all parts: a series told by five unconnected wars reads `stated`
+with a fragmentation of 5, which the [smells view](#the-smells-view) raises. The crowd reads the concerns only, not
+the parts. The JSON carries the parts as the entry's `series`, each with its resolved ids, `verdict`,
+`code_verdict`, `best`, `unlinked` and `misroled`; an entry without one has `[]`.
 
 The view assumes the best candidate states the entry. The agent reads every candidate marked `*` and records its
 judgement on the review, never in the list: each top-level candidate, as each decides the verdict and the count
@@ -975,7 +994,8 @@ afresh, like the must-tell view, and `--campaign` picks the campaigns.
 
 **Draft entries.** A draft's candidates are the narrative events within its recalled dates widened by the draft
 window ([report settings](#report-settings)) on each side and snapped outward to the saves, concerning every concern
-that resolves, by the [role rule](#the-role-rule). They print best first, each with its id and the first and last save
+that resolves, in its role, by the [role rule](#the-role-rule); with a series, with each part that resolves in turn.
+They print best first, each with its id and the first and last save
 showing it; the text caps them at 15. The draft's **period**:
 
 | Status | Period |
