@@ -117,12 +117,15 @@ READINGS = (UNIFICATION, ANNEXATION, INDEPENDENCE)
 """A gain without one of these readings is a cession candidate."""
 MERGED_TERRITORY = frozenset({TERRITORY_GAINED, TERRITORY_LOST})
 """Territory aggregates that are the merger's exclusive constituents when they name two of its nations."""
-MERGED_EITHER = frozenset({RENAMED, SPACE_ASSETS_CHANGED})
+MERGED_EITHER = frozenset({RENAMED, SPACE_ASSETS_CHANGED, NATION_ARMIES_CHANGED})
 """Events of either merged nation that are the merger's exclusive constituents in its interval."""
 MERGED_ABSORBED = frozenset({RANK_CHANGED, NATION_DISAPPEARED, NATION_CONTROL, POPULATION_CHANGED, PCGDP_TREND})
 """Events of the absorbed nation only that are the merger's exclusive constituents in its interval."""
 MERGED_POINTS = frozenset({CONTROLLER_CHANGED, POINT_DISAPPEARED, POINT_LOSS_RECORDED})
-MERGED_ARMIES = frozenset({ARMY_APPEARED, ARMY_DISAPPEARED, DEPLOYMENT_TYPE_CHANGED, NATION_ARMIES_CHANGED})
+MERGED_ARMIES = frozenset({ARMY_APPEARED, ARMY_DISAPPEARED, DEPLOYMENT_TYPE_CHANGED})
+"""Army events that are the merger's exclusive constituents when the army's home is an absorbed nation. An army that
+moves to the absorbing nation fires no army event of its own (``higher-level-event-sources.md``), so the
+absorbing nation's own army events are its own."""
 MERGER_CONSTITUENT_TYPES = tuple(
     sorted(
         MERGED_TERRITORY
@@ -876,7 +879,7 @@ def _merger_constituent(event: Event, gainer: EntityId, absorbed: Collection[Ent
         return any(ref.entity_id == gainer or ref.entity_id in absorbed for ref in event.entities)
     if event.event_type in MERGED_ARMIES:
         home = army_home(event)
-        return home is not None and (home.entity_id == gainer or home.entity_id in absorbed)
+        return home is not None and home.entity_id in absorbed
     if event.event_type == STATISTIC_SHIFTED:
         return event.attribute("statistic") == "numNuclearWeapons" and (nation == gainer or nation in absorbed)
     if event.event_type == BREAKAWAY_PARENT_CHANGED:

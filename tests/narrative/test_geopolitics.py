@@ -1395,6 +1395,22 @@ def test_absorbing_a_micro_state_ranks_below_absorbing_a_great_power_and_is_not_
     assert great.significance is Significance.CAMPAIGN_DEFINING and great.score > micro.score
 
 
+def test_the_absorbing_nations_own_armies_stay_out_of_its_merger_and_build_up() -> None:
+    reading = unification(K1, NORTH, SOUTH, not_before=K0, unifier=RESISTANCE)
+    raised = event(
+        "army.appeared", K1, NORTH, "raised", attributes=(("home_nation", NORTH), ("deployment_type", "Standard"))
+    )
+    situations = [
+        situation(K0, nations=[nation_row(NORTH, armies=1), nation_row(SOUTH, armies=0)]),
+        situation(K1, nations=[nation_row(NORTH, armies=3), nation_row(SOUTH, armies=0)]),
+    ]
+
+    events = built([reading, *transfer(K1, NORTH, SOUTH, SOUTH_REGION), raised], situations)
+
+    assert raised.id not in only(events, "nation.merger").constituents
+    assert only(events, "nation.military_buildup").constituents == (raised.id,)
+
+
 def test_a_merger_carries_events_skipped_by_every_rule_that_checks_its_parties() -> None:
     reading = unification(K1, NORTH, SOUTH, not_before=K0, unifier=RESISTANCE)
     armies = [
@@ -1411,7 +1427,7 @@ def test_a_merger_carries_events_skipped_by_every_rule_that_checks_its_parties()
         )
         for event_type, home in (
             ("nation.armies_changed", NORTH),
-            ("army.appeared", NORTH),
+            ("army.appeared", SOUTH),
             ("army.disappeared", SOUTH),
             ("army.deployment_type_changed", SOUTH),
         )

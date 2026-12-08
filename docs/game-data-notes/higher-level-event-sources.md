@@ -413,6 +413,11 @@ trade, transfers, `Effect.*`, org trades, rewards and hashed labels are counted 
     and 4 of the 7 annexations a conquest entry. The summary text is not read: a conquest entry names the nation
     whose armies conquered (one ally can fight for the others), and a war entry names each side's war leader (the
     one with the highest GDP), so the names it gives are not the gainer.
+  - *Armies at a merger* (observed 2026-12-08, the 14 Resist-long mergers with army events). No army appeared or
+    disappeared with an absorbed nation as its home; the armies an absorbed nation had (East Germany, Egypt,
+    England) show only in both nations' `armies` counts. The absorbing nation's own army events in the interval were
+    its own: Belarus had no army when Russia absorbed it in 2029-08, while Russia's armies that appeared and
+    disappeared then were fighting in Ukraine.
   - *Arsenals in hostile absorptions.* North Korea's one warhead left with its last region while the Republic of
     Korea's arsenal went from 8 to 9. The dev's account: warheads transfer on every absorption, but a defender
     usually launches them before the end of a hostile one.
