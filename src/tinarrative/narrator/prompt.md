@@ -138,14 +138,16 @@ How to read the fields:
   greenhouse gases out of the atmosphere.  It says the nation can, not that
   it did.
 - `nation.military_buildup` and `nation.demobilization` are a nation's
-  standard armies growing or shrinking, `before` to `after`;
+  standard armies growing or shrinking, `before` to `after`; `transferred`
+  is how many of `after` came with nations it unified with, not raised;
   `nation.navy_established` is its first naval army.  `strength` and
   `strength_rank` come from the game's own estimate of a nation's military
   weight (territory, armies, navies and nuclear weapons), not from battles.
   A `nation.space_program_growth` is a nation's boost (launch capacity) or
   mission control growing; `entered_top` says it reached the leading
   space nations, and `boost_territory_share` near 1 that the growth came
-  with regions it gained, not from building.  `nation.space_defences_established` is a nation's first
+  with regions it gained, not from building; `boost_transferred` and
+  `mission_control_transferred` are what the regions it gained brought.  `nation.space_defences_established` is a nation's first
   regions defended against attack from orbit.  A `world.ranking_changed`
   lists the nations that entered (`entrants`) and left (`leavers`) the top
   `top` by `metric` (`GDP`, `strength`, `boost` or `mission_control`), with
@@ -153,6 +155,8 @@ How to read the fields:
 - `nation.nuclear_armament` is a nation's first nuclear weapons,
   `nation.nuclear_buildup` and `nation.nuclear_disarmament` its arsenal
   growing or shrinking, `before` to `after` weapons; state them as fact.
+  `transferred` is how many of `after` came with nations it absorbed, not
+  built.
 - A `nation.diplomatic_realignment` is a nation gaining or losing several
   partner nations as allies or rivals within a period: `allies_gained`,
   `allies_lost`, `rivals_gained` and `rivals_lost` name them, and

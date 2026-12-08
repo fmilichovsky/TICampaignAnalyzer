@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from tests.narrative.support import aggregated, atomic, nation, nation_row, situation
+from tests.narrative.support import aggregated, annexation_reading, atomic, nation, nation_row, situation, unification
 from tinarrative.config import NarrativeSettings, NationMetricsSettings
 from tinarrative.kinds import attributes, describe_event
 from tinarrative.kinds.nations import NUCLEAR_PROGRAM_CHANGED, STATISTIC_SHIFTED
@@ -113,6 +113,63 @@ def test_a_disarmament_halves_the_arsenal() -> None:
         "Northland (nation:20) dismantled its nuclear arsenal: 8.0 -> 4.0 nuclear weapons"
     )
     assert built([weapons(K1, 8, 5)]) == []
+
+
+# --- Absorptions --------------------------------------------------------------------------------------------------
+
+
+def absorbed_in_k1(north: int, south: int, *, south_left: int = 0) -> list[SituationReport]:
+    """Reports at K0..K4: SOUTH holds ``south`` warheads and one region at K0 and ``south_left`` regions from K1."""
+    return [
+        situation(
+            key,
+            nations=[
+                nation_row(NORTH, gdp=1.0, regions=1, nuclear_weapons=north),
+                nation_row(SOUTH, gdp=100.0, regions=1 if key == K0 else south_left, nuclear_weapons=south),
+            ],
+        )
+        for key in (K0, *PREVIOUS)
+    ]
+
+
+def test_a_buildup_after_a_unification_is_judged_on_the_nations_own_warheads_and_names_the_transferred() -> None:
+    reading = unification(K1, NORTH, SOUTH, not_before=K0)
+    stream = [reading, weapons(K1, 20, 30), weapons(K1, 2, 0, SOUTH)]
+
+    (arc,) = built(stream, absorbed_in_k1(20, 2), nuclear_buildup_min=8)
+
+    assert arc.event_type == NUCLEAR_BUILDUP
+    assert (arc.attribute("before"), arc.attribute("after"), arc.attribute("transferred")) == (20.0, 30.0, 2.0)
+    assert built(stream, absorbed_in_k1(20, 2), nuclear_buildup_min=9) == []
+
+
+@pytest.mark.parametrize(("before", "after"), [(20, 22), (0, 2)])
+def test_warheads_that_only_came_with_a_unification_are_no_buildup_or_armament(before: int, after: int) -> None:
+    reading = unification(K1, NORTH, SOUTH, not_before=K0)
+
+    assert built([reading, weapons(K1, before, after)], absorbed_in_k1(before, 2), nuclear_buildup_min=1) == []
+
+
+def test_a_nation_annexed_whole_is_not_disarmed_and_its_conqueror_does_not_build_up_its_warheads() -> None:
+    reading = annexation_reading(K1, NORTH, SOUTH, not_before=K0)
+    stream = [reading, weapons(K1, 8, 9), weapons(K1, 1, 0, SOUTH)]
+
+    assert built(stream, absorbed_in_k1(8, 1), nuclear_buildup_min=1) == []
+
+
+def test_a_nation_annexed_whole_whose_warheads_vanish_is_not_disarmed() -> None:
+    reading = annexation_reading(K1, NORTH, SOUTH, not_before=K0)
+
+    assert built([reading, weapons(K1, 2, 0, SOUTH)], absorbed_in_k1(5, 2)) == []
+
+
+def test_a_nation_that_keeps_a_region_through_an_annexation_can_still_disarm() -> None:
+    reading = annexation_reading(K1, NORTH, SOUTH, not_before=K0)
+
+    (arc,) = built([reading, weapons(K1, 8, 0, SOUTH)], absorbed_in_k1(5, 8, south_left=1))
+
+    assert arc.event_type == NUCLEAR_DISARMAMENT and arc.entities == (SOUTH,)
+    assert "transferred" not in dict(arc.attributes)
 
 
 # --- Nuclear share ----------------------------------------------------------------------------------------

@@ -23,6 +23,7 @@ from ..analyzers.politics.nation_space import (
     GROWTH,
     MISSION_CONTROL_STATISTIC,
     SPACE_DEFENCES_STATISTIC,
+    is_space_change,
 )
 from ..config import NarrativeSettings, NationMetricsSettings
 from ..kinds import military as military_kinds
@@ -33,8 +34,9 @@ from ..model.events import Event, Role
 from ..model.values import FrozenMap, Observed, number
 from .aggregation import AsOf, Join, NarrativeBuilder, Summary, interval_reports
 from .chronology import interval_of
+from .geopolitics import Absorptions, entity_id
 from .rulekit import NATION_ARMIES_CHANGED, army_home, by_subject, by_type, chained, intervals_of, sorted_keys, subject
-from .situation import Place, SituationReport
+from .situation import NationSituation, Place, SituationReport
 from .stream import EventStream
 
 MILITARY_BUILDUP = military_kinds.MILITARY_BUILDUP.event_type
@@ -69,7 +71,10 @@ def _by_home(events: Sequence[Event]) -> dict[EntityId, list[Event]]:
 class MilitaryBuildupRule:
     """``nation.military_buildup`` / ``nation.demobilization``: a nation's standard armies grew or shrank.
 
-    The size of the move comes from the reports around the run, not from counting its events.
+    The size of the move comes from the reports around the run, not from counting its events. The armies of nations it
+    unified with in the run are ``transferred``, never its own: the kind is judged on the rest, and a demobilization is
+    told only where the count fell. An annexation transfers no army, and a nation's fall in the interval it was
+    absorbed is not told.
     """
 
     settings: NationMetricsSettings
@@ -81,22 +86,33 @@ class MilitaryBuildupRule:
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         reports = interval_reports(situations)
-        summarize = partial(_armies, reports)
+        absorptions = Absorptions.of(stream, reports)
+        summarize = partial(_armies, reports, absorptions)
         candidates = [
             event
             for event in by_type(stream, APPEARED, DISAPPEARED, DEPLOYMENT_TYPE_CHANGED, NATION_ARMIES_CHANGED)
-            if _of_kind(event, STANDARD) and stream.citable(event)
+            if _of_kind(event, STANDARD)
+            and stream.citable(event)
+            and not absorptions.absorbed(entity_id(army_home(event)), interval_of(event.id))
         ]
         grouped = _by_home(candidates)
         built = []
+        minimum = self.settings.buildup_min_armies
         for nation_id in sorted_keys(grouped):
             for run in chained(grouped[nation_id], BUILDUP_WINDOW_DAYS):
                 before, after = _army_counts(reports, nation_id, run)
-                if before is None or after is None or abs(after - before) < self.settings.buildup_min_armies:
+                if before is None or after is None:
+                    continue
+                own = after - _transferred_armies(reports, absorptions, nation_id, run)
+                if own - before >= minimum:
+                    kind = military_kinds.MILITARY_BUILDUP
+                elif after < before and before - own >= minimum:
+                    kind = military_kinds.DEMOBILIZATION
+                else:
                     continue
                 built.append(
                     build.summarized(
-                        military_kinds.MILITARY_BUILDUP if after > before else military_kinds.DEMOBILIZATION,
+                        kind,
                         summarize,
                         id_parts=[nation_id, *run.discriminator],
                         constituents=run,
@@ -119,7 +135,23 @@ def _army_counts(
     return before, after
 
 
-def _armies(reports: Mapping[str, tuple[SituationReport, SituationReport]], as_of: AsOf) -> Summary:
+def _transferred_armies(
+    reports: Mapping[str, tuple[SituationReport, SituationReport]],
+    absorptions: Absorptions,
+    nation_id: EntityId,
+    run: Sequence[Event],
+) -> int:
+    held = absorptions.transferred(reports, nation_id, intervals_of(run), _standard_armies, unified_only=True)
+    return int(held)
+
+
+def _standard_armies(row: NationSituation) -> Observed:
+    return row.armies
+
+
+def _armies(
+    reports: Mapping[str, tuple[SituationReport, SituationReport]], absorptions: Absorptions, as_of: AsOf
+) -> Summary:
     """The size of the move comes from the reports around the run, not from counting its events."""
     run = as_of.constituents
     home = army_home(run[0])
@@ -129,6 +161,7 @@ def _armies(reports: Mapping[str, tuple[SituationReport, SituationReport]], as_o
     last = reports.get(keys[-1])
     end = last[1].nation(nation_id) if last is not None else None
     before, after = _army_counts(reports, nation_id, run)
+    transferred = _transferred_armies(reports, absorptions, nation_id, run)
     report = last[1] if last is not None else None
     nation: EntityRef = end.nation if end is not None else home
     return Summary(
@@ -138,6 +171,7 @@ def _armies(reports: Mapping[str, tuple[SituationReport, SituationReport]], as_o
             ("after", after),
             ("gdp_rank", report.rank(nation_id, GDP) if report is not None else None),
             ("strength_rank", report.rank(nation_id, STRENGTH) if report is not None else None),
+            *((("transferred", transferred),) if transferred else ()),
         ),
         open=keys[-1] == as_of.interval,
     )
@@ -190,7 +224,11 @@ class NavyEstablishedRule:
 
 @dataclass(frozen=True)
 class SpaceProgramGrowthRule:
-    """``nation.space_program_growth``: a nation's boost or mission control grew, once or in a chain."""
+    """``nation.space_program_growth``: a nation's boost or mission control grew, once or in a chain.
+
+    What the regions it gained held before is ``transferred``, never its own: a growth counts only where the rest
+    passes the analyzer's threshold.
+    """
 
     settings: NationMetricsSettings
     name: str = SPACE_PROGRAM_GROWTH
@@ -211,6 +249,7 @@ class SpaceProgramGrowthRule:
             if event.attribute("direction") == GROWTH
             and event.attribute("statistic") in (BOOST_STATISTIC, MISSION_CONTROL_STATISTIC)
             and stream.citable(event)
+            and _own_growth(event)
         ]
         grouped = by_subject(growth)
         built = []
@@ -243,12 +282,14 @@ class SpaceProgramGrowthRule:
         for statistic, metric in SPACE_METRICS:
             moves = [event for event in run if event.attribute("statistic") == statistic]
             entered = entered or (nation_id in last[1].top(metric, top) and nation_id not in first[0].top(metric, top))
+            transferred = sum(_gained(event) for event in moves)
             attributes.extend(
                 (
                     (f"{metric}_before", moves[0].attribute("before") if moves else None),
                     (f"{metric}_after", moves[-1].attribute("after") if moves else None),
                     (f"{metric}_territory_share", _territory_share(moves)),
                     (f"{metric}_rank", last[1].rank(nation_id, metric)),
+                    *(((f"{metric}_transferred", transferred),) if transferred else ()),
                 )
             )
         return Summary(
@@ -256,6 +297,24 @@ class SpaceProgramGrowthRule:
             attributes=(*attributes, ("entered_top", entered)),
             open=keys[-1] == as_of.interval,
         )
+
+
+def _gained(event: Event) -> float:
+    """What the regions gained held before; unknown counts as none."""
+    return number(event.attribute("gained_before")) or 0.0
+
+
+def _own_growth(event: Event) -> bool:
+    """Whether the growth less what came with gained regions still passes the analyzer's threshold, which a growth
+    with nothing gained already passed."""
+    gained = _gained(event)
+    if not gained:
+        return True
+    statistic = event.attribute("statistic")
+    before, after = number(event.attribute("before")), number(event.attribute("after"))
+    if not isinstance(statistic, str) or before is None or after is None:
+        return False
+    return after - gained > before and is_space_change(statistic, before, after - gained)
 
 
 def _territory_share(moves: Sequence[Event]) -> float | None:

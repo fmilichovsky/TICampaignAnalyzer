@@ -6,7 +6,7 @@ No rule names a motive or a public framing; that stays with the narrator (ADR-00
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
 
@@ -31,7 +31,7 @@ from ..kinds.wars import ARC as WAR_ARC_KIND
 from ..kinds.wars import DISAPPEARED as WAR_DISAPPEARED
 from ..model.entities import EntityDomain, EntityId, EntityRef
 from ..model.events import DateBasis, Event, Role, Significance
-from ..model.values import FieldValue, FrozenMap, Observed
+from ..model.values import FieldValue, FrozenMap, Observed, number
 from .aggregation import AsOf, Join, MemberGate, NarrativeBuilder, Summary, days_between, interval_reports, present_in
 from .chronology import TIE_SEPARATOR, interval_of, interval_sort_key
 from .rulekit import (
@@ -64,7 +64,7 @@ from .rulekit import (
     unique_refs,
     within,
 )
-from .situation import SituationReport
+from .situation import NationSituation, SituationReport
 from .stream import EventStream
 
 TAKEOVER = control_kinds.TAKEOVER.event_type
@@ -117,10 +117,24 @@ READINGS = (UNIFICATION, ANNEXATION, INDEPENDENCE)
 """A gain without one of these readings is a cession candidate."""
 MERGED_TERRITORY = frozenset({TERRITORY_GAINED, TERRITORY_LOST})
 """Territory aggregates that are the merger's exclusive constituents when they name two of its nations."""
-MERGED_EITHER = frozenset({RENAMED, SPACE_ASSETS_CHANGED, NATION_ARMIES_CHANGED})
+MERGED_EITHER = frozenset({RENAMED})
 """Events of either merged nation that are the merger's exclusive constituents in its interval."""
-MERGED_ABSORBED = frozenset({RANK_CHANGED, NATION_DISAPPEARED, NATION_CONTROL, POPULATION_CHANGED, PCGDP_TREND})
-"""Events of the absorbed nation only that are the merger's exclusive constituents in its interval."""
+MERGED_ABSORBED = frozenset(
+    {
+        RANK_CHANGED,
+        NATION_DISAPPEARED,
+        NATION_CONTROL,
+        POPULATION_CHANGED,
+        PCGDP_TREND,
+        SPACE_ASSETS_CHANGED,
+        NATION_ARMIES_CHANGED,
+    }
+)
+"""Events of the absorbed nation only that are the merger's exclusive constituents in its interval. The absorbing
+nation's own arsenal, armies, boost and mission control are told by the rules that tell them, net of what the
+absorption brought (``Absorptions``)."""
+GAINED_DEFENCES = "spaceDefences"
+"""The absorbing nation's space-defence change is the merger's: its defended regions came with the absorbed ones."""
 MERGED_POINTS = frozenset({CONTROLLER_CHANGED, POINT_DISAPPEARED, POINT_LOSS_RECORDED})
 MERGED_ARMIES = frozenset({ARMY_APPEARED, ARMY_DISAPPEARED, DEPLOYMENT_TYPE_CHANGED})
 """Army events that are the merger's exclusive constituents when the army's home is an absorbed nation. An army that
@@ -171,7 +185,7 @@ class MergerParties:
 
     def gainer(self, nation: EntityRef | EntityId | None, key: str) -> EntityRef | None:
         """The nation that absorbed ``nation`` in interval ``key``."""
-        nation_id = _id(nation)
+        nation_id = entity_id(nation)
         return self.gainers.get((nation_id, key)) if nation_id is not None else None
 
     def moved_within(self, territory: Event) -> bool:
@@ -179,6 +193,58 @@ class MergerParties:
         nation_id = subject_id(territory)
         found = self.nations.get((nation_id, interval_of(territory.id))) if nation_id is not None else None
         return found is not None and _between_merged(territory, found)
+
+
+@dataclass(frozen=True)
+class Absorptions:
+    """The nations absorbed whole in each interval: every nation a unification names, and every annexed nation that
+    the interval's later report lists with no region. A nation the save gives no reading for is not one (ADR-0028)."""
+
+    by_unification: Mapping[tuple[EntityId, EntityId, str], bool]
+    """``(gainer, absorbed, interval)`` -> whether a unification absorbed it, not only an annexation."""
+    ceased: frozenset[tuple[EntityId, str]]
+    """``(absorbed, interval)``."""
+
+    @classmethod
+    def of(cls, stream: Iterable[Event], reports: Mapping[str, tuple[SituationReport, SituationReport]]) -> Absorptions:
+        unified: dict[tuple[EntityId, EntityId, str], bool] = {}
+        for event in by_type(stream, UNIFICATION):
+            key = interval_of(event.id)
+            for ref in refs_attribute(event, "unified"):
+                unified[(event.entities[0].entity_id, ref.entity_id, key)] = True
+        for event in by_type(stream, ANNEXATION):
+            key, pair = interval_of(event.id), reports.get(interval_of(event.id))
+            for ref in event.entities[1:2]:
+                row = pair[1].nation(ref.entity_id) if pair is not None else None
+                if ref.entity_id.domain is EntityDomain.NATION and row is not None and row.regions == 0:
+                    unified.setdefault((event.entities[0].entity_id, ref.entity_id, key), False)
+        return cls(unified, frozenset((absorbed, key) for _, absorbed, key in unified))
+
+    def absorbed(self, nation: EntityId | None, key: str) -> bool:
+        """Whether ``nation`` ceased to exist in interval ``key`` by being absorbed."""
+        return nation is not None and (nation, key) in self.ceased
+
+    def transferred(
+        self,
+        reports: Mapping[str, tuple[SituationReport, SituationReport]],
+        gainer: EntityId,
+        intervals: Sequence[str],
+        holding: Callable[[NationSituation], Observed],
+        *,
+        unified_only: bool = False,
+    ) -> float:
+        """What the nations ``gainer`` absorbed from the first of ``intervals`` to the last held by ``holding`` in the
+        earlier report of their absorption; an unknown holding counts as none."""
+        low, high = interval_sort_key(intervals[0]), interval_sort_key(intervals[-1])
+        total = 0.0
+        for (nation, absorbed, key), by_unification in self.by_unification.items():
+            pair = reports.get(key)
+            if nation != gainer or not low <= interval_sort_key(key) <= high or pair is None:
+                continue
+            row = pair[0].nation(absorbed)
+            if row is not None and (by_unification or not unified_only):
+                total += number(holding(row)) or 0.0
+        return total
 
 
 def _between_merged(territory: Event, nations: Collection[EntityId]) -> bool:
@@ -193,7 +259,7 @@ def _between_merged(territory: Event, nations: Collection[EntityId]) -> bool:
     )
 
 
-def _id(nation: EntityRef | EntityId | None) -> EntityId | None:
+def entity_id(nation: EntityRef | EntityId | None) -> EntityId | None:
     return nation.entity_id if isinstance(nation, EntityRef) else nation
 
 
@@ -870,18 +936,20 @@ def _merger_constituent(event: Event, gainer: EntityId, absorbed: Collection[Ent
         return _between_merged(event, {gainer, *absorbed})
     if event.event_type in MERGED_EITHER:
         return nation == gainer or nation in absorbed
+    if event.event_type == SPACE_ASSETS_CHANGED and nation == gainer:
+        return event.attribute("statistic") == GAINED_DEFENCES
     if event.event_type in MERGED_ABSORBED:
         return nation in absorbed
     if event.event_type in MERGED_POINTS:
         point_nation = entity_of(event, EntityDomain.NATION)
         return point_nation is not None and point_nation.entity_id in absorbed
     if event.event_type == RELATION_CHANGED:
-        return any(ref.entity_id == gainer or ref.entity_id in absorbed for ref in event.entities)
+        return any(ref.entity_id in absorbed for ref in event.entities)
     if event.event_type in MERGED_ARMIES:
         home = army_home(event)
         return home is not None and home.entity_id in absorbed
     if event.event_type == STATISTIC_SHIFTED:
-        return event.attribute("statistic") == "numNuclearWeapons" and (nation == gainer or nation in absorbed)
+        return event.attribute("statistic") == "numNuclearWeapons" and nation in absorbed
     if event.event_type == BREAKAWAY_PARENT_CHANGED:
         return nation in absorbed
     return False

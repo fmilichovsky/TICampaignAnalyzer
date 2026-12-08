@@ -12,7 +12,7 @@ from ..model.events import Event, Role, Significance
 from ..model.kinds import UNEXAMINED, EventKind, EvidenceRole, Reason, Rule, Scaling, ShareOf
 from ..model.principles import Principle
 from ..model.values import Unknown
-from .narrative import has_role, narrative_kind, role
+from .narrative import TRANSFERRED, has_role, narrative_kind, role
 from .text import (
     TRANSITION,
     attribute_label,
@@ -413,6 +413,7 @@ SPACE_ASSETS_CHANGED = EventKind(
             "relative_change",
             "territory_delta",
             "territory_share",
+            "gained_before",
             "regions_gained",
             "regions_lost",
             "interval_days",
@@ -779,6 +780,7 @@ NUCLEAR_ARMAMENT = narrative_kind(
     "nation.nuclear_armament",
     _nuclear_arsenal("armed with nuclear weapons"),
     required=_ARSENAL,
+    optional=TRANSFERRED,
     base=Significance.MAJOR,
     reason=UNEXAMINED,
     share=ShareOf.NUCLEAR_ARC,
@@ -788,6 +790,7 @@ NUCLEAR_BUILDUP = narrative_kind(
     "nation.nuclear_buildup",
     _nuclear_arsenal("built up its nuclear arsenal"),
     required=_ARSENAL,
+    optional=TRANSFERRED,
     base=Significance.MAJOR,
     reason=UNEXAMINED,
     share=ShareOf.NUCLEAR_ARC,
@@ -797,6 +800,7 @@ NUCLEAR_DISARMAMENT = narrative_kind(
     "nation.nuclear_disarmament",
     _nuclear_arsenal("dismantled its nuclear arsenal"),
     required=_ARSENAL,
+    optional=TRANSFERRED,
     base=Significance.MAJOR,
     reason=UNEXAMINED,
     share=ShareOf.NUCLEAR_ARC,
@@ -811,6 +815,7 @@ SPACE_PROGRAM_GROWTH = narrative_kind(
         for measure in ("before", "after", "territory_share", "rank")
     )
     | {"entered_top"},
+    optional=frozenset({"boost_transferred", "mission_control_transferred"}),
     base=Significance.MINOR,
     reason=UNEXAMINED,
     rule=Rule.ENTERED_TOP,

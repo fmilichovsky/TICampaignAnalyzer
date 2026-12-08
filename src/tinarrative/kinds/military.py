@@ -7,7 +7,7 @@ from collections.abc import Callable
 from ..model.entities import EntityDomain
 from ..model.events import Event, Role, Significance
 from ..model.kinds import UNEXAMINED, EventKind, EvidenceRole, Rule, Scaling, ShareOf
-from .narrative import count, narrative_kind, role
+from .narrative import TRANSFERRED, count, narrative_kind, role
 from .text import TRANSITION, attribute_label, contextual, list_changed, subject_label, transition_label
 
 
@@ -165,6 +165,7 @@ MILITARY_BUILDUP = narrative_kind(
     "nation.military_buildup",
     _army_count("built up"),
     required=_ARMY_COUNT,
+    optional=TRANSFERRED,
     base=Significance.MAJOR,
     reason=UNEXAMINED,
     share=ShareOf.ACTOR,
@@ -174,6 +175,7 @@ DEMOBILIZATION = narrative_kind(
     "nation.demobilization",
     _army_count("demobilized"),
     required=_ARMY_COUNT,
+    optional=TRANSFERRED,
     base=Significance.MAJOR,
     reason=UNEXAMINED,
     share=ShareOf.ACTOR,

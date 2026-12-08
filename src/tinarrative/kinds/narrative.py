@@ -9,6 +9,8 @@ from ..model.kinds import EventKind, EvidenceRole, Reason, Rule, Scaling, ShareO
 from ..model.values import Observed
 
 METRIC_SHIFTS_OMITTED = frozenset({"metric_shifts_omitted"})
+TRANSFERRED = frozenset({"transferred"})
+"""What came with nations absorbed whole: part of ``after``, not of the nation's own change; omitted when none."""
 """How many shifts the bound cut; present only when it cut any."""
 
 

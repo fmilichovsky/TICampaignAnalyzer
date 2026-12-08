@@ -6,7 +6,18 @@ from collections.abc import Sequence
 
 import pytest
 
-from tests.narrative.support import GREAT_SCALE, aggregated, atomic, nation, nation_row, powered, situation, with_rest
+from tests.narrative.support import (
+    GREAT_SCALE,
+    aggregated,
+    annexation_reading,
+    atomic,
+    nation,
+    nation_row,
+    powered,
+    situation,
+    unification,
+    with_rest,
+)
 from tinarrative.config import NarrativeSettings, NationMetricsSettings
 from tinarrative.kinds import attributes, describe_event
 from tinarrative.kinds.nations import RANK_CHANGED, SPACE_ASSETS_CHANGED
@@ -34,17 +45,21 @@ NORTH = nation("20", "Northland")
 SOUTH = nation("21", "Southland")
 
 
-def army(key: str, number: int, kind: str = "Standard", event_type: str = "army.appeared") -> Event:
+def army(
+    key: str, number: int, kind: str = "Standard", event_type: str = "army.appeared", home: EntityRef = NORTH
+) -> Event:
     return atomic(
         f"{event_type}/army:{number}",
         key,
         not_before=PREVIOUS[key],
         entities=(nation(str(number)),),
-        attributes=(("home_nation", NORTH), ("deployment_type", kind)),
+        attributes=(("home_nation", home), ("deployment_type", kind)),
     )
 
 
-def space(key: str, statistic: str, before: float, after: float, territory: float = 0.0) -> Event:
+def space(
+    key: str, statistic: str, before: float, after: float, territory: float = 0.0, gained: float | None = 0.0
+) -> Event:
     return atomic(
         f"{SPACE_ASSETS_CHANGED.event_type}/nation:20/{statistic}",
         key,
@@ -59,6 +74,7 @@ def space(key: str, statistic: str, before: float, after: float, territory: floa
             relative_change=None if before == 0 else (after - before) / abs(before),
             territory_delta=territory,
             territory_share=territory / (after - before),
+            gained_before=gained,
             regions_gained=(),
             regions_lost=(),
             interval_days=None,
@@ -162,6 +178,83 @@ def test_standard_armies_shrinking_are_a_demobilization() -> None:
     (demobilization,) = built(stream, reports({"armies": 4}, {"armies": 2}), DEMOBILIZATION)
     assert dict(demobilization.attributes)["after"] == 2
     assert describe_event(demobilization) == "Northland (nation:20) demobilized its standard armies: 4 -> 2"
+
+
+# --- Absorptions --------------------------------------------------------------------------------------------------
+
+
+def absorbing(north: tuple[int, int], south: int, *, south_left: int = 0) -> list[SituationReport]:
+    """NORTH's standard armies at K0 and K1; SOUTH holds ``south`` armies and one region at K0, ``south_left`` at K1."""
+    return reports(
+        {"armies": north[0]}, {"armies": north[1]}, south=[{"armies": south}, {"armies": 0, "regions": south_left}]
+    )
+
+
+def test_a_buildup_after_a_unification_is_judged_on_the_nations_own_armies_and_names_the_transferred() -> None:
+    stream = [unification(K1, NORTH, SOUTH, not_before=K0), army(K1, 110)]
+
+    (buildup,) = built(stream, absorbing((5, 15), 2), MILITARY_BUILDUP, buildup_min_armies=8)
+
+    assert (buildup.attribute("before"), buildup.attribute("after"), buildup.attribute("transferred")) == (5, 15, 2)
+    assert built(stream, absorbing((5, 15), 2), MILITARY_BUILDUP, buildup_min_armies=9) == []
+
+
+def test_armies_that_only_came_with_a_unification_are_no_buildup() -> None:
+    stream = [unification(K1, NORTH, SOUTH, not_before=K0), army(K1, 110)]
+
+    assert built(stream, absorbing((5, 7), 2), MILITARY_BUILDUP, buildup_min_armies=1) == []
+
+
+def test_a_conquerors_army_growth_in_an_annexation_is_its_own() -> None:
+    stream = [annexation_reading(K1, NORTH, SOUTH, not_before=K0), army(K1, 110)]
+
+    (buildup,) = built(stream, absorbing((5, 8), 2), MILITARY_BUILDUP, buildup_min_armies=3)
+
+    assert (buildup.attribute("before"), buildup.attribute("after")) == (5, 8)
+    assert "transferred" not in dict(buildup.attributes)
+
+
+def test_a_nation_annexed_whole_is_not_demobilized() -> None:
+    lost = [army(K1, number, event_type="army.disappeared", home=SOUTH) for number in (110, 111)]
+    stream = [annexation_reading(K1, NORTH, SOUTH, not_before=K0), *lost]
+
+    assert built(stream, absorbing((5, 5), 4), DEMOBILIZATION, buildup_min_armies=4) == []
+    assert built(stream, absorbing((5, 5), 4, south_left=1), DEMOBILIZATION, buildup_min_armies=4) != []
+
+
+def test_a_space_program_after_a_unification_is_judged_on_its_own_growth_and_names_the_transferred() -> None:
+    stream = [unification(K1, NORTH, SOUTH, not_before=K0), space(K1, "boost", 20.0, 30.0, 2.0, gained=2.0)]
+
+    (program,) = built(stream, reports({}, {}), SPACE_PROGRAM_GROWTH)
+
+    attributes = dict(program.attributes)
+    assert (attributes["boost_before"], attributes["boost_after"], attributes["boost_transferred"]) == (20.0, 30.0, 2.0)
+    assert "mission_control_transferred" not in attributes
+
+
+@pytest.mark.parametrize("reading", ["unification", "annexation"])
+def test_space_assets_that_only_came_with_gained_regions_are_no_space_program(reading: str) -> None:
+    anchor = (
+        unification(K1, NORTH, SOUTH, not_before=K0)
+        if reading == "unification"
+        else annexation_reading(K1, NORTH, SOUTH, not_before=K0)
+    )
+    stream = [anchor, space(K1, "boost", 20.0, 30.0, 10.0, gained=10.0)]
+
+    assert built(stream, reports({}, {}), SPACE_PROGRAM_GROWTH) == []
+
+
+def test_a_space_program_after_a_partial_annexation_is_judged_without_the_conquered_regions_assets() -> None:
+    reading = annexation_reading(K1, NORTH, SOUTH, not_before=K0)
+    grown = space(K1, "missionControl", 4.0, 8.0, 1.0, gained=1.0)
+    situations = reports({}, {}, south=[{}, {"regions": 1}])
+
+    (program,) = built([reading, grown], situations, SPACE_PROGRAM_GROWTH)
+
+    assert program.attribute("mission_control_transferred") == 1.0
+    assert program.attribute("mission_control_after") == 8.0
+    mostly_conquered = space(K1, "missionControl", 4.0, 8.0, 3.0, gained=3.0)
+    assert built([reading, mostly_conquered], situations, SPACE_PROGRAM_GROWTH) == []
 
 
 def test_a_first_naval_army_establishes_a_navy() -> None:
