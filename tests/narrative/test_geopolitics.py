@@ -8,7 +8,6 @@ from dataclasses import replace
 import pytest
 
 from tests.narrative.support import (
-    GREAT_SCALE,
     MICRO_SCALE,
     aggregated,
     atomic,
@@ -38,12 +37,19 @@ from tinarrative.model.events import (
     Significance,
     SignificanceBasis,
 )
-from tinarrative.model.kinds import Measure
+from tinarrative.model.kinds import Measure, Scaling
 from tinarrative.model.values import FrozenMap, Observed, Unknown
 from tinarrative.narrative import NARRATIVE_RULES, default_member_gates, narrative_rules, rule_layers
 from tinarrative.narrative.geopolitics import TakeoverWaveRule
 from tinarrative.narrative.rulekit import bounded_shifts, refs_attribute
+from tinarrative.narrative.scalings import SCALINGS, scale
 from tinarrative.narrative.situation import SituationReport
+
+TAKEOVER_SCALING = SCALINGS[Scaling.FACTION_TAKEOVER]
+TAKEOVER_GREAT_SCALE = scale(0.4, TAKEOVER_SCALING.rise, TAKEOVER_SCALING.drop)
+"""The scale of the great power's 0.4 power share on the takeover's own scaling."""
+TAKEOVER_MICRO_SCALE = scale(0.0001, TAKEOVER_SCALING.rise, TAKEOVER_SCALING.drop)
+"""The scale of the micro-state's 0.0001 power share on the takeover's own scaling."""
 
 K0 = "2032-01-01T00:00:00"
 K1 = "2032-04-01T00:00:00"
@@ -411,10 +417,10 @@ def test_a_takeover_scales_with_its_nations_power_share_before_it() -> None:
         base=Significance.MAJOR.base,
         measure=Measure.POWER,
         share=pytest.approx(0.4),
-        scale=GREAT_SCALE,
+        scale=TAKEOVER_GREAT_SCALE,
         entities=(NORTH,),
     )
-    assert micro.significance_basis is not None and micro.significance_basis.scale == MICRO_SCALE
+    assert micro.significance_basis is not None and micro.significance_basis.scale == TAKEOVER_MICRO_SCALE
     assert micro.significance.rank < Significance.MAJOR.rank
 
 
@@ -423,7 +429,7 @@ def test_a_low_share_never_pulls_a_takeover_below_its_highest_cited_score() -> N
 
     takeover = only(built(stream, [powers(K0, (SOUTH, 0.1)), powers(K1)]), TAKEOVER)
 
-    assert takeover.significance_basis is not None and takeover.significance_basis.scale == MICRO_SCALE
+    assert takeover.significance_basis is not None and takeover.significance_basis.scale == TAKEOVER_MICRO_SCALE
     assert takeover.score == 70
 
 

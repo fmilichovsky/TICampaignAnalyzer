@@ -119,7 +119,8 @@ def test_rise_and_drop_shares_accumulate_over_commas_and_repeats(paths: tuple[Pa
         "hab": 0.03,
         "battle": 0.001,
     }
-    assert document["state"]["drops"] == {"power": 0.0001}
+    # The code's own drop shares stay; the hash names only what the flags changed.
+    assert document["state"]["drops"]["power"] == 0.0001
     assert document["hash"] == "rise=power:0.002,hab:0.03,battle:0.001&drop=power:0.0001"
 
 

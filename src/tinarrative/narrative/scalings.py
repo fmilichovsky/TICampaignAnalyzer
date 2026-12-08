@@ -12,6 +12,7 @@ from typing import Final
 
 from ..model.events import SCORE_BANDS, SCORE_MAX, SCORE_MIN, Significance
 from ..model.kinds import UNEXAMINED, Measure, Reason, Scaling, Unexamined
+from ..model.principles import Principle
 
 __all__ = [
     "DEFAULT_WIDTH",
@@ -130,6 +131,17 @@ SCALINGS: Mapping[Scaling, ScalingSpec] = {
     Scaling.SPACE_LOSS: _starting(0.01, Measure.SPACE_LOSS),
     Scaling.FACTION: _starting(1 / 7, Measure.FACTION),  # an even split among the seven human factions
     Scaling.NUCLEAR: _starting(0.01, Measure.NUCLEAR),
+    Scaling.FACTION_TAKEOVER: ScalingSpec(
+        Measure.POWER,
+        rise=0.18,
+        drop=0.005,
+        reason=Reason(
+            Principle.A_SHARE_IS_A_GAME_QUANTITY,
+            "it rises at a superstate holding about a sixth of the world's power, beyond any great power at the start, "
+            "and drops at a middle power such as the Netherlands or Malaysia",
+            revision=1,
+        ),
+    ),
 }
 """Every declared scaling, one entry each: one starting scaling per measure, each unexamined. The measures that
 share a starting rise share are not merged: the equal numbers may be a coincidence."""

@@ -107,6 +107,7 @@ class Scaling(StrEnum):
     SPACE_LOSS = "space_loss"
     FACTION = "faction"
     NUCLEAR = "nuclear"
+    FACTION_TAKEOVER = "faction.takeover"
 
 
 class EvidenceRole(StrEnum):

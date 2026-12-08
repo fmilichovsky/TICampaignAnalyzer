@@ -19,6 +19,7 @@ from tests.benchmarking.calibration_support import (
     POWER,
     base,
     drafted,
+    hand_built_index,
     members,
     power,
     row,
@@ -27,7 +28,7 @@ from tests.benchmarking.calibration_support import (
     with_oracle,
 )
 from tests.fixtures import FIXTURES_ROOT
-from tinarrative.benchmarking.calibration.table import build_index, reason_entry
+from tinarrative.benchmarking.calibration.table import reason_entry
 from tinarrative.model.kinds import Reason
 from tinarrative.model.principles import Principle
 
@@ -49,7 +50,7 @@ def golden_index() -> dict[str, Any]:
         **kinds["atomic.scatter"],
         "reason": reason_entry(Reason(STALE, "scattered churn", revision=1)),
     }
-    index = build_index(
+    index = hand_built_index(
         list(CAMPAIGNS), key="golden", extracted_at="2026-01-01T00:00:00+00:00", kinds=kinds, drafts=DRAFTS
     )
     index["principles"][STALE.identifier]["revision"] = 2
@@ -104,7 +105,7 @@ def golden_tables() -> dict[str, dict[str, Any]]:
         *spread(),
     ]
     alpha = with_oracle(alpha)
-    index = build_index(["alpha"], key="", extracted_at="", kinds={}, drafts=DRAFTS)
+    index = hand_built_index(["alpha"], key="", extracted_at="", kinds={}, drafts=DRAFTS)
     return {
         "alpha": {"events": alpha, "drafts": with_draft_oracle(index, alpha, shadows)},
         "beta": {"events": with_oracle(beta), "drafts": []},

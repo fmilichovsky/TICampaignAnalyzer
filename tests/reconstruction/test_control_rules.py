@@ -280,7 +280,7 @@ def test_a_plurality_change_names_the_new_largest_holder() -> None:
     assert len(event.constituents) == 2
 
 
-def test_a_plurality_tie_has_no_holder_and_stays_major() -> None:
+def test_a_plurality_tie_has_no_holder_and_keeps_its_kinds_level() -> None:
     _, inferred = run(plurality_tie())
     assert scopes(inferred) == ["plurality", "sole"]
     event = control(inferred, "plurality")
@@ -289,7 +289,7 @@ def test_a_plurality_tie_has_no_holder_and_stays_major() -> None:
     lines = lines_of(plurality_tie())
     assert lines[event.id] == (
         "Fixture nation 20 (nation:20) plurality control: Fixture faction 15 (faction:15) -> null",
-        Significance.MAJOR,
+        Significance.MINOR,
     )
 
 
