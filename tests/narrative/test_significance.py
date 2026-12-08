@@ -13,7 +13,6 @@ from tests.analyzers.support import (
     analyze,
     councilor_ref,
     faction_ref,
-    fixture_pair,
     nation_ref,
     only,
     ranked,
@@ -172,16 +171,15 @@ def test_a_war_relation_is_major_and_an_alliance_is_minor() -> None:
     assert by_relation == {"allies": Significance.MINOR, "wars": Significance.MAJOR}
 
 
-def test_an_executive_change_is_major_only_for_an_upheaval_cause() -> None:
-    before, after, diff = fixture_pair("records_before.json", "records_after.json")
-    events = ranked(run_analyzers(POLITICS_ANALYZERS, before, after, diff), before, after)
-    (recorded,) = [event for event in events if event.event_type == "nation.executive_change_recorded"]
-    assert recorded.attribute("cause") == "Coup" and recorded.significance is Significance.MAJOR
-    lookup = empty_lookup()
-    assert (
-        significance_of(bare_event("nation.executive_change_recorded", cause="Politics"), lookup) is Significance.MINOR
-    )
-    assert significance_of(bare_event("nation.executive_change_recorded"), lookup) is Significance.MINOR
+def test_an_executive_change_is_judged_by_the_nation_and_not_by_its_cause() -> None:
+    def recorded(cause: str, share: float) -> Event:
+        event = scaled_event("nation.executive_change_recorded", nation_ref(BIG), cause=cause)
+        return scored(event, power={BIG: share, OTHER: 1 - share})
+
+    small_coup = recorded("Coup", 0.0006)
+    assert small_coup.context_rule is None and small_coup.significance is Significance.MINOR
+    assert small_coup.score == recorded("Politics", 0.0006).score
+    assert recorded("Coup", 0.5).significance is Significance.MAJOR
 
 
 def test_an_organization_changing_hands_is_scaled_by_its_tier_share() -> None:
@@ -546,16 +544,15 @@ def test_a_share_moves_an_event_past_the_former_clamp() -> None:
 
 
 def test_a_context_rule_sets_the_starting_level_and_the_share_moves_from_there() -> None:
-    def recorded(cause: str, share: float) -> Event:
-        event = scaled_event("nation.executive_change_recorded", nation_ref(BIG), cause=cause)
-        return scored(event, power={BIG: share, OTHER: 1 - share})
+    def relation(kind: str, share: float) -> Event:
+        event = scaled_event("nation.relation_changed", nation_ref(BIG), nation_ref(OTHER), relation=kind)
+        return scored(event, power={BIG: share / 2, OTHER: share / 2, MICRO: 1 - share})
 
-    coup = recorded("Coup", 0.001)
-    assert coup.context_rule is Rule.EXECUTIVE_CHANGE and coup.significance_basis is not None
-    assert coup.significance_basis.base == Significance.MAJOR.base
-    assert coup.score == Significance.MAJOR.base - 10
-    assert recorded("Politics", 0.001).score == Significance.MINOR.base - 10
-    assert recorded("Coup", 1e-9).significance is Significance.MINOR
+    war = relation("wars", 0.001)
+    assert war.context_rule is Rule.RELATION_CHANGED and war.significance_basis is not None
+    assert war.significance_basis.base == Significance.MAJOR.base
+    assert war.score == Significance.MAJOR.base - 10
+    assert relation("wars", 1e-9).significance is Significance.MINOR
 
 
 def test_a_context_rule_that_names_trivial_decides_outright() -> None:

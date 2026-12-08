@@ -54,9 +54,6 @@ logger = get_logger(__name__)
 # --- Thresholds -------------------------------------------------------------------------------------------
 # Only what ranks emitted events; thresholds that decide whether an event exists live with its analyzer.
 
-UPHEAVAL_CAUSES = frozenset({"Coup", "RegimeChange", "Independence", "Enthrall"})
-"""``lastExecutiveChange.cause`` values that replace a government outside normal politics (field map, nations)."""
-
 WAR_RELATION = "wars"
 """The ``nation.relation_changed`` relation that names a war; ``allies`` and ``rivals`` are routine diplomacy."""
 
@@ -115,11 +112,6 @@ def _councilor_presence(event: Event, lookup: Lookup) -> Significance | None:
 
 def _relation_changed(event: Event) -> Significance | None:
     return Significance.MAJOR if event.attribute("relation") == WAR_RELATION else Significance.MINOR
-
-
-def _executive_change(event: Event) -> Significance | None:
-    cause = event.attribute("cause")
-    return Significance.MAJOR if isinstance(cause, str) and cause in UPHEAVAL_CAUSES else Significance.MINOR
 
 
 def _population_changed(event: Event) -> Significance | None:
@@ -222,7 +214,6 @@ RULE_IMPLEMENTATIONS: Mapping[Rule, ContextRule] = {
     Rule.COUNCILOR_PRESENCE: _from_snapshots(_councilor_presence),
     Rule.RELATION_CHANGED: _from_event(_relation_changed),
     Rule.CLAIMS_CHANGED: _from_snapshots(_claims_changed),
-    Rule.EXECUTIVE_CHANGE: _from_event(_executive_change),
     Rule.POPULATION_CHANGED: _from_event(_population_changed),
     Rule.SPACE_ASSETS_CHANGED: _from_event(_space_assets_changed),
     Rule.ARMY_PRESENCE: _from_event(_army_presence),
