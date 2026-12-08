@@ -5,19 +5,63 @@
 
 Base `main abc1234` against head `branch def5678`, each at its own code's state.
 
-### Top-level events
+<details><summary>Reproduce</summary>
+
+```sh
+# at main abc1234
+tinarrative benchmark calibrate report --view narrative,must-tell,smells,distribution --format json > base.json
+# at branch def5678
+tinarrative benchmark calibrate report --view narrative,must-tell,smells,distribution --format json > head.json
+tinarrative benchmark calibrate compare base.json head.json
+```
+
+</details>
+
+<details><summary><strong>Top-level events</strong>: c 17 → 16</summary>
+
+```sh
+tinarrative benchmark calibrate report --view tiers
+```
+
+At `branch def5678`; run it at `main abc1234` too for the other side.
 
 - **c**: 17 → 16
   - 2030 14 → 12; 2033 2 → 3
 
-### Must-tell verdicts
+</details>
+
+<details open><summary><strong>Must-tell verdicts</strong>: 1 worse, 2 unchanged</summary>
+
+```sh
+tinarrative benchmark calibrate report --view must-tell
+```
+
+At `branch def5678`; run it at `main abc1234` too for the other side.
 
 - c "The Resistance's first milestone": stated → missing (worse)
 - 2 more unchanged
 
-### Crowding
+</details>
 
-**c - 2030** - entered 1, left 3, new at head 1, gone at head 1
+<details><summary><strong>Crowding</strong>: entered 2, left 3, new at head 1, gone at head 1</summary>
+
+```sh
+tinarrative benchmark calibrate report --view crowding
+```
+
+At `branch def5678`; run it at `main abc1234` too for the other side.
+
+<details><summary>c: entered 2, left 3, new at head 1, gone at head 1</summary>
+
+```sh
+tinarrative benchmark calibrate report --view crowding --campaign c
+```
+
+<details><summary>2030: entered 1, left 3, new at head 1, gone at head 1</summary>
+
+```sh
+tinarrative benchmark calibrate report --view crowding --campaign c --periods 2030
+```
 
 - entered
   - reform - `nation.cession` - minor → defining, score 37 → 87 - top-level
@@ -34,23 +78,69 @@ Base `main abc1234` against head `branch def5678`, each at its own code's state.
 - gone at head
   - old - `nation.expansion` - major, score 62 - top-level
 
-**c - 2033** - entered 1, left 0, new at head 0, gone at head 0
+</details>
+
+<details><summary>2033: entered 1, left 0, new at head 0, gone at head 0</summary>
+
+```sh
+tinarrative benchmark calibrate report --view crowding --campaign c --periods 2033
+```
 
 - entered
   - late - `nation.cession` - trivial → defining, score 12 → 87 - top-level
     - crowds at head: past major 62
 
+</details>
 
-### Smells
+</details>
+
+</details>
+
+<details><summary><strong>Smells</strong>: 2 raised, 1 cleared, 4 standing</summary>
+
+```sh
+tinarrative benchmark calibrate report --view smells
+```
+
+At `branch def5678`; run it at `main abc1234` too for the other side.
 
 A smell is a trigger to look, never a reason or a target.
 
-- raised: flood - c - 2030 major - nation.expansion 6 of 12 (50%) - threshold 50% of a level of at least 6
-- raised: repeats - c - faction.takeover on the Resistance - 4 at major or above, 2030-10-01..2030-10-01 - threshold 3 within 24 months
-- cleared: repeats - c - nation.expansion on France - 3 at major or above, 2030-07-01..2031-01-01 - threshold 3 within 24 months
-- 4 standing
+<details><summary>raised: 2</summary>
 
-### Distribution
+<details><summary>flood: 1</summary>
+
+- flood - c - 2030 major - nation.expansion 6 of 12 (50%) - threshold 50% of a level of at least 6
+
+</details>
+
+<details><summary>repeats: 1</summary>
+
+- repeats - c - faction.takeover on the Resistance - 4 at major or above, 2030-10-01..2030-10-01 - threshold 3 within 24 months
+
+</details>
+
+</details>
+
+<details><summary>cleared: 1</summary>
+
+<details><summary>repeats: 1</summary>
+
+- repeats - c - nation.expansion on France - 3 at major or above, 2030-07-01..2031-01-01 - threshold 3 within 24 months
+
+</details>
+
+</details>
+
+</details>
+
+<details><summary><strong>Distribution</strong>: 1 with no base</summary>
+
+```sh
+tinarrative benchmark calibrate report --view distribution
+```
+
+At `branch def5678`; run it at `main abc1234` too for the other side.
 
 <details><summary>scaling `power` (no base)</summary>
 
@@ -78,3 +168,4 @@ scaling power - Nation power - rise 0.178 - drop 0.000562
 
 </details>
 
+</details>
