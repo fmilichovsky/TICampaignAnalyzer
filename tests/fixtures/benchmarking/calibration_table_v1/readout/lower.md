@@ -13,6 +13,7 @@
 | space_loss | space_loss | 0.1778279410038923 | default | 0.1778279410038923 / default |
 | faction (changed) | faction | 0.0000001 | default | 2.540399157198461 / default |
 | nuclear | nuclear | 0.1778279410038923 | default | 0.1778279410038923 / default |
+| faction.takeover | power | 0.1778279410038923 | 0.005 | 0.1778279410038923 / 0.005 |
 
 Every event type is on its code scaling.
 
@@ -48,8 +49,8 @@ Scalings: power rise 0.11220184543019635 (code 0.1778279410038923), faction rise
 | atomic.thing | unexamined | minor | 4 | 4 | 0 |
 | atomic.thing | unexamined | major | 2 | 2 | 0 |
 | campaign.first_milestone | unexamined | minor | 1 | 1 | 0 |
-| faction.takeover | unexamined | major | 8 | 10 | -2 |
-| faction.takeover | unexamined | campaign_defining | 3 | 1 | +2 |
+| faction.takeover | The ordinary instance — a faction takes the government of a regional power such as Türkiye or Mexico | major | 8 | 10 | -2 |
+| faction.takeover | The ordinary instance — a faction takes the government of a regional power such as Türkiye or Mexico | campaign_defining | 3 | 1 | +2 |
 | faction.takeover_wave | unexamined | major | 2 | 3 | -1 |
 | nation.cession | unexamined | minor | 1 | 1 | 0 |
 | nation.expansion | unexamined | minor | 1 | 1 | 0 |
@@ -256,6 +257,10 @@ No cut-off.
 No cut-off.
 
 ### nuclear
+
+No cut-off.
+
+### faction.takeover
 
 No cut-off.
 

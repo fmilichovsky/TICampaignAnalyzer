@@ -220,7 +220,8 @@ def test_inferred_events_are_listed_apart_and_filtered_by_significance(
     )
     # The fixture world is tiny, so the share of the region lifts the territory events to major as well.
     assert "gained 1 region" in inferred
-    assert "inferred events below major significance omitted" not in inferred
+    # A faction's shifting hold on a nation is a minor event, and the filter omits it.
+    assert "2 inferred events below major significance omitted." in out
 
 
 def test_duplicates_are_merged_and_one_distinct_save_compares_nothing(

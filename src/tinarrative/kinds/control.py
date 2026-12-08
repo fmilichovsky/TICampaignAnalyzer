@@ -111,8 +111,12 @@ CONTROL_POINT_CONTROLLER_CHANGED = EventKind(
     optional=frozenset({"loss_recorded_on"}),
     share=ShareOf.CONTROL_POINT,
     scaling=Scaling.POWER,
-    base=Significance.MAJOR,
-    reason=UNEXAMINED,
+    base=Significance.MINOR,
+    reason=Reason(
+        Principle.THE_ORDINARY_INSTANCE,
+        "a faction takes one of a nation's control points; who governs the nation does not change with it",
+        revision=1,
+    ),
 )
 CONTROL_POINT_NATION_CHANGED = EventKind(
     "control_point.nation_changed", plain("nation"), BOOKKEEPING, TRANSITION, base=Significance.MINOR, reason=UNEXAMINED
@@ -168,8 +172,10 @@ COUNCILOR_FACTION_CHANGED = EventKind(
     TRANSITION,
     share=ShareOf.LEFT_FACTION,
     scaling=Scaling.FACTION,
-    base=Significance.MAJOR,
-    reason=UNEXAMINED,
+    base=Significance.TRIVIAL,
+    reason=Reason(
+        Principle.TRIVIAL_IS_A_ROLE, "a councilor changing sides, councilor traffic the public never sees", revision=1
+    ),
 )
 COUNCILOR_STATUS_CHANGED = EventKind(
     "councilor.status_changed",
@@ -192,8 +198,12 @@ COUNCILOR_DETAINING_FACTION_CHANGED = EventKind(
     _councilor_field("detaining faction"),
     EVIDENCE,
     TRANSITION,
-    base=Significance.MAJOR,
-    reason=UNEXAMINED,
+    base=Significance.TRIVIAL,
+    reason=Reason(
+        Principle.TRIVIAL_IS_A_ROLE,
+        "a councilor held by a rival faction, councilor traffic the public never sees",
+        revision=1,
+    ),
 )
 COUNCILOR_APPEARED = EventKind(
     "councilor.appeared",
@@ -299,8 +309,12 @@ NATION_CONTROL_CHANGED = EventKind(
     ),
     share=ShareOf.NATION,
     scaling=Scaling.POWER,
-    base=Significance.MAJOR,
-    reason=UNEXAMINED,
+    base=Significance.MINOR,
+    reason=Reason(
+        Principle.THE_ORDINARY_INSTANCE,
+        "a faction's hold on a nation shifts by some of its control points, short of taking its government",
+        revision=1,
+    ),
 )
 
 
@@ -343,9 +357,13 @@ TAKEOVER = narrative_kind(
     # Takeovers sharing an anchor interval: the derived order, else both ambiguous.
     optional=frozenset({"succeeds", "succeeded_by", "ambiguous", "alternatives"}),
     base=Significance.MAJOR,
-    reason=UNEXAMINED,
+    reason=Reason(
+        Principle.THE_ORDINARY_INSTANCE,
+        "a faction takes the government of a regional power such as Türkiye or Mexico",
+        revision=1,
+    ),
     share=ShareOf.TARGETS,
-    scaling=Scaling.POWER,
+    scaling=Scaling.FACTION_TAKEOVER,
 )
 CONSOLIDATION = narrative_kind(
     "faction.consolidation",

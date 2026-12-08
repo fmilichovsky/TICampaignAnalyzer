@@ -308,7 +308,7 @@ def test_table_entries_resolve_without_context() -> None:
         "nation.new_government_recorded": Significance.MINOR,
         "nation.nuclear_program_changed": Significance.MINOR,
         "nation.policy_changed": Significance.MINOR,
-        "control_point.controller_changed": Significance.MAJOR,
+        "control_point.controller_changed": Significance.MINOR,
         "nation.renamed": Significance.MAJOR,
         "federation.renamed": Significance.MAJOR,
         "campaign.global_milestone_recorded": Significance.CAMPAIGN_DEFINING,

@@ -274,7 +274,7 @@ def test_a_defection_is_scaled_by_the_share_of_the_faction_left() -> None:
     base = KINDS["councilor.faction_changed"].base.base
     # The faction left holds nothing here (no nations, habs or ships): the lowest share.
     assert event.significance_basis is not None and event.significance_basis.share == 0
-    assert event.score == max(base - SCORE_MAX, SCORE_BANDS[Significance.MINOR][0])
+    assert event.score == max(base - SCORE_MAX, SCORE_BANDS[Significance.TRIVIAL][0])
 
 
 def loss(ships: tuple[str, ...] = (), habs: tuple[str, ...] = ()) -> Event:

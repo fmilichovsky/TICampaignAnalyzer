@@ -12,9 +12,12 @@
       "battle": 0.058683220531284455,
       "space_loss": 0.1778279410038923,
       "faction": 1e-07,
-      "nuclear": 0.1778279410038923
+      "nuclear": 0.1778279410038923,
+      "faction.takeover": 0.1778279410038923
     },
-    "drops": {},
+    "drops": {
+      "faction.takeover": 0.005
+    },
     "scalings": {},
     "campaigns": [
       "alpha",
@@ -241,10 +244,10 @@
         "campaign_defining": 1
       },
       "reason": {
-        "principle": null,
-        "because": null,
-        "revision": null,
-        "status": "unexamined"
+        "principle": "the-ordinary-instance",
+        "because": "a faction takes the government of a regional power such as T\u00fcrkiye or Mexico",
+        "revision": 1,
+        "status": "examined"
       }
     },
     "faction.takeover_wave": {
@@ -1557,7 +1560,8 @@
     "battle": [],
     "space_loss": [],
     "faction": [],
-    "nuclear": []
+    "nuclear": [],
+    "faction.takeover": []
   },
   "drafts": [
     {

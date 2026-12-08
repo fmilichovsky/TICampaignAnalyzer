@@ -13,6 +13,7 @@
 | space_loss | space_loss | 0.1778279410038923 | default | 0.1778279410038923 / default |
 | faction | faction | 2.540399157198461 | default | 2.540399157198461 / default |
 | nuclear | nuclear | 0.1778279410038923 | default | 0.1778279410038923 / default |
+| faction.takeover (changed) | power | 0.1778279410038923 | default | 0.1778279410038923 / 0.005 |
 | atomic.near (changed) | power | 0.5623413251903492 | 0.01778279410038923 | 0.1778279410038923 / default |
 
 | Event type | Scaling | Code's |
@@ -29,7 +30,7 @@ Every event type is at the code's base level.
 
 ## Summary
 
-Scalings: atomic.near (split off) rise 0.5623413251903492 (code 0.1778279410038923), drop 0.01778279410038923 (code default); every other scaling at the code's. Kinds: atomic.far joined to atomic.near (code power), atomic.near split off (code power). Base levels: every type at the code's. Campaigns: alpha, beta. Types: all. 1 event move level; the narrator package goes from 14 to 14 events at major or above (0); 0 events with members change. What moves: atomic.far minor -> trivial 1. Drafts: held (#1) at base minor: 3 events (minor 2, major 1), 2 set by a cited event; moved (#2) at base trivial: 1 event (minor 1), 1 set by a cited event.
+Scalings: faction.takeover rise 0.1778279410038923 (code 0.1778279410038923), drop default (code 0.005), atomic.near (split off) rise 0.5623413251903492 (code 0.1778279410038923), drop 0.01778279410038923 (code default); every other scaling at the code's. Kinds: atomic.far joined to atomic.near (code power), atomic.near split off (code power). Base levels: every type at the code's. Campaigns: alpha, beta. Types: all. 1 event move level; the narrator package goes from 14 to 14 events at major or above (0); 0 events with members change. What moves: atomic.far minor -> trivial 1. Drafts: held (#1) at base minor: 3 events (minor 2, major 1), 2 set by a cited event; moved (#2) at base trivial: 1 event (minor 1), 1 set by a cited event.
 
 ## Level counts
 
@@ -53,8 +54,8 @@ Scalings: atomic.near (split off) rise 0.5623413251903492 (code 0.17782794100389
 | atomic.thing | unexamined | minor | 4 | 4 | 0 |
 | atomic.thing | unexamined | major | 2 | 2 | 0 |
 | campaign.first_milestone | unexamined | minor | 1 | 1 | 0 |
-| faction.takeover | unexamined | major | 10 | 10 | 0 |
-| faction.takeover | unexamined | campaign_defining | 1 | 1 | 0 |
+| faction.takeover | The ordinary instance — a faction takes the government of a regional power such as Türkiye or Mexico | major | 10 | 10 | 0 |
+| faction.takeover | The ordinary instance — a faction takes the government of a regional power such as Türkiye or Mexico | campaign_defining | 1 | 1 | 0 |
 | faction.takeover_wave | unexamined | major | 3 | 3 | 0 |
 | nation.cession | unexamined | minor | 1 | 1 | 0 |
 | nation.expansion | unexamined | minor | 1 | 1 | 0 |
@@ -259,6 +260,10 @@ No cut-off.
 
 No cut-off.
 
+### faction.takeover
+
+No cut-off.
+
 ### atomic.near
 
 Rise share at share 0.562:
@@ -415,6 +420,7 @@ Rise 3 levels at share 1.78e+04:
 ## Snippet
 
 ```python
+Scaling.FACTION.TAKEOVER: ScalingSpec(Measure.POWER, rise=0.1778279410038923, ...),  # code: rise 0.1778279410038923, drop 0.005
 Scaling.ATOMIC_NEAR: ScalingSpec(Measure.POWER, rise=0.5623413251903492, drop=0.01778279410038923, ...),  # new; copies rise 0.1778279410038923
 # atomic.far: scaling=Scaling.POWER -> Scaling.ATOMIC_NEAR
 # atomic.near: scaling=Scaling.POWER -> Scaling.ATOMIC_NEAR
