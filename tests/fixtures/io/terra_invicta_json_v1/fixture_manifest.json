@@ -270,7 +270,7 @@
       "format_documentation": "docs/game-data-notes/domain-field-map.md",
       "version_assumption": "Observed JSON envelope and observed field names.",
       "sha256": "f3c59030206721304b7a1fa998aef3c089e0933be29ed762c2a40aede178417a",
-      "purpose": "Earlier snapshot of a synthetic interval for the notification analyzer; pair with notifications_after.json. Factions 15 and 16, region 40, fleet 50, mission phase 300 and notification queue singleton 80 whose notificationSummaryQueue holds three entries with synthetic summaries: a fleet sighting (kept), a councilor detention (removed later) and a mission outcome with outcome None (changed later). The acknowledged members panelSummaryQueue (one $ref), timerNotificationQueue, firstTimeTracker and alienEvents are present."
+      "purpose": "Earlier snapshot of a synthetic interval for the notification analyzer; pair with notifications_after.json. Factions 15 and 16, region 40, fleet 50, mission phase 300 and notification queue singleton 80 whose notificationSummaryQueue holds three entries with synthetic summaries: a fleet sighting (kept), a councilor detention (removed later) and a mission outcome with outcome None (changed later). Its panelSummaryQueue holds one $ref (in SpaceEvents); the acknowledged members timerNotificationQueue, firstTimeTracker and alienEvents are present."
     },
     {
       "path": "notifications_after.json",
@@ -280,8 +280,8 @@
       "format_assumption": "terra_invicta_json_v1",
       "format_documentation": "docs/game-data-notes/domain-field-map.md",
       "version_assumption": "Observed JSON envelope and observed field names.",
-      "sha256": "c3e9fa856388784a4768bdc469eee1f009a83545f2fd28539e795493dc58b695",
-      "purpose": "Later snapshot of the notification interval; pair with notifications_before.json. The kept sighting, the mission outcome now Success, and six new entries: a space battle naming fleet 50, two identical xenoforming entries (duplicates), a hab destroyed whose gotoGameState ID 999 is absent (unresolved), a project completion pointing at the mission-phase singleton (no domain, unresolved without a finding) and a nation joining a war with a null gotoGameState."
+      "sha256": "d8e080a6cff9acaf96510481b86b9dbd1c7a6d76ffc0679b0b99d670f9499e4e",
+      "purpose": "Later snapshot of the notification interval; pair with notifications_before.json. The kept sighting, the mission outcome now Success, and six new entries: a space battle naming fleet 50, two identical xenoforming entries (duplicates), a hab destroyed whose gotoGameState ID 999 is absent (unresolved), a project completion pointing at the mission-phase singleton (no domain, unresolved without a finding) and a nation joining a war with a null gotoGameState. Its panelSummaryQueue EarthEvents gains a $ref (skipped) and an inline conquest entry pointing at region 40 (decoded, with its category)."
     },
     {
       "path": "combat_before.json",

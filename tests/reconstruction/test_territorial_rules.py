@@ -25,7 +25,7 @@ from tinarrative.kinds import describe_event
 from tinarrative.kinds.nations import ANNEXATION, INDEPENDENCE, TERRITORY_GAINED, TERRITORY_LOST, UNIFICATION
 from tinarrative.model.entities import EntityDomain, EntityRef
 from tinarrative.model.events import Confidence, DateBasis, EventStatus, Significance, SourceRole
-from tinarrative.model.records import KeyedEntry, RecordKind, RecordSet
+from tinarrative.model.records import KeyedEntry, NotificationEntry, RecordEntry, RecordKind, RecordSet
 from tinarrative.model.snapshot import EntityState
 from tinarrative.model.values import Observed, Unknown, freeze
 
@@ -191,15 +191,20 @@ def merger(
     losers: tuple[str, ...] = ("22",),
     *,
     basis: str = "federation",
-    loser_legislature: str = UNIFIER,
+    loser_legislature: str | Mapping[str, str] = UNIFIER,
     gainer_executive: str = UNIFIER,
     kept_by_loser: bool = False,
     region_before: Fields | None = None,
     region_after: Fields | None = None,
     annexed: bool = False,
+    extra_before: tuple[EntityState, ...] = (),
+    extra_after: tuple[EntityState, ...] = (),
+    records_before: tuple[RecordSet, ...] = (),
+    records_after: tuple[RecordSet, ...] = (),
 ) -> Scenario:
     """Nation 20 absorbs ``losers`` (region ``4<n>`` each) under faction 15, which holds nation 20's executive point
-    and both points of each loser; the losers share federation 70 with nation 20, or broke away from it."""
+    and both points of each loser (``loser_legislature`` names another holder of a loser's legislature); the losers
+    share federation 70 with nation 20, or broke away from it."""
     shared = {"federation": FEDERATION} if basis == "federation" else {}
     link = {"breakawayParent": nation_ref("20")} if basis == "breakaway" else {}
     nation_before: dict[str, dict[str, Observed]] = {"20": {"controlPoints": (point_ref("90"),), **shared}}
@@ -212,7 +217,7 @@ def merger(
         nation_after[loser] = {"controlPoints": points[1:], "federation": None, **link}
         points_before += [
             control_point(BEFORE, f"9{loser}0", loser, UNIFIER, "Executive"),
-            control_point(BEFORE, f"9{loser}1", loser, loser_legislature, "Legislature"),
+            control_point(BEFORE, f"9{loser}1", loser, _holder(loser_legislature, loser), "Legislature"),
         ]
         points_after.append(control_point(AFTER, f"9{loser}1", loser, None, "Legislature"))
     kept: dict[str, tuple[str, ...]] = {"20": ("30",)}
@@ -231,10 +236,99 @@ def merger(
         nation_after=nation_after,
         region_before=region_before,
         region_after=region_after,
-        extra_before=tuple(points_before),
-        extra_after=tuple(points_after),
-        records_before=(executive(BEFORE, "20", "Politics", "2030-01-10T00:00:00"),),
-        records_after=(executive(AFTER, "20", "Politics", "2030-01-10T00:00:00"),),
+        extra_before=(*points_before, *extra_before),
+        extra_after=(*points_after, *extra_after),
+        records_before=(executive(BEFORE, "20", "Politics", "2030-01-10T00:00:00"), *records_before),
+        records_after=(executive(AFTER, "20", "Politics", "2030-01-10T00:00:00"), *records_after),
+    )
+
+
+def _holder(holders: str | Mapping[str, str], loser: str) -> str:
+    return holders if isinstance(holders, str) else holders.get(loser, UNIFIER)
+
+
+QUEUE_KEY = "80"
+ABSORBED_ON = "2031-06-01T12:30:00.250000"
+CONQUEST = "LogArmyConquersNation"
+MERGE = "LogPolicyAdopted"
+
+
+def queue(save: str) -> EntityState:
+    return state(EntityDomain.NOTIFICATION_QUEUE, QUEUE_KEY, save)
+
+
+def panel(save: str, *entries: tuple[str, str, EntityRef]) -> RecordSet:
+    """The panel's ``EarthEvents`` with (template, date, subject) entries."""
+    decoded: tuple[RecordEntry, ...] = tuple(
+        NotificationEntry(index, template, date, "Fixture summary.", "None", subject, False, (), (), "EarthEvents")
+        for index, (template, date, subject) in enumerate(entries)
+    )
+    return record_set(save, queue(save).ref, "panelSummaryQueue", RecordKind.NOTIFICATION_PANEL, decoded)
+
+
+def losses(save: str, faction: str, *points: tuple[str, str]) -> RecordSet:
+    """Faction ``faction``'s ``lostControlPoints`` with (point, date) entries."""
+    entries: tuple[RecordEntry, ...] = tuple(
+        KeyedEntry(index, point_ref(point), date) for index, (point, date) in enumerate(points)
+    )
+    return record_set(save, faction_ref(faction), "lostControlPoints", RecordKind.DATED_REFERENCES, entries)
+
+
+def logged(
+    *entries: tuple[str, str, EntityRef],
+    holder: str = RIVAL,
+    loser: str = "22",
+    also_after: tuple[EntityState, ...] = (),
+    **scenario: object,
+) -> Scenario:
+    """A late absorption of ``loser`` into nation 20: faction 16 held the loser's legislature in the earlier save, so
+    the earlier save shows no unification; ``holder`` recorded the loss of that last point at ``ABSORBED_ON``, and the
+    panel holds ``entries``."""
+    return merger(  # type: ignore[arg-type]
+        (loser,),
+        loser_legislature=RIVAL,
+        extra_before=(queue(BEFORE),),
+        extra_after=(queue(AFTER), *also_after),
+        records_before=(losses(BEFORE, holder), panel(BEFORE)),
+        records_after=(losses(AFTER, holder, (f"9{loser}1", ABSORBED_ON)), panel(AFTER, *entries)),
+        **scenario,
+    )
+
+
+def split(*entries: tuple[str, str, EntityRef], holder: str = UNIFIER) -> Scenario:
+    """Nation 22 gives region 42 to nation 20 and region 52 to nation 23, keeping none; faction 15 holds nation 20's
+    executive, ``holder`` recorded the loss of nation 22's last point at ``ABSORBED_ON``, and the panel holds
+    ``entries``."""
+    return territory_pair(
+        {"42": ("22", "20"), "52": ("22", "23")},
+        kept={"20": ("30",), "23": ("33",)},
+        nation_before={"20": {"controlPoints": (point_ref("90"),)}, "22": {"controlPoints": (point_ref("9221"),)}},
+        nation_after={"20": {"controlPoints": (point_ref("90"),)}, "22": {"controlPoints": (point_ref("9221"),)}},
+        extra_before=(
+            control_point(BEFORE, "90", "20", UNIFIER, "Executive"),
+            control_point(BEFORE, "9221", "22", RIVAL, "Legislature"),
+            queue(BEFORE),
+        ),
+        extra_after=(
+            control_point(AFTER, "90", "20", UNIFIER, "Executive"),
+            control_point(AFTER, "9221", "22", None, "Legislature"),
+            queue(AFTER),
+        ),
+        records_before=(losses(BEFORE, holder), panel(BEFORE)),
+        records_after=(losses(AFTER, holder, ("9221", ABSORBED_ON)), panel(AFTER, *entries)),
+    )
+
+
+def conquered(*entries: tuple[str, str, EntityRef]) -> Scenario:
+    """Nation 21 loses capital region 40 to nation 20 and region 41 to nation 23, keeping none; the panel holds
+    ``entries``."""
+    return territory_pair(
+        {"40": ("21", "20"), "41": ("21", "23")},
+        kept={"20": ("30",), "23": ("33",)},
+        extra_before=(queue(BEFORE),),
+        extra_after=(queue(AFTER),),
+        records_before=(panel(BEFORE),),
+        records_after=(panel(AFTER, *entries),),
     )
 
 
@@ -544,7 +638,122 @@ def test_a_release_of_a_parents_last_region_is_an_independence_not_a_unification
     assert event.attribute("released") is True and event.confidence is Confidence.HIGH
 
 
+# --- Unification read from the absorption ---------------------------------------------------------------
+
+
+def test_a_merge_logged_at_the_absorbed_nations_last_point_loss_is_a_medium_unification() -> None:
+    _, inferred = run(logged((MERGE, ABSORBED_ON, nation_ref("20"))))
+    event = only(inferred, UNIFICATION.event_type)
+    assert event.id == "nation.unification/nation:20/nation:22" and event.confidence is Confidence.MEDIUM
+    assert event.attribute("signals") == ("merge_log",)
+    assert ids(event.attribute("unified")) == ["nation:22"]
+    faction = event.attribute("unifying_faction")
+    assert isinstance(faction, EntityRef) and str(faction.entity_id) == f"faction:{RIVAL}"
+    assert event.attribute("executive_since") is None
+    assert event.attribute("bases") == (
+        freeze({"nation": event.entities[1], "basis": "federation", "federation": FEDERATION}),
+    )
+    assert any(constituent.startswith("notification.LogPolicyAdopted/") for constituent in event.constituents)
+    assert not by_type(inferred, ANNEXATION.event_type)
+
+
+def test_the_last_point_loss_of_the_gainers_executive_faction_is_a_low_unification() -> None:
+    _, inferred = run(logged(holder=UNIFIER))
+    event = only(inferred, UNIFICATION.event_type)
+    assert event.confidence is Confidence.LOW and event.attribute("signals") == ("holder_at_merger",)
+    faction = event.attribute("unifying_faction")
+    assert isinstance(faction, EntityRef) and str(faction.entity_id) == f"faction:{UNIFIER}"
+    assert event.attribute("executive_since") == "2030-01-10T00:00:00"
+
+
+def test_a_merge_logged_with_the_gainers_executive_faction_holding_the_last_point_names_both_signals() -> None:
+    _, inferred = run(logged((MERGE, ABSORBED_ON, nation_ref("20")), holder=UNIFIER))
+    event = only(inferred, UNIFICATION.event_type)
+    assert event.confidence is Confidence.MEDIUM and event.attribute("signals") == ("merge_log", "holder_at_merger")
+
+
+@pytest.mark.parametrize(
+    "scenario",
+    [
+        pytest.param(lambda: logged(), id="last-point-held-by-another-faction"),
+        pytest.param(
+            lambda: logged((MERGE, "2031-06-01T12:30:00.251000", nation_ref("20"))), id="merge-at-another-instant"
+        ),
+        pytest.param(lambda: logged((MERGE, ABSORBED_ON, nation_ref("23"))), id="merge-naming-another-nation"),
+        pytest.param(lambda: logged(holder=UNIFIER, kept_by_loser=True), id="loser-keeps-a-region"),
+        pytest.param(lambda: logged((CONQUEST, ABSORBED_ON, region_ref("42")), holder=UNIFIER), id="conquest-logged"),
+        pytest.param(lambda: logged(holder=UNIFIER, also_after=(war(AFTER, ("20",), ("22",)),)), id="war"),
+        pytest.param(
+            lambda: logged(
+                (MERGE, ABSORBED_ON, nation_ref("20")),
+                region_before={"42": {"isBeingAnnexed": True}},
+                region_after={"42": {"isBeingAnnexed": False}},
+            ),
+            id="annexation-flag",
+        ),
+    ],
+)
+def test_an_absorption_without_its_own_evidence_or_with_a_hostile_sign_is_no_late_unification(
+    scenario: Callable[[], Scenario],
+) -> None:
+    _, inferred = run(scenario())
+    assert not by_type(inferred, UNIFICATION.event_type)
+
+
+def test_a_merge_logged_for_a_nation_split_between_two_gainers_is_a_unification_into_the_one_it_names() -> None:
+    _, inferred = run(split((MERGE, ABSORBED_ON, nation_ref("20"))))
+    event = only(inferred, UNIFICATION.event_type)
+    assert event.id == "nation.unification/nation:20/nation:22" and event.confidence is Confidence.MEDIUM
+
+
+def test_the_holder_at_the_absorption_alone_reads_nothing_for_a_nation_split_between_two_gainers() -> None:
+    _, inferred = run(split())
+    assert not by_type(inferred, UNIFICATION.event_type)
+
+
+def test_a_late_unification_beside_one_the_earlier_save_shows_is_a_reading_of_its_own() -> None:
+    _, inferred = run(
+        merger(
+            ("22", "23"),
+            loser_legislature={"23": RIVAL},
+            extra_before=(queue(BEFORE),),
+            extra_after=(queue(AFTER),),
+            records_before=(losses(BEFORE, RIVAL), panel(BEFORE)),
+            records_after=(
+                losses(AFTER, RIVAL, ("9231", ABSORBED_ON)),
+                panel(AFTER, (MERGE, ABSORBED_ON, nation_ref("20"))),
+            ),
+        )
+    )
+    readings = {event.id: event for event in by_type(inferred, UNIFICATION.event_type)}
+    assert set(readings) == {"nation.unification/nation:20", "nation.unification/nation:20/nation:23"}
+    assert ids(readings["nation.unification/nation:20"].attribute("unified")) == ["nation:22"]
+    assert readings["nation.unification/nation:20"].confidence is Confidence.HIGH
+    assert ids(readings["nation.unification/nation:20/nation:23"].attribute("unified")) == ["nation:23"]
+    assert all(event.attribute("ambiguous") is not True for event in readings.values())
+
+
 # --- Annexation -------------------------------------------------------------------------------------------
+
+
+def test_a_logged_conquest_of_a_nations_capital_is_an_annexation_by_each_of_its_gainers() -> None:
+    _, inferred = run(conquered((CONQUEST, ABSORBED_ON, region_ref("40"))))
+    annexations = {event.id: event for event in by_type(inferred, ANNEXATION.event_type)}
+    assert set(annexations) == {"nation.annexation/nation:20/nation:21", "nation.annexation/nation:23/nation:21"}
+    for event in annexations.values():
+        assert event.confidence is Confidence.MEDIUM and event.attribute("signals") == ("conquest_log",)
+        assert any(constituent.startswith("notification.LogArmyConquersNation/") for constituent in event.constituents)
+    assert ids(annexations["nation.annexation/nation:23/nation:21"].attribute("regions")) == ["region:41"]
+
+
+def test_a_conquest_of_a_region_the_nation_did_not_lose_is_no_annexation() -> None:
+    _, inferred = run(conquered((CONQUEST, ABSORBED_ON, region_ref("30"))))
+    assert not by_type(inferred, ANNEXATION.event_type)
+
+
+def test_a_war_annexation_without_a_log_entry_carries_only_the_war_signal() -> None:
+    _, inferred = run(war_annexation())
+    assert only(inferred, ANNEXATION.event_type).attribute("signals") == ("war",)
 
 
 def test_an_annexation_flag_change_on_a_transferred_region_is_a_medium_annexation() -> None:

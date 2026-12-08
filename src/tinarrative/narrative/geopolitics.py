@@ -117,12 +117,15 @@ READINGS = (UNIFICATION, ANNEXATION, INDEPENDENCE)
 """A gain without one of these readings is a cession candidate."""
 MERGED_TERRITORY = frozenset({TERRITORY_GAINED, TERRITORY_LOST})
 """Territory aggregates that are the merger's exclusive constituents when they name two of its nations."""
-MERGED_EITHER = frozenset({RENAMED, SPACE_ASSETS_CHANGED})
+MERGED_EITHER = frozenset({RENAMED, SPACE_ASSETS_CHANGED, NATION_ARMIES_CHANGED})
 """Events of either merged nation that are the merger's exclusive constituents in its interval."""
 MERGED_ABSORBED = frozenset({RANK_CHANGED, NATION_DISAPPEARED, NATION_CONTROL, POPULATION_CHANGED, PCGDP_TREND})
 """Events of the absorbed nation only that are the merger's exclusive constituents in its interval."""
 MERGED_POINTS = frozenset({CONTROLLER_CHANGED, POINT_DISAPPEARED, POINT_LOSS_RECORDED})
-MERGED_ARMIES = frozenset({ARMY_APPEARED, ARMY_DISAPPEARED, DEPLOYMENT_TYPE_CHANGED, NATION_ARMIES_CHANGED})
+MERGED_ARMIES = frozenset({ARMY_APPEARED, ARMY_DISAPPEARED, DEPLOYMENT_TYPE_CHANGED})
+"""Army events that are the merger's exclusive constituents when the army's home is an absorbed nation. An army that
+moves to the absorbing nation fires no army event of its own (``higher-level-event-sources.md``), so the
+absorbing nation's own army events are its own."""
 MERGER_CONSTITUENT_TYPES = tuple(
     sorted(
         MERGED_TERRITORY
@@ -141,36 +144,41 @@ MERGER_CONSTITUENT_TYPES = tuple(
 
 @dataclass(frozen=True)
 class MergerParties:
-    """The nations of every ``nation.unification`` by interval, for lookups such as a merged nation's gainer."""
+    """The nations of every ``nation.unification`` by interval, grouped by gainer: one gainer's readings of one
+    interval are one merger."""
 
-    unifications: Mapping[tuple[EntityId, str], Event]
+    gainers: Mapping[tuple[EntityId, str], EntityRef]
+    """An absorbed nation and interval -> the nation that absorbed it."""
+    nations: Mapping[tuple[EntityId, str], frozenset[EntityId]]
+    """A merged nation (gainer or absorbed) and interval -> every nation of its gainer's merger."""
 
     @classmethod
     def of(cls, stream: Iterable[Event]) -> MergerParties:
-        found: dict[tuple[EntityId, str], Event] = {}
+        gainers: dict[tuple[EntityId, str], EntityRef] = {}
+        groups: dict[tuple[EntityId, str], set[EntityId]] = defaultdict(set)
         for event in by_type(stream, UNIFICATION):
             key = interval_of(event.id)
-            for ref in (event.entities[0], *refs_attribute(event, "unified")):
-                found[(ref.entity_id, key)] = event
-        return cls(found)
+            gainer = event.entities[0]
+            for ref in refs_attribute(event, "unified"):
+                gainers[(ref.entity_id, key)] = gainer
+                groups[(gainer.entity_id, key)].add(ref.entity_id)
+            groups[(gainer.entity_id, key)].add(gainer.entity_id)
+        nations: dict[tuple[EntityId, str], frozenset[EntityId]] = {}
+        for (_, key), members in groups.items():
+            for member in members:
+                nations[(member, key)] = frozenset(members)
+        return cls(gainers, nations)
 
     def gainer(self, nation: EntityRef | EntityId | None, key: str) -> EntityRef | None:
         """The nation that absorbed ``nation`` in interval ``key``."""
         nation_id = _id(nation)
-        found = self.unifications.get((nation_id, key)) if nation_id is not None else None
-        if found is None or found.entities[0].entity_id == nation_id:
-            return None
-        return found.entities[0]
+        return self.gainers.get((nation_id, key)) if nation_id is not None else None
 
     def moved_within(self, territory: Event) -> bool:
         """Whether a territory aggregate moved regions between two nations of one merger in its interval."""
         nation_id = subject_id(territory)
-        found = self.unifications.get((nation_id, interval_of(territory.id))) if nation_id is not None else None
-        if found is None:
-            return False
-        return _between_merged(
-            territory, {ref.entity_id for ref in (found.entities[0], *refs_attribute(found, "unified"))}
-        )
+        found = self.nations.get((nation_id, interval_of(territory.id))) if nation_id is not None else None
+        return found is not None and _between_merged(territory, found)
 
 
 def _between_merged(territory: Event, nations: Collection[EntityId]) -> bool:
@@ -702,8 +710,10 @@ def _member_change(event: Event, parties: MergerParties) -> FrozenMap:
 class CessionRule:
     """``nation.cession``: in one interval, a nation's regions went to another with no reading or war explaining it.
 
-    A conquest without a war looks the same, hence the heuristic join. A territory aggregate naming two nations of one
-    merger is that merger's, so the cession yields it (ADR-0019).
+    A conquest without a war looks the same, hence the heuristic join. A reading explains only the transfers between
+    its own nations, so a gainer's other transfers of that interval can still be cessions. A territory aggregate naming
+    two nations of one merger is that merger's, so the cession yields it (ADR-0019): it reads that aggregate but cites
+    only the other one.
     """
 
     settings: GeopoliticsSettings
@@ -715,31 +725,38 @@ class CessionRule:
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         reports = interval_reports(situations)
-        explained = readings(stream)
+        explained = explained_pairs(stream)
         parties = MergerParties.of(stream)
         lost = {(subject_id(event), interval_of(event.id)): event for event in by_type(stream, TERRITORY_LOST)}
         built = []
         for gain in sorted(by_type(stream, TERRITORY_GAINED), key=lambda event: event.id):
             gainer, key = gain.entities[0], interval_of(gain.id)
-            if (gainer.entity_id, key) in explained or parties.moved_within(gain):
-                continue
             for loser in refs_attribute(gain, "counterparts"):
                 loss = lost.get((loser.entity_id, key))
                 if (
                     loss is None
-                    or parties.moved_within(loss)
+                    or (gainer.entity_id, loser.entity_id, key) in explained
                     or not any(ref.entity_id == gainer.entity_id for ref in refs_attribute(loss, "counterparts"))
                 ):
                     continue
                 around = reports.get(key, ())
                 if any(report.opposed_wars(gainer.entity_id, loser.entity_id) for report in around):
                     continue
-                built.append(self._cession(stream, build, gain, loss, around[0] if around else None))
+                cited = tuple(event for event in (gain, loss) if not parties.moved_within(event))
+                if cited:
+                    built.append(self._cession(stream, build, gain, loss, cited, around[0] if around else None))
         return built
 
     def _cession(
-        self, stream: EventStream, build: NarrativeBuilder, gain: Event, loss: Event, before: SituationReport | None
+        self,
+        stream: EventStream,
+        build: NarrativeBuilder,
+        gain: Event,
+        loss: Event,
+        cited: Sequence[Event],
+        before: SituationReport | None,
     ) -> Event:
+        """``cited`` is ``gain`` and ``loss`` without the one a merger holds."""
         gainer, loser = gain.entities[0], loss.entities[0]
         lost_regions = {ref.entity_id for ref in refs_attribute(loss, "regions")}
         regions = tuple(ref for ref in refs_attribute(gain, "regions") if ref.entity_id in lost_regions)
@@ -751,7 +768,7 @@ class CessionRule:
                 if isinstance(first.federation, EntityRef) and isinstance(second.federation, EntityRef):
                     if first.federation.entity_id == second.federation.entity_id:
                         shared = first.federation
-        constituents = [gain, loss]
+        constituents = list(cited)
         roles = [(Role.ACTOR, loser), (Role.BENEFICIARY, gainer), *((Role.LOCATION, region) for region in regions)]
         shifts = metric_shifts(stream, [gainer.entity_id, loser.entity_id], intervals_of(constituents))
         return build.event(
@@ -786,15 +803,18 @@ class MergerRule:
     window_days: int | None = 0
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
+        groups: dict[tuple[EntityId, str], list[Event]] = defaultdict(list)
+        for anchor in sorted(by_type(stream, UNIFICATION), key=_published_first):
+            groups[(anchor.entities[0].entity_id, interval_of(anchor.id))].append(anchor)
         built = []
-        for anchor in sorted(by_type(stream, UNIFICATION), key=lambda event: event.id):
-            key = interval_of(anchor.id)
-            gainer, absorbed = anchor.entities[0], refs_attribute(anchor, "unified")
+        for (_, key), anchors in sorted(groups.items(), key=lambda item: (item[0][1], item[0][0].sort_key)):
+            gainer = anchors[0].entities[0]
+            absorbed = unique_refs(ref for anchor in anchors for ref in refs_attribute(anchor, "unified"))
             absorbed_ids = {ref.entity_id for ref in absorbed}
             attached = [
                 event
                 for event in stream.in_intervals(key, *MERGER_CONSTITUENT_TYPES)
-                if event is not anchor
+                if event not in anchors
                 and not event.is_narrative
                 and _merger_constituent(event, gainer.entity_id, absorbed_ids)
             ]
@@ -810,26 +830,38 @@ class MergerRule:
                 *((Role.LOCATION, region) for region in regions),
             ]
             shifts = metric_shifts(stream, [gainer.entity_id, *absorbed_ids], [key])
+            first = anchors[0]
             built.append(
                 build.event(
                     nation_kinds.MERGER,
                     id_parts=[gainer.entity_id],
-                    constituents=[anchor, *attached],
+                    constituents=[*anchors, *attached],
                     roles=roles,
                     join=Join.ENTITY,
                     attributes=(
                         ("absorbed", absorbed),
                         ("regions", regions),
                         ("region_count", len(regions)),
-                        ("unifying_faction", anchor.attribute("unifying_faction")),
-                        ("bases", anchor.attribute("bases")),
-                        ("executive_since", anchor.attribute("executive_since")),
+                        ("unifying_faction", first.attribute("unifying_faction")),
+                        ("bases", tuple(basis for anchor in anchors for basis in _bases(anchor))),
+                        ("executive_since", first.attribute("executive_since")),
                         *bounded_shifts(shifts, roles, self.settings.metric_shifts_max),
                     ),
                     open=False,
                 )
             )
         return built
+
+
+def _published_first(anchor: Event) -> tuple[bool, str]:
+    """A unification read from the earlier snapshot's conditions leads its gainer's merger; one read from the
+    absorption (it carries ``signals``) follows."""
+    return (isinstance(anchor.attribute("signals"), tuple), anchor.id)
+
+
+def _bases(anchor: Event) -> tuple[FrozenMap, ...]:
+    value = anchor.attribute("bases")
+    return tuple(basis for basis in value if isinstance(basis, FrozenMap)) if isinstance(value, tuple) else ()
 
 
 def _merger_constituent(event: Event, gainer: EntityId, absorbed: Collection[EntityId]) -> bool:
@@ -847,12 +879,30 @@ def _merger_constituent(event: Event, gainer: EntityId, absorbed: Collection[Ent
         return any(ref.entity_id == gainer or ref.entity_id in absorbed for ref in event.entities)
     if event.event_type in MERGED_ARMIES:
         home = army_home(event)
-        return home is not None and (home.entity_id == gainer or home.entity_id in absorbed)
+        return home is not None and home.entity_id in absorbed
     if event.event_type == STATISTIC_SHIFTED:
         return event.attribute("statistic") == "numNuclearWeapons" and (nation == gainer or nation in absorbed)
     if event.event_type == BREAKAWAY_PARENT_CHANGED:
         return nation in absorbed
     return False
+
+
+def explained_pairs(stream: Iterable[Event]) -> set[tuple[EntityId, EntityId, str]]:
+    """``(gainer, loser, interval)`` for every transfer a reading explains: a unification its absorbed nations, an
+    annexation its loser, an independence its parents."""
+    found: set[tuple[EntityId, EntityId, str]] = set()
+    for event in by_type(stream, *READINGS):
+        gainer = subject_id(event)
+        if gainer is None:
+            continue
+        if event.event_type == UNIFICATION:
+            losers = refs_attribute(event, "unified")
+        elif event.event_type == INDEPENDENCE:
+            losers = refs_attribute(event, "parents")
+        else:
+            losers = tuple(ref for ref in event.entities[1:2] if ref.entity_id.domain is EntityDomain.NATION)
+        found.update((gainer, ref.entity_id, interval_of(event.id)) for ref in losers)
+    return found
 
 
 def readings(stream: Iterable[Event]) -> dict[tuple[EntityId, str], Event]:

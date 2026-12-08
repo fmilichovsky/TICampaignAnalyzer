@@ -8,7 +8,9 @@ from tinarrative.model.values import Unknown, UnknownReason
 
 PAIR = ("notifications_before.json", "notifications_after.json")
 QUEUE = "notification queue:80"
-LOG_PATH = "/gamestates/PavonisInteractive.TerraInvicta.TINotificationQueueState/0/Value/notificationSummaryQueue"
+QUEUE_PATH = "/gamestates/PavonisInteractive.TerraInvicta.TINotificationQueueState/0/Value"
+LOG_PATH = f"{QUEUE_PATH}/notificationSummaryQueue"
+PANEL_PATH = f"{QUEUE_PATH}/panelSummaryQueue"
 
 
 def run() -> tuple[Event, ...]:
@@ -25,6 +27,7 @@ def test_notification_pair_yields_one_event_per_added_removed_and_changed_entry(
         f"notification.LogXenoformingDetected/{QUEUE}/3",
         f"notification.LogXenoformingDetected/{QUEUE}/4",
         f"notification.LogHabDestroyed/{QUEUE}/5",
+        f"notification.LogArmyConquersNation/{QUEUE}/EarthEvents/1",
         f"notification.LogProjectComplete/{QUEUE}/6",
         f"notification.LogNationJoinsWar/{QUEUE}/7",
         f"notification.entry_changed/{QUEUE}/1",
@@ -46,6 +49,13 @@ def test_an_added_entry_is_dated_by_the_entry_and_cites_it() -> None:
     assert event.attribute("summary") == "Fixture summary: fleets engage."
     assert [str(ref.entity_id) for ref in event.attribute("news_feed_factions")] == ["faction:15", "faction:16"]
     assert event.confidence is Confidence.HIGH
+
+
+def test_a_panel_entry_is_an_event_of_its_own_that_cites_its_category() -> None:
+    event = by_id(run())[f"notification.LogArmyConquersNation/{QUEUE}/EarthEvents/1"]
+    (source,) = event.sources
+    assert source.entry is not None and source.entry.path == f"{PANEL_PATH}/EarthEvents/1"
+    assert [str(ref.entity_id) for ref in event.entities] == [QUEUE, "region:40"]
 
 
 def test_duplicate_entries_are_two_events_and_an_unresolved_subject_is_kept_with_low_confidence() -> None:
@@ -88,6 +98,7 @@ def test_lines_name_the_template_and_subject_but_never_the_summary() -> None:
         '(unresolved_reference, raw={"$type": "PavonisInteractive.TerraInvicta.TIMissionPhaseState", "value": 300}), '
         f"dated 2032-02-20T00:00:00 (in {QUEUE})",
         f"LogNationJoinsWar logged, dated 2032-02-25T00:00:00 (in {QUEUE})",
+        f"LogArmyConquersNation logged about NorthCoast (region:40), dated 2032-02-12T00:00:00 (in {QUEUE})",
         'LogMissionOutcome entry changed: outcome "None" -> "Success", '
         "subject NorthCoast (region:40) -> NorthCoast (region:40); "
         f"dated 2031-12-28T00:00:00 (in {QUEUE})",

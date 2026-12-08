@@ -26,7 +26,7 @@ The work items derived from this page are listed under the reconstruction item i
 | `TIMegafaunaArmyState` | Yes (army domain) | megafauna spawn and removal | 0 or 1 per save; one removed, one added across the older intervals |
 | `TIAlienArmyState` | Yes (army domain) | alien invasion armies appearing, moving and losing strength | 3 in one Protectorate save of build 1.0.53b, absent from every other save (2026-11-17); the notification log announces the spawn as `LogAlienArmySpawned` |
 | `TIOrgState` | Yes (`organization` domain) | notable councilors, hostile takeovers | `assignedCouncilor` changed on 60–83 orgs per older interval |
-| `TINotificationQueueState` | Yes (`notification queue` domain, `notificationSummaryQueue` record) | the game's own dated event log, player-centric | rolling five-year window with further pruning; subjects of kept entries rewritten |
+| `TINotificationQueueState` | Yes (`notification queue` domain, `notificationSummaryQueue` and `panelSummaryQueue` records) | the game's own dated event log, player-centric | rolling five-year window with further pruning; subjects of kept entries rewritten |
 | `TIFactionState.CombatLogs` | Yes (`CombatLogs` record) | space battles: sides, hull classes, winner | undated; grows mostly by appending |
 | `TIFactionState.Transactions` | Yes (`Transactions` record, `LedgerAnalyzer`) | dated mission and operation charges per faction: corroboration and dating only | per-label pruning of entries dated at or before the earlier save; entries never rewritten |
 | Nation `tracker_*ChangeReason_AllTime` | Yes | cause attribution for metric shifts | per-cause deltas between saves |
@@ -216,8 +216,15 @@ entry that appeared was dated inside its interval. `timerFactions` was empty in 
 `panelSummaryQueue` `$ref` pointers do not target a summary entry's `$id` (*hypothesis:* they point into the
 timer queue).
 
+Panel categories (observed 2026-12-08, the Resist-long and Protectorate samples): `Missions`,
+`CouncilorSightings`, `EarthEvents` and `SpaceEvents` held at most about 60 items each and `Bombardment` about 120,
+so each is capped. An item is an inline entry or a `$ref` pointer, and no inline entry repeated a summary entry.
+`EarthEvents` holds the nation-level log the summary queue lacks: `LogArmyConquersNation`, `LogPolicyAdopted`,
+`LogRegionChangesHands`, `LogNationJoinsWar` and `LogIndependence` among others.
+
 Implemented as the `notificationSummaryQueue` record (`notification_log`, owned by the `notification queue`
-singleton) and the `notification.*` analyzer. Each entry that appears becomes `notification.<templateName>`,
+singleton), the `panelSummaryQueue` record (`notification_panel`: the inline entries of `EarthEvents` only, each
+with its category) and the `notification.*` analyzer. Each entry that appears becomes `notification.<templateName>`,
 dated by the entry. An entry that disappears becomes `notification.entry_removed` and is never called pruned. An
 entry whose subject, outcome or faction lists changed becomes `notification.entry_changed`. The summary is an
 event attribute and is never rendered.
@@ -375,10 +382,52 @@ trade, transfers, `Effect.*`, org trades, rewards and hashed labels are counted 
   - *Not unifications.* The 18 other nations that left the European Union's federation in Protectorate lost no
     region in the interval they left.
 
+  - *Absorptions the earlier save does not show* (observed 2026-12-08, every interval of the Resist-long,
+    Protectorate and short samples; structure and counts only). 147 nations of Resist-long and 31 of Protectorate
+    lost their last region in an interval. In Resist-long 49 read as unifications and 34 as annexations; 27 were
+    cessions and 37 had no reading. In Protectorate 2 had no unification or annexation (Russia and Egypt, to the
+    Alien Administration, no log entry); the short sample's one is a unification. Of the 64 Resist-long misses:
+    - *51: the last point was held by another faction.* The faction that held the absorbed nation's last control
+      point when it was lost was not the faction holding the gainer's executive. 42 of them have a
+      `LogArmyConquersNation` entry naming one of their regions, and wars were declared and won inside the interval
+      (for example, a war against Slovakia started on 2032-02-24 and its conquest was logged on 2032-03-13). The
+      9 others (Moldova, North Macedonia, Kosovo, Algeria, Jordan, Libya, Malawi, Mozambique, South Africa) have
+      no log entry and fit the same pattern; the dev confirmed they were conquests.
+    - *11: the conditions arose inside the interval.* The gainer's executive faction held the last point when it
+      was lost, but the earlier save did not show every condition. 2 have a merge entry (Albania, Tanzania),
+      5 a conquest entry (Ireland, North Korea, Congo, South Sudan, Uganda), and 4 neither (Belarus, Slovenia,
+      Azerbaijan, Kyrgyzstan). The dev's account: technologies shorten the diplomatic cooldowns, so a takeover,
+      an alliance, a federation and a unification can follow each other within months.
+    - *2: split.* The Central African Republic went to the Caliphate and the African Union in one conquest. The
+      dev's account: each held claims on a different part. The United Kingdom merged into the European Union in
+      the interval in which Australia was released from it (already read as a `nation.independence`).
+  - *The loss record at the absorption.* Every controller change adds or moves an entry in the previous holder's
+    `lostControlPoints`, and the absorption does this for each point of the absorbed nation that survives it. The
+    game deletes the entries of the points that disappear (the `Executive` one), so only a surviving point records
+    who held it at the absorption. Its date equals the date of the absorption's log entry to the millisecond.
+  - *Log entries of the absorption.* The panel's `EarthEvents` (`TINotificationQueueState`, above) carries
+    `LogArmyConquersNation`, whose subject is the conquered nation's capital region, and `LogPolicyAdopted`, which
+    logs merges among other policies (war declarations too); a merge's subject is the absorbing nation and its date
+    the absorption's. 39 of the 49 Resist-long unifications have such a merge entry and none has a conquest entry;
+    24 of the 34 annexations have a conquest entry. In Protectorate, 17 of the 22 unifications have a merge entry
+    and 4 of the 7 annexations a conquest entry. The summary text is not read: a conquest entry names the nation
+    whose armies conquered (one ally can fight for the others), and a war entry names each side's war leader (the
+    one with the highest GDP), so the names it gives are not the gainer.
+  - *Armies at a merger* (observed 2026-12-08, the 14 Resist-long mergers with army events). No army appeared or
+    disappeared with an absorbed nation as its home; the armies an absorbed nation had (East Germany, Egypt,
+    England) show only in both nations' `armies` counts. The absorbing nation's own army events in the interval were
+    its own: Belarus had no army when Russia absorbed it in 2029-08, while Russia's armies that appeared and
+    disappeared then were fighting in Ukraine.
+  - *Arsenals in hostile absorptions.* North Korea's one warhead left with its last region while the Republic of
+    Korea's arsenal went from 8 to 9. The dev's account: warheads transfer on every absorption, but a defender
+    usually launches them before the end of a hostile one.
+
   Implemented as the unification rule of `reconstruction/territorial.py` (holder only, `executive_since` as
   context) and the `nation.merger` rule of `narrative/geopolitics.py`, which carries the merged nations' side
   effects. Of the 4 Resist cessions under the narrative rules below, the one that emptied its nation is now this
-  `nation.merger`.
+  `nation.merger`. The conquest and merge entries and the loss record at the absorption are read by the same rules
+  ([ADR-0028](../adr/0028-an-absorption-is-read-from-its-own-evidence.md)). With them, 48 of the 64 Resist-long misses
+  read as annexations and 7 as unifications; the 9 without a log entry stay unread.
 - **Metric shift magnitudes** (observed 2026-10-18, six private saves of the two campaigns, intervals of 7,
   21, 28, 92 and 113 days, aggregate counts only). Nations with an empty `regions` list (242 of 295 on the
   older build, 121 of 295 on the newer) changed no statistic and no `publicOpinion` share in any interval.

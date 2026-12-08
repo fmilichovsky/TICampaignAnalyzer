@@ -48,6 +48,9 @@ class RecordKind(StrEnum):
     NOTIFICATION_LOG = "notification_log"
     """``notificationSummaryQueue``: a list of dated typed entries (the game's own event log);
     ``NotificationEntry``."""
+    NOTIFICATION_PANEL = "notification_panel"
+    """``panelSummaryQueue``: an object of category lists holding inline entries or ``$ref`` pointers into the log;
+    the decoded categories' inline entries, as ``NotificationEntry`` carrying their category."""
     COMBAT_LOG = "combat_log"
     """``CombatLogs``: a list of ``{Date, Ships, HabFaction, Attacks, winner, WasSurprising}``, one per combat;
     ``CombatEntry``."""
@@ -59,6 +62,7 @@ LOG_KINDS = frozenset(
         RecordKind.DESTRUCTION_LOG,
         RecordKind.NAME_LOG,
         RecordKind.NOTIFICATION_LOG,
+        RecordKind.NOTIFICATION_PANEL,
         RecordKind.COMBAT_LOG,
     )
 )
@@ -122,10 +126,11 @@ class ItemEntry:
 
 @dataclass(frozen=True)
 class NotificationEntry:
-    """``notificationSummaryQueue[index]``: one entry of the game's notification log.
+    """``notificationSummaryQueue[index]``, or ``panelSummaryQueue[category][index]``: one entry of the game's log.
 
     ``summary`` is localized free text (campaign content: never logged). ``subject`` is the resolved
-    ``gotoGameState`` (``EntityRef``, ``None`` or unresolved ``Unknown``).
+    ``gotoGameState`` (``EntityRef``, ``None`` or unresolved ``Unknown``). ``category`` is the panel category, ``None``
+    in the summary log.
     """
 
     index: int
@@ -137,6 +142,7 @@ class NotificationEntry:
     alien_related: Observed
     news_feed_factions: Observed
     summary_log_factions: Observed
+    category: str | None = None
 
 
 @dataclass(frozen=True)
@@ -227,6 +233,8 @@ class RecordSet:
         base = self.location.path or ""
         if isinstance(entry, LedgerEntry):
             path = pointer_path(base, entry.label, entry.index)
+        elif isinstance(entry, NotificationEntry) and entry.category is not None:
+            path = pointer_path(base, entry.category, entry.index)
         elif self.kind in SCALAR_KINDS:
             path = base
         elif isinstance(entry, KeyedEntry) and self.kind not in PAIR_MAP_KINDS and isinstance(entry.key, str):

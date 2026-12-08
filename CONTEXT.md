@@ -82,8 +82,8 @@ _Avoid_: child, sub-event, wave member ("wave" is part of some event type names,
 
 **Explained event**:
 An event that is not reported as a narrative event of its own because another event already accounts for it,
-without citing it: a nation's unrest crossing a band in the interval of its takeover, or a territory gain that an
-annexation reading covers.
+without citing it: a nation's unrest crossing a band in the interval of its takeover, or a transfer of regions
+between the two nations of an annexation reading.
 _Avoid_: carried event, absorbed event, consumed event (the event that explains it is read, never consumed)
 
 **Ambiguous**:
