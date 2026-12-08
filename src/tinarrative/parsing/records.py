@@ -247,7 +247,7 @@ def _notification_panel(raw: Any, ctx: _Context) -> Entries:
             ctx.collector.field(ctx.state_type, f"{ctx.field}.{category}", items)
             continue
         if not isinstance(items, list):
-            ctx.collector.field_shape(ctx.state_type, ctx.field, ARRAY, items)
+            ctx.collector.field_shape(ctx.state_type, f"{ctx.field}.{category}", ARRAY, items)
             ctx.shape_findings += 1
             continue
         for position, item in enumerate(items):

@@ -295,6 +295,30 @@ def logged(
     )
 
 
+def split(*entries: tuple[str, str, EntityRef], holder: str = UNIFIER) -> Scenario:
+    """Nation 22 gives region 42 to nation 20 and region 52 to nation 23, keeping none; faction 15 holds nation 20's
+    executive, ``holder`` recorded the loss of nation 22's last point at ``ABSORBED_ON``, and the panel holds
+    ``entries``."""
+    return territory_pair(
+        {"42": ("22", "20"), "52": ("22", "23")},
+        kept={"20": ("30",), "23": ("33",)},
+        nation_before={"20": {"controlPoints": (point_ref("90"),)}, "22": {"controlPoints": (point_ref("9221"),)}},
+        nation_after={"20": {"controlPoints": (point_ref("90"),)}, "22": {"controlPoints": (point_ref("9221"),)}},
+        extra_before=(
+            control_point(BEFORE, "90", "20", UNIFIER, "Executive"),
+            control_point(BEFORE, "9221", "22", RIVAL, "Legislature"),
+            queue(BEFORE),
+        ),
+        extra_after=(
+            control_point(AFTER, "90", "20", UNIFIER, "Executive"),
+            control_point(AFTER, "9221", "22", None, "Legislature"),
+            queue(AFTER),
+        ),
+        records_before=(losses(BEFORE, holder), panel(BEFORE)),
+        records_after=(losses(AFTER, holder, ("9221", ABSORBED_ON)), panel(AFTER, *entries)),
+    )
+
+
 def conquered(*entries: tuple[str, str, EntityRef]) -> Scenario:
     """Nation 21 loses capital region 40 to nation 20 and region 41 to nation 23, keeping none; the panel holds
     ``entries``."""
@@ -676,6 +700,17 @@ def test_an_absorption_without_its_own_evidence_or_with_a_hostile_sign_is_no_lat
     assert not by_type(inferred, UNIFICATION.event_type)
 
 
+def test_a_merge_logged_for_a_nation_split_between_two_gainers_is_a_unification_into_the_one_it_names() -> None:
+    _, inferred = run(split((MERGE, ABSORBED_ON, nation_ref("20"))))
+    event = only(inferred, UNIFICATION.event_type)
+    assert event.id == "nation.unification/nation:20/nation:22" and event.confidence is Confidence.MEDIUM
+
+
+def test_the_holder_at_the_absorption_alone_reads_nothing_for_a_nation_split_between_two_gainers() -> None:
+    _, inferred = run(split())
+    assert not by_type(inferred, UNIFICATION.event_type)
+
+
 def test_a_late_unification_beside_one_the_earlier_save_shows_is_a_reading_of_its_own() -> None:
     _, inferred = run(
         merger(
@@ -716,7 +751,7 @@ def test_a_conquest_of_a_region_the_nation_did_not_lose_is_no_annexation() -> No
     assert not by_type(inferred, ANNEXATION.event_type)
 
 
-def test_a_war_annexation_without_a_log_entry_is_unchanged() -> None:
+def test_a_war_annexation_without_a_log_entry_carries_only_the_war_signal() -> None:
     _, inferred = run(war_annexation())
     assert only(inferred, ANNEXATION.event_type).attribute("signals") == ("war",)
 

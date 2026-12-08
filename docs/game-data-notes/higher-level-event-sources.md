@@ -420,14 +420,9 @@ trade, transfers, `Effect.*`, org trades, rewards and hashed labels are counted 
   Implemented as the unification rule of `reconstruction/territorial.py` (holder only, `executive_since` as
   context) and the `nation.merger` rule of `narrative/geopolitics.py`, which carries the merged nations' side
   effects. Of the 4 Resist cessions under the narrative rules below, the one that emptied its nation is now this
-  `nation.merger`. Since #849 a conquest entry naming a region the loser lost is an annexation signal
-  (`conquest_log`), and an absorption whose conditions the earlier save does not show is a unification of its own
-  (one per absorbed nation, `signals`): medium with a merge entry dated at the absorbed nation's last point loss and
-  naming the gainer (`merge_log`), low when, without one, the faction that recorded that loss holds the gainer's
-  executive in either save and every region went to the gainer (`holder_at_merger`). A war, an annexation flag or a
-  conquest entry rules the low and medium readings out. One gainer's unifications of an interval are one
-  `nation.merger`. Of the 64 Resist-long misses, 48 now read as annexations and 7 as unifications; the 9 without
-  a log entry stay unread ([ADR-0028](../adr/0028-an-absorption-is-read-from-its-own-evidence.md)).
+  `nation.merger`. The conquest and merge entries and the loss record at the absorption are read by the same rules
+  ([ADR-0028](../adr/0028-an-absorption-is-read-from-its-own-evidence.md)). With them, 48 of the 64 Resist-long misses
+  read as annexations and 7 as unifications; the 9 without a log entry stay unread.
 - **Metric shift magnitudes** (observed 2026-10-18, six private saves of the two campaigns, intervals of 7,
   21, 28, 92 and 113 days, aggregate counts only). Nations with an empty `regions` list (242 of 295 on the
   older build, 121 of 295 on the newer) changed no statistic and no `publicOpinion` share in any interval.

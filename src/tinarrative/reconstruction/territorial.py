@@ -82,10 +82,12 @@ MERGE_LOG = NOTIFICATION_PREFIX + "LogPolicyAdopted"
 """Logged for a merge among other policies; a merge's subject is the absorbing nation and its date the absorption's."""
 LOGGED_TYPES = (CONQUEST_LOG, MERGE_LOG)
 CONQUEST_SIGNAL = "conquest_log"
+"""An annexation's signal: the game logged the conquest of a region the loser lost."""
 MERGE_SIGNAL = "merge_log"
+"""A unification's signal: the game logged the merge at the absorption."""
 HOLDER_SIGNAL = "holder_at_merger"
-"""Why a unification without the conditions in the earlier save is read: the game logged the merge, or the faction
-holding the absorbing nation's executive held the absorbed nation's last control point when it was lost."""
+"""A unification's signal: the absorbing nation's executive faction held the absorbed nation's last control point when
+it was lost."""
 
 _TRACKER_STATISTICS = {tracker: statistic for statistic, tracker in TRACKERS.items()}
 
@@ -421,13 +423,27 @@ def _unification(context: Context, gainer: EntityId, transfers: Sequence[Transfe
     gainer. Every region of the absorbed nation went to the gainer. An absorbed nation without them in the earlier
     snapshot is read from the absorption itself (``_late_unification``).
     """
+    losers = list(dict.fromkeys(transfer.loser for transfer in transfers))
+    published, whole = _published_unification(context, gainer, losers, transfers)
+    late = [
+        candidate
+        for loser in losers
+        if loser not in whole and (candidate := _late_unification(context, gainer, loser, transfers)) is not None
+    ]
+    return [*((published,) if published is not None else ()), *late]
+
+
+def _published_unification(
+    context: Context, gainer: EntityId, losers: Sequence[EntityId], transfers: Sequence[Transfer]
+) -> tuple[Candidate | None, list[EntityId]]:
+    """The one unification of every loser that meets the published conditions, and those losers."""
     faction = _executive_holder(context, gainer)
+    if faction is None:
+        return None, []
     whole: list[EntityId] = []
     bases: dict[EntityId, FrozenMap] = {}
     support = Support()
-    losers = list(dict.fromkeys(transfer.loser for transfer in transfers))
-    for loser in losers if faction is not None else ():
-        assert faction is not None
+    for loser in losers:
         emptied = context.region_less_after(loser)
         if emptied is None or context.gainers_of[loser] != {gainer} or not _holds_all(context, loser, faction):
             continue
@@ -437,16 +453,10 @@ def _unification(context: Context, gainer: EntityId, transfers: Sequence[Transfe
         whole.append(loser)
         bases[loser] = basis
         support += emptied + Support(events=_unification_support(context, loser))
-    late = [
-        candidate
-        for loser in losers
-        if loser not in whole and (candidate := _late_unification(context, gainer, loser, transfers)) is not None
-    ]
     if not whole:
-        return late
-    assert faction is not None
+        return None, []
     unified = _unique_refs(context, whole)
-    return [
+    return (
         _candidate(
             context,
             UNIFICATION,
@@ -462,19 +472,19 @@ def _unification(context: Context, gainer: EntityId, transfers: Sequence[Transfe
             ),
             confidence=Confidence.HIGH,
         ),
-        *late,
-    ]
+        whole,
+    )
 
 
 def _late_unification(
     context: Context, gainer: EntityId, loser: EntityId, transfers: Sequence[Transfer]
 ) -> Candidate | None:
-    """A peaceful absorption whose conditions the earlier snapshot does not show, read from the moment of absorption.
+    """A peaceful absorption whose conditions the earlier snapshot does not show, read from the absorption (ADR-0028).
 
-    The faction that recorded the latest loss of the absorbed nation's control points held it then. A merge logged
-    at that instant names the gainer (medium); without one, that faction holding the gainer's executive in either
-    snapshot (low) needs every region to have gone to the gainer. A war, an annexation flag or a conquest entry rules
-    the reading out: that absorption was hostile.
+    The faction that recorded the latest loss of the absorbed nation's control points held the last of them then. A
+    merge logged at that instant naming the gainer is medium; without one, that faction holding the gainer's executive
+    in either snapshot is low and needs every region to have gone to the gainer. A war, an annexation flag or a
+    conquest entry rules both out.
     """
     emptied = context.region_less_after(loser)
     own = [transfer for transfer in transfers if transfer.loser == loser]
@@ -483,7 +493,7 @@ def _late_unification(
     loss = context.last_point_loss(loser)
     if loss is None:
         return None
-    holder = next((_faction_of(ref) for ref in loss.entities if _faction_of(ref) is not None), None)
+    holder = next((faction for ref in loss.entities if (faction := _faction_of(ref)) is not None), None)
     merges = context.merges(gainer, loss.attribute("recorded_on"))
     executives = {
         seat.entity_id for side in (Side.BEFORE, Side.AFTER) if (seat := _executive_holder(context, gainer, side))

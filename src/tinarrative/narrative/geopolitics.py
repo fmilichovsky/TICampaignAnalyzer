@@ -709,8 +709,8 @@ class CessionRule:
 
     A conquest without a war looks the same, hence the heuristic join. A reading explains only the transfers between
     its own nations, so a gainer's other transfers of that interval can still be cessions. A territory aggregate naming
-    two nations of one merger is that merger's, so the cession yields it (ADR-0019): it reads the loser's aggregate
-    beside a merger but cites only the gain.
+    two nations of one merger is that merger's, so the cession yields it (ADR-0019): it reads that aggregate but cites
+    only the other one.
     """
 
     settings: GeopoliticsSettings
@@ -728,8 +728,6 @@ class CessionRule:
         built = []
         for gain in sorted(by_type(stream, TERRITORY_GAINED), key=lambda event: event.id):
             gainer, key = gain.entities[0], interval_of(gain.id)
-            if parties.moved_within(gain):
-                continue
             for loser in refs_attribute(gain, "counterparts"):
                 loss = lost.get((loser.entity_id, key))
                 if (
@@ -741,8 +739,9 @@ class CessionRule:
                 around = reports.get(key, ())
                 if any(report.opposed_wars(gainer.entity_id, loser.entity_id) for report in around):
                     continue
-                cited = None if parties.moved_within(loss) else loss
-                built.append(self._cession(stream, build, gain, loss, cited, around[0] if around else None))
+                cited = tuple(event for event in (gain, loss) if not parties.moved_within(event))
+                if cited:
+                    built.append(self._cession(stream, build, gain, loss, cited, around[0] if around else None))
         return built
 
     def _cession(
@@ -751,10 +750,10 @@ class CessionRule:
         build: NarrativeBuilder,
         gain: Event,
         loss: Event,
-        cited: Event | None,
+        cited: Sequence[Event],
         before: SituationReport | None,
     ) -> Event:
-        """``cited`` is ``loss``, or ``None`` when the loss aggregate is a merger's."""
+        """``cited`` is ``gain`` and ``loss`` without the one a merger holds."""
         gainer, loser = gain.entities[0], loss.entities[0]
         lost_regions = {ref.entity_id for ref in refs_attribute(loss, "regions")}
         regions = tuple(ref for ref in refs_attribute(gain, "regions") if ref.entity_id in lost_regions)
@@ -766,7 +765,7 @@ class CessionRule:
                 if isinstance(first.federation, EntityRef) and isinstance(second.federation, EntityRef):
                     if first.federation.entity_id == second.federation.entity_id:
                         shared = first.federation
-        constituents = [gain, *((cited,) if cited is not None else ())]
+        constituents = list(cited)
         roles = [(Role.ACTOR, loser), (Role.BENEFICIARY, gainer), *((Role.LOCATION, region) for region in regions)]
         shifts = metric_shifts(stream, [gainer.entity_id, loser.entity_id], intervals_of(constituents))
         return build.event(

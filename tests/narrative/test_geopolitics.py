@@ -1306,6 +1306,18 @@ def test_a_reading_leaves_the_gainers_other_transfers_of_the_interval_to_be_cess
     assert set(cession.constituents) == {stream[1].id, stream[3].id}
 
 
+def test_a_merging_nations_gain_from_a_nation_outside_the_merger_is_a_cession_citing_only_that_loss() -> None:
+    stream = gains_from_both([unification(K1, NORTH, SOUTH, not_before=K0, unifier=RESISTANCE)])
+    gained, east_lost = stream[1], stream[3]
+
+    events = built(stream, plain(K0, K1))
+
+    assert gained.id in only(events, "nation.merger").constituents
+    cession = only(events, "nation.cession")
+    assert roles(cession) == [(Role.ACTOR, "nation:22"), (Role.BENEFICIARY, "nation:20"), (Role.LOCATION, "region:41")]
+    assert cession.constituents == (east_lost.id,)
+
+
 def test_a_merger_carries_the_absorbed_nations_losses_and_both_nations_changes() -> None:
     reading = merged(K1, NORTH, SOUTH, SOUTH_REGION)
     lost_executive = control(K1, "executive", RESISTANCE, None, subject=SOUTH)
