@@ -14,10 +14,10 @@
       "space_loss": 0.1778279410038923,
       "faction": 2.540399157198461,
       "nuclear": 0.1778279410038923,
-      "faction.takeover": 0.017
+      "faction.takeover": 0.0127
     },
     "drops": {
-      "faction.takeover": 0.0016
+      "faction.takeover": 0.00089
     },
     "scalings": {},
     "campaigns": [
