@@ -130,6 +130,7 @@ body:
         - nation.disappeared
         - nation.economic_trajectory
         - nation.education_shift
+        - nation.emissions_neutral
         - nation.executive_change_recorded
         - nation.expansion
         - nation.federation_changed
@@ -148,6 +149,7 @@ body:
         - nation.nuclear_program_changed
         - nation.pcgdp_trend
         - nation.policy_changed
+        - nation.pollution_decline
         - nation.population_changed
         - nation.population_collapse
         - nation.rank_changed
@@ -160,6 +162,7 @@ body:
         - nation.space_defences_established
         - nation.space_program_growth
         - nation.statistic_shifted
+        - nation.sustainability_moved
         - nation.territory_gained
         - nation.territory_lost
         - nation.unification

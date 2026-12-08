@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
-from ...kinds.nations import STATISTIC_SHIFTED
+from ...kinds.nations import STATISTIC_SHIFTED, SUSTAINABILITY_MOVED
 from ...model.changes import ChangeIndex, ChangeKind, StateChange, StateDiff
 from ...model.entities import EntityDomain, EntityId
 from ...model.events import Event, EventSource, SourceRole
@@ -24,6 +24,7 @@ from ...model.values import FrozenMap, Observed, Unknown
 from ..common import EventBuilder, Lookup, Side, primary
 
 PUBLIC_OPINION = "publicOpinion"
+SUSTAINABILITY_FIELD = "sustainability"
 DAYS_PER_MONTH = 365.25 / 12
 
 
@@ -158,6 +159,10 @@ class NationMetricAnalyzer:
                     events.append(event)
         for change in index.fields(EntityDomain.NATION, PUBLIC_OPINION):
             events.extend(_opinion_shifts(change, days, lookup, build))
+        for change in index.fields(EntityDomain.NATION, SUSTAINABILITY_FIELD):
+            move = _sustainability_move(change, days, lookup, build)
+            if move is not None:
+                events.append(move)
         return events
 
 
@@ -208,6 +213,25 @@ def _statistic_shift(
         sources=sources,
         entities=(lookup.ref(nation),),
         attributes=attributes,
+    )
+
+
+def _sustainability_move(change: StateChange, days: float | None, lookup: Lookup, build: EventBuilder) -> Event | None:
+    """Any fall, whatever its size, or a rise from 0; other rises are not read. The narrative rules chain them."""
+    nation = change.entity_id
+    if change.kind is not ChangeKind.VALUE or nation is None:
+        return None
+    before, after = number(change.before), number(change.after)
+    if before is None or after is None or not (after < before or before == 0 < after):
+        return None
+    if placeholder(nation, lookup):
+        return None
+    return build.event(
+        SUSTAINABILITY_MOVED,
+        id_parts=(nation,),
+        sources=(primary(change),),
+        entities=(lookup.ref(nation),),
+        attributes=(("before", before), ("after", after), ("interval_days", days)),
     )
 
 

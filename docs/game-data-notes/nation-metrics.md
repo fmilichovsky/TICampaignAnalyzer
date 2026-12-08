@@ -28,7 +28,7 @@ nations never change (see the
 | `TINationState.history*` (20 arrays) | Acknowledged `derived_history` | 32 recent samples | observed; not a long series |
 | `TINationState.historyWarStatus` | Acknowledged | unknown quantity | not the strength estimate below |
 | `TIRegionState.populationInMillions` | Yes | the only population figure | observed |
-| `TINationState.sustainability` | Yes (`nation.statistic_shifted`) | the pollution multiplier, 0 to 10, lower is cleaner; 0 is where a nation starts cleaning ([sustainability](#sustainability)) | observed; the game's rule is published |
+| `TINationState.sustainability` | Yes (`nation.statistic_shifted`, `nation.sustainability_moved`) | the pollution multiplier, 0 to 10, lower is cleaner; 0 is where a nation starts cleaning ([sustainability](#sustainability)) | observed; the game's rule is published |
 | `TIRegionState.boostPerYear_dekatons`, `missionControl`, `antiSpaceDefenses`, `numSTOFighters` | Yes, unused | space-support assets per region | observed |
 | `TIArmyState.deploymentType` | Yes, copied raw | `Standard` or `Naval`; navies are armies | observed |
 | `TIRegionState.occupations`, `leadOccupier` | Yes (`occupations` as a nation -> fraction map) | occupation | observed; `leadOccupier` set only on a fully occupied region ([strength](#armies-navies-and-a-strength-estimate)) |

@@ -24,6 +24,7 @@ from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
 from tinarrative.benchmarking.calibration.must_tell import (
     CampaignNames,
+    Concern,
     MustTellError,
     MustTellInputs,
     load_inputs,
@@ -183,12 +184,26 @@ def test_a_list_parses_with_its_defaults() -> None:
     assert (first.title, first.period, first.concerns, first.floor, first.source) == (
         "Germany unites",
         ("2030-04-01", "2030-04-01"),
-        ("Germany",),
+        (Concern("Germany"),),
         "major",
         "recalled",
     )
-    assert first.types == () and first.theme is None
+    assert first.types == () and first.theme is None and first.series == ()
     assert found.entries[1].floor == "campaign_defining"
+
+
+def test_a_concern_and_a_part_are_a_name_or_a_name_with_a_role() -> None:
+    text = LIST.replace(
+        JAPAN,
+        'concerns = [{ name = "Resistance", role = "actor" }]\n'
+        'series = ["Japan", { name = "Korea", role = "target" }]\n'
+        f'types = ["{MEMBER}"]',
+    )
+
+    japan = parse_list(text, "c").entries[2]
+
+    assert japan.concerns == (Concern("Resistance", "actor"),)
+    assert japan.series == (Concern("Japan"), Concern("Korea", "target"))
 
 
 @pytest.mark.parametrize(
@@ -203,6 +218,10 @@ def test_a_list_parses_with_its_defaults() -> None:
         (lambda text: text.replace('types = ["nation.cession"]', 'types = ["nation.cession"]\ntheme = "X"'), "after"),
         (lambda text: text.replace("cutoff = 2031-01-01", ""), "cutoff"),
         (lambda text: text + "\n[oops", "c"),
+        (lambda text: text.replace('["Spain"]', '[{ name = "Spain", role = "victor" }]'), "Spain fights on.*victor"),
+        (lambda text: text.replace('["Spain"]', '[{ name = "Spain" }]'), "Spain fights on"),
+        (lambda text: text.replace('["France"]', '[]\nseries = ["France", "Spain"]'), "France reforms.*a concern"),
+        (lambda text: text.replace('["France"]', '["France"]\nseries = ["Spain"]'), "France reforms.*two parts"),
     ],
 )
 def test_an_invalid_list_names_the_entry(edit: Any, message: str) -> None:
@@ -639,3 +658,111 @@ def test_an_event_naming_a_known_gap_s_concerns_stays_a_blind_spot() -> None:
     # The summit is a blind spot of the list without the gap, and stays one beside it.
     blind = document["views"]["blind-spots"]["campaigns"]["c"]["within"]
     assert "summit" in [spot["id"] for spot in blind]
+
+
+# --- Roles and series ---------------------------------------------------------------------------------------------
+
+RESISTANCE_TAKES = f'concerns = [{{ name = "Resistance", role = "actor" }}, "Japan"]\ntypes = ["{MEMBER}"]'
+REVERSED = event(
+    "reversed",
+    MEMBER,
+    "major",
+    3,
+    ("faction:2", "the Academy", "actor"),
+    ("nation:3", "Japan", "target"),
+    ("faction:1", "the Resistance", "loser"),
+)
+
+
+def test_a_concern_naming_a_role_drops_the_takeover_running_the_other_way() -> None:
+    rows = [*table(), REVERSED]
+    plain = entries(view(rows=rows))["The Resistance takes Japan"]
+    taker = entries(view(LIST.replace(JAPAN, RESISTANCE_TAKES), rows=rows))["The Resistance takes Japan"]
+
+    # The Academy took Japan from the Resistance: a party to the takeover, but as its loser.
+    assert {candidate["id"] for candidate in plain["candidates"]} == {"take-3", "reversed"}
+    assert [candidate["id"] for candidate in taker["candidates"]] == ["take-3"]
+    assert taker["concerns"][0] == {"name": "Resistance", "role": "actor", "ids": ["faction:1"]}
+
+
+def test_a_missing_entry_names_the_event_that_links_its_concerns_in_other_roles() -> None:
+    text = LIST.replace(JAPAN, f'concerns = [{{ name = "Academy", role = "loser" }}, "Japan"]\ntypes = ["{MEMBER}"]')
+    document = view(text)
+    entry = entries(document)["The Resistance takes Japan"]
+
+    assert entry["verdict"] == "missing" and entry["candidates"] == []
+    assert entry["misroled"] == {
+        "event": {**entry["misroled"]["event"], "id": "academy"},
+        "roles": [{"name": "Academy", "role": "loser", "given": ["actor"]}],
+    }
+    assert "    academy links them with Academy as actor, not loser" in render_views(document).splitlines()
+    assert "Academy as loser, Japan" in render_views(document)
+    assert all(found["misroled"] is None for found in entries(view()).values())
+
+
+SERIES = f"""
+[[entries]]
+title = "Spain takes its neighbours"
+period = [2030-07-01, 2030-10-01]
+concerns = [{{ name = "Spain", role = "actor" }}]
+series = ["France", "Korea"]
+types = ["{THIRD}"]
+source = "recalled"
+note = "One war per neighbour."
+"""
+WARS = [
+    event("war-france", THIRD, "major", 2, ("nation:4", "Spain", "actor"), ("nation:2", "France", "target")),
+    event("war-korea", THIRD, "major", 3, ("nation:4", "Spain", "actor"), ("nation:5", "Korea", "target")),
+]
+
+
+def test_a_series_told_by_separate_events_reads_stated_with_one_fragment_per_event() -> None:
+    document = view(LIST + SERIES, rows=[*table(), *WARS])
+    spain = entries(document)["Spain takes its neighbours"]
+
+    assert spain["verdict"] == "stated"
+    assert [(part["name"], part["verdict"], part["best"]["id"]) for part in spain["series"]] == [
+        ("France", "stated", "war-france"),
+        ("Korea", "stated", "war-korea"),
+    ]
+    assert {candidate["id"] for candidate in spain["candidates"]} == {"war-france", "war-korea"}
+    # Two unconnected events tell it: the fragmentation smell's count.
+    assert spain["fragmentation"]["replay"] == 2
+    lines = render_views(document).splitlines()
+    assert " - Spain as actor - series France, Korea - " in "\n".join(lines)
+    assert "  series   2 of 2 parts stated" in lines
+    assert "    France: stated - war-france" in lines
+
+
+def test_a_series_reads_its_weakest_part_and_names_its_best() -> None:
+    document = view(LIST + SERIES, rows=[*table(), WARS[0]])
+    spain = entries(document)["Spain takes its neighbours"]
+
+    assert [part["verdict"] for part in spain["series"]] == ["stated", "missing"]
+    assert spain["verdict"] == "missing" and spain["best"] is None
+    assert "  series   1 of 2 parts stated" in render_views(document).splitlines()
+
+
+def test_one_event_with_a_split_role_tells_every_part_of_a_series() -> None:
+    text = LIST + SERIES.replace('series = ["France", "Korea"]', 'series = ["Japan", "Philippines"]').replace(
+        '"Spain", role = "actor"', '"Resistance", role = "actor"'
+    ).replace(f'types = ["{THIRD}"]', f'types = ["{GROUP}"]')
+    spain = entries(view(text))["Spain takes its neighbours"]
+
+    assert [(part["verdict"], part["best"]["id"]) for part in spain["series"]] == [
+        ("stated", "wave"),
+        ("stated", "wave"),
+    ]
+    assert spain["verdict"] == "stated" and spain["fragmentation"]["replay"] == 1
+
+
+def test_a_series_mixes_its_parts_verdicts_and_its_crowd_reads_its_concerns_only() -> None:
+    text = LIST + SERIES.replace('series = ["France", "Korea"]', 'series = ["Japan", "Philippines"]').replace(
+        '"Spain", role = "actor"', '"Resistance", role = "actor"'
+    ).replace(f'types = ["{THIRD}"]', f'types = ["{MEMBER}"]')
+    spain = entries(view(text))["Spain takes its neighbours"]
+
+    assert [part["verdict"] for part in spain["series"]] == ["member", "member"]
+    assert spain["verdict"] == "member"
+    # The Academy's takeover of Japan shares a part, not the concern: no crowd.
+    assert "academy" not in [item["id"] for item in spain["crowd"]]

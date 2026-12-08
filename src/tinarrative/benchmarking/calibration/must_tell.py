@@ -9,19 +9,27 @@ import json
 import re
 import tomllib
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 from typing import Any, Final
 
-from tinarrative.benchmarking.calibration.concerns import centers_on, concerns_match, links, mentions
+from tinarrative.benchmarking.calibration.concerns import (
+    Resolved,
+    centers_on,
+    concerns_match,
+    links,
+    mentions,
+    roles_given,
+)
 from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.replay import LEVELS, CampaignResult, Replay, ReplayError
 from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS, ReportSettings
 from tinarrative.benchmarking.calibration.themes import THEMES_PATH, ThemesError, load_themes
 from tinarrative.benchmarking.manifest import MANIFEST
 from tinarrative.kinds.registry import KINDS
+from tinarrative.model.events import ROLE_ORDER
 
 MUST_TELL_FILE: Final = "must-tell.toml"
 THEMES_FILE: Final = THEMES_PATH.name
@@ -51,6 +59,7 @@ _ENTRY_KEYS: Final = frozenset(
         "recalled_dates",
         "judged",
         "concerns",
+        "series",
         "floor",
         "source",
         "note",
@@ -67,10 +76,21 @@ FAR_DAYS: Final = 365
 """How far a draft's period may lie from its recalled dates before it is flagged."""
 WORLD: Final = "the world"
 """How the text names what an entry with no concerns is about."""
+ROLES: Final = tuple(role.value for role in ROLE_ORDER)
+"""The role names a concern or a part may name: the events' own, one vocabulary for every event type."""
 
 
 class MustTellError(ReplayError):
     """A must-tell list that does not follow its format or does not resolve against its campaign's table."""
+
+
+@dataclass(frozen=True)
+class Concern:
+    """A nation, faction or federation an entry names, as a concern or a part of its series, by name, and the role
+    it must hold in a stating event (``None`` for any)."""
+
+    name: str
+    role: str | None = None
 
 
 @dataclass(frozen=True)
@@ -80,8 +100,8 @@ class Entry:
     title: str
     period: tuple[str, str]
     """The first and last save the episode spans in the data, as ISO dates."""
-    concerns: tuple[str, ...]
-    """Nations and factions, by name."""
+    concerns: tuple[Concern, ...]
+    """Nations, factions and federations every stating event links."""
     floor: str
     source: str
     note: str
@@ -89,6 +109,9 @@ class Entry:
     theme: str | None = None
     known_gap: str | None = None
     """The link to the issue that will make the episode tellable: the package cannot tell it yet."""
+    series: tuple[Concern, ...] = ()
+    """The parts the episode must be told with one at a time, each with every concern; none for an entry told
+    whole."""
 
 
 @dataclass(frozen=True)
@@ -99,13 +122,14 @@ class Draft:
     title: str
     recalled: tuple[str, str]
     """The first and last recalled date, as ISO dates; any day, not a save."""
-    concerns: tuple[str, ...]
+    concerns: tuple[Concern, ...]
     floor: str
     source: str
     note: str
     types: tuple[str, ...] = ()
     theme: str | None = None
     known_gap: str | None = None
+    series: tuple[Concern, ...] = ()
     judged: tuple[str, ...] | None = None
     """Each an event id or an event's exact label, resolved among the draft's candidates."""
 
@@ -180,9 +204,12 @@ def _entry(item: Any, where: str) -> Entry | Draft:
             f"{where}: recalled_dates must be a date or [first date, last date]",
             where,
         )
-    concerns = item.get("concerns")
-    if not isinstance(concerns, list) or not all(isinstance(n, str) and n.strip() for n in concerns):
-        raise MustTellError(f"{where}: concerns must be a list of nation and faction names")
+    concerns = _concerns(item.get("concerns"), "concerns", where)
+    series = _concerns(item.get("series", []), "series", where)
+    if "series" in item and not concerns:
+        raise MustTellError(f"{where}: a series needs a concern to tell each part with")
+    if "series" in item and len(series) < 2:
+        raise MustTellError(f"{where}: a series needs at least two parts")
     floor = item.get("floor", "major")
     if floor not in FLOORS:
         raise MustTellError(f"{where}: floor {floor!r} is not one of {', '.join(FLOORS)}")
@@ -215,7 +242,8 @@ def _entry(item: Any, where: str) -> Entry | Draft:
         raise MustTellError(f"{where}: concerns must name a nation or faction, or be empty beside types or a theme")
     shared = {
         "title": title.strip(),
-        "concerns": tuple(name.strip() for name in concerns),
+        "concerns": concerns,
+        "series": series,
         "floor": floor,
         "source": source,
         "note": note.strip(),
@@ -229,6 +257,27 @@ def _entry(item: Any, where: str) -> Entry | Draft:
     if judged is not None and (not isinstance(judged, list) or not all(isinstance(value, str) for value in judged)):
         raise MustTellError(f"{where}: judged must be a list of event ids or labels")
     return Draft(recalled=span, judged=None if judged is None else tuple(judged), **shared)
+
+
+def _concerns(value: Any, key: str, where: str) -> tuple[Concern, ...]:
+    """The concerns or the parts under ``key``: each a name, or a table of a name and the role it must hold."""
+    shape = f"{where}: {key} must be a list of nation, faction and federation names, each a name or {{ name, role }}"
+    if not isinstance(value, list):
+        raise MustTellError(shape)
+    found = []
+    for item in value:
+        if isinstance(item, str) and item.strip():
+            found.append(Concern(item.strip()))
+            continue
+        if not isinstance(item, dict) or set(item) != {"name", "role"}:
+            raise MustTellError(shape)
+        name, role = item["name"], item["role"]
+        if not isinstance(name, str) or not name.strip():
+            raise MustTellError(shape)
+        if role not in ROLES:
+            raise MustTellError(f"{where}: {key} names {name!r} in role {role!r}, not one of {', '.join(ROLES)}")
+        found.append(Concern(name.strip(), role))
+    return tuple(found)
 
 
 def _span(value: Any, key: str, shape: str, where: str) -> tuple[str, str]:
@@ -440,16 +489,32 @@ def shift_months(day: str, months: int) -> str:
 
 @dataclass(frozen=True)
 class _Matched:
-    """A resolved entry: its concerns as entity ids per name, its window and its type filter."""
+    """A resolved entry: its concerns and the parts of its series, each as entity ids, its window and its type
+    filter."""
 
     entry: Entry
-    concerns: tuple[tuple[str, tuple[str, ...]], ...]
+    concerns: tuple[Resolved, ...]
     window: tuple[str, str]
     types: frozenset[str] | None
+    parts: tuple[Resolved, ...] = ()
 
     @property
     def ids(self) -> frozenset[str]:
-        return frozenset(entity for _, ids in self.concerns for entity in ids)
+        """The entities of the concerns, not of the parts: the crowd and the balance read these."""
+        return frozenset(entity for concern in self.concerns for entity in concern.ids)
+
+    @property
+    def groups(self) -> tuple[tuple[Resolved, ...], ...]:
+        """What one statement must hold to state the entry: its concerns, with each part in turn for a series."""
+        return _groups(self.concerns, self.parts, series=bool(self.entry.series))
+
+
+def _groups(
+    concerns: Sequence[Resolved], parts: Sequence[Resolved], *, series: bool
+) -> tuple[tuple[Resolved, ...], ...]:
+    if not series:
+        return (tuple(concerns),)
+    return tuple((*concerns, part) for part in parts)
 
 
 @dataclass(frozen=True)
@@ -570,23 +635,45 @@ def _campaign(
     by_id = {row["id"]: row for row in rows}
     spans = {row["id"]: row_span(row) for row in narrative}
     concerning = {row["id"]: centers_on(row) for row in narrative}
-    candidates = [
+    # Per entry, per group (its concerns, with each part in turn for a series), the candidates and the central ones.
+    grouped = [
         [
-            row["id"]
-            for row in narrative
-            if meets(spans[row["id"]], item.window)
-            and (item.types is None or row["type"] in item.types)
-            and concerns_match(row, item.concerns)
+            [
+                row["id"]
+                for row in narrative
+                if meets(spans[row["id"]], item.window)
+                and (item.types is None or row["type"] in item.types)
+                and concerns_match(row, group)
+            ]
+            # A known gap is a placeholder no event can tell yet: it matches none.
+            if item.entry.known_gap is None
+            else []
+            for group in item.groups
         ]
-        # A known gap is a placeholder no event can tell yet: it matches none.
-        if item.entry.known_gap is None
-        else []
         for item in matched
     ]
-    central = [_central(concerning, item.concerns, ids) for item, ids in zip(matched, candidates, strict=True)]
+    centrals = [
+        [_central(concerning, group, ids) for group, ids in zip(item.groups, found, strict=True)]
+        for item, found in zip(matched, grouped, strict=True)
+    ]
+    candidates = [list(dict.fromkeys(identifier for ids in found for identifier in ids)) for found in grouped]
     now, then = (_state(rows, result, found) for result, found in zip(results, tiers, strict=True))
-    read = [_read(now, chosen.entries[number].floor, ids, central[number]) for number, ids in enumerate(candidates)]
-    coded = [_read(then, chosen.entries[number].floor, ids, central[number]) for number, ids in enumerate(candidates)]
+    parts_now = [
+        [_read(now, item.entry.floor, ids, central) for ids, central in zip(found, own, strict=True)]
+        for item, found, own in zip(matched, grouped, centrals, strict=True)
+    ]
+    parts_then = [
+        [_read(then, item.entry.floor, ids, central) for ids, central in zip(found, own, strict=True)]
+        for item, found, own in zip(matched, grouped, centrals, strict=True)
+    ]
+    read = [
+        _weakest(now, item.entry.floor, ids, frozenset().union(*own), found)
+        for item, ids, own, found in zip(matched, candidates, centrals, parts_now, strict=True)
+    ]
+    coded = [
+        _weakest(then, item.entry.floor, ids, frozenset().union(*own), found)
+        for item, ids, own, found in zip(matched, candidates, centrals, parts_then, strict=True)
+    ]
     context = _Context(narrative, spans, by_id, saves, now, concerning)
     drafts = [_draft(chosen, draft, names, context, inputs, settings) for draft in chosen.drafts]
     judged = [item["id"] for draft in drafts for item in draft["candidates"] if item["judged"]]
@@ -599,10 +686,18 @@ def _campaign(
         for identifier in (*(identifier for ids in candidates for identifier in ids), *judged)
         for reacher in now.reachers.get(identifier, ())
     )
+    # The events in the package, whatever their tier: where a hint looks for an event linking in other roles.
+    placed = frozenset(row["id"] for row in narrative if row["id"] in now.placed)
     entries = []
-    for item, ids, reading, code in zip(matched, candidates, read, coded, strict=True):
+    for item, ids, reading, code, by_part, by_part_code in zip(
+        matched, candidates, read, coded, parts_now, parts_then, strict=True
+    ):
         entry = item.entry
         gap = entry.known_gap is not None
+        hints = [
+            _hints(group, item, part.verdict, by_id, now, concerning, placed) if not gap else (None, None)
+            for group, part in zip(item.groups, by_part, strict=True)
+        ]
         crowd = sorted(
             (
                 identifier
@@ -621,14 +716,29 @@ def _campaign(
                 "floor": entry.floor,
                 "period": list(entry.period),
                 "window": list(item.window),
-                "concerns": [{"name": concern, "ids": list(found)} for concern, found in item.concerns],
+                "concerns": [_resolved(concern) for concern in item.concerns],
+                "series": [
+                    {
+                        **_resolved(resolved),
+                        "verdict": part.verdict,
+                        "code_verdict": part_code.verdict,
+                        "best": None if part.best is None else _event(by_id, now, part.best, reading.marked),
+                        "unlinked": unlinked,
+                        "misroled": misroled,
+                    }
+                    for resolved, part, part_code, (unlinked, misroled) in zip(
+                        item.parts, by_part, by_part_code, hints, strict=True
+                    )
+                ]
+                if entry.series
+                else [],
                 "types": None if item.types is None else sorted(item.types),
                 "theme": entry.theme,
                 "note": entry.note,
                 "known_gap": entry.known_gap,
                 "verdict": reading.verdict,
                 "code_verdict": code.verdict,
-                "best": None if not reading.ranked else _event(by_id, now, reading.ranked[0], reading.marked),
+                "best": None if reading.best is None else _event(by_id, now, reading.best, reading.marked),
                 "fragmentation": {
                     "replay": len(reading.fragments),
                     "code": len(code.fragments),
@@ -642,9 +752,9 @@ def _campaign(
                     )
                 ],
                 "crowd": [_event(by_id, now, identifier) for identifier in crowd],
-                "unlinked": (
-                    _unlinked(item, by_id, now, concerning) if reading.verdict == "missing" and not gap else None
-                ),
+                # A series carries its hints by part.
+                "unlinked": None if entry.series else hints[0][0],
+                "misroled": None if entry.series else hints[0][1],
                 # No event links every concern, yet some share one: the entry may be what is wrong.
                 "no_candidate_hint": not ids and bool(crowd),
             }
@@ -677,40 +787,121 @@ def _campaign(
     }, blind
 
 
+def _hints(
+    group: Sequence[Resolved],
+    item: _Matched,
+    verdict: str,
+    rows: Mapping[str, Mapping[str, Any]],
+    state: _State,
+    concerning: Mapping[str, frozenset[str]],
+    placed: frozenset[str],
+) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    """Why a missing entry, or a missing part of a series, has no candidate: the top-level event that mentions every
+    concern in separate statements, and the event in the package, of any tier, that links them in other roles;
+    neither when it is not missing."""
+    if verdict != "missing":
+        return None, None
+    return (
+        _unlinked(group, item, rows, state, concerning),
+        _misroled(group, item, rows, state, concerning, placed),
+    )
+
+
+def _hinted(
+    item: _Matched,
+    group: Sequence[Resolved],
+    rows: Mapping[str, Mapping[str, Any]],
+    state: _State,
+    concerning: Mapping[str, frozenset[str]],
+    test: Callable[[Mapping[str, Any]], bool],
+    pool: frozenset[str],
+) -> str | None:
+    """The best event of ``pool`` of an entry's types within its window that passes ``test``, ranked as candidates
+    are; ``None`` when none does."""
+    found = sorted(
+        identifier
+        for identifier in pool
+        if meets(row_span(rows[identifier]), item.window)
+        and (item.types is None or rows[identifier]["type"] in item.types)
+        and test(rows[identifier])
+    )
+    if not found:
+        return None
+    return _read(state, item.entry.floor, found, _central(concerning, group, found)).best
+
+
 def _unlinked(
+    group: Sequence[Resolved],
     item: _Matched,
     rows: Mapping[str, Mapping[str, Any]],
     state: _State,
     concerning: Mapping[str, frozenset[str]],
 ) -> dict[str, Any] | None:
     """Why a missing entry with several concerns has no candidate when its parties sit in separate statements: the
-    best top-level event of its types within its window, ranked as candidates are, that mentions every concern but
-    links them in no statement, with the concerns' names; ``None`` when no event does."""
-    if len(item.concerns) < 2:
+    best event that mentions every concern but links them in no statement, with the concerns' names; ``None`` when
+    no event does."""
+    if len(group) < 2:
         return None
-    found = sorted(
-        identifier
-        for identifier in state.top
-        if meets(row_span(rows[identifier]), item.window)
-        and (item.types is None or rows[identifier]["type"] in item.types)
-        and all(mentions(rows[identifier]) & set(ids) for _, ids in item.concerns)
-        and not links(rows[identifier], [ids for _, ids in item.concerns])
+    best = _hinted(
+        item,
+        group,
+        rows,
+        state,
+        concerning,
+        lambda row: (
+            all(mentions(row) & set(concern.ids) for concern in group)
+            and not links(row, [concern.ids for concern in group])
+        ),
+        state.top,
     )
-    if not found:
+    if best is None:
         return None
-    best = _read(state, item.entry.floor, found, _central(concerning, item.concerns, found)).ranked[0]
-    return {"event": _event(rows, state, best), "concerns": [name for name, _ in item.concerns]}
+    return {"event": _event(rows, state, best), "concerns": [concern.name for concern in group]}
+
+
+def _misroled(
+    group: Sequence[Resolved],
+    item: _Matched,
+    rows: Mapping[str, Mapping[str, Any]],
+    state: _State,
+    concerning: Mapping[str, frozenset[str]],
+    placed: frozenset[str],
+) -> dict[str, Any] | None:
+    """Why a missing entry that names a role has no candidate when an event links its concerns in other roles: the
+    best such event, with each concern that names a role, that role and the roles the event gives it; ``None`` when
+    no event does."""
+    if all(concern.role is None for concern in group):
+        return None
+    ids = [concern.ids for concern in group]
+    best = _hinted(
+        item, group, rows, state, concerning, lambda row: links(row, ids) and not concerns_match(row, group), placed
+    )
+    if best is None:
+        return None
+    given = roles_given(rows[best], group)
+    return {
+        "event": _event(rows, state, best),
+        "roles": [
+            {"name": concern.name, "role": concern.role, "given": list(roles)}
+            for concern, roles in zip(group, given, strict=True)
+            if concern.role is not None
+        ],
+    }
+
+
+def _resolved(concern: Resolved) -> dict[str, Any]:
+    return {"name": concern.name, "role": concern.role, "ids": list(concern.ids)}
 
 
 def _central(
-    concerning: Mapping[str, frozenset[str]], concerns: Sequence[tuple[str, Sequence[str]]], candidates: Sequence[str]
+    concerning: Mapping[str, frozenset[str]], concerns: Sequence[Resolved], candidates: Sequence[str]
 ) -> frozenset[str]:
     """The candidates that center on every concern, which rank first within a verdict; every candidate of an entry
     about the whole world."""
     return frozenset(
         identifier
         for identifier in candidates
-        if all(concerning.get(identifier, frozenset()) & set(ids) for _, ids in concerns)
+        if all(concerning.get(identifier, frozenset()) & set(concern.ids) for concern in concerns)
     )
 
 
@@ -754,13 +945,16 @@ def _match(
     for day in entry.period:
         _check_save(saves, day, f"{where}: period")
     window = widen(entry.period, settings)
-    concerns = []
-    for concern in entry.concerns:
+    resolved = []
+    for concern in (*entry.concerns, *entry.series):
         try:
-            concerns.append((concern, names.resolve(concern, *window)))
+            resolved.append(Resolved(concern.name, names.resolve(concern.name, *window), concern.role))
         except MustTellError as error:
             raise MustTellError(f"{where}: {error}") from error
-    return _Matched(entry, tuple(concerns), window, _types(entry.types, entry.theme, inputs))
+    count = len(entry.concerns)
+    return _Matched(
+        entry, tuple(resolved[:count]), window, _types(entry.types, entry.theme, inputs), tuple(resolved[count:])
+    )
 
 
 def _types(types: tuple[str, ...], theme: str | None, inputs: MustTellInputs) -> frozenset[str] | None:
@@ -817,24 +1011,34 @@ def _draft(
         shift_months(first, -settings.draft_window_months),
         shift_months(last, settings.draft_window_months),
     )
-    concerns: list[tuple[str, tuple[str, ...]]] = []
     unresolved: list[str] = []
-    for concern in draft.concerns:
-        try:
-            concerns.append((concern, names.resolve(concern, *window)))
-        except MustTellError:
-            unresolved.append(concern)
+
+    def resolve(named: Sequence[Concern]) -> list[Resolved]:
+        found = []
+        for concern in named:
+            try:
+                found.append(Resolved(concern.name, names.resolve(concern.name, *window), concern.role))
+            except MustTellError:
+                unresolved.append(concern.name)
+        return found
+
+    concerns, parts = resolve(draft.concerns), resolve(draft.series)
     types = _types(draft.types, draft.theme, inputs)
-    candidates = [
-        row["id"]
-        for row in context.narrative
-        if draft.known_gap is None
-        and (concerns or not draft.concerns)
-        and meets(context.spans[row["id"]], window)
-        and (types is None or row["type"] in types)
-        and concerns_match(row, concerns)
-    ]
-    ranked = _read(context.state, draft.floor, candidates, _central(context.concerning, concerns, candidates)).ranked
+    groups = _groups(concerns, parts, series=bool(draft.series))
+    candidates = list(
+        dict.fromkeys(
+            row["id"]
+            for group in groups
+            for row in context.narrative
+            if draft.known_gap is None
+            and (concerns or not draft.concerns)
+            and meets(context.spans[row["id"]], window)
+            and (types is None or row["type"] in types)
+            and concerns_match(row, group)
+        )
+    )
+    central = frozenset().union(*(_central(context.concerning, group, candidates) for group in groups))
+    ranked = _read(context.state, draft.floor, candidates, central).ranked
     chosen_ids = None if draft.judged is None else _judged_ids(where, draft.judged, ranked, context.rows)
     flags: set[str] = set()
     period: tuple[str, str] | None
@@ -858,7 +1062,8 @@ def _draft(
         "floor": draft.floor,
         "recalled": list(draft.recalled),
         "window": list(window),
-        "concerns": [{"name": concern, "ids": list(found)} for concern, found in concerns],
+        "concerns": [_resolved(concern) for concern in concerns],
+        "series": [_resolved(part) for part in parts],
         "unresolved": unresolved,
         "types": None if types is None else sorted(types),
         "theme": draft.theme,
@@ -941,6 +1146,8 @@ class _Reading:
     ranked: tuple[str, ...]
     marked: frozenset[str]
     fragments: frozenset[str]
+    best: str | None = None
+    """The candidate that gives the verdict: the first ranked, or a series' weakest part's best."""
 
 
 def _verdict(state: _State, floor: str, identifier: str) -> str:
@@ -980,7 +1187,22 @@ def _read(state: _State, floor: str, candidates: Sequence[str], central: frozens
         if identifier not in top and len(state.reachers.get(identifier, ())) > 1
         for reacher in state.reachers[identifier]
     }
-    return _Reading(verdict, tuple(ranked), marked, frozenset(top | shared))
+    return _Reading(verdict, tuple(ranked), marked, frozenset(top | shared), ranked[0] if ranked else None)
+
+
+def _weakest(
+    state: _State, floor: str, candidates: Sequence[str], central: frozenset[str], parts: Sequence[_Reading]
+) -> _Reading:
+    """An entry read from the readings of its groups: the one group of an entry told whole, else a series, whose
+    weakest part gives the verdict and the best candidate. Its candidates rank as one entry's; the ones to judge and
+    the top-level events stating it are those of every part."""
+    if len(parts) == 1:
+        return parts[0]
+    weakest = max(parts, key=lambda part: VERDICTS.index(part.verdict))
+    ranked = _read(state, floor, candidates, central).ranked
+    marked = frozenset().union(*(part.marked for part in parts))
+    fragments = frozenset().union(*(part.fragments for part in parts))
+    return _Reading(weakest.verdict, ranked, marked, fragments, weakest.best)
 
 
 def _event(
@@ -1119,9 +1341,11 @@ def _draft_text(draft: Mapping[str, Any], *, uncapped: bool = False) -> list[str
     recalled = first if first == last else f"{first}..{last}"
     window = "..".join(draft["window"])
     concerns = (
-        ", ".join([item["name"] for item in draft["concerns"]] + [f"{n} (unresolved)" for n in draft["unresolved"]])
+        ", ".join([_named(item) for item in draft["concerns"]] + [f"{n} (unresolved)" for n in draft["unresolved"]])
         or WORLD
     )
+    if draft["series"]:
+        concerns += f" - series {', '.join(_named(item) for item in draft['series'])}"
     narrowed = ""
     if draft["theme"] is not None:
         narrowed = f" - theme {draft['theme']}"
@@ -1238,7 +1462,9 @@ def entry_text(entry: Mapping[str, Any], code_state: bool, *, uncapped: bool = F
     verdict = entry["verdict"]
     if not code_state and entry["code_verdict"] != verdict:
         verdict += f" (code: {entry['code_verdict']})"
-    concerns = ", ".join(item["name"] for item in entry["concerns"]) or WORLD
+    concerns = ", ".join(_named(item) for item in entry["concerns"]) or WORLD
+    if entry["series"]:
+        concerns += f" - series {', '.join(_named(item) for item in entry['series'])}"
     head = [
         f"{entry['title']}",
         f"  {entry['source']} - floor {_level(entry['floor'])} - {period} - {concerns}{narrowed}",
@@ -1253,6 +1479,8 @@ def entry_text(entry: Mapping[str, Any], code_state: bool, *, uncapped: bool = F
         *head,
         f"  verdict  {verdict}",
         *_unlinked_text(entry.get("unlinked")),
+        *_misroled_text(entry.get("misroled")),
+        *_series_text(entry["series"], code_state),
         f"  fragmentation {fragmentation}",
         *(_event_text(item) for item in entry["shared"][:cap]),
     ]
@@ -1274,6 +1502,39 @@ def entry_text(entry: Mapping[str, Any], code_state: bool, *, uncapped: bool = F
     if crowd_cap is not None and len(crowd) > crowd_cap:
         lines.append(f"    ... {len(crowd) - crowd_cap} more cut; --format json or --entry lists all")
     return lines
+
+
+def _named(concern: Mapping[str, Any]) -> str:
+    """A concern or a part as the text names it: its name, and the role it must hold."""
+    return concern["name"] if concern.get("role") is None else f"{concern['name']} as {concern['role']}"
+
+
+def _series_text(parts: Sequence[Mapping[str, Any]], code_state: bool) -> list[str]:
+    """A series' count of parts stated, then each part's verdict, its best candidate and its hints."""
+    if not parts:
+        return []
+    stated = sum(1 for part in parts if part["verdict"] == "stated")
+    lines = [f"  series   {stated} of {len(parts)} parts stated"]
+    for part in parts:
+        verdict = part["verdict"]
+        if not code_state and part["code_verdict"] != verdict:
+            verdict += f" (code: {part['code_verdict']})"
+        best = "" if part["best"] is None else f" - {part['best']['label']}"
+        lines.append(f"    {_named(part)}: {verdict}{best}")
+        lines += [f"  {line}" for line in (*_unlinked_text(part["unlinked"]), *_misroled_text(part["misroled"]))]
+    return lines
+
+
+def _misroled_text(misroled: Mapping[str, Any] | None) -> list[str]:
+    """The line naming the event that links every concern in other roles than the entry names, if any."""
+    if misroled is None:
+        return []
+    roles = "; ".join(
+        f"{item['name']} as {', '.join(item['given']) or 'no role'}, not {item['role']}"
+        for item in misroled["roles"]
+        if item["role"] not in item["given"]
+    ) or "; ".join(f"{item['name']} as {item['role']} in another statement" for item in misroled["roles"])
+    return [f"    {misroled['event']['label']} links them with {roles}"]
 
 
 def _unlinked_text(unlinked: Mapping[str, Any] | None) -> list[str]:

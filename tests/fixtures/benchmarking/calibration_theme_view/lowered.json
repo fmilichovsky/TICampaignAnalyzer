@@ -252,11 +252,13 @@
                     "concerns": [
                       {
                         "name": "Germany",
+                        "role": null,
                         "ids": [
                           "nation:1"
                         ]
                       }
                     ],
+                    "series": [],
                     "types": null,
                     "theme": null,
                     "note": "The first union.",
@@ -295,6 +297,7 @@
                     "shared": [],
                     "crowd": [],
                     "unlinked": null,
+                    "misroled": null,
                     "no_candidate_hint": false,
                     "relation": "best"
                   },
@@ -313,11 +316,13 @@
                     "concerns": [
                       {
                         "name": "Spain",
+                        "role": null,
                         "ids": [
                           "nation:4"
                         ]
                       }
                     ],
+                    "series": [],
                     "types": [
                       "faction.takeover",
                       "nation.cession",
@@ -361,6 +366,7 @@
                     "shared": [],
                     "crowd": [],
                     "unlinked": null,
+                    "misroled": null,
                     "no_candidate_hint": false,
                     "relation": "names"
                   },
@@ -379,17 +385,20 @@
                     "concerns": [
                       {
                         "name": "Resistance",
+                        "role": null,
                         "ids": [
                           "faction:1"
                         ]
                       },
                       {
                         "name": "Japan",
+                        "role": null,
                         "ids": [
                           "nation:3"
                         ]
                       }
                     ],
+                    "series": [],
                     "types": [
                       "faction.takeover"
                     ],
@@ -441,6 +450,7 @@
                       }
                     ],
                     "unlinked": null,
+                    "misroled": null,
                     "no_candidate_hint": false,
                     "relation": "types"
                   },
@@ -459,11 +469,13 @@
                     "concerns": [
                       {
                         "name": "France",
+                        "role": null,
                         "ids": [
                           "nation:2"
                         ]
                       }
                     ],
+                    "series": [],
                     "types": null,
                     "theme": null,
                     "note": "Proposed by an agent.",
@@ -525,6 +537,7 @@
                     ],
                     "crowd": [],
                     "unlinked": null,
+                    "misroled": null,
                     "no_candidate_hint": false,
                     "relation": "best"
                   },
@@ -543,11 +556,13 @@
                     "concerns": [
                       {
                         "name": "Germany",
+                        "role": null,
                         "ids": [
                           "nation:1"
                         ]
                       }
                     ],
+                    "series": [],
                     "types": [
                       "nation.cession"
                     ],
@@ -588,6 +603,7 @@
                     "shared": [],
                     "crowd": [],
                     "unlinked": null,
+                    "misroled": null,
                     "no_candidate_hint": false,
                     "relation": "types"
                   }
