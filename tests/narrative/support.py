@@ -153,6 +153,19 @@ def unification(
     )
 
 
+def annexation_reading(key: str, gainer: EntityRef, loser: EntityRef, *, not_before: Observed) -> Event:
+    """The inferred reading of ``gainer`` annexing ``loser`` in interval ``key``; the regions are left out."""
+    return atomic(
+        f"nation.annexation/{gainer.entity_id}/{loser.entity_id}",
+        key,
+        not_before=not_before,
+        status=EventStatus.INFERRED,
+        significance=Significance.MAJOR,
+        entities=(gainer, loser),
+        attributes=(("regions", ()), ("region_count", 0), ("signals", ("war",))),
+    )
+
+
 def situation(
     date: Observed,
     *,

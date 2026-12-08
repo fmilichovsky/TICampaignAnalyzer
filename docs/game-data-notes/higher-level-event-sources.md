@@ -420,11 +420,24 @@ trade, transfers, `Effect.*`, org trades, rewards and hashed labels are counted 
     disappeared then were fighting in Ukraine.
   - *Arsenals in hostile absorptions.* North Korea's one warhead left with its last region while the Republic of
     Korea's arsenal went from 8 to 9. The dev's account: warheads transfer on every absorption, but a defender
-    usually launches them before the end of a hostile one.
+    usually launches them before the end of a hostile one. Israel's two warheads went with its last region to the
+    Caliphate in 2045-08 while the Caliphate's count did not change; the save does not explain it.
+  - *Armies and space assets in annexations* (the dev's account, 2026-12-08). Armies do not transfer on an
+    annexation: the defender's armies must be destroyed before its capital falls, and any left idle are destroyed
+    with the annexation. Armies pass only on a unification. Boost and mission control belong to regions
+    (`TIRegionState.boostPerYear_dekatons`, `missionControl`), so what a conquest brings, partial or whole, is
+    exactly what the regions gained held before.
+  - *Space defences travel with their region* (observed 2026-12-08, every consecutive save pair of the three sample
+    campaigns). `antiSpaceDefenses` and `numSTOFighters` are fields of `TIRegionState` only (all 363 regions of the
+    last Resist-long save; no nation state has either). Of the 16 defended regions that changed nation (5 in
+    Protectorate, 11 in Resist-long), 13 arrived with both fields unchanged; 3 arrived with one STO fighter fewer
+    (1 to 0), and no region lost `antiSpaceDefenses` on the way. One undefended region arrived defended
+    (Protectorate).
 
   Implemented as the unification rule of `reconstruction/territorial.py` (holder only, `executive_since` as
-  context) and the `nation.merger` rule of `narrative/geopolitics.py`, which carries the merged nations' side
-  effects. Of the 4 Resist cessions under the narrative rules below, the one that emptied its nation is now this
+  context) and the `nation.merger` rule of `narrative/geopolitics.py`, which carries the absorbed nation's side
+  effects; the arsenal, army and space-program rules subtract what an absorption brought from the absorbing
+  nation's change. Of the 4 Resist cessions under the narrative rules below, the one that emptied its nation is now this
   `nation.merger`. The conquest and merge entries and the loss record at the absorption are read by the same rules
   ([ADR-0028](../adr/0028-an-absorption-is-read-from-its-own-evidence.md)). With them, 48 of the 64 Resist-long misses
   read as annexations and 7 as unifications; the 9 without a log entry stay unread.

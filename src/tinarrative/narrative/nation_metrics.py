@@ -31,6 +31,7 @@ from .geopolitics import (
     RELEASE,
     TAKEOVER,
     WAR_ARC,
+    Absorptions,
 )
 from .rulekit import (
     bounded_shifts,
@@ -51,7 +52,7 @@ from .rulekit import (
     subject_id,
     within,
 )
-from .situation import SituationReport
+from .situation import NationSituation, SituationReport
 from .stream import EventStream
 
 BAND_CROSSED = nation_kinds.BAND_CROSSED.event_type
@@ -355,7 +356,9 @@ def _trend_runs(events: Sequence[Event]) -> list[list[Event]]:
 class NuclearArcRule:
     """``nation.nuclear_armament`` / ``nuclear_buildup`` / ``nuclear_disarmament``: a nation's arsenal shifts, chained.
 
-    The size of the move is the run's first ``before`` to its last ``after``; a smaller net move stays context.
+    The size of the move is the run's first ``before`` to its last ``after``; a smaller net move stays context. The
+    warheads of nations it absorbed whole in the run are ``transferred``, never its own: the kind is judged on the rest,
+    and a decline is told only where the arsenal fell. A nation's fall in the interval it was absorbed is not told.
     """
 
     settings: NationMetricsSettings
@@ -371,10 +374,13 @@ class NuclearArcRule:
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         days = self.settings.nuclear_window_days
         reports = interval_reports(situations)
+        absorptions = Absorptions.of(stream, reports)
         shifts = [
             event
             for event in by_type(stream, nation_kinds.STATISTIC_SHIFTED.event_type)
-            if event.attribute("statistic") == NUCLEAR_WEAPONS and stream.citable(event)
+            if event.attribute("statistic") == NUCLEAR_WEAPONS
+            and stream.citable(event)
+            and not absorptions.absorbed(subject_id(event), interval_of(event.id))
         ]
         programs = by_subject(
             event
@@ -382,7 +388,7 @@ class NuclearArcRule:
             if event.attribute("after") is True
         )
         grouped = by_subject(shifts)
-        summarize = partial(self._arsenal, reports)
+        summarize = partial(self._arsenal, reports, absorptions)
         built = []
         for nation_id in sorted_keys(grouped):
             for run in chained(grouped[nation_id], days):
@@ -390,18 +396,19 @@ class NuclearArcRule:
                 start, end = number(first.attribute("before")), number(last.attribute("after"))
                 if subject(first) is None or start is None or end is None or intervals_of(run)[-1] not in reports:
                     continue
+                own = end - absorptions.transferred(reports, nation_id, intervals_of(run), _warheads)
                 corroborating: list[Event] = []
-                if start == 0 < end:
+                if start == 0 < own:
                     kind = nation_kinds.NUCLEAR_ARMAMENT
                     low = shifted(earliest(first), -days)
                     corroborating = [
                         event for event in programs.get(nation_id, []) if overlaps(event, low, latest(last))
                     ]
-                elif 0 < start < end and (
-                    end - start >= self.settings.nuclear_buildup_min or end - start >= ARC_MIN_FRACTION * start
+                elif 0 < start < own and (
+                    own - start >= self.settings.nuclear_buildup_min or own - start >= ARC_MIN_FRACTION * start
                 ):
                     kind = nation_kinds.NUCLEAR_BUILDUP
-                elif start > end and start - end >= ARC_MIN_FRACTION * start:
+                elif end < start and start - own >= ARC_MIN_FRACTION * start:
                     kind = nation_kinds.NUCLEAR_DISARMAMENT
                 else:
                     continue
@@ -417,10 +424,13 @@ class NuclearArcRule:
                 )
         return built
 
-    def _arsenal(self, reports: Mapping[str, tuple[SituationReport, SituationReport]], as_of: AsOf) -> Summary:
+    def _arsenal(
+        self, reports: Mapping[str, tuple[SituationReport, SituationReport]], absorptions: Absorptions, as_of: AsOf
+    ) -> Summary:
         """The run's first ``before`` to its latest ``after``, ranked at its latest shift's save."""
         run = as_of.constituents
         nation = _actor(run[0])
+        transferred = absorptions.transferred(reports, nation.entity_id, intervals_of(run), _warheads)
         pair = reports.get(intervals_of(run)[-1])
         report = pair[1] if pair is not None else None
         ranks: tuple[tuple[str, Observed], ...] = (
@@ -433,9 +443,14 @@ class NuclearArcRule:
                 ("before", number(run[0].attribute("before"))),
                 ("after", number(run[-1].attribute("after"))),
                 *ranks,
+                *((("transferred", transferred),) if transferred else ()),
             ),
             open=within(latest(run[-1]), last_date(as_of.situations), self.settings.nuclear_window_days),
         )
+
+
+def _warheads(row: NationSituation) -> Observed:
+    return row.nuclear_weapons
 
 
 def _territory_intervals(stream: EventStream) -> dict[EntityId, set[str]]:

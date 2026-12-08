@@ -3,7 +3,8 @@
 Boost and mission control grow slowly except with territory (``docs/game-data-notes/nation-metrics.md``,
 "Space-support assets"), so a change must reach both ``RELATIVE_THRESHOLD`` and the absolute floor. ``territory_share``
 is the part of the change explained by regions changing hands (as in ``nation_population``): 1 when territory explains
-it all, beyond 1 or below 0 when the held regions moved the other way. Placeholder nations are skipped.
+it all, beyond 1 or below 0 when the held regions moved the other way. ``gained_before`` is what the gained regions
+held in the earlier snapshot, ``None`` when unknown. Placeholder nations are skipped.
 """
 
 from __future__ import annotations
@@ -128,6 +129,7 @@ def _space_change(
     if not sources:
         return None
     territory = gained - lost
+    held = read(lookup, tuple(moved(moves, nation, Side.AFTER)), Side.BEFORE)
     return build.event(
         SPACE_ASSETS_CHANGED,
         id_parts=(nation, statistic),
@@ -141,6 +143,7 @@ def _space_change(
             ("relative_change", None if before == 0 else (after - before) / abs(before)),
             ("territory_delta", territory),
             ("territory_share", territory / (after - before)),
+            ("gained_before", None if isinstance(held, Unknown) else held),
             ("regions_gained", _region_refs(moved(moves, nation, Side.AFTER), lookup)),
             ("regions_lost", _region_refs(moved(moves, nation, Side.BEFORE), lookup)),
             ("interval_days", days),

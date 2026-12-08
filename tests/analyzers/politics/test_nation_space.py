@@ -98,6 +98,26 @@ def test_a_region_lost_carries_the_drop() -> None:
     assert [(source.role, source.change.field) for source in cited] == [(SourceRole.CORROBORATING, "nation")]
 
 
+def test_a_gain_carries_the_gained_regions_value_in_the_earlier_snapshot() -> None:
+    before = snapshot(
+        BEFORE,
+        nation("20", BEFORE, ("40",)),
+        nation("21", BEFORE, ("41",)),
+        region("40", BEFORE, "20", 10.0, 1),
+        region("41", BEFORE, "21", 30.0, 1),
+    )
+    after = snapshot(
+        AFTER,
+        nation("20", AFTER, ("40", "41")),
+        nation("21", AFTER, ()),
+        region("40", AFTER, "20", 10.0, 1),
+        region("41", AFTER, "20", 34.0, 1),
+    )
+    events = {event.id: event for event in analyze(ANALYZER, before, after)}
+    gain = dict(events[f"{SPACE_ASSETS_CHANGED.event_type}/nation:20/boost"].attributes)
+    assert (gain["before"], gain["after"], gain["territory_delta"], gain["gained_before"]) == (10.0, 44.0, 34.0, 30.0)
+
+
 def test_first_space_defences_rise_from_zero() -> None:
     before = snapshot(
         BEFORE, nation("20", BEFORE, ("40", "41")), region("40", BEFORE, "20"), region("41", BEFORE, "20")

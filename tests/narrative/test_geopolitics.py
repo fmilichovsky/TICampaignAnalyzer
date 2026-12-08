@@ -1441,7 +1441,7 @@ def test_a_merger_carries_events_skipped_by_every_rule_that_checks_its_parties()
         event(
             event_type,
             K1,
-            NORTH,
+            home if event_type == "nation.armies_changed" else NORTH,
             event_type,
             attributes=tuple(
                 ([("home_nation", home)] if event_type.startswith("army.") else [])
@@ -1450,7 +1450,7 @@ def test_a_merger_carries_events_skipped_by_every_rule_that_checks_its_parties()
             ),
         )
         for event_type, home in (
-            ("nation.armies_changed", NORTH),
+            ("nation.armies_changed", SOUTH),
             ("army.appeared", SOUTH),
             ("army.disappeared", SOUTH),
             ("army.deployment_type_changed", SOUTH),
@@ -1463,7 +1463,7 @@ def test_a_merger_carries_events_skipped_by_every_rule_that_checks_its_parties()
         "naval",
         attributes=(("home_nation", SOUTH), ("deployment_type", "Naval")),
     )
-    nuclear_shifts = [shift(K1, "numNuclearWeapons", nation, 20.0, 25.0) for nation in (NORTH, SOUTH)]
+    nuclear_shifts = [shift(K1, "numNuclearWeapons", SOUTH, 20.0, 25.0)]
     relations = [
         event(
             "nation.relation_changed",
@@ -1474,7 +1474,7 @@ def test_a_merger_carries_events_skipped_by_every_rule_that_checks_its_parties()
             entities=[partner],
             attributes=(("relation", "allies"), ("transition", "added")),
         )
-        for nation, partner in ((NORTH, EAST), (NORTH, WEST), (SOUTH, EAST), (SOUTH, WEST))
+        for nation, partner in ((NORTH, SOUTH), (SOUTH, EAST), (SOUTH, WEST))
     ]
     parent = event("nation.breakaway_parent_changed", K1, SOUTH, entities=[NORTH])
     population = event(
@@ -1487,7 +1487,7 @@ def test_a_merger_carries_events_skipped_by_every_rule_that_checks_its_parties()
     space = event(
         "nation.space_assets_changed",
         K1,
-        NORTH,
+        SOUTH,
         attributes=(("statistic", "boost"), ("direction", "growth"), ("before", 1.0), ("after", 2.0)),
     )
     space_defences = event(
@@ -1536,6 +1536,65 @@ def test_a_merger_carries_events_skipped_by_every_rule_that_checks_its_parties()
         for narrative in events
         if narrative.event_type != "nation.merger" and set(narrative.constituents) & {item.id for item in carried}
     ]
+
+
+def relation(key: str, nation: EntityRef, partner: EntityRef) -> Event:
+    return event(
+        "nation.relation_changed",
+        key,
+        nation,
+        "allies",
+        partner.entity_id.key,
+        entities=[partner],
+        attributes=(("relation", "allies"), ("transition", "added")),
+    )
+
+
+def test_a_merger_leaves_the_absorbing_nations_relations_with_third_nations_to_a_realignment() -> None:
+    reading = merged(K1, NORTH, SOUTH, SOUTH_REGION)
+    third = [relation(K1, NORTH, EAST), relation(K1, NORTH, WEST)]
+
+    events = built([*reading, *third], plain(K0, K1), GeopoliticsSettings(realignment_min_partners=2))
+
+    assert not set(only(events, "nation.merger").constituents) & {item.id for item in third}
+    realignment = only(events, "nation.diplomatic_realignment")
+    assert realignment.entities[0] == NORTH
+    assert set(realignment.constituents) == {item.id for item in third}
+
+
+def test_the_absorbed_nations_relations_stay_the_mergers_and_it_does_not_realign() -> None:
+    reading = merged(K1, NORTH, SOUTH, SOUTH_REGION)
+    absorbed = [relation(K1, SOUTH, EAST), relation(K1, NORTH, SOUTH), relation(K1, WEST, SOUTH)]
+
+    events = built([*reading, *absorbed], plain(K0, K1), GeopoliticsSettings(realignment_min_partners=2))
+
+    assert {item.id for item in absorbed} <= set(only(events, "nation.merger").constituents)
+    assert of_type(events, "nation.diplomatic_realignment") == []
+
+
+def test_a_merger_leaves_the_absorbing_nations_own_arsenal_space_assets_and_army_count() -> None:
+    reading = merged(K1, NORTH, SOUTH, SOUTH_REGION)
+    own = [
+        shift(K1, "numNuclearWeapons", NORTH, 20.0, 25.0),
+        event(
+            "nation.space_assets_changed",
+            K1,
+            NORTH,
+            attributes=(("statistic", "boost"), ("direction", "growth"), ("before", 1.0), ("after", 2.0)),
+        ),
+        event(
+            "nation.space_assets_changed",
+            K1,
+            NORTH,
+            "spaceDefences",
+            attributes=(("statistic", "spaceDefences"), ("before", 0), ("after", 2)),
+        ),
+        event("nation.armies_changed", K1, NORTH),
+    ]
+
+    events = built([*reading, *own], plain(K0, K1))
+
+    assert not set(only(events, "nation.merger").constituents) & {item.id for item in own}
 
 
 def test_an_expansion_of_mergers_is_a_unification_and_a_member_leaving_by_merger_names_its_new_nation() -> None:
