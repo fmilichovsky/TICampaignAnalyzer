@@ -10,6 +10,23 @@ and requests. The framework's own build issues never do, or they would flood the
 label asks for the calibration evidence job; the PR is a member, a value proposal, only when it also carries a
 `Calibration:` line.
 
+## Why it is laid out this way
+
+Issues are where calibration work is tracked, so an open issue should always mean something about it is left, and
+the status should say what without anyone walking a tree by hand.
+
+- **A review works in its seed.** A review issue of its own for each seed doubled every hand-off: the seed, the
+  review, the finding it raised, and the next review seeded by that finding, each linked to the last a different
+  way. A label claims the seed and one comment records the review, so only a theme, which has no issue, opens one.
+- **A decided finding leaves the registry.** A structural finding is a reported discrepancy; once the dev decides how
+  to fix it, it is a plan of action like any build issue. Reviewing it again only deepened the chain.
+- **Blocked by is a real wait.** Used for "this review works that seed", it hid the waits that mattered, written only
+  in prose, so nothing showed when a review could resume.
+- **A survey is its wave's queue.** Its requests are its sub-issues and it stays open until they close, so an idea it
+  raised is never lost in a table, and no member is nested under the root, whose sub-issues are capped at 100.
+- **An item closes when everything it led to has.** A closed parent over open work was the state that hid what was
+  left.
+
 ## The two lines
 
 Every member carries two lines in its body, each on a line of its own and outside any code block:

@@ -36,7 +36,7 @@ On-ramps onto that path:
 | --- | --- |
 | nothing specific, or "what needs doing most?" | [the registry](#the-open-ended-ask) |
 | a theme | `calibration-review`, seeded by the theme |
-| an issue or PR number | its `Calibration:` line decides: a request, scoring proposal or structural finding → `calibration-review` seeded by it; an open review → resume it from its body, with the skill its `Calibration survey` or `Calibration review` title names; a value proposal PR → `kind-calibration` |
+| an issue or PR number | labelled `in-review` → resume that review from its record (the item's record comment, or the body of a review or survey), with the skill its `Calibration:` line names (`survey` → `calibration-survey`, anything else → `calibration-review`); otherwise its `Calibration:` line decides: a request, scoring proposal or structural finding → `calibration-review` seeded by it; a value proposal PR → `kind-calibration` |
 | one kind's values, a new kind in a feature PR, a stale reason | `kind-calibration` |
 | a newly admitted sample or must-tell list | `calibration-survey` |
 | a recollection without a must-tell list | `recollection-dissection`, then `calibration-survey` |
@@ -47,22 +47,24 @@ When nothing fits, explain the flow above in terms of what the dev has, and ask.
 
 ## The open-ended ask
 
-Read the registry once:
+Read the registry's status once:
 
 ```sh
 python scripts/calibration_registry.py --json
 ```
 
-Show the dev the state and one recommended next step, then wait for the dev's pick:
+Show the dev the state and one recommended next step, then wait for the dev's pick. Its sections name the step, in
+this order:
 
-- **An open review**: recommend resuming it, with its link; a second review of the same scope never starts beside
-  it.
-- **Requests labelled `ready-for-agent`**: recommend the top one. The order is the latest survey's closing list,
-  skipping closed requests, then any other ready request, oldest first.
-- **Requests labelled `needs-triage`**: list every one with a one-line summary, and recommend the one to triage
-  first: the most must-tell entries at stake (from its body, or its Touches types against the must-tell view),
-  then the fewest kinds in its Touches line, then the oldest. They are picked only after the dev triages them.
-- **Unsorted requests** (`Touches: unknown`): list them; a review seeded by one names their types itself.
+- **Needs attention → stale review** or **Resumable**: recommend resuming it, with its link; a second review of the
+  same item never starts beside it.
+- **Ready**: recommend the first, which is in a survey's rank order. One also listed under **Re-read first** starts
+  by rereading its evidence at the current commit.
+- **Needs attention → needs triage**: list every one with a one-line summary, and recommend the one to triage first:
+  the most must-tell entries at stake (from its body, or its Touches types against the must-tell view), then the
+  fewest kinds in its Touches line, then the oldest. They are picked only after the dev triages them.
+- **Needs attention → unsorted** (`Touches: unknown`): list them; a review seeded by one names their types itself.
+- **Needs attention → inconsistent** or **malformed**: name them; they are the dev's to tidy, not a review's.
 - **None of these**: recommend a `calibration-survey` of the whole package.
 
 ## Session boundaries
