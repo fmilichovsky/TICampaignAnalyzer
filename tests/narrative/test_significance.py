@@ -45,7 +45,7 @@ from tinarrative.model.events import (
 )
 from tinarrative.model.kinds import UNEXAMINED, EventKind, EvidenceRole, Measure, Rule, Scaling, ShareOf
 from tinarrative.model.snapshot import SaveSnapshot
-from tinarrative.model.values import Observed, Unknown, UnknownReason
+from tinarrative.model.values import Observed, Unknown
 from tinarrative.narrative import assign_significance, significance_of
 from tinarrative.narrative.milestones import MILESTONE_TEMPLATES
 from tinarrative.narrative.scalings import SCALINGS
@@ -95,59 +95,41 @@ def classified(analyzer: Analyzer, before: SaveSnapshot, after: SaveSnapshot) ->
     return ranked(analyze(analyzer, before, after), before, after)
 
 
-# --- Recruit-pool councilors ------------------------------------------------------------------------------
+# --- Councilor presence ----------------------------------------------------------------------------------
 
 
-def test_councilor_presence_with_a_null_faction_is_trivial_on_both_sides() -> None:
-    before = snapshot(BEFORE, state(COUNCILOR, "100", BEFORE, faction=None))
-    after = snapshot(AFTER, state(COUNCILOR, "101", AFTER, faction=None))
-    events = classified(CouncilorAnalyzer(), before, after)
-    assert only(events, "councilor.disappeared").significance is Significance.TRIVIAL
-    assert only(events, "councilor.appeared").significance is Significance.TRIVIAL
-
-
-def test_a_councilor_with_a_faction_is_major_when_gone_and_minor_when_new() -> None:
+def test_councilor_presence_is_trivial_with_a_faction_or_in_the_recruit_pool() -> None:
     before = snapshot(
         BEFORE,
         state(COUNCILOR, "100", BEFORE, faction=faction_ref("15")),
+        state(COUNCILOR, "102", BEFORE, faction=None),
         state(FACTION, "15", BEFORE, councilors=(councilor_ref("100"),)),
     )
     after = snapshot(
         AFTER,
         state(COUNCILOR, "101", AFTER, faction=faction_ref("15")),
+        state(COUNCILOR, "103", AFTER, faction=None),
         state(FACTION, "15", AFTER, councilors=(councilor_ref("101"),)),
     )
     events = classified(CouncilorAnalyzer(), before, after)
-    assert only(events, "councilor.disappeared").significance is Significance.MAJOR
-    assert only(events, "councilor.appeared").significance is Significance.MINOR
-
-
-def test_a_councilor_whose_faction_is_unknown_defers_to_the_base_level() -> None:
-    unknown = Unknown(UnknownReason.UNRESOLVED_REFERENCE, raw=999)
-    before = snapshot(BEFORE, state(COUNCILOR, "100", BEFORE, faction=unknown))
-    after = snapshot(AFTER)
-    (event,) = classified(CouncilorAnalyzer(), before, after)
-    assert event.event_type == "councilor.disappeared" and event.significance is KINDS["councilor.disappeared"].base
+    presence = [event for event in events if event.event_type in {"councilor.appeared", "councilor.disappeared"}]
+    assert len(presence) == 4
+    assert {event.significance for event in presence} == {Significance.TRIVIAL}
+    assert {event.context_rule for event in presence} == {None}
 
 
 def test_the_pass_names_the_context_rule_only_where_it_decided_the_level() -> None:
     decided = classified(
+        ArmyAnalyzer(),
+        snapshot(BEFORE, state(ARMY, "110", BEFORE, faction=faction_ref("15"), currentRegion=region_ref("40"))),
+        snapshot(AFTER),
+    )
+    deferred = classified(
         CouncilorAnalyzer(), snapshot(BEFORE, state(COUNCILOR, "100", BEFORE, faction=None)), snapshot(AFTER)
     )
-    unknown = Unknown(UnknownReason.UNRESOLVED_REFERENCE, raw=999)
-    deferred = classified(
-        CouncilorAnalyzer(), snapshot(BEFORE, state(COUNCILOR, "100", BEFORE, faction=unknown)), snapshot(AFTER)
-    )
-    assert [event.context_rule for event in decided] == [Rule.COUNCILOR_PRESENCE]
+    assert [event.context_rule for event in decided] == [Rule.ARMY_PRESENCE]
     assert [event.context_rule for event in deferred] == [None]
-    assert "context_rule" not in decided[0].to_dict()
-
-
-def test_a_presence_event_without_a_subject_or_side_falls_back_to_the_base_level() -> None:
-    lookup = empty_lookup()
-    base = KINDS["councilor.disappeared"].base
-    assert significance_of(bare_event("councilor.disappeared"), lookup) is base
-    assert significance_of(bare_event("councilor.disappeared", side="before"), lookup) is base
+    assert "context_rule" not in deferred[0].to_dict()
 
 
 # --- Relations, executives, organizations, megafauna -------------------------------------------------------
@@ -396,7 +378,7 @@ def test_no_narrative_kind_uses_a_context_rule_that_needs_the_lookup() -> None:
 
 
 def test_a_rule_that_needs_the_lookup_cannot_be_judged_without_one() -> None:
-    kind = KINDS["councilor.disappeared"]
+    kind = KINDS["hab.faction_changed"]
     assert RULE_IMPLEMENTATIONS[kind.rule].needs_lookup  # type: ignore[index]
     with pytest.raises(ValueError, match="needs the snapshot lookup"):
         decide(kind, bare_event(kind.event_type))
@@ -563,7 +545,7 @@ def test_a_context_rule_that_names_trivial_decides_outright() -> None:
         frozenset({"side"}),
         base=Significance.MINOR,
         reason=UNEXAMINED,
-        rule=Rule.COUNCILOR_PRESENCE,
+        rule=Rule.STAKED_HAB,
         share=ShareOf.NATION,
         scaling=Scaling.POWER,
     )
@@ -574,7 +556,7 @@ def test_a_context_rule_that_names_trivial_decides_outright() -> None:
     lookup = Lookup(snapshot(BEFORE, state(COUNCILOR, "100", BEFORE, faction=None)), snapshot(AFTER))
     shares = IntervalShares(saved(power={BIG: 1.0}), saved(power={BIG: 1.0}))
     result = score_event(kind, event, shares=shares, lookup=lookup)
-    assert result.rule is Rule.COUNCILOR_PRESENCE and result.level is Significance.TRIVIAL
+    assert result.rule is Rule.STAKED_HAB and result.level is Significance.TRIVIAL
     assert result.basis is None and result.score == Significance.TRIVIAL.base
 
 

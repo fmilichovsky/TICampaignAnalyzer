@@ -6,7 +6,7 @@ from collections.abc import Callable
 
 from ..model.entities import EntityDomain, EntityRef
 from ..model.events import Event, Role, Significance
-from ..model.kinds import UNEXAMINED, EventKind, EvidenceRole, Reason, Rule, Scaling, ShareOf
+from ..model.kinds import UNEXAMINED, EventKind, EvidenceRole, Reason, Scaling, ShareOf
 from ..model.principles import Principle
 from ..model.values import Unknown
 from .narrative import count, has_role, narrative_kind, role
@@ -210,18 +210,24 @@ COUNCILOR_APPEARED = EventKind(
     _councilor_presence,
     EVIDENCE,
     frozenset({"side"}),
-    rule=Rule.COUNCILOR_PRESENCE,
-    base=Significance.MINOR,
-    reason=UNEXAMINED,
+    base=Significance.TRIVIAL,
+    reason=Reason(
+        Principle.TRIVIAL_IS_A_ROLE,
+        "a councilor joining a faction or the recruit pool, councilor traffic the public never sees",
+        revision=1,
+    ),
 )
 COUNCILOR_DISAPPEARED = EventKind(
     "councilor.disappeared",
     _councilor_presence,
     EVIDENCE,
     frozenset({"side"}),
-    rule=Rule.COUNCILOR_PRESENCE,
-    base=Significance.MINOR,
-    reason=UNEXAMINED,
+    base=Significance.TRIVIAL,
+    reason=Reason(
+        Principle.TRIVIAL_IS_A_ROLE,
+        "a councilor leaving a faction or the recruit pool, councilor traffic the public never sees",
+        revision=1,
+    ),
 )
 FACTION_COUNCILORS_CHANGED = EventKind(
     "faction.councilors_changed",
