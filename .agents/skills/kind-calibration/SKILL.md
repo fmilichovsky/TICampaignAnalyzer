@@ -139,7 +139,8 @@ Read three things one by one:
   `(code: …)`; the crowding view adds what each crowds out);
 - the events **nearest each share**: the readout's Cut-offs section;
 - every **must-tell candidate** of the kind: each candidate marked `*` in the must-tell view. A campaign without a
-  must-tell list has none to read, and the evidence block's "no verdict changes" then means nothing was checked.
+  must-tell list has none to read: it gives views, never verdicts, and the evidence block's "no verdict changes"
+  then means nothing was checked there.
 
 Everything else you read as counts: the readout's level counts per campaign. A worsened must-tell verdict is listed
 first, never hidden; it may mean the entry is wrong rather than the state. Repeat steps 3 and 4 until the check
@@ -172,8 +173,8 @@ below.
 
   The description carries the block with only its Reason written by you, about the class of events, standing on its
   own; its `Calibration:` and `Touches:` lines, with `principles=`, are generated. Open it as a draft PR with the
-  open question on top when a must-tell verdict worsened, when a sample campaign has no must-tell list, when
-  coverage is thin on everything it touches, or when an open question is left from step 3 or the tests.
+  open question on top when a must-tell verdict worsened, when coverage is thin on everything it touches, or when
+  an open question is left from step 3 or the tests.
 - **Scoring proposal, new**: an issue with the reason, the event types, the quantity sentence, the measure, and
   example events from the events view, filed with the registry script, which writes its two lines, labels it and
   links it; add `--parent <review>` when a review handed the kind over:
