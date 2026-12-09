@@ -36,7 +36,8 @@ Infer the repo from `git remote -v`; `gh` does this automatically when run insid
   `python scripts/calibration_registry.py --json` and ordered as the [`calibration`](../../.agents/skills/calibration/SKILL.md)
   skill orders `needs-triage` requests. On a member:
   - add no category label; its `Calibration:` line is its kind;
-  - move it only from `needs-triage` to `ready-for-agent`, or close it as `wontfix` or `duplicate`;
+  - move it only from `needs-triage` to `ready-for-agent`, or close it as `wontfix` or `duplicate`; never touch an
+    item labelled `in-review`, which a review holds;
   - post no agent brief: the body is the brief, and a request's closing line says how to pick it up. Comment only on
     what triage decided that the body lacks;
   - never edit the `Calibration:` or `Touches:` line; the `Calibration registry` workflow checks both.

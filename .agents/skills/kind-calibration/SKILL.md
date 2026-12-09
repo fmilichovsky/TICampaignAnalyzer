@@ -27,11 +27,11 @@ Every PR description, issue and comment you post ends with this line, in italics
 You arrive with exactly one of these. Write down the commit you start from before anything else; every output of
 step 5 names it.
 
-- **A smell handed over by `calibration-review`**: the review issue, the kind, the smell and the reason the review
+- **A smell handed over by `calibration-review`**: the item in review, the kind, the smell and the reason the review
   wrote about the class of events before any try. Keep that reason; refine it, and never replace it with one fitted
   to a state you tried. Run the steps.
-- **An existing calibration item**, a registry seed such as a scoring proposal filed earlier: its claim is the
-  smell and its class is given. Run the steps; the output goes on that item (step 5), never in a new issue.
+- **An existing calibration item**, a registry seed such as a scoring proposal filed earlier: what it states is
+  the smell and its class is given. Run the steps; the output goes on that item (step 5), never in a new issue.
 - **A new kind's feature PR**: the new kind's types, on the PR's branch. Run the steps; the kind merges with a
   reason, not `unexamined`.
 - **A stale reason**: the kind's reason was judged under an earlier revision of its principle. Go to
@@ -177,7 +177,7 @@ below.
   an open question is left from step 3 or the tests.
 - **Scoring proposal, new**: an issue with the reason, the event types, the quantity sentence, the measure, and
   example events from the events view, filed with the registry script, which writes its two lines, labels it and
-  links it; add `--parent <review>` when a review handed the kind over:
+  links it; add `--parent <number>`, the item in review or the review issue, when a review handed the kind over:
 
   ```sh
   python scripts/calibration_registry.py file --kind "scoring proposal" --title "…" --body-file body.md \
@@ -192,7 +192,7 @@ below.
 - **New kind's feature PR**: the values and the reasons go into the kind's declaration in the PR itself, and its
   description gets the reason and what step 4 read. A `/calibration` comment on the PR runs the CI evidence job,
   which shows the new kind's effect between base and head.
-- **From a review**: link the result on the review issue and record each rejected try there with its reason.
+- **From a review**: link the result in the review's record and record each rejected try there with its reason.
   Called on its own, record them in the PR or issue.
 
 ## Stale reason

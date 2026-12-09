@@ -9,7 +9,7 @@ argument-hint: "<theme | calibration issue number>"
 Judge, for one **seed**, whether the narrator packages of every reviewable sample campaign state what the editorial
 direction asks, and turn each **smell** into a value proposal, a scoring proposal, a structural finding, or a reason
 to leave it alone. A review decides that an event kind needs a change; `kind-calibration` works the change out. The
-dev starts every review. Beyond the review issue itself, nothing is filed before the triage checkpoint.
+dev starts every review. Beyond taking the seed, nothing is filed before the triage checkpoint.
 
 Read first, every run, in this order: [the editorial direction](../../../docs/editorial-direction.md) (what each
 level means to a reader), then [the calibration principles](../../../docs/calibration-principles.md) (how a level
@@ -41,26 +41,39 @@ and checks each against the views at your commit.
   `prefix_of`. A campaign without a must-tell list gives views and smells, never verdicts.
 - The seed bounds the **smells**, not the kinds. A smell inside the seed is followed to the kind that decides its
   level, even one outside the theme's type list (a cited atomic kind, a war arc holding the theme's outcome).
-- A smell outside the seed is noted on the review issue as examined and left alone, or commented on an existing
+- A smell outside the seed is noted in the record as examined and left alone, or commented on an existing
   item. It is never chased.
 
 ## Steps
 
-### 1. Open the review issue
+### 1. Take the seed
 
-It is your claim, so it comes before any view. Write the body: the seed, the campaigns, the commit
-(`git rev-parse HEAD`) and the calibration state, which is the code's (no `--state` hash). File it under
-"Calibration reviews" with the seed filter as its Touches line:
+Taking it comes before any view: it tells every other session the seed is in review. Write the record's first
+version: the seed, the campaigns, the commit (`git rev-parse HEAD`) and the calibration state, which is the code's
+(no `--state` hash).
 
-```sh
-python scripts/calibration_registry.py file --kind review --title "Calibration review: <seed>" \
-    --body-file body.md --theme "<theme>"
-```
+- **A calibration item**: the review works in the item itself. Take it, which labels it `in-review` and puts the
+  record on it as a comment of its own:
 
-A seed that is a registry item adds `--seed <number>`: the item stays under the root, blocked by the review, which
-closes it when it ends. From here on the review issue's body is the review's record; edit it as each step ends.
+  ```sh
+  python scripts/calibration_registry.py record <item> --body-file record.md --take
+  ```
 
-Done when the script prints the issue's URL.
+  It is refused when the item is already in review. **Stop** and ask the dev: another session holds it, live or
+  stale. To resume a stale review the dev hands you, record without `--take`.
+- **A theme**: open a review issue, filed `in-review`, whose body is the record, with the seed filter as its Touches
+  line:
+
+  ```sh
+  python scripts/calibration_registry.py file --kind review --title "Calibration review: <seed>" \
+      --body-file body.md --theme "<theme>"
+  ```
+
+From here on the record is the review's whole account. Rewrite it with
+`python scripts/calibration_registry.py record <number> --body-file record.md` as each step ends, where `<number>`
+is the item or the review issue; never edit the issue body by hand, which can drop its two lines.
+
+Done when the script prints the item's or the issue's URL.
 
 ### 2. The registry
 
@@ -68,21 +81,22 @@ Done when the script prints the issue's URL.
 python scripts/calibration_registry.py --theme "<theme>"
 ```
 
-Give it the seed filter (`--type <types>` for an item). Name every listed item on the review
-issue as related or unrelated, including each unsorted request. **Stop** if an open review other than yours overlaps
-the scope: ask the dev before going on.
+Give it the seed filter (`--type <types>` for an item). Name every item it lists in the record as related or
+unrelated, including each unsorted request and each other item **in review**. Another review sharing your theme or
+event types is no overlap: the two divide the work by handing kinds over (step 5). Two reviews overlap only when both
+would judge the same deciding kind; that shows in step 5, not here.
 
-Done when every listed item is named on the review issue.
+Done when every listed item is named in the record.
 
 ### 3. The scope
 
-Read, for the review issue:
+Read, for the record:
 
 - the theme's entry in `themes.toml`: its description and event types;
 - each reviewable campaign's `profile` in `samples.json` (`player_faction`, `non_standard`, `longest_gap_days`), and
   whether it has a must-tell list.
 
-Done when the review issue names each campaign with its must-tell status and anything non-standard in its profile.
+Done when the record names each campaign with its must-tell status and anything non-standard in its profile.
 
 ### 4. The headline views
 
@@ -99,7 +113,7 @@ The theme view exists for a theme seed only; an item runs `--view period,tiers,s
 names. The readout (the last command) and the theme view give each type's coverage label and reason; the
 distribution view gives each scaling's.
 
-Copy to the review issue, as rows:
+Copy to the record, as rows:
 
 - every **smell** raised: the smell, the campaign, where, the types;
 - every **stale** or **unexamined** reason on the scope, kind or scaling, beside the smells. A stale reason is
@@ -125,7 +139,8 @@ Take the rows one by one:
    what decided each level. A concern is a name the entity held (`United States of America`, not `USA`); look it up
    with `--view names --name <name> --campaign <campaign>`.
 2. **Name the judge**: for each event, what decided its level, from its `decided by`: its own share, a context rule,
-   or a cited event. A wrapper, or a reading pinned by its evidence, is judged at the deciding kind; a change to the
+   or a cited event. When another item in review is working that deciding kind, the row is theirs: comment your
+   reading on that item and mark the row left to it. **Stop** and ask the dev only when you both mean to change it. A wrapper, or a reading pinned by its evidence, is judged at the deciding kind; a change to the
    visible kind's base would move nothing.
 3. **Write why** they landed there, about the class of events, not the instances.
 4. **Classify** against the direction's level meanings:
@@ -140,10 +155,11 @@ Take the rows one by one:
    - **Left alone**: it fits the direction.
 5. **Write the reason** about the class before trying any state. A `--base` try that tests the class (does lowering
    the evidence move any reading?) is yours; the values are `kind-calibration`'s.
-6. **Hand over** a value or scoring question to `kind-calibration`, with the review issue, the deciding kind, the
-   smell and the reason. A change the engine cannot express yet is recorded on the review issue as **waiting on**
-   its build issue, not tried around.
-7. **Record** each rejected try on the review issue with its reason.
+6. **Hand over** a value or scoring question to `kind-calibration`, with the item in review, the deciding kind, the
+   smell and the reason. A change the engine cannot express yet is recorded as **waiting on** its build issue, not
+   tried around, and marked so the status shows when it lands:
+   `python scripts/calibration_registry.py wait <number> --on <build issue>`.
+7. **Record** each rejected try in the record with its reason.
 
 Done when every row has a deciding kind, a class and a reason, and every row outside the seed reads left alone or
 names the item it was commented on.
@@ -161,29 +177,39 @@ Only these three are asked; every other cell is your call under this skill. A pr
 here is a gap in the skill: note it as friction (`instruction-silent`) and decide.
 
 With the dev in the conversation, ask in chat. Otherwise run `python scripts/skill_friction.py post`, post the table
-and its printed text on the review issue, and file only what no answer bears on.
+and its printed text in the record, and file only what no answer bears on.
 
 Done when every live question has the dev's answer or is posted.
 
 ### 7. File
 
-Run `python scripts/skill_friction.py post` first; its printed text goes on the review issue.
+Run `python scripts/skill_friction.py post` first; its printed text goes in the record.
 
-- **Value and scoring proposals** come from `kind-calibration`: a value proposal as a PR linking the review, a
-  scoring proposal as an issue with `--parent <review>`.
-- **Structural findings**, one per issue, under the review; the script labels each `needs-triage`:
+Everything filed goes under the item in review, or under the review issue for a theme, as `<number>`:
+
+- **Value and scoring proposals** come from `kind-calibration`: a value proposal as a PR linking `<number>`, a
+  scoring proposal as an issue with `--parent <number>`.
+- **Structural findings**, one per issue, labelled `needs-triage` by the script:
 
   ```sh
-  python scripts/calibration_registry.py file --kind "structural finding" --parent <review> --title "…" \
+  python scripts/calibration_registry.py file --kind "structural finding" --parent <number> --title "…" \
       --body-file body.md --type <type> --principle <id>
   ```
 
   The body: what the package shows, the direction rule it breaks, why no value or scoring proposal fixes it, and
   options at most. `--principle` names each principle the item stands on. A fragmented episode links #573.
-- **The review issue** lists what was examined and left alone, what was tried and rejected, what waits on which
-  build issue, and every proposal and finding with its link. It closes when its proposals are merged or declined.
+- **A finding the dev decided at the checkpoint** is no longer a finding but build work: file it as above, then take
+  it out of the registry with `gh issue edit <n> --remove-label calibration,needs-triage --add-label ready-for-agent`,
+  its body saying what was decided. Its PR carries the `calibration` label for the evidence job. No review reads it
+  again.
+- **The record** lists what was examined and left alone, what was tried and rejected, what waits on which build
+  issue, and every proposal and finding with its link.
 
-Done when every row of the triage table is filed, commented, waiting or left alone on the review issue.
+End the review: `python scripts/calibration_registry.py record <number> --body-file record.md --end`. The item stays
+open while anything it led to is open; whoever lands or declines the last of them closes it.
+
+Done when every row of the triage table is filed, commented, waiting or left alone in the record, and the review has
+ended.
 
 ## Friction
 
@@ -193,7 +219,8 @@ Note friction as `docs/agents/skill-friction.md` says, at the moment it happens.
 ## Stops
 
 Whenever the run ends short of step 7, at a stop or anywhere else, run `python scripts/skill_friction.py post`
-while you still have control and put its text in what you leave behind.
+while you still have control and put its text in the record, which stays `in-review` so the status shows it as
+unfinished.
 
 Whatever the seed, you never:
 

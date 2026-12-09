@@ -38,21 +38,24 @@ package** when the dev asks what needs doing most. Every seed reads the same thi
 
 ## Steps
 
-### 1. Open the survey issue
+### 1. Open the survey
 
-It is your claim, so it comes before any view. Write the body: the seed, each reviewable campaign with its must-tell
+It comes before any view: it is filed `in-review`, which tells every other session a survey is running. Write the
+body: the seed, each reviewable campaign with its must-tell
 status and anything non-standard in its `profile`, the commit (`git rev-parse HEAD`) and the calibration state,
 which is the code's (no `--state` hash). For a newly admitted sample or must-tell list, add what the campaign's
 `as-found.md` reports, when it has one: a late list's verdicts are new evidence on a package read without them. File it
 with every theme of `themes.toml`, as its scope is the whole package:
 
 ```sh
-python scripts/calibration_registry.py file --kind review --title "Calibration survey: <seed>" \
+python scripts/calibration_registry.py file --kind survey --title "Calibration survey: <seed>" \
     --body-file body.md --theme "<theme>,<theme>,…"
 ```
 
 From here on the body is the survey's record: a lean one, holding the commit and, from step 6, one row per request.
-The views can be rerun at the commit, so their output stays off the issue.
+The views can be rerun at the commit, so their output stays off the issue. Rewrite it with
+`python scripts/calibration_registry.py record <survey> --body-file body.md`, never by editing the body by hand,
+which can drop its two lines.
 
 Done when the script prints the issue's URL.
 
@@ -62,11 +65,10 @@ Done when the script prints the issue's URL.
 python scripts/calibration_registry.py --json
 ```
 
-Keep every open item with its Touches types: step 5 matches requests against them. An **open review** other than
-yours is never a stop for a survey: its types are its scope, and any row whose deciding kind it covers is left to
-it.
+Keep every open item with its Touches types: step 5 matches requests against them. An item **in review** is never a
+stop for a survey: its types are its scope, and any row whose deciding kind it covers is left to it.
 
-Done when the survey issue names each open review and the types left to it.
+Done when the survey's record names each item in review and the types left to it.
 
 ### 3. The rows
 
@@ -98,7 +100,7 @@ cited event decides, and its type is the part of its `id` before the `/`. A row 
 kind that decides **10% or more** of its events; a kind below that folds into the row's largest decider.
 
 A flat-scores row on a type none of whose events reach the top-level tier has no reader-visible effect: note it on
-the survey issue and give it no deciding kind.
+the survey's record and give it no deciding kind.
 
 For an entry row, read the entry:
 
@@ -127,18 +129,18 @@ the same events.
 
 Each set then goes to exactly one of:
 
-- **Left to an open review** whose types include its kinds.
+- **Left to an item in review** whose types include its kinds.
 - **A comment** on an existing item whose Touches types include **every** kind of the set and which asks the same
   question.
 - **A new request**, otherwise. An existing item sharing some of its kinds, or a neighbouring question, is named in
   it as related, not merged; the review it seeds settles how the two relate.
 
 Absent-content rows become **structural findings**, one per missing thing (three entries missing for want of one
-statistic are one finding). Data limits and no-effect rows are noted on the survey issue and go nowhere else.
+statistic are one finding). Data limits and no-effect rows are noted in the survey's record and go nowhere else.
 
 **Rank** the requests, comments and findings by their entries at stake, most first, then by their smell rows.
 
-Done when every row sits in exactly one request, comment, finding, open review or note, and each has a rank.
+Done when every row sits in exactly one request, comment, finding, item in review or note, and each has a rank.
 
 ### 6. The checkpoint
 
@@ -151,24 +153,25 @@ The dev judges a set by the events it touches, so write it **legibly**: each ent
 event that tells it and, for an outranked entry, the events above it, each event by its label and level. A score,
 an event id or a type name stands only beside the label it qualifies.
 
-With the dev in the conversation, ask in chat. Each request the dev approves is filed `--ready`; each answer goes
-into the body of the request or finding it bears on, in the dev's words. The dev may move a row, merge or drop a
-set; redo the ranks after.
+With the dev in the conversation, ask in chat. Each answer goes into the body of the request or finding it bears on,
+in the dev's words. The dev may move a row, merge or drop a set; redo the ranks after. A request is filed ready for a
+review, whose own checkpoint asks the dev what the set raises; only a set the dev is unsure is worth acting on at
+all is filed `--triage`.
 
-Otherwise, post the table on the survey issue and file every request without `--ready`, each open live question in
-the body of the request it bears on.
+Otherwise, post the table in the survey's record and file every set ready, each open live question in the body of
+the request it bears on.
 
-Done when every live question has the dev's answer or sits in a request body, and every set is approved, dropped or
-filed for triage.
+Done when every live question has the dev's answer or sits in a request body, and every set is filed, dropped or
+filed `--triage`.
 
 ### 7. File
 
-Run `python scripts/skill_friction.py post` first; its printed text goes on the survey issue.
+Run `python scripts/skill_friction.py post` first; its printed text goes in the survey's record.
 
-**A request** per set, under the root:
+**A request** per set, under the survey, which keeps it in the survey's queue:
 
 ```sh
-python scripts/calibration_registry.py file --kind request --raised-by <survey> [--ready] \
+python scripts/calibration_registry.py file --kind request --parent <survey> [--triage] \
     --title "<kinds>: <what the rows show>" --body-file body.md --type <kinds> --theme <themes>
 ```
 
@@ -176,8 +179,8 @@ The body is facts, legible as the checkpoint's, in this order: one sentence on w
 (smell, campaign, where, count); the entries at stake (entry, campaign, verdict, the event telling it with its level,
 the higher-level events above it, its best candidate's `decided_by`), then the same-level outranking, marked not at
 stake; the `decided_by` counts read in step 4; the dev's answers, quoted; related items, not merged; the rank (`<rank>
-of <n>: <entries> entries at stake, <rows> smell rows`). The script opens the body with the survey's number and closes
-it with how to pick the request up.
+of <n>: <entries> entries at stake, <rows> smell rows`) under a `## Rank` heading, which orders the ready requests in
+the registry's status. The script closes the body with how to pick the request up.
 
 **A structural finding** per absent thing, under the survey:
 
@@ -191,11 +194,17 @@ dev's answers, quoted. Findings stay `needs-triage`: the dev plans each one furt
 
 **A comment** on each existing item a set goes to: its rows, its entries at stake and the survey's link.
 
-**The survey issue** then gets its closing comment: the ranked list, each line a link to its request, finding or
-comment with its entries at stake, then the rows left to open reviews, the data limits and the no-effect rows. Edit
-the body's table to carry the links, and close the survey.
+**The survey's record** then gets the ranked list, each line a link to its request, finding or comment with its
+entries at stake, then the rows left to items in review, the data limits and the no-effect rows. End the survey; it
+stays open as the queue of its wave until every request and finding under it is closed, and whoever closes the last
+closes it:
 
-Done when every set is a filed request, finding or comment, the ranked list is posted, and the survey is closed.
+```sh
+python scripts/calibration_registry.py record <survey> --body-file body.md --end
+```
+
+Done when every set is a filed request, finding or comment, the ranked list is in the record, and the survey has
+ended.
 
 ## Friction
 
