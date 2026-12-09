@@ -318,14 +318,28 @@ _Avoid_: family (code layout), category, thread, storyline
 **Calibration review**:
 One reading of the narrator packages of every reviewable sample campaign against the editorial direction, scoped
 by one seed. It ends in value proposals, scoring proposals and structural findings, and records what it examined
-and left alone.
+and left alone. Two open reviews overlap only when both would judge the same deciding kind; sharing a theme or the
+event types they read is no overlap, and one review handing a kind to the other is how they divide the work.
 _Avoid_: audit, calibration pass, tuning session
+
+**In review**:
+What a calibration item is while a calibration review has taken it as its seed and not yet ended. The review keeps
+its record on the item itself; when the review ends the item is no longer in review, though it may stay open for
+what the review led to.
+_Avoid_: claimed (a nation's claim is something else), assigned, locked
+
+**Deciding kind**:
+The event kind whose base level, share or context rule set an event's level: the event's own kind, or the kind of
+the cited event that decided it. A calibration review judges a level at its deciding kind, since changing the
+visible kind moves nothing the deciding kind holds.
+_Avoid_: judging kind, responsible kind, root kind
 
 **Calibration survey**:
 A calibration review of the whole package that reads only deep enough to name which event kinds need a closer look,
 and hands each set of them to a review of its own. It proposes nothing: it ends in calibration requests, structural
 findings for content the package lacks, and evidence added to items that already ask the same thing. Its sets of
-kinds do not overlap, so no two later reviews read the same events.
+kinds do not overlap, so no two later reviews read the same events. It stays open as the queue of what it raised
+until every item in it is closed.
 _Avoid_: survey (the first read of a save), triage, sweep
 
 **Seed**:
@@ -359,14 +373,19 @@ _Avoid_: tier (b) proposal, rule change (a narrative rule is not scoring)
 **Structural finding**:
 A fault a calibration review reports and proposes no change for, because fixing it means changing what exists to
 be scored: an event kind, a narrative rule or the content of the narrator package. It is a fault against the
-editorial direction; one that a hard rule could forbid is friction instead. The dev judges it.
+editorial direction; one that a hard rule could forbid is friction instead. The dev judges it. Once the dev has
+decided how to fix it, it is no longer a finding but ordinary build work: a reported discrepancy has become a plan
+of action, and no further review reads it.
 _Avoid_: tier (c) proposal, structural proposal, modelling issue
 
 **Calibration request**:
 An observation that something scores oddly, raised outside the calibration review that will work it out, by whoever
 noticed it: an implementor leaving a follow-up, a reader of a narration, or a calibration survey handing on a set of
 event kinds. It proposes nothing and asks for the event kinds or
-themes it names to be calibrated; a calibration review can take it as its seed.
+themes it names to be calibrated; a calibration review can take it as its seed. It stays open until everything it
+led to is merged, declined or built, so an open request always means something about it is left. It waits on the
+dev's triage only when whether to act on it at all is unclear; the questions a review asks the dev are part of the
+review.
 _Avoid_: follow-up, calibration ticket, calibration bug, open question
 
 **Friction**:
