@@ -36,7 +36,7 @@ On-ramps onto that path:
 | --- | --- |
 | nothing specific, or "what needs doing most?" | [the registry](#the-open-ended-ask) |
 | a theme | `calibration-review`, seeded by the theme |
-| an issue or PR number | labelled `in-review` → resume that review from its record (the item's record comment, or the body of a review or survey), with the skill its `Calibration:` line names (`survey` → `calibration-survey`, anything else → `calibration-review`); otherwise its `Calibration:` line decides: a request, scoring proposal or structural finding → `calibration-review` seeded by it; a value proposal PR → `kind-calibration` |
+| an issue or PR number | labelled `in-review` → resume that review from its record (the item's record comment, or the body of a review or survey), with the skill its `Calibration:` line names (`survey` → `calibration-survey`, anything else → `calibration-review`); otherwise its `Calibration:` line decides: a scoring proposal a review raised (a sub-issue of the item or review issue it worked in) → `kind-calibration` on that item, whose deciding kind and class the review already settled; a request, a structural finding, or a scoring proposal filed outside any review → `calibration-review` seeded by it; a value proposal PR → `kind-calibration` |
 | one kind's values, a new kind in a feature PR, a stale reason | `kind-calibration` |
 | a newly admitted sample or must-tell list | `calibration-survey` |
 | a recollection without a must-tell list | `recollection-dissection`, then `calibration-survey` |
