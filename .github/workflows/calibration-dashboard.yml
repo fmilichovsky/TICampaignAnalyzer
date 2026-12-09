@@ -1,0 +1,55 @@
+name: Calibration dashboard
+
+# Rewrites the status section of the "Calibration reviews" issue whenever something it reads may have changed: a
+# member opening, closing or relabelled, any issue closing (it may end a member's wait), a review's record written, a
+# calibration PR merged, and once a day, so a review whose record stops changing turns stale on time. Each run reads
+# the whole registry, so only the latest of a burst needs to finish.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * * *"
+  issues:
+    types: [opened, edited, closed, reopened, labeled, unlabeled]
+  issue_comment:
+    types: [created, edited, deleted]
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: calibration-dashboard
+  cancel-in-progress: true
+
+jobs:
+  dashboard:
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || github.event_name == 'schedule'
+      || (github.event_name == 'issues'
+          && (contains(github.event.issue.labels.*.name, 'calibration')
+              || github.event.action == 'closed'
+              || github.event.action == 'reopened'))
+      || (github.event_name == 'issue_comment'
+          && contains(github.event.issue.labels.*.name, 'calibration')
+          && startsWith(github.event.comment.body, '<!-- calibration-review-record'))
+      || (github.event_name == 'pull_request'
+          && github.event.pull_request.merged
+          && contains(github.event.pull_request.labels.*.name, 'calibration')
+          && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Write the dashboard
+        run: python scripts/calibration_registry.py dashboard
+        env:
+          GH_TOKEN: ${{ github.token }}

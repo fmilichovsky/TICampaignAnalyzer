@@ -1,9 +1,9 @@
 name: Calibration registry
 
-# Keeps every `calibration` issue, and every PR that carries a `Calibration:` line, readable by the registry: links
-# a parentless issue under the root, turns a filled-in request form into the two lines, fills in a request's missing
-# lines, and marks what a machine cannot fix with one comment and the `invalid` label. A manual run
-# sweeps every open member. Informational: a malformed item never fails the run.
+# Keeps every `calibration` issue, and every PR that carries a `Calibration:` line, readable by the registry: turns a
+# filled-in request form into the two lines, restores a line a body rewrite dropped, fills in a request's missing
+# lines, and marks what a machine cannot fix with one comment and the `invalid` label. A manual run sweeps every
+# open member. Informational: a malformed item never fails the run. The status dashboard has a workflow of its own.
 
 on:
   workflow_dispatch:
