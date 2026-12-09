@@ -178,7 +178,7 @@ def test_workers_extract_the_same_table_as_one_process_and_report_every_save(
 
 
 def test_the_kinds_map_holds_each_types_code_base_level_rule_and_scaling() -> None:
-    ruled, plain, scaled = KINDS["councilor.appeared"], KINDS["faction.transaction_recorded"], KINDS["war.arc"]
+    ruled, plain, scaled = KINDS["army.appeared"], KINDS["faction.transaction_recorded"], KINDS["war.arc"]
     kinds = type_kinds([ruled.event_type, plain.event_type, ruled.event_type, scaled.event_type])
 
     assert ruled.rule is not None and plain.rule is None and scaled.scaling is not None

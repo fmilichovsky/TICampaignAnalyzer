@@ -15,7 +15,6 @@ from .principles import Principle
 class Rule(StrEnum):
     """A context rule: sets an event's level from what the event itself says, overriding its base level."""
 
-    COUNCILOR_PRESENCE = "councilor_presence"
     RELATION_CHANGED = "relation_changed"
     CLAIMS_CHANGED = "claims_changed"
     EXECUTIVE_CHANGE = "executive_change"

@@ -89,30 +89,6 @@ def _subject(event: Event) -> EntityRef | None:
     return event.entities[0] if event.entities else None
 
 
-def _side(event: Event) -> Side | None:
-    side = event.attribute("side")
-    return Side(side) if isinstance(side, str) and side in {item.value for item in Side} else None
-
-
-def _councilor_presence(event: Event, lookup: Lookup) -> Significance | None:
-    """Recruit-pool churn is trivial; a councilor with a faction that is gone is a narrative event.
-
-    A null faction marks the recruit pool (notes, "Recruit pool").
-    """
-    subject, side = _subject(event), _side(event)
-    if subject is None or side is None:
-        return None
-    state = lookup.state(subject.entity_id, side)
-    if state is None:
-        return None
-    faction = state.get("faction")
-    if faction is None:
-        return Significance.TRIVIAL
-    if isinstance(faction, EntityRef):
-        return Significance.MAJOR if side is Side.BEFORE else Significance.MINOR
-    return None
-
-
 def _relation_changed(event: Event) -> Significance | None:
     return Significance.MAJOR if event.attribute("relation") == WAR_RELATION else Significance.MINOR
 
@@ -219,7 +195,6 @@ def _milestone_tier(event: Event) -> Significance | None:
 
 
 RULE_IMPLEMENTATIONS: Mapping[Rule, ContextRule] = {
-    Rule.COUNCILOR_PRESENCE: _from_snapshots(_councilor_presence),
     Rule.RELATION_CHANGED: _from_event(_relation_changed),
     Rule.CLAIMS_CHANGED: _from_snapshots(_claims_changed),
     Rule.EXECUTIVE_CHANGE: _from_event(_executive_change),
