@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
+from dataclasses import field as dataclass_field
 from datetime import datetime
 from typing import Any, Final, NamedTuple
 
@@ -77,6 +78,7 @@ VIEWS: Final = (
     "crowding",
     "smells",
     "events",
+    "deciders",
     "distribution",
     "narrative",
 )
@@ -503,6 +505,10 @@ def views_document(
         document["views"]["events"] = _events_view(
             index, tables, state, result, baseline, counted, types, chosen, concerns, frozenset(tiers)
         )
+    if "deciders" in views:
+        document["views"]["deciders"] = {
+            "types": _deciders_view(index, tables, state.campaigns, result, baseline, types)
+        }
     if "distribution" in views:
         document["views"]["distribution"] = distribution_view(
             index,
@@ -657,6 +663,92 @@ def _tiers_view(
             },
         }
     return found
+
+
+_STATES: Final = ("replay", "code")
+"""The two states a view counts at, in ``Cell`` order."""
+
+
+@dataclass
+class _Decides:
+    """What one event type decides in one campaign, a count per state (``_STATES``)."""
+
+    own: Counter[str] = dataclass_field(default_factory=Counter)
+    cited: Counter[str] = dataclass_field(default_factory=Counter)
+    by: dict[str, Counter[str]] = dataclass_field(default_factory=dict)
+    """The type's events by the type of the event that decides them, ``own`` for its own."""
+
+    def document(self) -> dict[str, Any]:
+        """The ``own``, ``cited`` and ``by_decider`` cells; ``own`` first in ``by_decider``, then most first."""
+        order = sorted(
+            self.by, key=lambda name: (name != "own", -self.by[name]["replay"], -self.by[name]["code"], name)
+        )
+        return {
+            "own": _state_cell(self.own),
+            "cited": _state_cell(self.cited),
+            "by_decider": {name: _state_cell(self.by[name]) for name in order},
+        }
+
+
+def _state_cell(counts: Counter[str]) -> Cell:
+    return {state: counts[state] for state in _STATES}
+
+
+def _deciders_view(
+    index: Mapping[str, Any],
+    tables: Tables,
+    campaigns: Sequence[str],
+    result: Replay,
+    baseline: Replay,
+    types: frozenset[str],
+) -> dict[str, Any]:
+    """Per event type and campaign, over ``_deciding_rows`` at each state: how many of the type's own events its own
+    share, rule or base decides (``own``); how many other events one of its events decides as cited evidence
+    (``cited``); and the type's events by the type of the event that decides them (``by_decider``)."""
+    found: dict[str, dict[str, _Decides]] = {}
+    for state, replayed in zip(_STATES, (result, baseline), strict=True):
+        for name in campaigns:
+            rows = tables[name]
+            campaign = replayed["campaigns"][name]
+            type_of = {row["id"]: row["type"] for row in rows}
+            decided = {event["id"]: event["decided_by"] for event in campaign["events"]}
+            for row in _deciding_rows(rows, row_tiers(index, rows, campaign)):
+                by = decided[row["id"]]
+                own = found.setdefault(row["type"], {}).setdefault(name, _Decides())
+                if by == row["id"]:
+                    own.own[state] += 1
+                    own.by.setdefault("own", Counter())[state] += 1
+                    continue
+                found.setdefault(type_of[by], {}).setdefault(name, _Decides()).cited[state] += 1
+                own.by.setdefault(type_of[by], Counter())[state] += 1
+    return {
+        event_type: {
+            "campaigns": {name: found[event_type][name].document() for name in campaigns if name in found[event_type]}
+        }
+        for event_type in sorted(found)
+        if not types or event_type in types
+    }
+
+
+def _deciding_rows(
+    rows: Sequence[Mapping[str, Any]], tiers: Sequence[tuple[str, str] | None]
+) -> list[Mapping[str, Any]]:
+    """The rows the tiers view counts (``tiers``), and the rows a member reaches through its citations, further down
+    too, which the tiers view leaves out as the narrator listing digests members."""
+    cited = {row["id"]: row["cited"] for row in rows}
+    counted = {row["id"] for row, tier in zip(rows, tiers, strict=True) if tier is not None}
+    pending = [
+        item for row, tier in zip(rows, tiers, strict=True) if tier and tier[1] == "member" for item in cited[row["id"]]
+    ]
+    reached: set[str] = set()
+    while pending:
+        identifier = pending.pop()
+        if identifier in reached:
+            continue
+        reached.add(identifier)
+        pending.extend(cited.get(identifier, ()))
+    kept = counted | reached
+    return [row for row in rows if row["id"] in kept]
 
 
 class _Named(NamedTuple):
@@ -827,6 +919,8 @@ def render_views(document: Mapping[str, Any], *, one_line: bool = False) -> str:
         lines += ["", *render_smells(views["smells"], document["code_state"])]
     if "events" in views:
         lines += ["", *_events_text(views["events"], one_line)]
+    if "deciders" in views:
+        lines += ["", *_deciders_text(views["deciders"]["types"])]
     if "distribution" in views:
         lines += ["", *render_distribution(views["distribution"])]
     if "narrative" in views:
@@ -881,6 +975,20 @@ def _events_text(view: Mapping[str, Any], one_line: bool = False) -> list[str]:
                 lines += _event_text(event)
             if len(events) > EVENTS_CAP:
                 lines.append(f"  ... {len(events) - EVENTS_CAP} more cut; --format json lists all")
+    return lines
+
+
+def _deciders_text(types: Mapping[str, Any]) -> list[str]:
+    lines = ["deciders view - the events the tiers view counts and the events members cite, every period"]
+    if not types:
+        return [*lines, "", "no events"]
+    for event_type, entry in types.items():
+        lines += ["", event_type, f"  {'campaign':24}{'own':>10}{'as evidence':>14}   its events by deciding kind"]
+        for name, counts in entry["campaigns"].items():
+            deciders = ", ".join(f"{decider} {_cell(cell)}" for decider, cell in counts["by_decider"].items())
+            lines.append(
+                f"  {name:24}{_cell(counts['own']):>10}{_cell(counts['cited']):>14}   {deciders or '-'}".rstrip()
+            )
     return lines
 
 
