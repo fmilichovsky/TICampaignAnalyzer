@@ -16,7 +16,6 @@ MAP_FIELDS: Final = ("publicOpinion",)
 MAP_FIELD_PREFIX: Final = "tracker_"
 HOLDERS: Final = "controlPointHolders"
 """The nation-field view's holders field: not a save field, but the faction holding each control point."""
-POINT_HOLDERS: Final = "controlPointHolders"
 EXECUTIVE_HOLDER: Final = "executiveHolder"
 UNHELD: Final = None
 """A control point whose ``faction`` is ``null`` in the save: nobody holds it."""
@@ -54,7 +53,7 @@ def nation_values(snapshot: SaveSnapshot) -> dict[str, dict[str, Any]]:
         listed = state.get("controlPoints")
         if isinstance(listed, tuple):
             held = [points.get(item) for item in listed if isinstance(item, EntityRef)]
-            values[POINT_HOLDERS] = [
+            values[HOLDERS] = [
                 {"type": _type(point), "holder": _holder(point)} if point is not None else _unestablished()
                 for point in held
             ]

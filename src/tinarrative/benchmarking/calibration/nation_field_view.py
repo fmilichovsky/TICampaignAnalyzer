@@ -10,7 +10,6 @@ from tinarrative.benchmarking.calibration.must_tell import CampaignNames
 from tinarrative.parsing.nation_values import (
     EXECUTIVE_HOLDER,
     HOLDERS,
-    POINT_HOLDERS,
     UNKNOWN_HOLDER,
     is_map_field,
     nation_fields,
@@ -18,7 +17,7 @@ from tinarrative.parsing.nation_values import (
 
 ABSENT: Final = "absent"
 """The nation is not in the save (before its release, after its absorption)."""
-UNHELD: Final = "unheld"
+UNHELD_LABEL: Final = "unheld"
 """A control point nobody holds."""
 UNKNOWN: Final = "unknown"
 """The nation is in the save but the save lacks the field."""
@@ -102,16 +101,16 @@ def _holders_cell(nations: Mapping[str, Mapping[str, Any]], entity: str | None, 
     state = None if entity is None else nations.get(entity)
     if state is None:
         return ABSENT
-    if POINT_HOLDERS not in state:
+    if HOLDERS not in state:
         return UNKNOWN
 
     def named(holder: str | None) -> str:
         if holder is None:
-            return UNHELD
+            return UNHELD_LABEL
         return holder if holder == UNKNOWN_HOLDER else names.display_name(holder) or holder
 
     return {
-        "controlPoints": [{"type": point["type"], "holder": named(point["holder"])} for point in state[POINT_HOLDERS]],
+        "controlPoints": [{"type": point["type"], "holder": named(point["holder"])} for point in state[HOLDERS]],
         "executive": named(state[EXECUTIVE_HOLDER]),
     }
 
