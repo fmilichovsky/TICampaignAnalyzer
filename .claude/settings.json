@@ -10,6 +10,16 @@
           }
         ]
       }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "make -s -C \"$CLAUDE_PROJECT_DIR\" env >/dev/null 2>&1 || echo \"tinarrative: .venv setup failed; run 'make install' (needs Python 3.11+, or BOOTSTRAP_PYTHON=/path/to/python).\"; exit 0"
+          }
+        ]
+      }
     ]
   }
 }

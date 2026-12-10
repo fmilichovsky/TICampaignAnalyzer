@@ -38,7 +38,7 @@ before touching the model or pipeline.
 ## Commands
 
 ```sh
-make install      # create .venv if missing and install the pinned editable development environment; no activation needed
+make install      # (re)install the pinned editable development environment into .venv; no activation needed
 make check        # format check + lint + strict mypy + pytest; run after install
 make samples-fast # the sample tests on the short campaign; the only sample run agents do locally, and only when a specific bug needs real samples. Full `make samples` runs in CI on main
 make docs         # regenerate the command-page references, the settings example values and the principles module
@@ -47,8 +47,8 @@ python scripts/verify_fixture_manifest.py tests/fixtures/io/terra_invicta_json_v
 make package-metrics PYTHON=.venv/bin/python
 ```
 
-In a worktree, direct `tinarrative` or `python -m` runs need `PYTHONPATH=src` (or `make install` inside the
-worktree); `make` targets handle it themselves.
+A session start sets up the worktree's `.venv`, and any `make` target does it when missing or stale. Run the CLI
+directly as `.venv/bin/tinarrative` or `.venv/bin/python -m tinarrative`.
 
 ## Agent-only rules
 
