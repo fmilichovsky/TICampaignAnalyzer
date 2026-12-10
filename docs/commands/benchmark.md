@@ -576,7 +576,7 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | `--state HASH` | A calibration page's URL hash; the other flags override what it sets. |
 | `--view VIEW` | Print these views of the narrator package instead of the readout (period, tiers, must-tell, blind-spots, names, nation-field, theme, crowding, smells, events, distribution, narrative); comma-separated, repeatable. |
 | `--name NAME` | Look these nation or faction names up in the names view, or name the nations of the nation-field view; comma-separated, repeatable (names view default: list the renamed entities). |
-| `--field FIELD` | The parsed nation field the nation-field view gives per save, by its save spelling (one per call). |
+| `--field FIELD` | The parsed nation field the nation-field view gives per save, by its save spelling, or controlPointHolders for who holds the nation (one per call). |
 | `--entry TITLE` | Print only the must-tell view's entry or draft of this exact title, its lists uncut. |
 | `--concern NAME` | Keep only the events view's events that link every one of these nation, faction or federation names under the role rule, in every tier; comma-separated, repeatable. |
 | `--tier TIER` | List the events view's events in these tiers, as the tiers view counts them, atomic and reconstructed rows included (top-level, member, cited-only, explained, below, or all); comma-separated, repeatable (default: top-level). |
@@ -1043,6 +1043,19 @@ matching. Map fields (`publicOpinion`, the `tracker_*` maps) are refused.
 ```sh
 tinarrative benchmark calibrate report --view nation-field --name Iran,Caliphate --field numNuclearWeapons --campaign resist-long
 ```
+
+**Who holds a nation.** `--field controlPointHolders` is the one field that is not a save field: per save it gives the
+faction holding each of the nation's control points (with the point's type, in the order of the nation's list) and
+the faction holding its executive (the point typed `Executive`, else the one at position 0), by the faction's display
+name. A point nobody holds reads `unheld`, a holder the save does not establish `unknown`, and a nation not in the
+save `absent`. A must-tell entry such as "the Resistance takes the United States" is checked by reading the executive
+across the saves. `--format json` carries each cell as `{"controlPoints": [{"type", "holder"}, …], "executive"}`.
+
+```sh
+tinarrative benchmark calibrate report --view nation-field --name "United States" --field controlPointHolders --campaign resist-long
+```
+
+A table built before this field asks for `--rebuild`.
 
 An unknown field names it and lists the accepted ones; an unknown nation names it and points to `--view names --name …`;
 a faction name says the view lists nations. All exit with code 2, as does `--field` without the view or the view

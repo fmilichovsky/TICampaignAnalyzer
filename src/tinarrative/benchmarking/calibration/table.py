@@ -59,7 +59,7 @@ from tinarrative.sequence import (
 )
 from tinarrative.workers import default_jobs
 
-SCHEMA_VERSION: Final = 12
+SCHEMA_VERSION: Final = 13
 CAMPAIGN_PREFIX: Final = 'window.TI_CALIBRATION.campaigns["'
 NATIONS_PREFIX: Final = 'window.TI_CALIBRATION.nations["'
 INDEX_PREFIX: Final = "window.TI_CALIBRATION.index = "
