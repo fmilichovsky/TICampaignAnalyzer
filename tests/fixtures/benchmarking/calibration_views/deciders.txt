@@ -1,0 +1,15 @@
+state  #lowered (delta against the code's state)
+
+deciders view - the events the tiers view counts and the events members cite, every period
+
+atomic.strong
+  campaign                       own   as evidence   its events by deciding kind
+  c                                1          0 -2   own 1
+
+faction.takeover
+  campaign                       own   as evidence   its events by deciding kind
+  c                             3 +1             0   own 3 +1, atomic.strong 0 -1
+
+faction.takeover_wave
+  campaign                       own   as evidence   its events by deciding kind
+  c                             1 +1             0   own 1 +1, atomic.strong 0 -1

@@ -577,12 +577,12 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | `--drop SCALING=VALUE` | A scaling's drop share, below its rise share; comma-separated, repeatable (default: the code's). |
 | `--scaling TYPE=SCALING` | Move an event type to another scaling on its measure, or to its own name to split it off into a scaling of its own, starting as a copy; comma-separated, repeatable (default: the code's). |
 | `--campaign NAME` | Replay only these sample campaigns; comma-separated, repeatable (default: every one). |
-| `--type EVENT_TYPE` | Count only these event types in the readout and the period, tiers, theme, crowding, smells, events and distribution views; comma-separated, repeatable (default: every type). The must-tell, blind-spots, names, nation-field and narrative views read every type and refuse it. |
+| `--type EVENT_TYPE` | Count only these event types in the readout and the period, tiers, theme, crowding, smells, events, deciders and distribution views; comma-separated, repeatable (default: every type). The must-tell, blind-spots, names, nation-field and narrative views read every type and refuse it. |
 | `--theme NAME` | Count only the event types of these themes of themes.toml, beside --type; comma-separated, repeatable (default: every theme). Refused where --type is. |
 | `--base TYPE=LEVEL` | Try a base level on an event type; comma-separated, repeatable (default: the code's). |
 | `--rule-off TYPE` | Switch an event type's context rule off, so its events score by the type's base level and shares; comma-separated, repeatable (default: every rule on). |
 | `--state HASH` | A calibration page's URL hash; the other flags override what it sets. |
-| `--view VIEW` | Print these views of the narrator package instead of the readout (period, tiers, must-tell, blind-spots, names, nation-field, theme, crowding, smells, events, distribution, narrative); comma-separated, repeatable. |
+| `--view VIEW` | Print these views of the narrator package instead of the readout (period, tiers, must-tell, blind-spots, names, nation-field, theme, crowding, smells, events, deciders, distribution, narrative); comma-separated, repeatable. |
 | `--name NAME` | Look these nation or faction names up in the names view, or name the nations of the nation-field view; comma-separated, repeatable (names view default: list the renamed entities). |
 | `--field FIELD` | The parsed nation field the nation-field view gives per save, by its save spelling, or controlPointHolders for who holds the nation (one per call). |
 | `--entry TITLE` | Print only the must-tell view's entry or draft of this exact title, its lists uncut. |
@@ -652,6 +652,7 @@ both only the types in each count. The must-tell, blind-spots, names and narrati
 | `crowding` | Per campaign and period, the events the tried state moves across major and what each crowds out: see [The crowding view](#the-crowding-view). |
 | `smells` | One line per calibration smell raised, with where, its numbers and its threshold; raised and cleared at a tried state: see [The smells view](#the-smells-view). |
 | `events` | The events behind a count, top-level or in the tiers `--tier` names, per campaign and period, filtered by `--campaign`, `--type`, `--theme`, `--periods` and `--concern`; `--one-line` prints one line each. |
+| `deciders` | Per event type and campaign, how many events the type decides as its own and as cited evidence, members included, and its events by deciding kind, uncut: see [The deciders view](#the-deciders-view). |
 | `distribution` | Per scaling, how each kind's shares are spread, per campaign: see [The distribution view](#the-distribution-view). |
 | `narrative` | Per campaign, every narrative event with its stable key (type, concerns, span and widened span), period, level, score, tier and, at the package level or above, its crowd; what [`benchmark calibrate compare`](#benchmark-calibrate-compare) matches base and head by. The text prints counts only. |
 
@@ -725,6 +726,50 @@ campaign  top-level 1 -1 - rows 10
   major               1 -1             3             0             0             0
   minor                  0             0             0             0          1 +1
   trivial                0             0             0             0             1
+```
+
+### The deciders view
+
+`--view deciders` counts, per event type and campaign, the events whose level the type decides, by each event's
+`decided by` (see [The events view](#the-events-view)). Where a chain of cited events sets a level, the event at
+the bottom of the chain decides it.
+
+| Column | Counts |
+| --- | --- |
+| `own` | The type's own events its own share, context rule or base level decides. |
+| `as evidence` | The events one of the type's events decides as cited evidence, whatever cites it: a top-level event, a group's member, or an event further down, of another type or the same. |
+| its events by deciding kind | The type's events by the type of the event that decides them, `own` first, then most first; uncut. |
+
+It counts the events the tiers view counts, in every tier, and the events a group's members cite, further down
+too, which the tiers view leaves out. So a type whose events only members cite, or that decides many levels as such
+evidence, counts few events in the tiers view and its full reach here. A type that decides nothing and has no
+counted event is left out. `--type`, `--theme` and `--campaign` filter it as the other views. It counts every
+period: `--periods` does not narrow it, even beside a view it narrows. `--format json` carries the same cells under
+`own`, `cited` and `by_decider`.
+
+```sh
+tinarrative benchmark calibrate report --view deciders --type councilor.disappeared
+```
+
+A small test campaign `c` where one member of a takeover wave cites a strong atomic event, at a state that lowers
+that event's base level so it no longer decides:
+
+```
+state  #lowered (delta against the code's state)
+
+deciders view - the events the tiers view counts and the events members cite, every period
+
+atomic.strong
+  campaign                       own   as evidence   its events by deciding kind
+  c                                1          0 -2   own 1
+
+faction.takeover
+  campaign                       own   as evidence   its events by deciding kind
+  c                             3 +1             0   own 3 +1, atomic.strong 0 -1
+
+faction.takeover_wave
+  campaign                       own   as evidence   its events by deciding kind
+  c                             1 +1             0   own 1 +1, atomic.strong 0 -1
 ```
 
 ### The theme view

@@ -13,6 +13,7 @@ from tests.benchmarking.calibration_support import (
     FIRST,
     GATE,
     GROUP,
+    MEMBER,
     SECOND,
     base,
     members,
@@ -382,3 +383,49 @@ def test_a_view_that_cannot_filter_by_type_refuses_a_type_filter(view: str) -> N
     refuse_type_filter((view,), default_state(index))
     with pytest.raises(ViewError, match=view):
         refuse_type_filter(("events", view), replace(default_state(index), types=(FIRST,)))
+
+
+def member_evidence_table() -> list[dict[str, Any]]:
+    """A group in the package whose first member cites a strong atomic event: the evidence is reached only through a
+    member, so the tiers view never counts it, yet it decides the member's level and, through it, the group's."""
+    group = members("kept", [-5.0] * GATE["minimum"])
+    group[0] = {**group[0], "cited": ["strong"]}
+    rows = [row("strong", "atomic.strong", level="major", shares=power(2)), *group]
+    return spaced(rows, [1, *([3] * len(group))])
+
+
+def test_the_deciders_view_counts_evidence_cited_only_by_a_member() -> None:
+    tables = {"c": member_evidence_table()}
+    index = index_of(tables)
+    state = default_state(index)
+    document = views_document(index, tables, None, state, views=("tiers", "deciders"), settings=SETTINGS)
+
+    assert "atomic.strong" not in document["views"]["tiers"]["types"]
+    found = document["views"]["deciders"]["types"]
+    assert found["atomic.strong"]["campaigns"]["c"] == {
+        "own": {"replay": 1, "code": 1},
+        "cited": {"replay": 2, "code": 2},
+        "by_decider": {"own": {"replay": 1, "code": 1}},
+    }
+    others = GATE["minimum"] - 1
+    assert found[MEMBER]["campaigns"]["c"]["own"] == {"replay": others, "code": others}
+    assert found[MEMBER]["campaigns"]["c"]["by_decider"] == {
+        "own": {"replay": others, "code": others},
+        "atomic.strong": {"replay": 1, "code": 1},
+    }
+    assert found[GROUP]["campaigns"]["c"]["by_decider"] == {"atomic.strong": {"replay": 1, "code": 1}}
+
+
+def test_the_deciders_view_follows_the_type_filter_and_shows_deltas(assert_golden: AssertGolden) -> None:
+    tables = {"c": member_evidence_table()}
+    index = index_of(tables)
+    lowered = override_state(default_state(index), index, bases=["atomic.strong=minor"])
+    every = views_document(index, tables, None, lowered, views=("deciders",), state_hash="lowered", settings=SETTINGS)
+    filtered = views_document(
+        index, tables, None, replace(lowered, types=("atomic.strong",)), views=("deciders",), settings=SETTINGS
+    )
+
+    found = filtered["views"]["deciders"]["types"]
+    assert list(found) == ["atomic.strong"]
+    assert found["atomic.strong"]["campaigns"]["c"]["cited"] == {"replay": 0, "code": 2}
+    assert_golden(render_views(every), GOLDEN / "deciders.txt")
