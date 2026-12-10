@@ -46,7 +46,7 @@ Options, saves, campaigns and exit codes shared by the commands are in the [comm
 Requires Python 3.11 or newer.
 
 ```sh
-make install     # creates .venv if missing, then installs the pinned development tools; re-run after changing dependencies
+make install     # creates .venv if missing, then installs the pinned development tools
 make check
 ```
 
