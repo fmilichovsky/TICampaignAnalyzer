@@ -18,6 +18,8 @@ Every event type is on its code scaling.
 
 Every event type is at the code's base level.
 
+Every event type keeps its context rule.
+
 - Campaigns: alpha, beta
 - Types: all
 - Cache key: `golden`
@@ -25,7 +27,7 @@ Every event type is at the code's base level.
 
 ## Summary
 
-Scalings: every scaling at the code's. Kinds: every type on its code scaling. Base levels: every type at the code's. Campaigns: alpha, beta. Types: all. 0 events move level; the narrator package goes from 14 to 14 events at major or above (0); 0 events with members change. What moves: nothing. Drafts: held (#1) at base minor: 3 events (minor 2, major 1), 2 set by a cited event; moved (#2) at base trivial: 1 event (minor 1), 1 set by a cited event.
+Scalings: every scaling at the code's. Kinds: every type on its code scaling. Base levels: every type at the code's. Context rules: every rule on. Campaigns: alpha, beta. Types: all. 0 events move level; the narrator package goes from 14 to 14 events at major or above (0); 0 events with members change. What moves: nothing. Drafts: held (#1) at base minor: 3 events (minor 2, major 1), 2 set by a cited event; moved (#2) at base trivial: 1 event (minor 1), 1 set by a cited event.
 
 ## Level counts
 

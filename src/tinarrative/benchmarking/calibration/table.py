@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import tempfile
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
@@ -33,7 +34,7 @@ from tinarrative.model.events import (
     Role,
     Significance,
 )
-from tinarrative.model.kinds import Measure, Reason, Unexamined, reason_status
+from tinarrative.model.kinds import EventKind, Measure, Reason, Unexamined, reason_status
 from tinarrative.model.principles import Principle
 from tinarrative.narrative import NARRATIVE_RULES, default_member_gates, rule_layers
 from tinarrative.narrative.aggregation import interval_shares
@@ -59,7 +60,7 @@ from tinarrative.sequence import (
 )
 from tinarrative.workers import default_jobs
 
-SCHEMA_VERSION: Final = 12
+SCHEMA_VERSION: Final = 13
 CAMPAIGN_PREFIX: Final = 'window.TI_CALIBRATION.campaigns["'
 NATIONS_PREFIX: Final = 'window.TI_CALIBRATION.nations["'
 INDEX_PREFIX: Final = "window.TI_CALIBRATION.index = "
@@ -113,14 +114,18 @@ def extract_campaign(
     narrative = narrative_events(intervals)
     dates = {interval.key: (interval.before.date, interval.after.date) for interval in intervals}
     explainers = explained_by((event for interval in intervals for event in interval.objective), narrative)
-    rows = [_row(event, "atomic", dates, explainers) for interval in intervals for event in interval.objective]
-    rows.extend(
-        _row(event, "reconstructed", dates, explainers) for interval in intervals for event in interval.inferred or ()
-    )
-    rows.extend(_row(event, "narrative", dates, explainers) for event in narrative)
+    found = [
+        *(("atomic", event) for interval in intervals for event in interval.objective),
+        *(("reconstructed", event) for interval in intervals for event in interval.inferred or ()),
+        *(("narrative", event) for event in narrative),
+    ]
+    rows = [_row(event, tier, dates, explainers) for tier, event in found]
     by_id = {event.id: event for interval in intervals for event in interval.events()}
     by_id.update((event.id, event) for event in narrative)
     shares = interval_shares(situations(intervals), save_shares(intervals))
+    for row, (tier, event) in zip(rows, found, strict=True):
+        if event.context_rule is not None:
+            row["kind_shares"] = _kind_shares(event, tier == "narrative", by_id, shares)
     shadows = [
         _draft_row(draft, event, by_id, shares, dates)
         for draft in chosen
@@ -134,6 +139,22 @@ def extract_campaign(
         "world": world_quantities(save_shares(intervals)),
         "nation_fields": nation_field_saves(intervals),
     }
+
+
+def _kind_shares(
+    event: Event, narrative: bool, by_id: Mapping[str, Event], shares: Mapping[str, IntervalShares]
+) -> list[dict[str, Any]]:
+    """The shares ``event`` would score by were its kind without its context rule: the kind's own share on its
+    scaling, read as the pipeline reads it. Empty for a kind without one."""
+    kind = kind_for(event.event_type)
+    if kind is None:
+        raise CalibrationTableError(f"event type {event.event_type} is declared by no kind")
+    cited = [by_id[item] for item in event.constituents if item in by_id]
+    first = shares.get(event.intervals[0] if narrative else interval_of(event.id))
+    last = shares.get(event.intervals[-1]) if narrative else first
+    scored = score_event(replace(kind, rule=None), event, cited, shares=first, last=last, floored=False)
+    basis = scored.basis
+    return [] if basis is None else [{"measure": basis.measure.value, "share": basis.share}]
 
 
 def nation_field_saves(intervals: Sequence[IntervalResult]) -> list[dict[str, Any]]:
@@ -218,6 +239,7 @@ def _draft_row(
     ]
     scored = [result for result in results if result.basis is not None]
     score = max(result.score for result in scored) if scored else results[0].score
+    unruled = _unruled_draft_shares(replace(kind, rule=None), draft, event, cited, first, last)
     return {
         **_row(event, "narrative", dates, {}),
         "id": draft_row_id(draft.name, event.id),
@@ -231,7 +253,34 @@ def _draft_row(
         "rule": None if results[0].rule is None else results[0].rule.value,
         "level": Significance.of(score).value,
         "ruled": results[0].ruled,
+        "kind_shares": unruled if results[0].ruled else None,
     }
+
+
+def _unruled_draft_shares(
+    kind: EventKind,
+    draft: DraftShare,
+    event: Event,
+    cited: Sequence[Event],
+    first: IntervalShares | None,
+    last: IntervalShares | None,
+) -> list[dict[str, Any]]:
+    """The shares the draft's candidates read from ``event`` were its kind without its context rule."""
+    scalings = draft_scalings(draft)
+    found = [
+        score_event(
+            kind,
+            event,
+            cited,
+            reading=reading,
+            scaling=scalings[reading.measure][1],
+            shares=first,
+            last=last,
+            floored=False,
+        ).basis
+        for reading in draft.readings
+    ]
+    return [{"measure": basis.measure.value, "share": basis.share} for basis in found if basis is not None]
 
 
 def explained_by(atomic: Iterable[Event], narrative: Sequence[Event]) -> dict[str, str]:
@@ -297,6 +346,7 @@ def _row(
         "base": basis.base if basis is not None else _own_base(event, narrative),
         "rule": None if event.context_rule is None else event.context_rule.value,
         "shares": [{"measure": basis.measure.value, "share": basis.share}] if basis is not None else [],
+        "kind_shares": None,
         "entities": [
             {"id": str(ref.entity_id), "name": ref.name or None, "role": roles.get(ref.entity_id)}
             for ref in event.entities

@@ -1,5 +1,5 @@
 {
-  "schema_version": 12,
+  "schema_version": 13,
   "key": "must-tell",
   "hash": "tried",
   "code_state": false,
@@ -29,6 +29,7 @@
       "campaign.first_milestone": "minor",
       "nation.cession": "campaign_defining"
     },
+    "rules_off": [],
     "focus": null
   },
   "periods": [],

@@ -1,5 +1,5 @@
 {
-  "schema_version": 12,
+  "schema_version": 13,
   "key": "must-tell",
   "hash": "drafts",
   "code_state": true,
@@ -26,6 +26,7 @@
     "types": [],
     "bases": {},
     "type_bases": {},
+    "rules_off": [],
     "focus": null
   },
   "periods": [],

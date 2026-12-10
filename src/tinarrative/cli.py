@@ -1249,6 +1249,7 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
             campaigns=cast("list[str] | None", args.campaign) or [],
             types=cast("list[str] | None", args.type) or [],
             bases=cast("list[str] | None", args.base) or [],
+            rules_off=cast("list[str] | None", args.rule_off) or [],
         )
         views = calibration_views.parse_views(cast("list[str] | None", args.view) or [])
         themes = _named_themes(samples, cast("list[str] | None", args.theme) or [])
@@ -3014,6 +3015,15 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
         action="append",
         metavar="TYPE=LEVEL",
         help="Try a base level on an event type; comma-separated, repeatable (default: the code's).",
+    )
+    report.add_argument(
+        "--rule-off",
+        action="append",
+        metavar="TYPE",
+        help=(
+            "Switch an event type's context rule off, so its events score by the type's base level and shares; "
+            "comma-separated, repeatable (default: every rule on)."
+        ),
     )
     report.add_argument(
         "--state", metavar="HASH", help="A calibration page's URL hash; the other flags override what it sets."

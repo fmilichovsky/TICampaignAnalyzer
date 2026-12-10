@@ -1,5 +1,5 @@
 {
-  "schema_version": 12,
+  "schema_version": 13,
   "key": "must-tell",
   "hash": "tried",
   "code_state": false,
@@ -29,6 +29,7 @@
       "nation.cession": "minor",
       "nation.military_buildup": "minor"
     },
+    "rules_off": [],
     "focus": null
   },
   "periods": [],

@@ -41,6 +41,7 @@ ROW_FIELDS = {
     "base",
     "rule",
     "shares",
+    "kind_shares",
     "entities",
     "roles",
     "declared_roles",
@@ -71,6 +72,7 @@ def check_rows(rows: list[dict[str, Any]], drafts: Sequence[dict[str, Any]] = ()
         assert draft["id"].startswith(ROW_PREFIX) and draft["tier"] == "narrative"
         assert isinstance(draft["ruled"], bool)
         assert draft["ruled"] is (draft["rule"] is not None)
+        assert (draft["kind_shares"] is not None) is draft["ruled"]
         low, high = SCORE_BANDS[Significance(draft["level"])]
         assert low <= draft["score"] <= high
         own = layer_of[draft["type"]]
@@ -78,6 +80,7 @@ def check_rows(rows: list[dict[str, Any]], drafts: Sequence[dict[str, Any]] = ()
     for row in rows:
         assert set(row) == ROW_FIELDS
         assert row["rule"] in {None, kinds[row["type"]]["rule"]}
+        assert (row["kind_shares"] is not None) is (row["rule"] is not None)
         assert row["tier"] in {"atomic", "reconstructed", "narrative"}
         assert not undeclared_roles(row), f"{row['type']} declares neither split nor shared {undeclared_roles(row)}"
         low, high = SCORE_BANDS[Significance(row["level"])]
@@ -181,6 +184,7 @@ def row(
     cited: tuple[str, ...] = (),
     entities: tuple[str, ...] = (),
     rule: str | None = None,
+    kind_shares: tuple[tuple[str, float], ...] | None = None,
 ) -> dict[str, Any]:
     return {
         "id": id,
@@ -192,6 +196,9 @@ def row(
         "base": base(level),
         "rule": rule,
         "shares": [{"measure": measure, "share": share} for measure, share in shares],
+        "kind_shares": (
+            None if kind_shares is None else [{"measure": measure, "share": share} for measure, share in kind_shares]
+        ),
         "entities": [{"id": entity, "name": None, "role": None} for entity in entities],
         "roles": None,
         "declared_roles": None,
