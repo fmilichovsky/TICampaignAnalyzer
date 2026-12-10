@@ -3039,7 +3039,10 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
     report.add_argument(
         "--field",
         metavar="FIELD",
-        help="The parsed nation field the nation-field view gives per save, by its save spelling (one per call).",
+        help=(
+            "The parsed nation field the nation-field view gives per save, by its save spelling, "
+            "or controlPointHolders for who holds the nation (one per call)."
+        ),
     )
     report.add_argument(
         "--entry",

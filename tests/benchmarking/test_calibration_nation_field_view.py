@@ -104,3 +104,72 @@ def test_the_view_needs_a_field_and_a_name_and_a_field_needs_the_view() -> None:
     state = override_state(default_state(index), index)
     with pytest.raises(ViewError, match="--field belongs"):
         views_document(index, tables, None, state, views=("names",), field="armies")
+
+
+HOLDER_ROWS = [*ROWS, _row("faction:2", "Humanity First")]
+HOLDER_NATIONS = [
+    {
+        "save": "a.json",
+        "date": "2030-01-01T00:00:00",
+        "nations": {
+            "nation:1": {
+                "controlPointHolders": [
+                    {"type": "Executive", "holder": "faction:1"},
+                    {"type": "Military", "holder": None},
+                ],
+                "executiveHolder": "faction:1",
+            }
+        },
+    },
+    {
+        "save": "b.json",
+        "date": "2030-02-01T00:00:00",
+        "nations": {
+            "nation:1": {
+                "controlPointHolders": [
+                    {"type": "Executive", "holder": "faction:2"},
+                    {"type": "Military", "holder": "faction:1"},
+                ],
+                "executiveHolder": "faction:2",
+            },
+            "nation:2": {"armies": 1},
+        },
+    },
+]
+
+
+def holders(names: list[str]) -> dict[str, Any]:
+    tables = {"c": HOLDER_ROWS}
+    index = build_index(["c"], key="k", extracted_at="", kinds=synthetic_kinds(tables), names={})
+    state = override_state(default_state(index), index)
+    return views_document(
+        index,
+        tables,
+        None,
+        state,
+        views=("nation-field",),
+        names=names,
+        field="controlPointHolders",
+        nations={"c": HOLDER_NATIONS},
+    )
+
+
+def test_holders_name_each_point_and_the_executive_per_save_with_a_changed_holder_and_an_unheld_point() -> None:
+    found = holders(["Iran", "Caliphate"])
+    first, second = values(found)
+    assert first == [
+        {
+            "controlPoints": [
+                {"type": "Executive", "holder": "the Resistance"},
+                {"type": "Military", "holder": "unheld"},
+            ],
+            "executive": "the Resistance",
+        },
+        "absent",
+    ]
+    assert second[0]["executive"] == "Humanity First"
+    assert second[0]["controlPoints"][1] == {"type": "Military", "holder": "the Resistance"}
+    assert second[1] == "unknown"
+    text = render_views(found)
+    assert "executive: the Resistance; Executive: the Resistance, Military: unheld" in text
+    assert "absent" in text

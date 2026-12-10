@@ -7,10 +7,19 @@ from typing import Any, Final
 
 from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.must_tell import CampaignNames
-from tinarrative.parsing.nation_values import is_map_field, nation_fields
+from tinarrative.parsing.nation_values import (
+    EXECUTIVE_HOLDER,
+    HOLDERS,
+    POINT_HOLDERS,
+    UNKNOWN_HOLDER,
+    is_map_field,
+    nation_fields,
+)
 
 ABSENT: Final = "absent"
 """The nation is not in the save (before its release, after its absorption)."""
+UNHELD: Final = "unheld"
+"""A control point nobody holds."""
 UNKNOWN: Final = "unknown"
 """The nation is in the save but the save lacks the field."""
 NATION_DOMAIN: Final = "nation:"
@@ -26,9 +35,11 @@ class NationFieldError(ValueError):
 
 def check_field(field: str) -> None:
     """``NationFieldError`` for a map field or a field the parser has no scalar or list for."""
+    if field == HOLDERS:
+        return
     if is_map_field(field):
         raise NationFieldError(f"--field {field} is a map; the nation-field view gives scalar and list fields")
-    accepted = nation_fields()
+    accepted = (*nation_fields(), HOLDERS)
     if field not in accepted:
         raise NationFieldError(f"unknown nation field {field!r}; accepted fields: {', '.join(accepted)}")
 
@@ -45,6 +56,7 @@ def nation_field_view(
     stands for (exactly, by any name it held). A name no selected campaign resolves to a nation is a
     ``NationFieldError``; in a campaign where it resolves to none its column is all ``absent``."""
     check_field(field)
+    holders = field == HOLDERS
     resolvers = {c: CampaignNames.of(tables[c], index["names"].get(c, {})) for c in campaigns}
     found: dict[str, list[list[str]]] = {}
     for name in names:
@@ -65,7 +77,12 @@ def nation_field_view(
             {
                 "save": entry["save"],
                 "date": entry["date"],
-                "values": [_cell(entry["nations"], column["id"], field) for column in columns],
+                "values": [
+                    _holders_cell(entry["nations"], column["id"], resolvers[campaign])
+                    if holders
+                    else _cell(entry["nations"], column["id"], field)
+                    for column in columns
+                ],
             }
             for entry in nations[campaign]
         ]
@@ -78,6 +95,25 @@ def _cell(nations: Mapping[str, Mapping[str, Any]], entity: str | None, field: s
     if state is None:
         return ABSENT
     return state[field] if field in state else UNKNOWN
+
+
+def _holders_cell(nations: Mapping[str, Mapping[str, Any]], entity: str | None, names: CampaignNames) -> Any:
+    """The faction holding each control point (in the save's order) and the executive, by display name."""
+    state = None if entity is None else nations.get(entity)
+    if state is None:
+        return ABSENT
+    if POINT_HOLDERS not in state:
+        return UNKNOWN
+
+    def named(holder: str | None) -> str:
+        if holder is None:
+            return UNHELD
+        return holder if holder == UNKNOWN_HOLDER else names.display_name(holder) or holder
+
+    return {
+        "controlPoints": [{"type": point["type"], "holder": named(point["holder"])} for point in state[POINT_HOLDERS]],
+        "executive": named(state[EXECUTIVE_HOLDER]),
+    }
 
 
 def render_nation_field(view: Mapping[str, Any]) -> list[str]:
@@ -104,6 +140,9 @@ def render_nation_field(view: Mapping[str, Any]) -> list[str]:
 def _text(value: Any) -> str:
     if value is None:
         return "null"
+    if isinstance(value, dict):
+        points = ", ".join(f"{point['type'] or '?'}: {point['holder']}" for point in value["controlPoints"])
+        return f"executive: {value['executive']}; {points}"
     if isinstance(value, bool):
         return "true" if value else "false"
     return str(value)

@@ -428,6 +428,11 @@ class CampaignNames:
         entities = ", ".join(sorted({item.entity for item in held}))
         raise MustTellError(f"{name!r} names {entities}, which holds no name from {first} to {last}")
 
+    def display_name(self, entity: str) -> str | None:
+        """The name ``entity`` held last, or ``None`` when no row or history shows one."""
+        held = self._by_entity.get(entity)
+        return max(held, key=lambda item: (item.last, item.first)).name if held else None
+
     def lookup(self, name: str) -> list[tuple[str, bool]]:
         """The entities that ever held ``name`` as ``resolve`` reads it (exact), and those that held a name containing
         it (not exact: ``resolve`` would not find them by it) only when none held it exactly, by id."""
