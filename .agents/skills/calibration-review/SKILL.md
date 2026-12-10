@@ -145,21 +145,32 @@ Take the rows one by one:
 3. **Write why** they landed there, about the class of events, not the instances.
 4. **Classify** against the direction's level meanings:
    - **Value proposal**: the deciding kind's measure orders the instances right; only a base level or a share sits
-     wrong.
+     wrong, or a context rule overrides them that should be retired.
    - **Scoring proposal**: nothing the deciding kind reads tells the instances apart, or it reads the wrong quantity,
-     or a context rule decides them.
+     or a context rule decides them that should be reshaped.
    - **Structural finding**: what exists to be scored is wrong: an event kind, a narrative rule, a catalog line,
      missing content. An episode stated by many top-level events through a shared constituent (Europe reunified
      under a dozen war arcs) is the case of
      [Narrative events: arcs wider than one war or merger](https://github.com/fmilichovsky/TICampaignAnalyzer/issues/573).
    - **Left alone**: it fits the direction.
 5. **Write the reason** about the class before trying any state. A `--base` try that tests the class (does lowering
-   the evidence move any reading?) is yours; the values are `kind-calibration`'s.
+   the evidence move any reading?) is yours; the values are `kind-calibration`'s. A class a context rule decides is
+   tested with `--rule-off <type>`. A reshaped rule is a test that state cannot express: for it alone, edit the
+   rule's code (`src/tinarrative/narrative/significance.py` and what it reads) on a clean `src/`, read the views on
+   a cache of their own, then revert every file and delete the cache:
+
+   ```sh
+   tinarrative benchmark calibrate report --out build/calibration-rule-edit --view events --type <type>
+   git checkout -- src/tinarrative && rm -rf build/calibration-rule-edit
+   ```
+
+   That edit is a class test only: never committed, never offered as a value.
 6. **Hand over** a value or scoring question to `kind-calibration`, with the item in review, the deciding kind, the
    smell and the reason. A change the engine cannot express yet is recorded as **waiting on** its build issue, not
    tried around, and marked so the status shows when it lands:
    `python scripts/calibration_registry.py wait <number> --on <build issue>`.
-7. **Record** each rejected try in the record with its reason.
+7. **Record** each rejected try in the record with its reason, and each local rule edit as a local rule edit,
+   naming the rule and what the views showed it moved.
 
 Done when every row has a deciding kind, a class and a reason, and every row outside the seed reads left alone or
 names the item it was commented on.
@@ -227,6 +238,6 @@ Whatever the seed, you never:
 - merge;
 - edit `docs/editorial-direction.md`; a gap in it is a structural finding ("the direction is missing a rule");
 - turn a `pending` must-tell entry into `added`; an unclear candidate is recorded as verdict unsettled;
-- graduate a draft share, or write context-rule code, without the dev's go on the issue;
+- graduate a draft share, or commit context-rule code, without the dev's go on the issue;
 - change `docs/calibration-principles.md` except by draft PR;
 - change a smell threshold, except in a PR of its own with a reason about noise.

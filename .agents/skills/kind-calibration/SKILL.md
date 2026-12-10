@@ -47,9 +47,10 @@ python scripts/calibration_registry.py --type <type>
 
 `<type>` is the kind's event type. A **tried state** is the flags you are trying, given to every command of step 4:
 `--base <type>=<level>` for a base level; `--scaling <type>=<type>` to split the kind off its shared scaling, then
-`--rise <type>=<share>` and `--drop <type>=<share>` on it. A shared scaling's shares move every kind on it, so a
-kind's own shares are tried on a split-off scaling ("A scaling belongs to the kind"). An unscaled kind skips step 2
-and the shares of step 3.
+`--rise <type>=<share>` and `--drop <type>=<share>` on it; `--rule-off <type>` to retire the kind's context rule, so
+its events score by the base level and shares. A shared scaling's shares move every kind on it, so a kind's own
+shares are tried on a split-off scaling ("A scaling belongs to the kind"). An unscaled kind skips step 2 and the
+shares of step 3.
 
 ### 1. The instances and what separates them
 
@@ -75,7 +76,8 @@ level": a scoring proposal or a structural finding, and the base stays where it 
 
 Does a measure the kind reads, or could read, test step 1's sentence?
 
-- **Yes, and the kind reads it**: a value question. Go to step 3.
+- **Yes, and the kind reads it**: a value question, even where a context rule overrides it and should be retired.
+  Go to step 3.
 - **No, or it reads the wrong quantity**: a scoring question. First write the **quantity sentence**: the share
   held before, held after or moved, and of which world total, exactly. No number is tried before that sentence is
   settled; when you cannot settle it, it is the question your proposal asks the dev. Then size the change:
@@ -89,9 +91,9 @@ Does a measure the kind reads, or could read, test step 1's sentence?
     python -m pytest --update-goldens tests/benchmarking/test_calibration_golden.py
     ```
 
-  - **Anything more**: it retires or reshapes a context rule, or the quantity sentence is still open. No draft and
-    no code. The proposal asks the dev to implement it in full; calibration resumes on it as a value question once
-    it lands.
+  - **Anything more**: it reshapes a context rule, or the quantity sentence is still open. No draft and no code
+    before the dev's go on the proposal; its implementation then follows step 5, and calibration resumes on it as a
+    value question once it lands.
 
 Done when the measure is named and, for a scoring question, the quantity sentence is written.
 
@@ -161,8 +163,8 @@ below.
   ```
 
   `--principle` names each principle your reasons apply, comma-separated. Then apply the readout's snippet and the
-  reasons to the code; the snippet leaves a new scaling's `reason=` to you. Regenerate the goldens and read their
-  diff, then run `make check`:
+  reasons to the code; the snippet leaves a new scaling's `reason=` to you, and for a retired rule says to remove the
+  kind's `rule=`. Regenerate the goldens and read their diff, then run `make check`:
 
   ```sh
   python -m pytest --update-goldens
@@ -189,6 +191,20 @@ below.
 - **Scoring proposal, existing item**: a comment on the item with the reason, the quantity sentence or the question
   that blocks it, and the draft's numbers if there is a draft; then the add-draft PR. **Stop**: graduating or
   implementing waits for the dev's go on the item.
+- **Reshaped context rule, implemented** after the dev's go: no state expresses it, so the PR, labelled
+  `calibration`, carries a compare in place of the evidence block:
+
+  ```sh
+  # before changing the code
+  tinarrative benchmark calibrate report --view narrative,must-tell,smells,distribution --format json > base.json
+  # after changing it
+  tinarrative benchmark calibrate report --view narrative,must-tell,smells,distribution --format json > head.json
+  tinarrative benchmark calibrate compare base.json head.json --out compare.md
+  ```
+
+  The description holds `compare.md` and the reason, with `Calibration: scoring proposal` and a `Touches:` line
+  written by hand that names the rule's event types under `types=`, plus `principles=`. The label runs the CI
+  evidence job; a `/calibration` comment reruns it.
 - **New kind's feature PR**: the values and the reasons go into the kind's declaration in the PR itself, and its
   description gets the reason and what step 4 read. A `/calibration` comment on the PR runs the CI evidence job,
   which shows the new kind's effect between base and head.
@@ -219,5 +235,5 @@ Whatever the entry, you never:
 - merge;
 - edit `docs/editorial-direction.md`; a gap in it is a structural finding ("the direction is missing a rule");
 - turn a `pending` must-tell entry into `added`;
-- graduate a draft share, or write context-rule code, without the dev's go on the issue;
+- graduate a draft share, or reshape a context rule, without the dev's go on the issue;
 - change `docs/calibration-principles.md` except by draft PR.
