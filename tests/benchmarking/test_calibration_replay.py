@@ -100,6 +100,20 @@ def test_a_row_decides_its_own_score_when_it_reaches_the_cited_maximum() -> None
     assert events(run(rows))["deal"]["decided_by"] == "deal"
 
 
+def test_a_row_tying_a_cited_row_is_decided_by_the_cited_row_not_its_own_share() -> None:
+    rows = chain()
+    land_score = events(run(rows))["land"]["score"]
+    rows[1]["base"] = land_score
+    rows[1]["shares"] = []
+
+    tied = events(run(rows))
+
+    assert tied["deal"]["score"] == land_score
+    assert tied["deal"]["decided_by"] == "land"
+    assert tied["arc"]["decided_by"] == "land"
+    assert tied["land"]["decided_by"] == "land"
+
+
 def test_a_citation_that_is_not_to_an_earlier_layer_is_rejected() -> None:
     rows = chain()
     rows[1]["cited"] = ["grow"]

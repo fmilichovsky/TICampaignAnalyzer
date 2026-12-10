@@ -669,9 +669,9 @@ not count it), score, how many events it cites, and a summary of its members. Ev
 
 | Decided by | Meaning |
 | --- | --- |
-| `own share` | Its own share, with the scaling it reads and the scaling's rise and drop shares. |
+| `own share` | Its own share, strictly above every cited event's score or with nothing cited, with the scaling it reads and the scaling's rise and drop shares. |
 | `context rule` | A context rule (named), which decides outright at trivial, or the only thing the event has to go by. |
-| `cited event` | A cited event's score, named. |
+| `cited event` | A cited event's score, named. A tie between the event's own share and a cited event's score is reported here, since lowering the own share alone would move nothing. |
 | `its base level` | Nothing to scale: the base level stands. |
 
 An event or constituent outside the period it is printed under carries `@date`, its own date: a group's members often
