@@ -981,7 +981,7 @@ def _settler(state: ReplayState) -> _Settle:
         own = own_score(base, scales)
         best = max(cited_rows, key=lambda item: item.score, default=None)
         score = settled_score(own, (item.score for item in cited_rows))
-        decided_by = row["id"] if best is None or score == own else best.decided_by
+        decided_by = row["id"] if best is None or own > best.score else best.decided_by
         level = level_of.get(score)
         if level is None:
             level = level_of[score] = Significance.of(score).value
