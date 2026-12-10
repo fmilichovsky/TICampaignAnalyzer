@@ -6,10 +6,9 @@ from typing import Any
 
 import pytest
 
-from tests.benchmarking.calibration_support import base, synthetic_kinds
+from tests.benchmarking.calibration_support import base, hand_built_index, synthetic_kinds
 from tinarrative.benchmarking.calibration.readout import override_state
 from tinarrative.benchmarking.calibration.replay import default_state
-from tinarrative.benchmarking.calibration.table import build_index
 from tinarrative.benchmarking.calibration.views import ViewError, render_views, views_document
 
 
@@ -50,7 +49,7 @@ NATIONS = [
 
 def document(names: str | list[str], field: str | None, **extra: Any) -> dict[str, Any]:
     tables = {"c": ROWS}
-    index = build_index(["c"], key="k", extracted_at="", kinds=synthetic_kinds(tables), names={})
+    index = hand_built_index(["c"], key="k", extracted_at="", kinds=synthetic_kinds(tables), names={})
     state = override_state(default_state(index), index)
     listed = [names] if isinstance(names, str) else names
     return views_document(
@@ -100,7 +99,7 @@ def test_the_view_needs_a_field_and_a_name_and_a_field_needs_the_view() -> None:
     with pytest.raises(ViewError, match="needs --field and --name"):
         document([], "armies")
     tables = {"c": ROWS}
-    index = build_index(["c"], key="k", extracted_at="", kinds=synthetic_kinds(tables), names={})
+    index = hand_built_index(["c"], key="k", extracted_at="", kinds=synthetic_kinds(tables), names={})
     state = override_state(default_state(index), index)
     with pytest.raises(ViewError, match="--field belongs"):
         views_document(index, tables, None, state, views=("names",), field="armies")
@@ -140,7 +139,7 @@ HOLDER_NATIONS = [
 
 def holders(names: list[str]) -> dict[str, Any]:
     tables = {"c": HOLDER_ROWS}
-    index = build_index(["c"], key="k", extracted_at="", kinds=synthetic_kinds(tables), names={})
+    index = hand_built_index(["c"], key="k", extracted_at="", kinds=synthetic_kinds(tables), names={})
     state = override_state(default_state(index), index)
     return views_document(
         index,

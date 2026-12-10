@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from tests.benchmarking.calibration_support import DRAFTS, THIRD, synthetic_kinds
+from tests.benchmarking.calibration_support import DRAFTS, THIRD, hand_built_index, synthetic_kinds
 from tests.benchmarking.test_calibration_crowding import LIST, TRIED, rows
 from tests.benchmarking.test_calibration_must_tell import HISTORY, inputs
 from tests.fixtures import FIXTURES_ROOT
@@ -23,7 +23,6 @@ from tinarrative.benchmarking.calibration.evidence import (
 )
 from tinarrative.benchmarking.calibration.readout import override_state
 from tinarrative.benchmarking.calibration.replay import default_state, encode_state
-from tinarrative.benchmarking.calibration.table import build_index
 from tinarrative.benchmarking.calibration.themes import Theme
 from tinarrative.model.principles import Principle
 
@@ -33,7 +32,7 @@ THEME = Theme(name="Milestones", description="Firsts.", event_types=(THIRD,))
 
 
 def index_of(found: list[dict[str, Any]], *, drafts: bool = False) -> dict[str, Any]:
-    return build_index(
+    return hand_built_index(
         ["c"],
         key="evidence",
         extracted_at="",
