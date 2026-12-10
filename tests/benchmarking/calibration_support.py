@@ -100,6 +100,7 @@ def check_parity(
     """At the code's scalings and each draft's own base, the replay is the pipeline: every score
     and level, every group, every draft row of the ``declared`` drafts."""
     kinds = type_kinds(row["type"] for row in rows)
+    # The real index: parity holds the replay to the pipeline, which scores at the code's own calibration.
     index = build_index(["campaign"], key="", extracted_at="", kinds=kinds, drafts=declared)
     result = replay(index, {"campaign": rows}, default_state(index), {"campaign": drafts})
     oracle = {row["id"]: (row["score"], row["level"]) for row in rows}
@@ -120,8 +121,12 @@ def check_parity(
 
 SPLIT_OFF = frozenset(scaling.value for scaling in SCALINGS) - frozenset(measure.value for measure in Measure)
 """The code's scalings split off for one kind, which a hand-built index leaves out."""
-TAKEOVER_STAND_IN = {"base": "major", "reason": reason_entry(UNEXAMINED), "rule": None, "scaling": "power"}
-"""What the takeover wave's member type is calibrated at in a hand-built index: the starting calibration."""
+MAJOR_ON_POWER = {"base": "major", "reason": reason_entry(UNEXAMINED), "rule": None, "scaling": "power"}
+"""The starting calibration of a major power-scaled stand-in."""
+TAKEOVER_STAND_IN = MAJOR_ON_POWER
+"""What the takeover wave's member type is calibrated at in a hand-built index."""
+WAR_ARC_STAND_IN = MAJOR_ON_POWER
+"""What the war arc is calibrated at in a hand-built index: a power-scaled type of its own to split off and join."""
 
 
 def hand_built_index(campaigns: Sequence[str], **arguments: Any) -> dict[str, Any]:
@@ -136,7 +141,7 @@ INDEX = hand_built_index(
     ["one", "two"],
     key="",
     extracted_at="",
-    kinds={**type_kinds(("war.arc",)), "faction.takeover": TAKEOVER_STAND_IN},
+    kinds={"war.arc": WAR_ARC_STAND_IN, "faction.takeover": TAKEOVER_STAND_IN},
 )
 CONSTANTS = INDEX["constants"]
 POWER = midpoint(INDEX["scalings"]["power"]["rise"], None)
@@ -220,26 +225,33 @@ STAND_INS: dict[str, dict[str, Any]] = {
     SECOND: {"base": "major", "reason": reason_entry(UNEXAMINED), "rule": None, "scaling": "population"},
     THIRD: {"base": "campaign_defining", "reason": reason_entry(UNEXAMINED), "rule": None, "scaling": None},
     MEMBER: TAKEOVER_STAND_IN,
+    GROUP: MAJOR_ON_POWER,
+    "war.arc": WAR_ARC_STAND_IN,
+    "nation.military_buildup": MAJOR_ON_POWER,
 }
-"""What the layer stand-ins ``FIRST``, ``SECOND`` and ``THIRD`` and the member type ``MEMBER`` are calibrated at in
-the fixture tables, so a calibration change to the real kinds they borrow a layer or a member gate from does not
-reach the tests that use them."""
+"""What the real types the hand-built rows borrow are calibrated at in the fixture tables: the layer stand-ins
+``FIRST``, ``SECOND`` and ``THIRD``, the member gate's ``MEMBER`` and ``GROUP``, and the types the views tests build
+their rows on. A calibration change to the real kinds they borrow a layer, a gate or a name from does not reach the
+tests that use them; any other type is calibrated from its rows (``synthetic_kinds``)."""
 
 
 def synthetic_kinds(tables: Mapping[str, Sequence[dict[str, Any]]]) -> dict[str, dict[str, Any]]:
-    """The ``kinds`` map of hand-built rows: a declared type's code base level, rule and scaling, and for a type no
-    kind declares, the level of the base score its first rule-free row starts from (else its first row's), the first
-    rule any of its rows names and the starting scaling of the measure its first share reads. A declared type whose
-    rows carry a share its kind's scaling does not read takes that measure's starting scaling."""
+    """The ``kinds`` map of hand-built rows, read from the rows alone so no real kind's calibration reaches it: each
+    type's level of the base score its first rule-free row starts from (else its first row's), unexamined, the first
+    rule any of its rows names and the starting scaling of the measure its first share reads; a ``STAND_INS`` type is
+    calibrated at its stand-in."""
     every = [item for rows in tables.values() for item in rows]
-    types = {item["type"] for item in every}
-    declared = type_kinds(event_type for event_type in types if kind_for(event_type) is not None)
-    for event_type in declared.keys() & STAND_INS.keys():
-        declared[event_type] = {**declared[event_type], **STAND_INS[event_type]}
     level_of = {base(level): level for level in CONSTANTS["level_bands"]}
     synthetic: dict[str, dict[str, Any]] = {}
-    for event_type in sorted(types - set(declared)):
+    for event_type in sorted({item["type"] for item in every}):
         own = [item for item in every if item["type"] == event_type]
+        if event_type in STAND_INS:
+            # A hand-built row may carry a share its stand-in does not scale: it reads the measure's starting one.
+            measures = sorted({share["measure"] for item in own for share in item["shares"]})
+            stand_in = STAND_INS[event_type]
+            scaling = stand_in["scaling"] if not measures or stand_in["scaling"] in measures else measures[0]
+            synthetic[event_type] = {**stand_in, "scaling": scaling}
+            continue
         free = next((item for item in own if item["rule"] is None), own[0])
         rule = next((item["rule"] for item in own if item["rule"] is not None), None)
         scaling = next((item["shares"][0]["measure"] for item in own if item["shares"]), None)
@@ -249,12 +261,7 @@ def synthetic_kinds(tables: Mapping[str, Sequence[dict[str, Any]]]) -> dict[str,
             "rule": rule,
             "scaling": scaling,
         }
-    for event_type, kind in declared.items():
-        # A hand-built row may carry a share on a type its kind does not scale: it reads the measure's starting one.
-        measures = {share["measure"] for item in every if item["type"] == event_type for share in item["shares"]}
-        if measures and kind["scaling"] not in measures:
-            declared[event_type] = {**kind, "scaling": sorted(measures)[0]}
-    return dict(sorted({**synthetic, **declared}.items()))
+    return synthetic
 
 
 def with_oracle(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -327,7 +334,7 @@ DRAFTS = (
     ),
 )
 """Two fixture draft shares on the chain's types, side by side on its first layer."""
-DRAFT_INDEX = build_index(["one"], key="", extracted_at="", kinds={}, drafts=DRAFTS)
+DRAFT_INDEX = hand_built_index(["one"], key="", extracted_at="", kinds={}, drafts=DRAFTS)
 
 
 def draft_row(

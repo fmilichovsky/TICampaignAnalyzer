@@ -16,6 +16,7 @@ from tests.benchmarking.calibration_support import (
     SECOND,
     THIRD,
     declared_roles,
+    hand_built_index,
     holders,
     row,
     synthetic_kinds,
@@ -33,7 +34,6 @@ from tinarrative.benchmarking.calibration.must_tell import (
 from tinarrative.benchmarking.calibration.readout import override_state
 from tinarrative.benchmarking.calibration.replay import default_state
 from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS, UNEXAMINED_SETTINGS, ReportSettings
-from tinarrative.benchmarking.calibration.table import build_index
 from tinarrative.benchmarking.calibration.views import TIERS, ViewError, render_views, views_document
 
 GOLDEN = FIXTURES_ROOT / "benchmarking" / "calibration_must_tell"
@@ -153,7 +153,9 @@ note = "A first."
 
 def index_of(rows: list[dict[str, Any]]) -> dict[str, Any]:
     tables = {"c": rows}
-    return build_index(["c"], key="must-tell", extracted_at="", kinds=synthetic_kinds(tables), names={"c": HISTORY})
+    return hand_built_index(
+        ["c"], key="must-tell", extracted_at="", kinds=synthetic_kinds(tables), names={"c": HISTORY}
+    )
 
 
 def inputs(text: str = LIST, player: str | None = "the Resistance") -> MustTellInputs:

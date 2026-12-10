@@ -15,6 +15,7 @@ from tests.benchmarking.calibration_support import (
     GROUP,
     SECOND,
     base,
+    hand_built_index,
     members,
     power,
     row,
@@ -27,7 +28,6 @@ from tests.golden import AssertGolden
 from tinarrative.benchmarking.calibration.periods import SpanSettings
 from tinarrative.benchmarking.calibration.readout import override_state
 from tinarrative.benchmarking.calibration.replay import default_state, replay
-from tinarrative.benchmarking.calibration.table import build_index
 from tinarrative.benchmarking.calibration.views import (
     EVENTS_CAP,
     TIERS,
@@ -77,7 +77,7 @@ def table() -> list[dict[str, Any]]:
 
 
 def index_of(tables: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
-    return build_index(list(tables), key="views", extracted_at="", kinds=synthetic_kinds(tables))
+    return hand_built_index(list(tables), key="views", extracted_at="", kinds=synthetic_kinds(tables))
 
 
 def tiers_of(rows: list[dict[str, Any]], **state: Any) -> dict[str, tuple[str, str] | None]:

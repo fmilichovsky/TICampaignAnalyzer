@@ -15,6 +15,7 @@ from tests.benchmarking.calibration_support import (
     POWER,
     SECOND,
     drafted,
+    hand_built_index,
     power,
     row,
     saves,
@@ -25,7 +26,7 @@ from tests.golden import AssertGolden
 from tinarrative.benchmarking.calibration.readout import override_state
 from tinarrative.benchmarking.calibration.replay import default_state
 from tinarrative.benchmarking.calibration.stats import percentiles
-from tinarrative.benchmarking.calibration.table import build_index, extract_campaign
+from tinarrative.benchmarking.calibration.table import extract_campaign
 from tinarrative.benchmarking.calibration.views import render_views, views_document
 
 GOLDEN = FIXTURES_ROOT / "benchmarking" / "calibration_distribution"
@@ -46,7 +47,7 @@ def spread(types: tuple[str, str], scales: list[float]) -> list[dict[str, Any]]:
 
 
 def index_of(tables: dict[str, list[dict[str, Any]]], **extra: Any) -> dict[str, Any]:
-    return build_index(list(tables), key="d", extracted_at="", kinds=synthetic_kinds(tables), **extra)
+    return hand_built_index(list(tables), key="d", extracted_at="", kinds=synthetic_kinds(tables), **extra)
 
 
 def test_percentiles_interpolate_between_ranks_and_say_how_many() -> None:

@@ -93,6 +93,7 @@ def test_a_malformed_wrapper_fails_with_a_clear_error(tmp_path: Path, text: str)
 
 
 def test_the_index_carries_the_registry_the_rules_and_the_caller_key() -> None:
+    # A test of build_index itself.
     index = build_index(["politics"], key="k1", extracted_at="2030-01-01T00:00:00+00:00", kinds={})
 
     assert set(index) == {
@@ -178,37 +179,31 @@ def test_workers_extract_the_same_table_as_one_process_and_report_every_save(
 
 
 def test_the_kinds_map_holds_each_types_code_base_level_rule_and_scaling() -> None:
-    ruled, plain, scaled = KINDS["army.appeared"], KINDS["faction.transaction_recorded"], KINDS["war.arc"]
+    # Whichever kinds have a rule, none and a scaling today: a calibration change picks others, never fails it.
+    exact = [kind for kind in KINDS.values() if not kind.is_prefix]
+    ruled = next(kind for kind in exact if kind.rule is not None)
+    plain = next(kind for kind in exact if kind.rule is None)
+    scaled = next(kind for kind in exact if kind.scaling is not None)
     kinds = type_kinds([ruled.event_type, plain.event_type, ruled.event_type, scaled.event_type])
 
-    assert ruled.rule is not None and plain.rule is None and scaled.scaling is not None
     assert kinds == {
-        ruled.event_type: {
-            "base": ruled.base.value,
-            "reason": reason_entry(ruled.reason),
-            "rule": ruled.rule.value,
-            "scaling": None,
-        },
-        plain.event_type: {
-            "base": plain.base.value,
-            "reason": reason_entry(plain.reason),
-            "rule": None,
-            "scaling": None,
-        },
-        scaled.event_type: {
-            "base": scaled.base.value,
-            "reason": reason_entry(scaled.reason),
-            "rule": None if scaled.rule is None else scaled.rule.value,
-            "scaling": scaled.scaling.value,
-        },
+        kind.event_type: {
+            "base": kind.base.value,
+            "reason": reason_entry(kind.reason),
+            "rule": None if kind.rule is None else kind.rule.value,
+            "scaling": None if kind.scaling is None else kind.scaling.value,
+        }
+        for kind in sorted((ruled, plain, scaled), key=lambda kind: kind.event_type)
     }
+    assert ruled.rule is not None and kinds[ruled.event_type]["rule"] == ruled.rule.value
+    assert plain.rule is None and kinds[plain.event_type]["rule"] is None
+    assert scaled.scaling is not None and kinds[scaled.event_type]["scaling"] == scaled.scaling.value
     with pytest.raises(CalibrationTableError, match="no.such"):
         type_kinds(["no.such"])
 
 
 def test_a_reason_entry_holds_its_principle_what_applies_it_its_revision_and_its_status() -> None:
-    stated = KINDS["organization.appeared"].reason
-    assert isinstance(stated, Reason)
+    stated = Reason(Principle.THE_ORDINARY_INSTANCE, "the rise of a regional power", revision=1)
     assert reason_entry(stated) == {
         "principle": stated.principle.identifier,
         "because": stated.because,
@@ -216,7 +211,7 @@ def test_a_reason_entry_holds_its_principle_what_applies_it_its_revision_and_its
         "status": "stale" if stated.stale else "examined",
     }
     assert reason_entry(UNEXAMINED) == {"principle": None, "because": None, "revision": None, "status": "unexamined"}
-    principles = build_index([], key="k", extracted_at="", kinds={})["principles"]
+    principles = build_index([], key="k", extracted_at="", kinds={})["principles"]  # a test of build_index itself
     assert principles == {
         principle.identifier: {"title": principle.title, "revision": principle.revision} for principle in Principle
     }
@@ -319,6 +314,7 @@ def test_a_renamed_entity_lists_its_names_with_the_saves_that_show_them() -> Non
 
 def test_the_index_carries_each_campaigns_name_history() -> None:
     history = {"politics": {"nation:30": [{"name": "Russia", "first": "a", "last": "b"}]}}
+    # A test of build_index itself.
     index = build_index(["politics"], key="k", extracted_at="t", kinds={}, names=history)
 
     assert index["names"] == history

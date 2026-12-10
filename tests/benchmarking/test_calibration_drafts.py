@@ -82,6 +82,7 @@ def test_a_shadow_row_takes_the_draft_base_its_candidates_with_a_share_and_the_c
     assert {row["base"] for row in rows} == {Significance.MINOR.base}
     assert any(len(row["shares"]) == 2 for row in rows)
     assert all(share["measure"] == Measure.POPULATION.value for row in rows for share in row["shares"])
+    # The real index: the rows are the pipeline's own, extracted from the fixture saves at the code's scalings.
     index = build_index(["politics"], key="", extracted_at="", kinds={}, drafts=(TERRITORY,))
     result = replay(index, {"politics": drafted["events"]}, default_state(index), {"politics": rows})
     assert any(event["decided_by"] != event["id"] for event in result["campaigns"]["politics"]["drafts"])
@@ -103,7 +104,7 @@ def test_two_drafts_on_one_type_sit_side_by_side_and_leave_the_real_rows_alone(
 def test_the_declared_drafts_are_read_when_extraction_runs(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(drafts, "DRAFT_SHARES", (CESSION_ONLY,))
 
-    index = build_index(["politics"], key="", extracted_at="", kinds={})
+    index = build_index(["politics"], key="", extracted_at="", kinds={})  # a test of build_index itself
 
     assert index["drafts"] == [
         {
@@ -118,6 +119,7 @@ def test_the_declared_drafts_are_read_when_extraction_runs(monkeypatch: pytest.M
 
 
 def test_the_index_lists_each_measure_of_a_draft_once_in_reading_order() -> None:
+    # A test of build_index itself.
     index = build_index(["politics"], key="", extracted_at="", kinds={}, drafts=(TERRITORY,))
 
     assert index["drafts"][0]["measures"] == [REGIONS.measure.value, Measure.POWER.value]
