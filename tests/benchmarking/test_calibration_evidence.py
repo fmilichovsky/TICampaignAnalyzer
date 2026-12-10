@@ -180,3 +180,25 @@ def test_at_the_codes_state_nothing_is_touched_but_the_principle() -> None:
 
 def test_the_evidence_block_is_current(assert_golden: AssertGolden) -> None:
     assert_golden(block(), GOLDEN / "tried.md")
+
+
+def test_a_context_rule_switched_off_touches_its_type_and_the_snippet_says_to_remove_the_rule() -> None:
+    found = rows()
+    index = index_of(found)
+    ruled = next(iter(index["kinds"]))
+    index["kinds"][ruled] = {**index["kinds"][ruled], "rule": "judged"}
+    state = override_state(default_state(index), index, rules_off=[ruled])
+    text = evidence_block(
+        index,
+        {"c": found},
+        {"c": []},
+        state,
+        state_hash=encode_state(state, index),
+        must_tell=inputs(LIST),
+        principles=(),
+    )
+
+    assert ruled in touches(text)["types"]
+    assert "rules=" not in text.split("\n", 4)[3]
+    assert f"# {ruled}: remove" in section(text, "### Change")
+    assert f"rule={ruled}" in section(text, "### State")

@@ -29,6 +29,7 @@
       "atomic.far": "trivial",
       "atomic.thing": "major"
     },
+    "rules_off": [],
     "focus": null
   },
   "totals": {

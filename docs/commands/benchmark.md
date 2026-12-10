@@ -498,10 +498,10 @@ tinarrative benchmark calibrate report [--samples PATH] [--out PATH] [--rebuild]
                                        [--rise SCALING=VALUE] [--drop SCALING=VALUE]
                                        [--scaling TYPE=SCALING] [--campaign NAME]
                                        [--type EVENT_TYPE] [--theme NAME] [--base TYPE=LEVEL]
-                                       [--state HASH] [--view VIEW] [--name NAME] [--field FIELD]
-                                       [--entry TITLE] [--concern NAME] [--tier TIER] [--one-line]
-                                       [--period {year,half,quarter}] [--periods KEY]
-                                       [--include-non-standard] [--principle ID]
+                                       [--rule-off TYPE] [--state HASH] [--view VIEW] [--name NAME]
+                                       [--field FIELD] [--entry TITLE] [--concern NAME]
+                                       [--tier TIER] [--one-line] [--period {year,half,quarter}]
+                                       [--periods KEY] [--include-non-standard] [--principle ID]
                                        [--format {text,json,markdown}]
 ```
 <!-- end generated -->
@@ -509,7 +509,7 @@ tinarrative benchmark calibrate report [--samples PATH] [--out PATH] [--rebuild]
 Replays the share calibration table of the sample campaigns at other scalings and prints what would change: which
 events move level, how the narrator package grows or shrinks, which takeover waves lose members, and the events
 nearest each cut-off. It ends with the changed scalings written as scaling registry entries, ready to paste, followed
-by one comment line for each event type moved to another scaling and each type whose base level was switched. The
+by one comment line for each event type moved to another scaling and each type whose base level was switched and each type whose context rule was switched off. The
 level counts carry each type's reason: the calibration principle its kind's base level applies and what applies it
 (`Trivial is a role — organization churn`), marked `(stale r1→r2)` when it was judged under an earlier revision of
 its principle, or `unexamined`. In `--json` the reason is `{"principle", "because", "revision", "status"}`, with
@@ -537,6 +537,13 @@ labels it `thin` or `covered`. The JSON readout carries the same under `coverage
 `--base TYPE=LEVEL` shows what changing an event type's base level would do. Events whose level a context rule
 decides keep it. `--base` applies even to types that `--type` leaves out of the count. The readout's state lists the switched
 base levels against the code's.
+
+`--rule-off TYPE` shows what retiring an event type's context rule would do: every event of the type scores as though
+its kind had no rule, by the type's base level (the code's, or the one `--base` tries for it) and its own shares on
+its scaling. It combines with `--base` on the same type. A type without a context rule is refused, as is an unknown
+type (exit code 2). The readout's state lists the types whose rule is off, its summary names them, and its snippet
+says to remove the kind's rule; the state hash carries them as `rule=`, and the evidence block's `Touches:` line
+names the type under `types=`. A table built before this asks for `--rebuild`.
 
 The table also scores any [draft shares](#draft-shares) beside the real events, without changing their levels; the
 state holds a base level for each draft, and its own section of the readout reports each one. A draft that cannot be
@@ -573,6 +580,7 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | `--type EVENT_TYPE` | Count only these event types in the readout and the period, tiers, theme, crowding, smells, events and distribution views; comma-separated, repeatable (default: every type). The must-tell, blind-spots, names, nation-field and narrative views read every type and refuse it. |
 | `--theme NAME` | Count only the event types of these themes of themes.toml, beside --type; comma-separated, repeatable (default: every theme). Refused where --type is. |
 | `--base TYPE=LEVEL` | Try a base level on an event type; comma-separated, repeatable (default: the code's). |
+| `--rule-off TYPE` | Switch an event type's context rule off, so its events score by the type's base level and shares; comma-separated, repeatable (default: every rule on). |
 | `--state HASH` | A calibration page's URL hash; the other flags override what it sets. |
 | `--view VIEW` | Print these views of the narrator package instead of the readout (period, tiers, must-tell, blind-spots, names, nation-field, theme, crowding, smells, events, distribution, narrative); comma-separated, repeatable. |
 | `--name NAME` | Look these nation or faction names up in the names view, or name the nations of the nation-field view; comma-separated, repeatable (names view default: list the renamed entities). |
@@ -1090,7 +1098,7 @@ in it is generated except the reason, which the agent writes under the principle
   and the principles named. A draft share's graduation is a scoring proposal: change the `Calibration:` line by hand.
 - **Reason**: each named principle, then a placeholder for the reason: about the class of events, standing on its
   own, with the triggering event if there was one.
-- **Change**: the readout's snippet, changed rise and drop shares, reassigned kinds and switched base levels.
+- **Change**: the readout's snippet, changed rise and drop shares, reassigned kinds, switched base levels and context rules switched off.
 - **State**: the `--state` hash, to open the same state on the calibration page.
 - **Effect**: the top-level count of each campaign and of each period whose count changes; every must-tell verdict
   change, worsened ones first; the [crowding view](#the-crowding-view) with its caps; the smells raised and cleared,

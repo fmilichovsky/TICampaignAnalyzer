@@ -24,7 +24,7 @@ from tinarrative.model.kinds import UNEXAMINED, ReasonStatus
 from tinarrative.narrative.scalings import check_shares, cut_off, decided_outright, midpoint, own_score, scale
 from tinarrative.narrative.significance import settled_score
 
-STATE_KEYS: Final = ("rise", "drop", "scaling", "campaigns", "types", "base", "focus")
+STATE_KEYS: Final = ("rise", "drop", "scaling", "campaigns", "types", "base", "rule", "focus")
 """The hash keys, in the order ``encode_state`` writes them."""
 
 LEVELS: Final = [level.value for level in SIGNIFICANCE_ORDER]
@@ -55,7 +55,9 @@ class ReplayState:
     name is split off into a scaling of its own, starting as a copy of its code scaling; one mapped to another
     scaling on the same measure is joined to it. ``types`` empty means every type. ``bases`` empty means each draft's
     own base. ``type_bases`` holds the switched types; a type absent, or at the code's base level (the index's
-    ``kinds``), keeps the code's. ``focus`` is the page's focused scaling, one of ``rises`` (a starting scaling is
+    ``kinds``), keeps the code's. ``rules_off`` holds the sorted types whose context rule is switched off: each of
+    their events scores as though its kind had no rule, by the type's base level (the code's, or the one tried in
+    ``type_bases``) and its own shares. ``focus`` is the page's focused scaling, one of ``rises`` (a starting scaling is
     named after its measure); the output does not depend on it.
     """
 
@@ -67,6 +69,7 @@ class ReplayState:
     type_bases: Mapping[str, str] = field(default_factory=dict)
     drops: Mapping[str, float] = field(default_factory=dict)
     scalings: Mapping[str, str] = field(default_factory=dict)
+    rules_off: tuple[str, ...] = ()
 
 
 class EventResult(TypedDict):
@@ -183,6 +186,8 @@ class StateResult(TypedDict):
     bases: dict[str, str]
     type_bases: dict[str, str]
     """The switched types only, sorted."""
+    rules_off: list[str]
+    """The types whose context rule is switched off, sorted."""
     focus: str | None
 
 
@@ -496,6 +501,9 @@ _PARTS_KEPT: Final = 4
 """The share choices a prepared table keeps each group of reachable rows scored for, on average: a drag over one
 scaling's rise share rescores only the groups it reaches, and stepping back finds the last few kept."""
 
+_UNRULED_KEPT: Final = 4
+"""The choices of switched-off context rules a prepared table keeps prepared."""
+
 _CUTS_KEPT: Final = 64
 """The cut-off picks a prepared table keeps: every scaling's for the last few states, so a drag over one scaling
 picks the nearest rows of only that one."""
@@ -524,6 +532,8 @@ class Prepared:
     _cuts: dict[tuple[Any, ...], list[_Pick]] = field(default_factory=dict, repr=False)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
     _derived: list[int] = field(default_factory=lambda: [0], repr=False)
+    _gates: tuple[_Gate, ...] = field(default=(), repr=False)
+    _unruled: dict[tuple[str, ...], Prepared] = field(default_factory=dict, repr=False)
 
     @property
     def derived(self) -> int:
@@ -549,6 +559,12 @@ class Prepared:
         index = self.index
         state = _with_bases(index, state)
         _validate(index, self.plans, self.types, state)
+        if state.rules_off:
+            result, unfiltered_result = self._without_rules(state.rules_off)._replay(
+                replace(state, rules_off=()), unfiltered=unfiltered
+            )
+            result["state"]["rules_off"] = sorted(state.rules_off)
+            return result, unfiltered_result
         scaled = self._scaled_for(state)
         types = frozenset(state.types)
         campaigns: dict[str, _Campaign] = {}
@@ -581,6 +597,31 @@ class Prepared:
             "level_counts": {name: _level_counts(campaign.tally, LEVELS) for name, campaign in campaigns.items()},
             "members": {name: list(campaign.members) for name, campaign in campaigns.items()},
         }
+
+    def _without_rules(self, event_types: Sequence[str]) -> Prepared:
+        """This table with the context rule of ``event_types`` switched off: their rows as ``unruled_row`` gives
+        them, prepared once and kept for the last few choices."""
+        key = tuple(sorted(event_types))
+        with self._lock:
+            found = self._unruled.get(key)
+        if found is not None:
+            return found
+        off = frozenset(key)
+
+        def switched(rows: Sequence[Row]) -> list[Row]:
+            return [unruled_row(self.index, row) if row["type"] in off else row for row in rows]
+
+        plans = {
+            name: _plan(self.index, switched(plan.rows), switched(plan.shadows), self._gates)
+            for name, plan in self.plans.items()
+        }
+        derived = _prepared(self.index, plans, self._gates)
+        with self._lock:
+            if len(self._unruled) >= _UNRULED_KEPT:
+                del self._unruled[next(iter(self._unruled))]
+            self._unruled[key] = derived
+            self._derived[0] += 1
+        return derived
 
     def _fixed_for(self, campaign: str, state: ReplayState) -> _Fixed:
         """The campaign's unreachable rows scored for ``state``'s switched base levels of their types."""
@@ -711,11 +752,16 @@ def prepare(
         for gate in index["member_gates"]
     ]
     plans = {name: _plan(index, rows, drafts.get(name, ()), gates) for name, rows in tables.items()}
+    return _prepared(index, plans, tuple(gates))
+
+
+def _prepared(index: Mapping[str, Any], plans: Mapping[str, _Plan], gates: tuple[_Gate, ...]) -> Prepared:
     return Prepared(
         index=index,
         plans=plans,
-        types=frozenset(row["type"] for rows in tables.values() for row in rows),
+        types=frozenset(row["type"] for plan in plans.values() for row in plan.rows),
         fixed_types=frozenset(plan.rows[position]["type"] for plan in plans.values() for position in plan.unreachable),
+        _gates=gates,
     )
 
 
@@ -744,6 +790,7 @@ def _result(
             "types": list(state.types),
             "bases": {draft["name"]: state.bases[draft["name"]] for draft in index["drafts"]},
             "type_bases": switched_types(state, index),
+            "rules_off": sorted(state.rules_off),
             "focus": state.focus,
         },
         "campaigns": {
@@ -829,6 +876,38 @@ def _validate(index: Mapping[str, Any], campaigns: Collection[str], known: froze
     for event_type, level in state.type_bases.items():
         if level not in LEVELS:
             raise ReplayStateError(f"the base level of {event_type} must be a level, not {level!r}")
+    validate_rules_off(index, state.rules_off)
+
+
+def validate_rules_off(index: Mapping[str, Any], event_types: Sequence[str]) -> None:
+    """``ReplayStateError`` for an unknown type, a type given twice or a type without a context rule."""
+    kinds = index["kinds"]
+    unknown = sorted(set(event_types) - set(kinds))
+    if unknown:
+        raise ReplayStateError(f"unknown event type(s) among the context rules switched off: {', '.join(unknown)}")
+    repeated = sorted({name for name in event_types if list(event_types).count(name) > 1})
+    if repeated:
+        raise ReplayStateError(f"context rule(s) switched off twice: {', '.join(repeated)}")
+    ruleless = sorted(name for name in event_types if kinds[name]["rule"] is None)
+    if ruleless:
+        raise ReplayStateError(f"event type(s) without a context rule to switch off: {', '.join(ruleless)}")
+
+
+def unruled_row(index: Mapping[str, Any], row: Row) -> Row:
+    """``row`` as its event would score without its kind's context rule: the kind's base level and the shares the
+    table recorded for it. A row no rule decided is returned as it is."""
+    if row["rule"] is None:
+        return row
+    unruled = {
+        **row,
+        "rule": None,
+        "base": Significance(index["kinds"][row["type"]]["base"]).base,
+        "shares": row.get("kind_shares") or [],
+        "kind_shares": None,
+    }
+    if "ruled" in row:
+        unruled["ruled"] = False
+    return unruled
 
 
 def _plan(index: Mapping[str, Any], rows: Sequence[Row], shadows: Sequence[Row], gates: Sequence[_Gate]) -> _Plan:
@@ -1370,6 +1449,8 @@ def encode_state(state: ReplayState, index: Mapping[str, Any]) -> str:
     bases += [f"{event_type}:{level}" for event_type, level in switched_types(state, index).items()]
     if bases:
         fields.append("base=" + ",".join(bases))
+    if state.rules_off:
+        fields.append("rule=" + ",".join(sorted(state.rules_off)))
     if state.focus is not None:
         fields.append(f"focus={state.focus}")
     return "&".join(fields)
@@ -1399,6 +1480,7 @@ def decode_state(text: str, index: Mapping[str, Any]) -> ReplayState:
     scalings: dict[str, str] = {}
     rises: dict[str, float] = {}
     drops: dict[str, float] = {}
+    rules_off: list[str] = []
     focus: str | None = None
     body = text[1:] if text.startswith("#") else text
     seen: set[str] = set()
@@ -1431,13 +1513,16 @@ def decode_state(text: str, index: Mapping[str, Any]) -> ReplayState:
         elif key == "base":
             drafts, type_bases = _decode_bases(value, index)
             bases.update(drafts)
+        elif key == "rule":
+            rules_off = _names(value, "type", allow_empty=False)
         else:
             focus = value
     state = ReplayState(rises=default.rises, drops=default.drops, campaigns=campaigns, types=types, bases=bases)
     state = with_shares(with_scalings(state, index, scalings), index, rises=rises, drops=drops)
     if focus is not None and focus not in state.rises:
         raise ReplayStateError(f"unknown focus scaling {focus!r} in the state hash (known: {', '.join(state.rises)})")
-    state = replace(state, focus=focus)
+    validate_rules_off(index, rules_off)
+    state = replace(state, focus=focus, rules_off=tuple(sorted(rules_off)))
     return replace(state, type_bases=switched_types(replace(state, type_bases=type_bases), index))
 
 

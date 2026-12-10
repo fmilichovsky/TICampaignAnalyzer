@@ -28,6 +28,7 @@
     "type_bases": {
       "nation.cession": "minor"
     },
+    "rules_off": [],
     "focus": null
   },
   "periods": [],

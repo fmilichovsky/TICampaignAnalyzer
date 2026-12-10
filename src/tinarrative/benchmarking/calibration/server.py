@@ -234,7 +234,7 @@ def state_from_values(values: Any, index: Mapping[str, Any]) -> ReplayState:
         raise ReplayStateError("the state is not an object")
     if "references" in values:
         raise ReplayStateError(calibration.REFERENCE_RETIRED)
-    known = {"rises", "drops", "scalings", "campaigns", "types", "bases", "type_bases", "focus"}
+    known = {"rises", "drops", "scalings", "campaigns", "types", "bases", "type_bases", "rules_off", "focus"}
     unknown = sorted(set(values) - known)
     if unknown:
         raise ReplayStateError(f"unknown state key(s): {', '.join(unknown)}")
@@ -272,6 +272,8 @@ def state_from_values(values: Any, index: Mapping[str, Any]) -> ReplayState:
                 f"the base level of {event_type} must be a level ({', '.join(levels)}), not {level!r}"
             )
         type_bases[event_type] = level
+    rules_off = _names(values.get("rules_off", []), "rules_off")
+    calibration.validate_rules_off(index, rules_off)
     focus = values.get("focus")
     if focus is not None and not isinstance(focus, str):
         raise ReplayStateError(f"the focus names a scaling, not {focus!r}")
@@ -287,7 +289,10 @@ def state_from_values(values: Any, index: Mapping[str, Any]) -> ReplayState:
     if focus is not None and focus not in state.rises:
         raise ReplayStateError(f"unknown focus scaling {focus!r} (known: {', '.join(state.rises)})")
     return replace(
-        state, focus=focus, type_bases=calibration.switched_types(replace(state, type_bases=type_bases), index)
+        state,
+        focus=focus,
+        rules_off=tuple(sorted(rules_off)),
+        type_bases=calibration.switched_types(replace(state, type_bases=type_bases), index),
     )
 
 

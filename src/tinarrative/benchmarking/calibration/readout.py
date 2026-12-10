@@ -25,6 +25,7 @@ from tinarrative.benchmarking.calibration.replay import (
     number_text,
     replayed_reason,
     switched_types,
+    validate_rules_off,
     with_scalings,
     with_shares,
 )
@@ -45,6 +46,7 @@ def override_state(
     campaigns: Sequence[str] = (),
     types: Sequence[str] = (),
     bases: Sequence[str] = (),
+    rules_off: Sequence[str] = (),
 ) -> ReplayState:
     """``state`` with the report's flags applied; each flag value is a comma-separated list, and repeats accumulate.
 
@@ -53,7 +55,8 @@ def override_state(
     ``campaigns`` or ``types`` replace the state's. ``bases`` (``TYPE=LEVEL``) switch the named event types only, and
     one at the code's base level clears its switch. Raises ``ReplayStateError`` for an unknown or repeated scaling,
     campaign or switched type, a share that is not a positive number, a drop share not below its rise share, a type
-    reassigned across measures and a base level that is not a level; ``replay`` checks the filter's types against
+    reassigned across measures, a base level that is not a level and a ``rules_off`` type (``TYPE``, each switching
+    its context rule off) that is unknown, repeated or without a rule; ``replay`` checks the filter's types against
     the rows.
     """
     reassigned: dict[str, str] = {}
@@ -103,6 +106,10 @@ def override_state(
     if tried:
         state = replace(state, type_bases={**state.type_bases, **tried})
         state = replace(state, type_bases=switched_types(state, index))
+    if rules_off:
+        names = _items(rules_off)
+        validate_rules_off(index, names)
+        state = replace(state, rules_off=tuple(sorted({*state.rules_off, *names})))
     return state
 
 
@@ -147,6 +154,7 @@ def shared_paragraph(index: Mapping[str, Any], result: Replay) -> str:
         f"{event_type} {level} (code {index['kinds'][event_type]['base']})"
         for event_type, level in result["state"]["type_bases"].items()
     ]
+    off = ", ".join(f"{event_type} ({index['kinds'][event_type]['rule']})" for event_type in state["rules_off"])
     if not switched:
         bases = "every type at the code's"
     elif len(switched) == len(index["kinds"]):
@@ -160,6 +168,7 @@ def shared_paragraph(index: Mapping[str, Any], result: Replay) -> str:
         f"Scalings: {scalings}. "
         f"Kinds: {kinds}. "
         f"Base levels: {bases}. "
+        f"Context rules: {'off for ' + off if off else 'every rule on'}. "
         f"Campaigns: {', '.join(state['campaigns']) or 'none'}. "
         f"Types: {', '.join(state['types']) or 'all'}. "
         f"{_events(totals['events_moved'])} move level; "
@@ -226,6 +235,10 @@ def snippet(index: Mapping[str, Any], result: Replay) -> str:
     lines += [
         f"# {event_type}: base {index['kinds'][event_type]['base'].upper()} -> {level.upper()}"
         for event_type, level in state["type_bases"].items()
+    ]
+    lines += [
+        f"# {event_type}: remove rule=Rule.{index['kinds'][event_type]['rule'].upper()} from the kind"
+        for event_type in state["rules_off"]
     ]
     return "\n".join(lines) if lines else "# Every scaling, kind's scaling and base level is the code's."
 
@@ -333,6 +346,14 @@ def render_text(
         ]
     else:
         lines += ["", "Every event type is at the code's base level."]
+    if state["rules_off"]:
+        lines += ["", "| Event type | Context rule | Switched |", "| --- | --- | --- |"]
+        lines += [
+            f"| {event_type} | {index['kinds'][event_type]['rule']} | off (changed) |"
+            for event_type in state["rules_off"]
+        ]
+    else:
+        lines += ["", "Every event type keeps its context rule."]
     lines += [
         "",
         f"- Campaigns: {', '.join(state['campaigns']) or 'none'}",

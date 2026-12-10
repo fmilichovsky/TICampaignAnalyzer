@@ -110,13 +110,13 @@ def evidence_block(
 
 
 def _touched(index: Mapping[str, Any], result: Replay, state: ReplayState) -> dict[str, list[str]]:
-    """The types switched, reassigned or on a scaling whose shares change; the scalings changed, and those a
-    reassigned type leaves and joins; the measures of those scalings."""
+    """The types switched, reassigned, without their context rule or on a scaling whose shares change; the scalings
+    changed, and those a reassigned type leaves and joins; the measures of those scalings."""
     changed = {name for name in state.rises if scaling_changed(index, result, name)}
     scalings = set(changed)
     for event_type, name in state.scalings.items():
         scalings |= {index["kinds"][event_type]["scaling"], name}
-    types = set(state.type_bases) | set(state.scalings)
+    types = set(state.type_bases) | set(state.scalings) | set(state.rules_off)
     types |= {event_type for event_type in index["kinds"] if type_scaling(index, state, event_type) in changed}
     measures = {code_scaling(index, name)["measure"] for name in scalings}
     return {"types": sorted(types), "measures": sorted(measures), "scalings": sorted(scalings)}

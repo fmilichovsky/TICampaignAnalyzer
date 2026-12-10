@@ -28,6 +28,7 @@
     "type_bases": {
       "nation.expansion": "minor"
     },
+    "rules_off": [],
     "focus": null
   },
   "periods": [],

@@ -577,3 +577,54 @@ def test_a_state_switching_an_unknown_type_or_to_no_level_is_rejected() -> None:
         run_based(rows, type_bases={"atomic.none": "major"})
     with pytest.raises(ReplayStateError, match="must be a level"):
         run_based(rows, type_bases={"atomic.thing": "huge"})
+
+
+# --- Switched-off context rules ----------------------------------------------------------------------------
+
+
+def ruled_rows() -> list[dict[str, Any]]:
+    """An atomic type whose rule names trivial for two rows (one with a share the kind would read), beside a rule-free
+    row of the type, and another type that is unruled."""
+    quiet = (("power", POWER * 10),)
+    return with_oracle(
+        [
+            row("free", "atomic.judged", level="minor", shares=(("power", POWER),)),
+            row("trivial", "atomic.judged", level="trivial", rule="judged", kind_shares=quiet),
+            row("bare", "atomic.judged", level="trivial", rule="judged", kind_shares=()),
+            row("other", "atomic.plain", level="minor"),
+        ]
+    )
+
+
+def test_a_switched_off_rule_scores_its_events_by_the_kinds_base_and_shares() -> None:
+    rows = ruled_rows()
+    code = based_events(run_based(rows))
+    off = based_events(run_based(rows, rules_off=("atomic.judged",)))
+
+    assert code["trivial"]["level"] == "trivial"
+    assert off["trivial"]["score"] > base("minor")
+    assert off["bare"]["score"] == base("minor")
+    assert off["free"] == code["free"]
+    assert off["other"] == code["other"]
+
+
+def test_a_switched_off_rule_combines_with_a_tried_base_level() -> None:
+    rows = ruled_rows()
+    off = based_events(run_based(rows, rules_off=("atomic.judged",)))
+    both = based_events(run_based(rows, rules_off=("atomic.judged",), type_bases={"atomic.judged": "major"}))
+
+    assert both["bare"]["score"] == base("major")
+    assert both["trivial"]["score"] == base("major") + off["trivial"]["score"] - base("minor")
+
+
+def test_a_switched_off_rule_is_in_the_state_the_hash_and_refused_for_an_unruled_or_unknown_type() -> None:
+    rows = ruled_rows()
+    index = based_index(rows)
+    state = replace(default_state(index), rules_off=("atomic.judged",))
+
+    assert run_based(rows, rules_off=("atomic.judged",))["state"]["rules_off"] == ["atomic.judged"]
+    assert "rule=atomic.judged" in encode_state(state, index).split("&")
+    assert decode_state(encode_state(state, index), index) == state
+    for refused in (("atomic.plain",), ("no.such",), ("atomic.judged", "atomic.judged")):
+        with pytest.raises(ReplayStateError):
+            replay(index, {"one": rows}, replace(default_state(index), rules_off=refused))

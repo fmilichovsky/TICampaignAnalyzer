@@ -29,6 +29,7 @@
       "nation.cession": "minor",
       "nation.military_buildup": "minor"
     },
+    "rules_off": [],
     "focus": null
   },
   "periods": [],
