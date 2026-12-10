@@ -24,6 +24,7 @@ from tests.benchmarking.calibration_support import (
     chain,
     check_parity,
     drafted,
+    hand_built_index,
     members,
     power,
     row,
@@ -44,7 +45,7 @@ from tinarrative.benchmarking.calibration.replay import (
     replay,
     with_scalings,
 )
-from tinarrative.benchmarking.calibration.table import build_index, extract_campaign
+from tinarrative.benchmarking.calibration.table import extract_campaign
 
 
 def run(rows: list[dict[str, Any]], **changes: Any) -> Replay:
@@ -457,7 +458,7 @@ def based_rows() -> list[dict[str, Any]]:
 
 
 def based_index(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    return build_index(["one"], key="", extracted_at="", kinds=synthetic_kinds({"one": rows}), drafts=DRAFTS)
+    return hand_built_index(["one"], key="", extracted_at="", kinds=synthetic_kinds({"one": rows}), drafts=DRAFTS)
 
 
 def run_based(rows: list[dict[str, Any]], **changes: Any) -> Replay:

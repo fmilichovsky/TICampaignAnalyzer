@@ -3,7 +3,10 @@ the pull request comment."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
+
+import pytest
 
 from tinarrative.benchmarking.calibration.principles import (
     COMMENT_MARKER,
@@ -17,8 +20,9 @@ from tinarrative.benchmarking.calibration.principles import (
     render_lines,
 )
 from tinarrative.kinds.registry import KINDS
-from tinarrative.model.kinds import Reason
+from tinarrative.model.kinds import UNEXAMINED, Measure, Reason, Scaling
 from tinarrative.model.principles import Principle
+from tinarrative.narrative.scalings import ScalingSpec
 
 ROLE = PrincipleRecord("trivial-is-a-role", "Trivial is a role", 1, "aaaa")
 BOTH = PrincipleRecord("both-ways", "Both ways", 1, "bbbb")
@@ -83,12 +87,21 @@ def test_the_comment_starts_with_its_marker_and_says_when_nothing_changed() -> N
     assert quiet.startswith(COMMENT_MARKER + "\n") and "kind" not in quiet
 
 
-def test_the_codes_citations_are_its_stated_reasons() -> None:
-    reason = KINDS["organization.appeared"].reason
-    assert isinstance(reason, Reason)
-    cited = citations()
-    assert Citation("kind organization.appeared", reason.principle.identifier, reason.revision) in cited
-    assert not any(citation.owner == "kind war.arc" for citation in cited)  # unexamined
+def test_the_codes_citations_are_its_stated_reasons(monkeypatch: pytest.MonkeyPatch) -> None:
+    stated = Reason(Principle.THE_ORDINARY_INSTANCE, "the rise of a regional power", revision=1)
+    some = next(iter(KINDS.values()))
+    kinds = {"kind.stated": replace(some, reason=stated), "kind.unexamined": replace(some, reason=UNEXAMINED)}
+    scalings = {
+        Scaling.POWER: ScalingSpec(Measure.POWER, rise=0.1, reason=stated),
+        Scaling.HAB: ScalingSpec(Measure.HAB, rise=0.1, reason=UNEXAMINED),
+    }
+    monkeypatch.setattr("tinarrative.kinds.registry.KINDS", kinds)
+    monkeypatch.setattr("tinarrative.narrative.scalings.SCALINGS", scalings)
+
+    assert citations() == [
+        Citation("kind kind.stated", Principle.THE_ORDINARY_INSTANCE.identifier, 1),
+        Citation("scaling power", Principle.THE_ORDINARY_INSTANCE.identifier, 1),
+    ]
 
 
 def test_loading_the_generated_module_from_a_path_reads_its_records(tmp_path: Path) -> None:

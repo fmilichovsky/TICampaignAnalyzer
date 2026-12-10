@@ -30,6 +30,7 @@ def calibration_tables(tmp_path_factory: pytest.TempPathFactory) -> TableFor:
             directory = tmp_path_factory.mktemp(f"calibration-{name}")
             document = extract_campaign(save_paths(saves))
             write_campaign(directory, name, document)
+            # The real index: the sample tests check a real campaign's table at the code's own calibration.
             kinds = type_kinds(row["type"] for row in document["events"])
             write_index(directory, build_index([name], key="samples", extracted_at="", kinds=kinds))
             cache[name] = directory
