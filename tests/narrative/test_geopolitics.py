@@ -1639,6 +1639,104 @@ def test_an_expansion_of_mergers_is_a_unification_and_a_member_leaving_by_merger
     assert [dict(change.items).get("merged_into") for change in changes] == [NORTH, None]  # type: ignore[union-attr]
 
 
+def unifying_federation(
+    *, absorber: EntityRef = NORTH, final: Sequence[EntityRef] = (NORTH, EAST)
+) -> tuple[list[SituationReport], list[Event]]:
+    """Union [North, South, East]: South leaves at K1 merging into North, and Union dissolves at K2 with ``final``
+    listed, East merging into ``absorber``."""
+    situations = [
+        situation(K0, federations=[federation_row(UNION, [NORTH, SOUTH, EAST])]),
+        situation(K1, federations=[federation_row(UNION, list(final))]),
+        situation(K2),
+    ]
+    stream = [
+        *merged(K1, NORTH, SOUTH, SOUTH_REGION),
+        *merged(K2, absorber, EAST, EAST_REGION),
+        federation_event("federation.members_changed", K1, SOUTH, "removed"),
+        federation_event("federation.disappeared", K2),
+    ]
+    return situations, stream
+
+
+def test_a_federation_ended_by_one_nations_mergers_tells_them_and_no_expansion_repeats_them() -> None:
+    situations, stream = unifying_federation()
+
+    events = built(stream, situations)
+    lifecycle = only(events, "federation.lifecycle")
+    mergers = of_type(events, "nation.merger")
+
+    assert len(mergers) == 2 and {merger.id for merger in mergers} <= set(lifecycle.constituents)
+    assert of_type(events, "nation.expansion") == []  # the federation is the one telling of the unification
+    sides = {ref.entity_id for role, ref in lifecycle.roles if role is Role.SIDE}
+    assert sides == {NORTH.entity_id, SOUTH.entity_id, EAST.entity_id}  # its mergers add no member
+
+
+def tells_no_merger(events: Sequence[Event]) -> bool:
+    lifecycle = only(events, "federation.lifecycle")
+    return not set(lifecycle.constituents) & {merger.id for merger in of_type(events, "nation.merger")}
+
+
+def test_a_federation_keeps_only_its_own_story_unless_every_member_merged_into_one_nation() -> None:
+    # East is absorbed by West, not North; then West stays listed at dissolution without merging.
+    for situations, stream in (
+        unifying_federation(absorber=WEST),
+        unifying_federation(final=(NORTH, EAST, WEST)),
+    ):
+        assert tells_no_merger(built(stream, situations))
+
+
+def test_a_federation_a_member_left_without_merging_keeps_only_its_own_story() -> None:
+    situations, stream = unifying_federation()
+    left = [item for item in stream if item.event_type != "nation.unification" or K1 not in item.id]
+
+    assert tells_no_merger(built(left, situations))
+
+
+def test_a_member_joining_after_the_last_listing_and_not_merging_keeps_the_federations_own_story() -> None:
+    situations, stream = unifying_federation()
+
+    assert tells_no_merger(built([*stream, federation_event("federation.members_changed", K2, WEST)], situations))
+
+
+def test_an_open_federation_keeps_only_its_own_story() -> None:
+    situations, stream = unifying_federation()
+    situations[-1] = situation(K2, federations=[federation_row(UNION, [NORTH])])
+    still_open = [item for item in stream if item.event_type != "federation.disappeared"]
+
+    events = built(still_open, situations)
+
+    assert tells_no_merger(events)
+    assert len(of_type(events, "nation.merger")) == 2
+
+
+def test_an_expansion_holds_a_federation_that_told_its_mergers_in_place_of_them() -> None:
+    situations, stream = unifying_federation()
+    situations.append(situation(K3))
+    later = [*merged(K3, NORTH, WEST, NORTH_REGION)]
+
+    events = built([*stream, *later], situations)
+    lifecycle = only(events, "federation.lifecycle")
+    expansion = only(events, "nation.expansion")
+    alone = next(merger for merger in of_type(events, "nation.merger") if merger.id not in lifecycle.constituents)
+
+    assert set(expansion.constituents) >= {lifecycle.id, alone.id}
+    assert not set(expansion.constituents) & set(lifecycle.constituents)
+    assert expansion.attribute("mode") == "unification"
+    assert expansion.attribute("losers") == (SOUTH, EAST, WEST)
+    assert set(refs_attribute(expansion, "regions")) == {SOUTH_REGION, EAST_REGION, NORTH_REGION}
+
+
+def test_the_federation_reads_the_mergers_and_the_expansion_reads_the_federation() -> None:
+    layers = [[rule.name for rule in layer] for layer in rule_layers(NARRATIVE_RULES, _exclusive_types())]
+    position = {name: index for index, layer in enumerate(layers) for name in layer}
+
+    assert position["nation.merger"] < position["federation.lifecycle"] < position["nation.expansion"]
+
+
+def _exclusive_types() -> frozenset[str]:
+    return frozenset(kind.event_type for kind in KINDS.values() if kind.exclusive_constituents)
+
+
 # --- nation.release / nation.breakaway ---------------------------------------------------------------------------
 
 

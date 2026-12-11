@@ -203,7 +203,10 @@ How to read the fields:
   and habs that vanished without a recorded destroyer are not in the package.
 - A federation lifecycle's `side` role holds every nation that was ever its
   member, not a side in a fight: `members_initial`, `member_changes` and
-  `members_final` say who was in it when.
+  `members_final` say who was in it when.  One that cites `nation.merger`
+  events was the vehicle of those unifications: tell it and them as one
+  episode, naming the absorbing nation by its name before the merger and
+  the name its merger gave it, if any.
 - A nation's territory is its `regions`; control points are levers of
   influence over its institutions, never territory.
 - A faction gaining or losing a nation's executive is a change in who steers

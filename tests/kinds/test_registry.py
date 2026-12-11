@@ -205,10 +205,10 @@ def test_every_emitted_type_matches_exactly_one_kind(pair: str) -> None:
         assert homes.count(True) == 1, (event_type, homes)
 
 
-def test_the_merger_the_cession_and_the_expansion_own_their_constituents() -> None:
+def test_the_merger_the_cession_the_expansion_and_the_federation_own_their_constituents() -> None:
     owners = sorted(event_type for event_type, kind in KINDS.items() if kind.exclusive_constituents)
 
-    assert owners == ["nation.cession", "nation.expansion", "nation.merger"]
+    assert owners == ["federation.lifecycle", "nation.cession", "nation.expansion", "nation.merger"]
 
 
 def test_band_crossings_and_statistic_shifts_are_bookkeeping_not_narrator_evidence() -> None:

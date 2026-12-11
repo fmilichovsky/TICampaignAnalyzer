@@ -658,13 +658,14 @@ class FederationLifecycleRule:
 
     The federation is its actor, and every nation that was a member up to the save shares one ``side``: those listed
     when it formed or first reported, those that joined or left, and those listed when it dissolved or last reported.
-    A federation no event mentions is not reported.
+    A federation no event mentions is not reported. A federation that ends in one nation's mergers cites them as its
+    own (ADR-0030).
     """
 
     settings: GeopoliticsSettings
     name: str = FEDERATION_LIFECYCLE
     emitted_types: frozenset[str] = frozenset({FEDERATION_LIFECYCLE})
-    reads: frozenset[str] = frozenset()
+    reads: frozenset[str] = frozenset({MERGER})
     explains: frozenset[str] = frozenset()
     window_days: int | None = None
 
@@ -682,6 +683,11 @@ class FederationLifecycleRule:
         first = {item.federation.entity_id for item in situations[0].federations} if situations else set()
         reports = interval_reports(situations)
         parties = MergerParties.of(stream)
+        mergers = {
+            (subject_id(merger), interval_of(merger.id)): merger
+            for merger in by_type(stream, MERGER)
+            if stream.citable(merger)
+        }
         built = []
         for federation_id in sorted_keys(by_federation):
             events = sorted(by_federation[federation_id], key=event_order)
@@ -689,12 +695,13 @@ class FederationLifecycleRule:
                 event.event_type == FEDERATION_APPEARED.event_type for event in events
             ):
                 continue
+            told = _mergers_to_tell(events, _last_members(situations, federation_id), parties, mergers)
             built.append(
                 build.summarized(
                     FEDERATION_LIFECYCLE_KIND,
                     partial(self._summary, stream, reports, parties, events[0].entities[0]),
                     id_parts=[federation_id],
-                    constituents=events,
+                    constituents=[*events, *told],
                     join=Join.ENTITY,
                 )
             )
@@ -708,8 +715,9 @@ class FederationLifecycleRule:
         federation: EntityRef,
         as_of: AsOf,
     ) -> Summary:
-        """The members listed by the last report up to the save, and the changes and shifts dated up to it."""
-        events = sorted(as_of.constituents, key=event_order)
+        """The members listed by the last report up to the save, and the changes and shifts dated up to it. The mergers
+        it tells add none: they are told as themselves."""
+        events = sorted((event for event in as_of.constituents if not event.is_narrative), key=event_order)
         listed = [
             item
             for report in as_of.situations
@@ -745,6 +753,49 @@ class FederationLifecycleRule:
             ),
             open=last is not None and present_in(last, federation),
         )
+
+
+def _last_members(situations: Sequence[SituationReport], federation_id: EntityId) -> tuple[EntityRef, ...]:
+    """The members of the last report listing the federation: those it had when it dissolved, if it did."""
+    listed = [
+        item for report in situations for item in report.federations if item.federation.entity_id == federation_id
+    ]
+    return unique_refs(_refs(listed[-1].members)) if listed else ()
+
+
+def _mergers_to_tell(
+    events: Sequence[Event],
+    final: Sequence[EntityRef],
+    parties: MergerParties,
+    mergers: Mapping[tuple[EntityId | None, str], Event],
+) -> list[Event]:
+    """The mergers a federation that ended in one nation's mergers tells, in date order; none for any other (ADR-0030).
+    ``final`` are the members of its last listing."""
+    dissolved = next((event for event in events if event.event_type == FEDERATION_DISAPPEARED.event_type), None)
+    if dissolved is None:
+        return []
+    absorbed: list[tuple[EntityRef | None, str]] = []
+    joined: dict[EntityRef, bool] = {}
+    for event in events:
+        if event.event_type != FEDERATION_MEMBERS_CHANGED.event_type:
+            continue
+        member, transition = ref_attribute(event, "member"), event.attribute("transition")
+        if transition not in ("added", "removed") or member is None:
+            return []
+        joined[member] = transition == "added"
+        if transition == "removed":
+            absorbed.append((parties.gainer(member, interval_of(event.id)), interval_of(event.id)))
+    key = interval_of(dissolved.id)
+    # A member that joined after the last listing is still in it at dissolution.
+    listed = unique_refs((*final, *(member for member, added in joined.items() if added)))
+    stayed = [member for member in listed if parties.gainer(member, key) is None]
+    absorbed.extend((parties.gainer(member, key), key) for member in listed if member not in stayed)
+    absorbers = {entity_id(gainer) for gainer, _ in absorbed}
+    if len(absorbers) != 1 or None in absorbers or any(member.entity_id not in absorbers for member in stayed):
+        return []
+    (absorber,) = absorbers
+    told = {mergers.get((absorber, interval)) for _, interval in absorbed}
+    return [] if None in told else sorted((merger for merger in told if merger is not None), key=event_order)
 
 
 def _member_change(event: Event, parties: MergerParties) -> FrozenMap:
@@ -1103,7 +1154,8 @@ class ClaimsDeclaredRule:
 class ExpansionRule:
     """``nation.expansion``: one nation gained from others two or more times, each gain soon after the previous.
 
-    A territory aggregate in an interval with a reading is part of that reading, not a gain of its own.
+    A territory aggregate in an interval with a reading is part of that reading, not a gain of its own. A federation
+    that told its mergers is one gain in their place (ADR-0030).
 
     The join is by entity: the chain is one gainer's own gains within a window and adds no inference beyond the gains
     it cites, which are already inferred (and lowered by their own joins where they need it). Its confidence is
@@ -1113,7 +1165,7 @@ class ExpansionRule:
     settings: GeopoliticsSettings
     name: str = EXPANSION
     emitted_types: frozenset[str] = frozenset({EXPANSION})
-    reads: frozenset[str] = frozenset({CESSION, MERGER})
+    reads: frozenset[str] = frozenset({CESSION, MERGER, FEDERATION_LIFECYCLE})
     explains: frozenset[str] = frozenset()
 
     @property
@@ -1122,14 +1174,15 @@ class ExpansionRule:
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         explained = readings(stream)
-        nested = by_type(stream, CESSION, MERGER)
+        nested = [event for event in by_type(stream, CESSION, MERGER) if stream.citable(event)]
+        nested += [event for event in by_type(stream, FEDERATION_LIFECYCLE) if _mergers_told_by(stream, event)]
         gains: dict[EntityId, list[Event]] = defaultdict(list)
         for event in by_type(stream, ANNEXATION):
             key = subject_id(event)
             if key is not None:
                 gains[key].append(event)
         for event in nested:
-            gains[_gainer(event).entity_id].append(event)
+            gains[_gainer(stream, event).entity_id].append(event)
         aggregates = by_subject(by_type(stream, TERRITORY_GAINED))
         for gainer_id, events in aggregates.items():
             for event in events:
@@ -1150,9 +1203,9 @@ class ExpansionRule:
         run: Run,
         aggregates: Sequence[Event],
     ) -> Event:
-        gainer = _gainer(run[0])
-        losers = unique_refs(loser for gain in run for loser in _losers(gain))
-        keys = set(intervals_of(run))
+        gainer = _gainer(stream, run[0])
+        losers = unique_refs(loser for gain in run for loser in _losers(stream, gain))
+        keys = set(intervals_of(event for gain in run for event in _mergers_told_by(stream, gain) or [gain]))
         territory = [event for event in aggregates if interval_of(event.id) in keys and stream.citable(event)]
         start = min((date for date in map(earliest, run) if date is not None), default=None)
         end = max((date for date in map(latest, run) if date is not None), default=None)
@@ -1183,10 +1236,15 @@ class ExpansionRule:
         """``gain_ids`` are the run's gains; the other constituents are the territory and the nations they ended."""
         constituents = as_of.constituents
         run = [event for event in constituents if event.id in gain_ids]
-        territory = [event for event in constituents if event.id in gain_ids or event.event_type == TERRITORY_GAINED]
-        losers = unique_refs(loser for gain in run for loser in _losers(gain))
+        territory = [
+            told
+            for event in constituents
+            if event.id in gain_ids or event.event_type == TERRITORY_GAINED
+            for told in _mergers_told_by(stream, event) or [event]
+        ]
+        losers = unique_refs(loser for gain in run for loser in _losers(stream, gain))
         regions = unique_refs(region for event in territory for region in refs_attribute(event, "regions"))
-        kinds = {gain.event_type for gain in run}
+        kinds = {MERGER if _mergers_told_by(stream, gain) else gain.event_type for gain in run}
         readings = kinds & {MERGER, ANNEXATION}
         mode = None
         if readings:
@@ -1212,13 +1270,31 @@ class ExpansionRule:
         )
 
 
-def _gainer(gain: Event) -> EntityRef:
+def _mergers_told_by(stream: EventStream, gain: Event) -> list[Event]:
+    """The mergers a federation lifecycle tells, as far as it stood (ADR-0030); none for any other gain."""
+    if gain.event_type != FEDERATION_LIFECYCLE:
+        return []
+    cited = (stream.get(event_id) for event_id in gain.constituents)
+    return [
+        event
+        for event in cited
+        if event is not None and event.event_type == MERGER and set(event.intervals) <= set(gain.intervals)
+    ]
+
+
+def _gainer(stream: EventStream, gain: Event) -> EntityRef:
     if gain.event_type == CESSION:
         return next(ref for role, ref in gain.roles if role is Role.BENEFICIARY)
+    if told := _mergers_told_by(stream, gain):
+        return told[0].entities[0]
     return gain.entities[0]
 
 
-def _losers(gain: Event) -> tuple[EntityRef, ...]:
+def _losers(stream: EventStream, gain: Event) -> tuple[EntityRef, ...]:
+    if gain.event_type == FEDERATION_LIFECYCLE:
+        return unique_refs(
+            loser for merger in _mergers_told_by(stream, gain) for loser in refs_attribute(merger, "absorbed")
+        )
     if gain.event_type == MERGER:
         return refs_attribute(gain, "absorbed")
     if gain.event_type == ANNEXATION:

@@ -99,6 +99,7 @@ LIFECYCLE = narrative_kind(
     reason=UNEXAMINED,
     share=ShareOf.MEMBERS,
     scaling=Scaling.POWER,
+    exclusive_constituents=True,
     shared_roles=frozenset({Role.SIDE}),
 )
 
