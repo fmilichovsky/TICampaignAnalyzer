@@ -179,7 +179,9 @@ def test_a_small_package_is_one_whole_chapter() -> None:
     assert (chapter.part, chapter.chapter.reduction, chapter.covers) == ("whole", None, (QUARTERS[0], QUARTERS[-1]))
     assert _block(plan, 0) == "chapter: 1 of 1\npart: whole\ncovers: 2032-01-01 to 2033-01-01\nlength: about 48 words"
     embedded = _embedded(plan, 0)
-    assert embedded["narrative"] == package["narrative"]
+    assert embedded["narrative"] == [_unplaced(event) for event in package["narrative"]]
+    assert all("intervals" in event for event in package["narrative"])  # the planner's input keeps them
+    assert not any("intervals" in event for event in embedded["narrative"])
     assert embedded["chapter"] == {
         "index": 1,
         "count": 1,
@@ -267,7 +269,7 @@ def test_only_a_single_interval_that_does_not_fit_with_its_atomic_stream_loses_i
     assert [interval["events"] for interval in reduced["intervals"]] == [[]]
     # With no atomic stream, nothing the development is built from is listed.
     assert reduced["narrative"] == [
-        {key: value for key, value in package["narrative"][1].items() if key != "constituents"}
+        {key: value for key, value in package["narrative"][1].items() if key not in ("constituents", "intervals")}
     ]
     assert [interval["events"] for interval in _embedded(plan, 2)["intervals"]] == [
         package["intervals"][2]["events"],
@@ -363,8 +365,8 @@ def test_an_episode_inside_one_interval_is_filed_there_in_full() -> None:
     plan = _plan(package, _budget(30_000))
 
     told = {event["id"]: (index, event) for index in range(4) for event in _embedded(plan, index)["narrative"]}
-    assert told["inside"] == (1, package["narrative"][0])
-    assert told["open"] == (3, package["narrative"][1])
+    assert told["inside"] == (1, _unplaced(package["narrative"][0]))
+    assert told["open"] == (3, _unplaced(package["narrative"][1]))
 
 
 def test_an_interval_that_cannot_fit_stops_the_plan_with_the_budget_it_needs() -> None:
@@ -610,7 +612,7 @@ def test_an_open_development_carries_its_attributes_in_the_chapter_of_its_last_c
     assert "running" not in _continuing(plan, 3)
     # An idle open one has its last constituent in the chapter it is filed in, so that chapter tells it in full.
     idle = next(event for event in package["narrative"] if event["id"] == "idle")
-    assert {event["id"]: event for event in _embedded(plan, 0)["narrative"]}["idle"] == idle
+    assert {event["id"]: event for event in _embedded(plan, 0)["narrative"]}["idle"] == _unplaced(idle)
 
 
 def test_an_open_development_active_at_the_last_save_carries_its_attributes_there() -> None:
@@ -890,6 +892,11 @@ def test_a_document_that_is_not_a_package_is_a_value_error() -> None:
         plan_chapters(_package(QUARTERS[:1], []), {}, NarratorSettings())
 
 
+def _unplaced(event: dict[str, Any]) -> dict[str, Any]:
+    """A package entry as a chapter lists it: the planner's ``intervals`` are dropped."""
+    return {key: value for key, value in event.items() if key != "intervals"}
+
+
 def _compact(value: Any) -> int:
     return len(json.dumps(value, ensure_ascii=False, separators=(",", ":")))
 
@@ -944,7 +951,7 @@ def test_a_minimum_interval_cost_sorts_what_is_told_by_how_it_meets_the_span() -
         left_out = ("intervals", "constituents") if attributes else ("attributes", "intervals", "constituents")
         return {key: value for key, value in events[name].items() if key not in left_out}
 
-    assert parts["told_here_self_contained"] == _compact([events["self"]]) - 2
+    assert parts["told_here_self_contained"] == _compact([_unplaced(events["self"])]) - 2
     # Ends later, so the interval it starts in carries only its own part, without its attributes.
     assert parts["told_here_ends_later"] == _compact([view("later", attributes=False)]) - 2
     # Filed where it starts, so nothing told in an interval began before it.
