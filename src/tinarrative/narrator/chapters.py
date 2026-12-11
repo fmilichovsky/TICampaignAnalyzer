@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..config import NarratorSettings
+from ..rendering.json_report import GDP_BN
 from .request import build_request, chapter_package, digest, prompt_version, render_request
 
 SIGNIFICANCE = ("trivial", "minor", "major", "campaign_defining")
@@ -871,7 +872,7 @@ def _landless(nation: Mapping[str, Any]) -> bool:
 
 def _gdp(nation: Mapping[str, Any]) -> float | None:
     statistics = nation.get("statistics")
-    value = statistics.get("GDP") if isinstance(statistics, dict) else None
+    value = statistics.get(GDP_BN) if isinstance(statistics, dict) else None
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
     return float(value)

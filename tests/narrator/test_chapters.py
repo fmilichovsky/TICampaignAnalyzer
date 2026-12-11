@@ -55,7 +55,7 @@ def _situation(date: str) -> dict[str, Any]:
             {
                 "nation": {"ref": ref, "name": name},
                 "shares": {},
-                "statistics": {"GDP": {"unknown": "missing"} if gdp is None else gdp},
+                "statistics": {"GDP_bn": {"unknown": "missing"} if gdp is None else gdp},
             }
             for ref, name, gdp in NATIONS
         ],

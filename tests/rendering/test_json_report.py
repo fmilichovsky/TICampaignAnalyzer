@@ -33,12 +33,12 @@ def test_situations_lose_bookkeeping_and_allies() -> None:
     }
     saves = _saves(nation, {"habs_by_body": []})
 
-    _slim_situations(saves)
+    _slim_situations(saves, top_economies=0, cast=set())
 
     assert saves[1]["situation"]["nations"] == [{"nation": {"ref": "nation:1"}}]
     saves = _saves({"allies": {"unknown": "missing"}}, {"habs_by_body": []})
 
-    _slim_situations(saves)
+    _slim_situations(saves, top_economies=0, cast=set())
 
     assert saves[1]["situation"]["nations"] == [{}]
 
@@ -47,7 +47,7 @@ def test_unresolved_points_stay_when_not_zero() -> None:
     for value in (2, {"unknown": "missing"}):
         saves = _saves({"unresolved_points": value}, {"habs_by_body": []})
 
-        _slim_situations(saves)
+        _slim_situations(saves, top_economies=0, cast=set())
 
         assert saves[1]["situation"]["nations"] == [{"unresolved_points": value}]
 
@@ -56,7 +56,7 @@ def test_defaults_are_dropped_and_set_values_stay() -> None:
     defaults = {"alien": False, "wars": [], "federation": None}
     saves = _saves(dict(defaults), {"habs_by_body": []})
 
-    _slim_situations(saves)
+    _slim_situations(saves, top_economies=0, cast=set())
 
     assert saves[1]["situation"]["nations"] == [{}]
     war = {"war": {"ref": "war:1"}, "side": "a"}
@@ -65,7 +65,7 @@ def test_defaults_are_dropped_and_set_values_stay() -> None:
     for set_values in ({"alien": True}, {"wars": [war]}, {"federation": federation}, {"federation": unknown}):
         saves = _saves({**defaults, **set_values}, {"habs_by_body": []})
 
-        _slim_situations(saves)
+        _slim_situations(saves, top_economies=0, cast=set())
 
         assert saves[1]["situation"]["nations"] == [set_values]
 
@@ -83,13 +83,13 @@ def test_shares_are_dropped_only_when_they_repeat_the_executive_and_control_poin
     ]
     saves = _saves(dict(repeated), {"habs_by_body": []})
 
-    _slim_situations(saves)
+    _slim_situations(saves, top_economies=0, cast=set())
 
     assert saves[1]["situation"]["nations"] == [{"executive": executive, "control_points": 4}]
     for nation in kept:
         saves = _saves(dict(nation), {"habs_by_body": []})
 
-        _slim_situations(saves)
+        _slim_situations(saves, top_economies=0, cast=set())
 
         assert saves[1]["situation"]["nations"] == [nation]
 
@@ -103,7 +103,7 @@ def test_single_hab_bodies_are_counted_not_listed() -> None:
     }
     saves = _saves({}, faction)
 
-    _slim_situations(saves)
+    _slim_situations(saves, top_economies=0, cast=set())
 
     slimmed = saves[1]["situation"]["factions"][0]
     assert list(slimmed) == ["faction", "habs", "habs_by_body", "other_bodies", "fleets"]
@@ -155,7 +155,7 @@ def test_the_narrator_package_drops_the_significance_basis_and_keeps_the_score()
         "intervals": [{"before": {}, "after": {}, "events": [dict(scaled)], "inferred": [dict(scaled)]}],
     }
 
-    package = _narrator_package(document)
+    package = _narrator_package(document, top_economies=10)
 
     events = [*package["narrative"], *package["intervals"][0]["events"], *package["intervals"][0]["inferred"]]
     assert events == [{"id": "a", "score": 70}] * 3
@@ -207,6 +207,66 @@ def test_the_narrator_package_strips_constituents_it_does_not_list_and_drops_an_
         "intervals": [{"before": {}, "after": {}, "events": [{"id": "listed"}], "inferred": None}],
     }
 
-    package = _narrator_package(document)
+    package = _narrator_package(document, top_economies=10)
 
     assert package["narrative"] == [{"id": "wave", "constituents": ["member", "listed"]}, {"id": "member"}]
+
+
+def _economy(ref: str, gdp: float, regions: int = 3) -> dict[str, Any]:
+    return {
+        "nation": {"ref": ref},
+        "executive": {"ref": "faction:1"},
+        "control_points": 3,
+        "regions": regions,
+        "population": 1000,
+        "statistics": {"democracy": 5.0, "militaryTechLevel": 2.5, "GDP": gdp, "spaceFunding_year": 3.0},
+        "strength": 4.0,
+        "armies": 2,
+        "navies": 1,
+        "boost": 1.5,
+        "mission_control": 2,
+    }
+
+
+DETAIL = ("population", "statistics", "strength", "armies", "navies", "boost", "mission_control")
+
+
+def test_only_the_top_economies_and_the_cast_keep_statistics_and_assets() -> None:
+    nations = [
+        _economy("nation:1", 3e12),
+        _economy("nation:2", 2e12),
+        _economy("nation:3", 1e12),
+        _economy("nation:4", 9e12, regions=0),
+    ]
+    saves = [{"situation": {"nations": nations, "factions": []}}]
+
+    _slim_situations(saves, top_economies=1, cast={"nation:3"})
+
+    largest, outside, cast, landless = saves[0]["situation"]["nations"]
+    assert largest["statistics"] == {"democracy": 5.0, "GDP_bn": 3000.0}
+    assert all(key in largest for key in DETAIL)
+    assert cast["statistics"] == {"democracy": 5.0, "GDP_bn": 1000.0}
+    assert outside == {
+        "nation": {"ref": "nation:2"},
+        "executive": {"ref": "faction:1"},
+        "control_points": 3,
+        "regions": 3,
+    }
+    assert not any(key in landless for key in DETAIL)
+
+
+def test_a_nation_named_in_a_role_keeps_its_statistics() -> None:
+    nations = [_economy("nation:1", 3e12), _economy("nation:2", 2e12)]
+    document = {
+        "campaign": {},
+        "skipped": [],
+        "saves": [{"situation": {"nations": nations, "factions": []}}],
+        "narrative": [{"id": "a", "roles": {"target": {"ref": "nation:2"}}}],
+        "intervals": [],
+    }
+
+    package = _narrator_package(document, top_economies=0)
+
+    unnamed, named = package["saves"][0]["situation"]["nations"]
+    assert "statistics" not in unnamed
+    assert named["statistics"]["GDP_bn"] == 2000.0

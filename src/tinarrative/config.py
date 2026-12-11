@@ -184,7 +184,8 @@ class NarratorSettings:
     most recent); 0 turns the reminder off."""
     top_economies: int = _int(10, 0)
     """A chapter's situation reports keep the nations the chapter references and this many more, the largest by
-    ``GDP``."""
+    ``GDP``; the narrator package keeps population, statistics and military and space assets only for this many
+    largest economies of each save and the nations named in a role of a listed narrative event."""
     provider: str | None = _str(PROVIDERS)
     """The wire format requests are sent in."""
     model: str | None = _str()
