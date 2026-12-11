@@ -459,34 +459,48 @@ def test_fewer_takeovers_than_the_minimum_are_no_wave() -> None:
     assert only(loose, "faction.takeover_wave").attribute("count") == 2
 
 
-def test_a_campaign_defining_takeover_stays_out_of_the_wave_while_minor_ones_join_it() -> None:
+@pytest.mark.parametrize(
+    ("power", "level"),
+    [(400.0, Significance.CAMPAIGN_DEFINING), (100.0, Significance.MAJOR)],
+    ids=["defining", "major"],
+)
+def test_a_takeover_above_minor_stays_out_of_the_wave_while_minor_ones_join_it(
+    power: float, level: Significance
+) -> None:
     stream = [_seized(K1, nation_ref) for nation_ref in (NORTH, SOUTH, EAST, WEST)]
-    before = powers(K0, (NORTH, 400.0), (SOUTH, 1.0), (EAST, 1.0), (WEST, 1.0))
+    before = powers(K0, (NORTH, power), (SOUTH, 1.0), (EAST, 1.0), (WEST, 1.0))
 
     events = built(stream, [before, powers(K1)])
 
-    assert by_target(of_type(events, TAKEOVER))[NORTH].significance is Significance.CAMPAIGN_DEFINING
+    assert by_target(of_type(events, TAKEOVER))[NORTH].significance is level
     wave = only(events, "faction.takeover_wave")
     assert wave.attribute("nations") == (SOUTH, EAST, WEST)
     assert wave.significance_basis is not None
     assert wave.significance_basis.entities == (SOUTH, EAST, WEST) and wave.significance_basis.share == 0.003
 
 
-def test_a_gate_admitting_levels_only_up_to_minor_excludes_a_major_takeover_from_the_members() -> None:
+def test_major_takeovers_stand_alone_and_form_no_wave() -> None:
     stream = [_seized(K1, nation_ref) for nation_ref in (NORTH, SOUTH, EAST, WEST)]
     # Each a tenth of the world's power: a nation of global weight, short of a superstate.
     situations = [powers(K0, *((item, 100.0) for item in (NORTH, SOUTH, EAST, WEST))), powers(K1)]
-    takeovers = of_type(built(stream, situations), TAKEOVER)
-    assert {item.significance for item in takeovers} == {Significance.MAJOR}
-    assert only(built(stream, situations), "faction.takeover_wave").attribute("count") == 4
-    minor_only = tuple(
-        replace(rule, admitted_levels=frozenset({Significance.TRIVIAL, Significance.MINOR}))
+
+    events = built(stream, situations)
+
+    assert {item.significance for item in of_type(events, TAKEOVER)} == {Significance.MAJOR}
+    assert not of_type(events, "faction.takeover_wave")
+
+
+def test_a_gate_widened_to_major_admits_a_major_takeover_as_a_member() -> None:
+    stream = [_seized(K1, nation_ref) for nation_ref in (NORTH, SOUTH, EAST, WEST)]
+    situations = [powers(K0, *((item, 100.0) for item in (NORTH, SOUTH, EAST, WEST))), powers(K1)]
+    up_to_major = tuple(
+        replace(rule, admitted_levels=frozenset({Significance.TRIVIAL, Significance.MINOR, Significance.MAJOR}))
         if isinstance(rule, TakeoverWaveRule)
         else rule
         for rule in NARRATIVE_RULES
     )
 
-    assert not of_type(aggregated(stream, situations, minor_only), "faction.takeover_wave")
+    assert only(aggregated(stream, situations, up_to_major), "faction.takeover_wave").attribute("count") == 4
 
 
 def test_every_declared_member_gate_is_listed_for_the_default_rules() -> None:
@@ -494,7 +508,7 @@ def test_every_declared_member_gate_is_listed_for_the_default_rules() -> None:
 
     gate = gates["faction.takeover_wave"]
     assert gate.member_type == TAKEOVER and gate.minimum == GeopoliticsSettings().takeover_wave_min_nations
-    assert gate.admitted_levels == {Significance.TRIVIAL, Significance.MINOR, Significance.MAJOR}
+    assert gate.admitted_levels == {Significance.TRIVIAL, Significance.MINOR}
 
 
 def test_the_public_rule_layers_put_the_wave_after_the_takeovers_it_reads() -> None:

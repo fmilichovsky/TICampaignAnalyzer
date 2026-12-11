@@ -597,12 +597,13 @@ def _holds_executive_only(situations: Sequence[SituationReport], nation_id: Enti
 class TakeoverWaveRule:
     """``faction.takeover_wave``: one faction took several nations in a short period.
 
-    A takeover whose share makes it campaign defining stays a headline narrative event of its own and never joins a
+    A wave is a run of routine turnovers: only trivial and minor takeovers join it. A major or campaign-defining
+    takeover, such as a great power's government changing hands, stays a narrative event of its own and never joins a
     wave. ``member_gate`` declares that.
     """
 
     settings: GeopoliticsSettings
-    admitted_levels: frozenset[Significance] = frozenset({Significance.TRIVIAL, Significance.MINOR, Significance.MAJOR})
+    admitted_levels: frozenset[Significance] = frozenset({Significance.TRIVIAL, Significance.MINOR})
     name: str = TAKEOVER_WAVE
     emitted_types: frozenset[str] = frozenset({TAKEOVER_WAVE})
     reads: frozenset[str] = frozenset({TAKEOVER})

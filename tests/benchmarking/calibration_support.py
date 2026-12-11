@@ -129,11 +129,17 @@ WAR_ARC_STAND_IN = MAJOR_ON_POWER
 """What the war arc is calibrated at in a hand-built index: a power-scaled type of its own to split off and join."""
 
 
+GATE_STAND_IN = ("trivial", "minor", "major")
+"""The levels every member gate admits in a hand-built index, whatever the code's gates admit."""
+
+
 def hand_built_index(campaigns: Sequence[str], **arguments: Any) -> dict[str, Any]:
     """``build_index`` over the starting scalings only, so a scaling the code splits off for one kind, and its drop
-    share, does not reach the hand-built tables and the states their tests write by hand."""
+    share, does not reach the hand-built tables and the states their tests write by hand; its member gates admit the
+    ``GATE_STAND_IN`` levels, so a change to the code's gate does not either."""
     index = build_index(campaigns, **arguments)
     index["scalings"] = {name: spec for name, spec in index["scalings"].items() if name not in SPLIT_OFF}
+    index["member_gates"] = [{**gate, "admitted_levels": list(GATE_STAND_IN)} for gate in index["member_gates"]]
     return index
 
 
