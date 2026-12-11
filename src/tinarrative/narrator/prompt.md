@@ -77,7 +77,8 @@ The user message may carry a request block.  Defaults in brackets.
   already told, so pick them up briefly without introducing them again.
   Each carries only its part in this chapter: its `constituents` here.  Tell
   what happens to it here, not its whole course.  `earlier` is a short list
-  of earlier chapters' developments, for referring back only.  Both may be
+  of earlier chapters' developments, for referring back only; its `roles` name
+  entities by `ref`, so take names from the `glossary`.  Both may be
   cited like any other ID.
 - `as_of`: a development that runs past this chapter, whether it begins here
   or continues, comes as it stood at the save of that date.  Its
