@@ -74,6 +74,10 @@ states them together; the names view and step 3 show which. An episode about the
 **whole world**, such as a global technology no nation or faction holds, has `concerns = []` and `types` naming the
 kinds that state it.
 
+Give a concern a role only where the kinds that state the outcome hold it in that role: a takeover's taker is
+`actor`, but both factions of a space campaign are `side`. A role the kind does not give empties the draft's
+candidates; drop it and run again.
+
 Look up every name in one names-view run. Write each concern by a name the entity held, never by one marked
 "contains it". Follow no rename yourself: the matcher finds a renamed entity by any name it held.
 
@@ -165,7 +169,8 @@ Before finalizing, give each `no candidate` draft `types` naming the kinds that 
 `missing` instead of borrowing a verdict from whatever shares its period. Where no kind can tell it yet (a bloc
 forming, with no event type for it), give it `known_gap` instead: the link to the issue that will make it tellable,
 filed if none exists, with "clear the marker" in its acceptance criteria. A known gap names no `types`, matches no
-event and needs no `judged`. Then write the list:
+event and needs no `judged`. Order the drafts by their printed periods, so the list reads chronologically:
+finalize keeps the order it finds. Then write the list:
 
 - the drafts, with `benchmark calibrate must-tell finalize --campaign <campaign>`; where it refuses, fix the draft
   it names and run it again;
