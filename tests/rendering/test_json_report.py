@@ -145,7 +145,7 @@ def test_shift_entries_lose_their_event_ids_and_nothing_else() -> None:
     ]
 
 
-def test_the_narrator_package_drops_the_significance_basis_and_keeps_the_score() -> None:
+def test_the_narrator_package_drops_the_significance_basis_and_keeps_a_narrative_score() -> None:
     scaled = {"id": "a", "score": 70, "significance_basis": {"base": 62}, "sources": []}
     document = {
         "campaign": {},
@@ -157,8 +157,9 @@ def test_the_narrator_package_drops_the_significance_basis_and_keeps_the_score()
 
     package = _narrator_package(document)
 
-    events = [*package["narrative"], *package["intervals"][0]["events"], *package["intervals"][0]["inferred"]]
-    assert events == [{"id": "a", "score": 70}] * 3
+    assert package["narrative"] == [{"id": "a", "score": 70}]
+    assert package["intervals"][0]["events"] == [{"id": "a"}]
+    assert package["intervals"][0]["inferred"] == [{"id": "a"}]
 
 
 def test_a_digested_member_keeps_its_headline_and_names_its_wave() -> None:
@@ -210,3 +211,73 @@ def test_the_narrator_package_strips_constituents_it_does_not_list_and_drops_an_
     package = _narrator_package(document)
 
     assert package["narrative"] == [{"id": "wave", "constituents": ["member", "listed"]}, {"id": "member"}]
+
+
+def _atomic(identifier: str, **fields: Any) -> dict[str, Any]:
+    return {
+        "id": identifier,
+        "event_type": "faction.hab_established",
+        "status": "objective",
+        "confidence": "high",
+        "significance": "minor",
+        "score": 40,
+        "date": "2030-02-01T00:00:00",
+        "date_basis": "interval",
+        "not_before": "2030-01-01T00:00:00",
+        "entities": [],
+        "attributes": {"faction_kinds": {"faction:2": "human"}, "side": "after", "cause": "Politics"},
+        "sources": [],
+        "constituents": [],
+        **fields,
+    }
+
+
+def _one_interval(events: list[dict[str, Any]], inferred: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    interval = {
+        "key": "k",
+        "not_before": "2030-01-01T00:00:00",
+        "date": "2030-02-01T00:00:00",
+        "before": {},
+        "after": {},
+        "changes": {"x": 1},
+        "omitted": {"objective": 0, "inferred": None},
+        "events": events,
+        "inferred": inferred,
+    }
+    return {"campaign": {}, "skipped": [], "saves": [], "narrative": [], "intervals": [interval]}
+
+
+def test_an_atomic_event_keeps_only_what_the_narrator_reads() -> None:
+    package = _narrator_package(_one_interval([_atomic("a")]))
+
+    kept = package["intervals"][0]["events"][0]
+    assert not {"score", "significance", "constituents", "date", "date_basis", "not_before"} & set(kept)
+    assert kept["attributes"] == {"cause": "Politics"}
+    assert {"id", "event_type", "status", "confidence", "entities"} <= set(kept)
+
+
+def test_an_atomic_event_keeps_a_date_the_interval_does_not_give() -> None:
+    recorded = _atomic("r", date="2030-01-15T00:00:00", date_basis="record", not_before="2029-12-01T00:00:00")
+
+    package = _narrator_package(_one_interval([recorded], [_atomic("i")]))
+
+    kept = package["intervals"][0]["events"][0]
+    assert (kept["date"], kept["date_basis"], kept["not_before"]) == (
+        "2030-01-15T00:00:00",
+        "record",
+        "2029-12-01T00:00:00",
+    )
+    assert "date" not in package["intervals"][0]["inferred"][0]
+
+
+def test_an_atomic_event_keeps_its_constituents_when_it_has_some() -> None:
+    package = _narrator_package(_one_interval([_atomic("a", constituents=["b"]), _atomic("b")]))
+
+    assert package["intervals"][0]["events"][0]["constituents"] == ["b"]
+
+
+def test_interval_entries_lose_their_audit_data() -> None:
+    package = _narrator_package(_one_interval([_atomic("a")]))
+
+    assert "changes" not in package["intervals"][0]
+    assert "omitted" not in package["intervals"][0]
