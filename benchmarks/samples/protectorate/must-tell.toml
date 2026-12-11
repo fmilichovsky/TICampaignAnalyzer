@@ -1,0 +1,581 @@
+# The must-tell list of protectorate, from the dev's recollection in
+# docs/game-data-notes/recollection/protectorate_recollection.md.
+cutoff = 2037-09-16
+
+[[entries]]
+title = "Humanity First takes France"
+concerns = [{ name = "Humanity First", role = "actor" }, "France"]
+types = ["faction.takeover", "faction.takeover_wave"]
+period = [2026-04-15, 2026-12-16]
+floor = "major"
+source = "added"
+note = "A rival faction takes a great power in the opening scramble; France becomes the core of the militant European Union."
+
+[[entries]]
+title = "Humanity First takes the United Kingdom"
+concerns = [{ name = "Humanity First", role = "actor" }, "United Kingdom"]
+types = ["faction.takeover", "faction.takeover_wave"]
+period = [2026-04-15, 2026-12-16]
+floor = "major"
+source = "added"
+note = "A rival faction takes a great power in the opening scramble, before the UK joins the European Union."
+
+[[entries]]
+title = "The Protectorate takes the United States"
+concerns = [{ name = "Protectorate", role = "actor" }, "United States of America"]
+types = ["faction.takeover", "faction.takeover_wave"]
+period = [2026-04-15, 2027-04-01]
+floor = "major"
+source = "recalled"
+note = "The superpower the Protectorate's early wealth was gathered for; its wars later put Protectorate-aligned officials into power abroad. See recollection/protectorate_recollection.md#2026-2027-early-scramble-for-power: 'the following push for the US government'."
+
+[[entries]]
+title = "The Initiative takes India"
+concerns = [{ name = "Initiative", role = "actor" }, "India"]
+types = ["faction.takeover", "faction.takeover_wave"]
+period = [2026-04-15, 2027-04-01]
+floor = "major"
+source = "added"
+note = "A rival faction takes a great power in the opening scramble; the Protectorate takes India from the Initiative nine years later."
+
+[[entries]]
+title = "The Resistance takes a bloc of European nations"
+concerns = [{ name = "Resistance", role = "actor" }]
+types = ["faction.takeover", "faction.takeover_wave"]
+series = ["Austria", "Hungary", "Italy", "Portugal", "Romania", "Slovenia", "Spain"]
+period = [2026-04-15, 2027-04-01]
+floor = "major"
+source = "added"
+note = "The Resistance's opening wave in Europe, taking seven of its nations in the first year."
+
+[[entries]]
+title = "Project Exodus takes Australia"
+concerns = [{ name = "Project Exodus", role = "actor" }, "Australia"]
+types = ["faction.takeover", "faction.takeover_wave"]
+period = [2026-04-15, 2027-04-01]
+floor = "major"
+source = "added"
+note = "A rival faction takes Australia, which later forms the Southern Cross under the Exodus agenda."
+
+[[entries]]
+title = "Project Exodus takes Taiwan"
+concerns = [{ name = "Project Exodus", role = "actor" }, "Taiwan"]
+types = ["faction.takeover", "faction.takeover_wave"]
+period = [2026-04-15, 2027-04-01]
+floor = "major"
+source = "added"
+note = "A rival faction takes Taiwan, before the Protectorate takes it from Project Exodus."
+
+[[entries]]
+title = "Russia and Ukraine make a white peace"
+concerns = ["Russia", "Ukraine"]
+types = ["war.arc"]
+period = [2026-04-15, 2027-10-01]
+floor = "major"
+source = "recalled"
+note = "The war ends without a winner: both governments put their differences aside to prepare to welcome the visitors. See recollection/protectorate_recollection.md#2026-2027-early-scramble-for-power: 'inexplicably settles a white peace'."
+
+[[entries]]
+title = "The Servants take a bloc of European Union nations"
+concerns = [{ name = "Servants", role = "actor" }]
+types = ["faction.takeover", "faction.takeover_wave"]
+series = ["Belgium-Luxembourg", "Croatia", "Czechia", "Netherlands", "Poland", "Spain"]
+period = [2026-04-15, 2027-10-01]
+floor = "major"
+source = "added"
+note = "The Servants' opening wave inside the European Union, alongside Germany."
+
+[[entries]]
+title = "The Servants take Russia"
+concerns = [{ name = "Servants", role = "actor" }, "Russia"]
+types = ["faction.takeover", "faction.takeover_wave"]
+period = [2026-04-15, 2027-10-01]
+floor = "major"
+source = "added"
+note = "A rival faction takes a great power in the opening scramble: the Servants hold Russia when it hands itself to the aliens."
+
+[[entries]]
+title = "The Servants take Germany"
+concerns = [{ name = "Servants", role = "actor" }, "Germany"]
+types = ["faction.takeover", "faction.takeover_wave"]
+period = [2026-04-15, 2027-10-01]
+floor = "major"
+source = "added"
+note = "A rival faction takes a great power in the opening scramble."
+
+[[entries]]
+title = "The Servants take Japan"
+concerns = [{ name = "Servants", role = "actor" }, "Japan"]
+types = ["faction.takeover", "faction.takeover_wave"]
+period = [2026-04-15, 2027-10-01]
+floor = "major"
+source = "added"
+note = "A rival faction takes a great power in the opening scramble."
+
+[[entries]]
+title = "Militant European states merge into the European Union"
+concerns = ["European Union"]
+types = ["federation.lifecycle", "nation.expansion", "nation.merger"]
+period = [2026-12-16, 2035-06-16]
+floor = "major"
+source = "recalled"
+note = "Several major European states aligned with Humanity First's militant ideology merge under one banner. See recollection/protectorate_recollection.md#2028-2029-first-space-presence-us-aggression: 'merge under a unified banner of the European union'."
+
+[[entries]]
+title = "Humanity settles the Moon"
+concerns = ["Protectorate"]
+types = ["campaign.first_milestone"]
+period = [2027-04-01, 2027-04-01]
+floor = "major"
+source = "recalled"
+note = "Humanity's first foothold off Earth; the Moon bases later jumpstart the Mars colonies. See recollection/protectorate_recollection.md#2028-2029-first-space-presence-us-aggression: 'Humanity starts settling the Moon'."
+
+[[entries]]
+title = "The United Kingdom joins the European Union"
+concerns = ["United Kingdom", "European Union"]
+types = ["nation.expansion", "nation.merger"]
+period = [2027-04-01, 2030-10-16]
+floor = "major"
+source = "recalled"
+note = "The UK rejoins the federation and becomes part of the same state. See recollection/protectorate_recollection.md#2028-2029-first-space-presence-us-aggression: 'UK decides to rejoin the federation'."
+
+[[entries]]
+title = "The Servants take Ukraine"
+concerns = [{ name = "Servants", role = "actor" }, "Ukraine"]
+types = ["faction.takeover", "faction.takeover_wave"]
+period = [2027-10-01, 2028-09-23]
+floor = "major"
+source = "added"
+note = "A rival faction takes Ukraine, after its white peace with Russia."
+
+[[entries]]
+title = "The Eurasian Union loses Russia and becomes the Pacific Defense League"
+concerns = ["Pacific Defense League"]
+types = ["federation.lifecycle"]
+period = [2027-10-01, 2036-12-16]
+floor = "major"
+source = "added"
+note = "When Russia hands itself to the aliens, the bloc it led renames itself around Japan and Kazakhstan, and dissolves four years later."
+
+[[entries]]
+title = "Australia and New Zealand unite as the Southern Cross"
+concerns = ["Australia", "New Zealand"]
+types = ["federation.lifecycle", "nation.merger"]
+period = [2028-06-01, 2029-06-01]
+floor = "major"
+source = "recalled"
+note = "The Republic of the Southern Cross, which invests heavily in space launch capabilities, backed by the agenda of the Exodus. See recollection/protectorate_recollection.md#2028-2029-first-space-presence-us-aggression: 'unify as the republic of the Southern Cross'."
+
+[[entries]]
+title = "The United States wins quick wars on Venezuela, Yemen and Cuba"
+concerns = ["United States of America"]
+types = ["war.arc"]
+series = ["Venezuela", "Yemen", "Cuba"]
+period = [2028-09-23, 2030-10-16]
+floor = "major"
+source = "recalled"
+note = "Swift victories over long-term rivals, Cuba among them, that put Protectorate-aligned officials into power in both, and somewhat unify the fragmented American nation. See recollection/protectorate_recollection.md#2028-2029-first-space-presence-us-aggression: 'Both conflicts end in swift victory'."
+
+[[entries]]
+title = "The Protectorate takes China"
+concerns = [{ name = "Protectorate", role = "actor" }, "China"]
+types = ["faction.takeover", "faction.takeover_wave"]
+period = [2028-12-16, 2029-12-01]
+floor = "major"
+source = "recalled"
+note = "The Protectorate's great prize, taken slowly: first influence in the smaller countries around China, then sector after sector of its governance, until it holds complete control of the government. See recollection/protectorate_recollection.md#2028-2029-first-space-presence-us-aggression: 'slowly controlling multiple sectors of Chinese governance', and recollection/protectorate_recollection.md#2030-2031-protectorates-power-consolidation: 'consolidates complete control over the Chinese government'."
+
+[[entries]]
+title = "The first Mars colonies"
+concerns = ["Protectorate"]
+types = ["campaign.first_milestone"]
+period = [2029-06-01, 2029-06-01]
+floor = "major"
+source = "recalled"
+note = "Humanity reaches Mars about two years after the Moon, from the lunar bases. See recollection/protectorate_recollection.md#2028-2029-first-space-presence-us-aggression: 'jumpstart future Mars colonies about two years later'."
+
+[[entries]]
+title = "Alien megafauna in China are beaten back"
+concerns = ["China"]
+types = ["army.appeared"]
+period = [2029-12-01, 2032-06-11]
+floor = "campaign_defining"
+source = "recalled"
+note = "The first sightings of terrifying alien megafauna shock China and the world; after a drawn-out battle over several months they are defeated by conventional means. See recollection/protectorate_recollection.md#2030-2031-protectorates-power-consolidation: 'First sightings of terrifying alien megafauna'."
+
+[[entries]]
+title = "The Protectorate takes the Southern Cross, Malaysia, Singapore and Indonesia"
+concerns = [{ name = "Protectorate", role = "actor" }]
+types = ["faction.takeover", "faction.takeover_wave"]
+series = ["Australia", "Malaysia", "Singapore", "Indonesia"]
+period = [2030-03-04, 2032-09-01]
+floor = "major"
+source = "recalled"
+note = "The Protectorate's reach into Asia and the Pacific; all four start heavy investment in launch facilities. See recollection/protectorate_recollection.md#2030-2031-protectorates-power-consolidation: 'taking over the republic of the Southern Cross, Malaysia, Singapore and Indonesia'."
+
+[[entries]]
+title = "The Protectorate settles the asteroid belt"
+concerns = [{ name = "Protectorate", role = "actor" }]
+types = ["campaign.first_milestone", "faction.colonisation_wave"]
+period = [2030-10-16, 2032-06-11]
+floor = "major"
+source = "recalled"
+note = "The Protectorate's space infrastructure reaches multiple resource-rich asteroids and planetoids, the base of its dominance on Earth and beyond. See recollection/protectorate_recollection.md#2030-2031-protectorates-power-consolidation: 'expanding space infrastructure to multiple resource-rich asteroids'."
+
+[[entries]]
+title = "The Resistance builds the first warship"
+concerns = ["Resistance"]
+types = ["campaign.first_milestone"]
+period = [2031-06-01, 2031-06-01]
+floor = "major"
+source = "added"
+note = "The first warship of the campaign, a global first for the Resistance."
+
+[[entries]]
+title = "China and Taiwan reunify under Taipei"
+concerns = ["Taiwan", "China"]
+types = ["federation.lifecycle", "nation.merger"]
+period = [2031-06-01, 2032-06-11]
+floor = "major"
+source = "recalled"
+note = "A peaceful reunification that surprises the world: China and Taiwan share an outlook on the alien question, and the PRC lets the democratic Taiwanese government lead the unified Republic of China. China, like the United States, is becoming an extremely educated society. See recollection/protectorate_recollection.md#2030-2031-protectorates-power-consolidation: 'decide to peacefully reunify'."
+
+[[entries]]
+title = "The Servants sweep across Africa"
+concerns = [{ name = "Servants", role = "actor" }]
+types = ["faction.takeover", "faction.takeover_wave"]
+series = ["Congo", "Equatorial Guinea", "Ethiopia", "Libya", "Mauritania", "South Sudan", "Sudan", "Zimbabwe"]
+period = [2031-06-01, 2033-09-16]
+floor = "major"
+source = "added"
+note = "The African part of the Servants' thirty-nation wave, as the Alien Administration takes shape."
+
+[[entries]]
+title = "The Servants take Egypt"
+concerns = [{ name = "Servants", role = "actor" }, "Egypt"]
+types = ["faction.takeover", "faction.takeover_wave"]
+period = [2031-06-01, 2033-09-16]
+floor = "major"
+source = "added"
+note = "A rival faction takes a regional power during its thirty-nation wave."
+
+[[entries]]
+title = "The Protectorate builds the Sentinel Complexes"
+concerns = [{ name = "Protectorate", role = "actor" }]
+period = [2031-06-01, 2035-06-16]
+floor = "major"
+source = "recalled"
+known_gap = "https://github.com/fmilichovsky/TICampaignAnalyzer/issues/918"
+note = "Large ring habitats with bastions officially for Earth's defence, but with great destructive power against the surface; the threat sways nations, mainly in Europe, towards peace with the aliens, and later weighs on India. See recollection/protectorate_recollection.md#2032-2034-alien-administration-crisis: 'the so-called \"Sentinel Complexes\"'."
+
+[[entries]]
+title = "Alien fleets land war platforms on Earth"
+concerns = ["Aliens"]
+types = ["army.appeared"]
+period = [2031-06-01, 2035-06-16]
+floor = "major"
+source = "recalled"
+note = "Large alien fleets enter Earth orbit and deploy massive, advanced military platforms that fight beside the Alien Administration's human armies. See recollection/protectorate_recollection.md#2032-2034-alien-administration-crisis: 'deploy massive military platforms'."
+
+[[entries]]
+title = "Chains of deaths strike Europe's militant leaders"
+concerns = ["Humanity First"]
+period = [2031-06-01, 2035-06-16]
+floor = "major"
+source = "recalled"
+known_gap = "https://github.com/fmilichovsky/TICampaignAnalyzer/issues/379"
+note = "As Europe turns towards peace with the aliens, several chains of deaths strike high-profile people aligned with the hardline militant ideologies so far prevalent there. See recollection/protectorate_recollection.md#2032-2034-alien-administration-crisis: 'several chains of deaths of high-profile people'."
+
+[[entries]]
+title = "The aliens beat every faction in space"
+concerns = ["Aliens"]
+types = ["faction.space_campaign"]
+series = ["Resistance", "Humanity First", "Initiative", "Academy", "Project Exodus", "Protectorate"]
+period = [2031-06-01, 2037-09-16]
+floor = "major"
+source = "added"
+note = "Every faction that fights the aliens in space loses ships and habs, at Earth, Mars and Mercury among others, and the aliens lose nothing."
+
+[[entries]]
+title = "The Protectorate proclaims its coexistence pact with the aliens"
+concerns = ["Protectorate"]
+types = ["technology.milestone"]
+period = [2032-06-11, 2032-06-11]
+floor = "major"
+source = "added"
+note = "The Protectorate's endgame proclaimed: a negotiated coexistence with the aliens, months before Russia hands itself to them."
+
+[[entries]]
+title = "Israel and Syria go to war"
+concerns = ["Israel", "Syria"]
+types = ["war.arc"]
+period = [2032-06-11, 2035-06-16]
+floor = "major"
+source = "added"
+note = "A long war in the Middle East, outside the alien wars."
+
+[[entries]]
+title = "The Protectorate wins control of Earth orbit"
+concerns = ["Protectorate"]
+types = ["faction.space_campaign"]
+period = [2032-06-11, 2036-12-16]
+floor = "major"
+source = "recalled"
+note = "Amid hit-and-run raids between factions of every alien ideology that destroy many habitats, the Protectorate slowly wrests majority control of Earth's orbits and keeps the peace with the largest standing fleet. See recollection/protectorate_recollection.md#2032-2034-alien-administration-crisis: 'slowly wrestles majority control over Earth's orbits'."
+
+[[entries]]
+title = "Russia hands itself to the aliens as the Alien Administration"
+concerns = ["Russia", "Alien Administration"]
+types = ["nation.cession"]
+period = [2032-09-01, 2032-09-01]
+floor = "campaign_defining"
+source = "recalled"
+note = "Russia's leadership, supportive of the aliens since their arrival, formally hands control to them and shocks the world; the Alien Administration becomes the aliens' state on Earth, and imagery of strange facilities of unknown purpose starts to be reported across the world. See recollection/protectorate_recollection.md#2032-2034-alien-administration-crisis: 'formally hand over control to the aliens'."
+
+[[entries]]
+title = "Servant governments cede territory to the Alien Administration"
+concerns = ["Alien Administration"]
+types = ["nation.cession", "nation.expansion"]
+period = [2032-09-01, 2037-09-16]
+floor = "major"
+source = "recalled"
+note = "Governments aligned with the Servants rapidly cede parts of their territory to the Alien Administration. See recollection/protectorate_recollection.md#2032-2034-alien-administration-crisis: 'rapidly ceding parts of their territory to the AA'."
+
+[[entries]]
+title = "The Servants proclaim humanity's submission to the aliens"
+concerns = ["Servants"]
+types = ["technology.milestone"]
+period = [2032-11-01, 2032-11-01]
+floor = "major"
+source = "added"
+note = "The Servants' endgame proclaimed, as the Alien Administration takes shape."
+
+[[entries]]
+title = "Malaysia unites the Malay world as the United Malay Nation"
+concerns = ["Malaysia"]
+types = ["federation.lifecycle", "nation.claims_declared", "nation.expansion", "nation.merger"]
+period = [2032-11-01, 2035-06-16]
+floor = "major"
+source = "added"
+note = "Under the Protectorate, Malaysia federates with its neighbours, then absorbs Brunei, Java and the Philippines into one state, the United Malay Nation."
+
+[[entries]]
+title = "The Alien Administration takes regions from Belarus, Mongolia and Chad"
+concerns = ["Alien Administration"]
+types = ["war.arc"]
+series = ["Belarus", "Mongolia", "Chad"]
+period = [2032-11-01, 2036-06-07]
+floor = "major"
+source = "added"
+note = "The Alien Administration's border wars: each of its neighbours loses regions to it."
+
+[[entries]]
+title = "The Protectorate reaches Mercury"
+concerns = ["Protectorate"]
+types = ["campaign.first_milestone", "faction.colonisation_wave"]
+period = [2033-09-16, 2033-09-16]
+floor = "major"
+source = "added"
+note = "The first base on Mercury, the Protectorate's again."
+
+[[entries]]
+title = "The Central American Confederation forms"
+concerns = ["Central American Confederation"]
+types = ["federation.lifecycle"]
+period = [2033-09-16, 2035-06-16]
+floor = "major"
+source = "recalled"
+note = "The Central American nations form a body like the Caribbean Community, with the same launch policies. See recollection/protectorate_recollection.md#2030-2031-protectorates-power-consolidation: 'A similar body with similar policies'."
+
+[[entries]]
+title = "Project Exodus takes East Africa and Chad"
+concerns = [{ name = "Project Exodus", role = "actor" }]
+types = ["faction.takeover", "faction.takeover_wave"]
+series = ["Chad", "Kenya", "Mozambique", "Tanzania"]
+period = [2033-09-16, 2035-06-16]
+floor = "major"
+source = "added"
+note = "Project Exodus's African wave."
+
+[[entries]]
+title = "The Caribbean Community federates"
+concerns = ["Caribbean Community"]
+types = ["federation.lifecycle"]
+period = [2033-09-16, 2037-09-16]
+floor = "major"
+source = "recalled"
+note = "Several minor Caribbean nations form a federation and invest jointly in launch capacity. See recollection/protectorate_recollection.md#2030-2031-protectorates-power-consolidation: 'enter a new Carribean Community federation'."
+
+[[entries]]
+title = "The Protectorate wins over the European Union"
+concerns = [{ name = "Protectorate", role = "actor" }, "European Union"]
+types = ["faction.takeover", "faction.takeover_wave"]
+period = [2033-12-14, 2034-09-16]
+floor = "major"
+source = "recalled"
+note = "Under the threat of the Sentinel Complexes, Europe, so far the home of hardline militant ideologies, comes to peaceful terms with the aliens. See recollection/protectorate_recollection.md#2032-2034-alien-administration-crisis: 'sway multiple nations, mainly in Europe'."
+
+[[entries]]
+title = "First controlled fusion"
+concerns = []
+types = ["technology.milestone"]
+period = [2034-09-16, 2034-09-16]
+floor = "major"
+source = "added"
+note = "Deuterium-tritium fusion, the root of every fusion reactor and drive."
+
+[[entries]]
+title = "The Alien Administration's invasion of India ends in peace"
+concerns = ["Alien Administration", "India"]
+types = ["war.arc"]
+period = [2034-09-16, 2035-12-16]
+floor = "major"
+source = "recalled"
+note = "The Alien Administration's first great war, against India; India's nuclear barrage on its own territory forces the Administration to sue for peace. See recollection/protectorate_recollection.md#2032-2034-alien-administration-crisis: 'forcing the AA to sue for peace with India'."
+
+[[entries]]
+title = "West Germany breaks free of the Alien Administration"
+concerns = ["Alien Administration", "West Germany"]
+types = ["nation.breakaway"]
+period = [2035-06-16, 2035-12-16]
+floor = "major"
+source = "recalled"
+note = "West Germany tries to break free of the Alien Administration's sphere, backed by the United States and China; a separate peace follows the one with India. See recollection/protectorate_recollection.md#2032-2034-alien-administration-crisis: 'support West Germany's attempt to break free'."
+
+[[entries]]
+title = "The Protectorate takes India"
+concerns = [{ name = "Protectorate", role = "actor" }, "India"]
+types = ["faction.takeover", "faction.takeover_wave"]
+period = [2035-06-16, 2036-12-16]
+floor = "major"
+source = "recalled"
+note = "Under the invasion and the background threat of the Sentinel Complexes, India's government quickly folds and realigns with the Protectorate. See recollection/protectorate_recollection.md#2032-2034-alien-administration-crisis: 'quickly folds and realigns itself with the Protectorate'."
+
+[[entries]]
+title = "South Korea strikes its own territory with nuclear weapons"
+concerns = ["South Korea"]
+types = ["nation.nuclear_armament", "nation.nuclear_disarmament"]
+period = [2035-06-16, 2036-12-16]
+floor = "major"
+source = "recalled"
+note = "Slowly occupied by alien war platforms, South Korea launches nuclear weapons on its own territory to slow the alien forces. See recollection/protectorate_recollection.md#2035-2036---status-quo-settling: 'launches nukes defensively on its own territory'."
+
+[[entries]]
+title = "The Protectorate's appeasement spreads across Europe and South Asia"
+concerns = [{ name = "Protectorate", role = "actor" }]
+types = ["faction.takeover_wave"]
+period = [2035-06-16, 2036-12-16]
+floor = "major"
+source = "recalled"
+note = "With no other major shift, the Protectorate's policy of appeasement keeps spreading, and large engineering projects completed across its nations build its image as devoted to humanity's well-being without needless conflict. See recollection/protectorate_recollection.md#2035-2036---status-quo-settling: 'policy of appeasment continues to slowly spread'."
+
+[[entries]]
+title = "The European Union absorbs Ireland, the Netherlands, Portugal, Czechia and West Germany"
+concerns = ["European Union"]
+types = ["federation.lifecycle", "nation.expansion", "nation.merger"]
+series = ["Ireland", "Netherlands", "Portugal", "Czechia", "West Germany"]
+period = [2035-06-16, 2037-03-11]
+floor = "major"
+source = "added"
+note = "Under the Protectorate, the European Union keeps growing by unification, taking in West Germany soon after it breaks free of the Alien Administration."
+
+[[entries]]
+title = "The Alien Administration takes Istanbul from Türkiye"
+concerns = ["Alien Administration", "Türkiye"]
+types = ["war.arc"]
+period = [2035-06-16, 2037-06-26]
+floor = "major"
+source = "recalled"
+note = "Türkiye, a bastion of the Resistance, goes to war with the Alien Administration, which, slowed by internal unrest, still annexes Istanbul and the Bosporus. See recollection/protectorate_recollection.md#2032-2034-alien-administration-crisis: 'Turkey and Japan - enter conflict with the AA', and recollection/protectorate_recollection.md#2035-2036---status-quo-settling: 'annex Instabul from Turkey'."
+
+[[entries]]
+title = "Japan goes to war with the Alien Administration"
+concerns = ["Alien Administration", "Japan"]
+types = ["war.arc"]
+period = [2035-06-16, 2037-06-26]
+floor = "major"
+source = "recalled"
+note = "Japan, a bastion of the Resistance, enters the conflict with the Alien Administration. See recollection/protectorate_recollection.md#2032-2034-alien-administration-crisis: 'Turkey and Japan - enter conflict with the AA'."
+
+[[entries]]
+title = "India strikes its own territory with nuclear weapons"
+concerns = ["India"]
+types = ["nation.nuclear_disarmament"]
+period = [2035-12-16, 2035-12-16]
+floor = "major"
+source = "recalled"
+note = "A desperate measure: India's new government launches a nuclear barrage on its own territory at Guwahati to slow the invaders, and it works. See recollection/protectorate_recollection.md#2032-2034-alien-administration-crisis: 'deploy a nuclear barrage on their own territory in Guwahati'."
+
+[[entries]]
+title = "The Alien Administration fights Brazil and Peru"
+concerns = ["Alien Administration"]
+types = ["war.arc"]
+series = ["Brazil", "Peru"]
+period = [2036-06-07, 2037-09-16]
+floor = "major"
+source = "added"
+note = "The Alien Administration's wars reach South America; Japan and South Korea fight on Brazil's side."
+
+[[entries]]
+title = "The aliens destroy humanity's probes at Jupiter"
+concerns = ["Aliens", "Protectorate"]
+types = ["faction.space_campaign"]
+period = [2036-09-23, 2036-09-23]
+floor = "major"
+source = "recalled"
+note = "Two small probes or colonisation vessels bound for a moon of Jupiter are destroyed on arrival: the aliens will accept no human presence beyond the asteroid belt. See recollection/protectorate_recollection.md#2035-2036---status-quo-settling: 'promptly destroyed on arrival'."
+
+[[entries]]
+title = "Kazakhstan builds a nuclear arsenal"
+concerns = ["Kazakhstan"]
+types = ["nation.nuclear_armament"]
+period = [2036-12-16, 2036-12-16]
+floor = "major"
+source = "recalled"
+note = "Kazakhstan arms itself in hope of deterring its neighbour, the Alien Administration. See recollection/protectorate_recollection.md#2035-2036---status-quo-settling: 'Kazakhstan develops its own nuclear arsenal'."
+
+[[entries]]
+title = "The United States goes to war with Algeria"
+concerns = ["United States of America", "Algeria"]
+types = ["war.arc"]
+period = [2037-01-26, 2037-04-10]
+floor = "major"
+source = "recalled"
+note = "A one-sided operation: the United States, backed by several allies, declares war on Algeria. See recollection/protectorate_recollection.md#2037---new-wave-of-aggression: 'declares war on Algeria'."
+
+[[entries]]
+title = "India conquers Nepal"
+concerns = ["India", "Nepal"]
+types = ["nation.expansion", "war.arc"]
+period = [2037-01-26, 2037-09-16]
+floor = "major"
+source = "recalled"
+note = "A one-sided operation: India declares war on Nepal. See recollection/protectorate_recollection.md#2037---new-wave-of-aggression: 'India does the same to Nepal'."
+
+[[entries]]
+title = "India takes a region of Bangladesh"
+concerns = ["India", "Bangladesh"]
+types = ["war.arc"]
+period = [2037-03-11, 2037-06-26]
+floor = "major"
+source = "added"
+note = "One of India's 2037 wars of expansion, fought with the United States on its side."
+
+[[entries]]
+title = "India's coalition takes Laos and Cambodia from the Alien Administration"
+concerns = ["India", "Alien Administration"]
+types = ["war.arc"]
+series = ["Laos", "Cambodia"]
+period = [2037-04-10, 2037-09-16]
+floor = "major"
+source = "recalled"
+note = "India, the United States, Vietnam and their allies attack Laos and Cambodia, pulling in their guarantor, the Alien Administration; the coalition's naval strength keeps alien reinforcements out, the region falls to India, and the Administration makes peace. See recollection/protectorate_recollection.md#2037---new-wave-of-aggression: 'the entire subcontinent falls to the hands of India'."
+
+[[entries]]
+title = "Israel absorbs Palestine"
+concerns = ["Israel", "Palestine"]
+types = ["nation.merger"]
+period = [2037-06-26, 2037-06-26]
+floor = "major"
+source = "added"
+note = "Israel unifies with Palestine under Humanity First."

@@ -160,7 +160,7 @@ Target: agents that judge event kinds, base levels and scalings against the samp
 - [x] `kind-calibration` skill (#664).
 - [x] `calibration-review` skill (#665).
 - [x] `recollection-dissection` skill (#666).
-- [ ] Must-tell list for `protectorate` (#667).
+- [x] Must-tell list for `protectorate` (#667).
 - [x] Must-tell list for `resist-long` (#668).
 
 ## CLI user experience
