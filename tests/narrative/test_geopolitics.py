@@ -248,7 +248,7 @@ def test_no_executive_or_sole_change_to_a_faction_is_no_takeover() -> None:
     assert of_type(built(stream, plain(K0, K1)), "faction.takeover") == []
 
 
-def test_an_executive_change_is_a_takeover_with_its_points_records_and_the_loser() -> None:
+def test_an_executive_change_is_a_takeover_with_its_points_records_and_the_loser_but_no_councilor() -> None:
     anchor = control(K1, "executive", RESISTANCE, SERVANTS)
     gained = point(K1, SERVANTS)
     record = event(
@@ -258,15 +258,19 @@ def test_an_executive_change_is_a_takeover_with_its_points_records_and_the_loser
         entities=[SERVANTS],
         attributes=[("recorded_on", "2032-02-15T00:00:00"), ("previous_executive", RESISTANCE)],
     )
+    # A takeover attaches no councilor event: one interval is no link between a councilor and the nation.
     defector = event("councilor.faction_changed", K1, COUNCILOR, entities=[RESISTANCE, SERVANTS])
-    elsewhere = event("councilor.faction_changed", K2, ref(EntityDomain.COUNCILOR, "31"), entities=[RESISTANCE])
+    departed = event("councilor.disappeared", K1, ref(EntityDomain.COUNCILOR, "31"), entities=[RESISTANCE])
+    detained = event(
+        "councilor.detaining_faction_changed", K1, ref(EntityDomain.COUNCILOR, "32"), entities=[RESISTANCE]
+    )
     other_nation = point(K1, SERVANTS, subject=SOUTH, point_ref=ref(EntityDomain.CONTROL_POINT, "8"))
-    stream = [anchor, gained, record, defector, elsewhere, other_nation]
+    stream = [anchor, gained, record, defector, departed, detained, other_nation]
 
-    takeover = only(built(stream, plain(K0, K1, K2)), "faction.takeover")
+    takeover = only(built(stream, plain(K0, K1)), "faction.takeover")
 
     assert roles(takeover) == [(Role.ACTOR, "faction:16"), (Role.TARGET, "nation:20"), (Role.LOSER, "faction:15")]
-    assert takeover.constituents == tuple(sorted(item.id for item in (anchor, gained, record, defector)))
+    assert takeover.constituents == tuple(sorted(item.id for item in (anchor, gained, record)))
     assert dict(takeover.attributes) | {"metric_shifts": ()} == {
         "scopes": ("executive",),
         "cause": "Politics",
