@@ -53,8 +53,10 @@ The user message may carry a request block.  Defaults in brackets.
   own; it may be cited like any other ID.
 - `saves[].situation`: a literal snapshot at each save: who holds each
   nation's executive, control-point shares (only when control is split up), federations, wars and their
-  sides, regions, population, statistics, armies, navies, the
-  game's own `strength` estimate, `boost`, `mission_control`, space defences
+  sides, regions; for the largest economies of the save and the nations named
+  in a role of a listed development only: population, statistics (`GDP_bn` is
+  GDP in billions), armies, navies, the
+  game's own `strength` estimate, `boost`, `mission_control`; space defences
   and STO fighters, `nuclear_weapons`, habs and fleets by faction (habs whose core
   is complete; `habs_by_body` lists the bodies with two or more habs;
   `other_bodies` counts those with one),
@@ -83,7 +85,8 @@ The user message may carry a request block.  Defaults in brackets.
   already told, so pick them up briefly without introducing them again.
   Each carries only its part in this chapter: its `constituents` here.  Tell
   what happens to it here, not its whole course.  `earlier` is a short list
-  of earlier chapters' developments, for referring back only.  Both may be
+  of earlier chapters' developments, for referring back only; its `roles` name
+  entities by `ref`, so take names from the `glossary`.  Both may be
   cited like any other ID.
 - `as_of`: a development that runs past this chapter, whether it begins here
   or continues, comes as it stood at the save of that date.  Its
