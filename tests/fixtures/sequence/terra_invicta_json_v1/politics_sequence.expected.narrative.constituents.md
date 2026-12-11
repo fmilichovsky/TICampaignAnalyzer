@@ -27,9 +27,6 @@ Aggregated from the events of every interval below.
   - roles: actor: Fixture Resistance (faction:15); target: Fixture Northland (nation:20); loser: Fixture Servants (faction:16)
   - attributes: cause: `"Politics"`
   - from `control_point.controller_changed/control point:9@2032-04-01T00:00:00`
-  - from `councilor.detaining_faction_changed/councilor:100@2032-04-01T00:00:00`
-  - from `councilor.faction_changed/councilor:100@2032-04-01T00:00:00`
-  - from `councilor.faction_changed/councilor:102@2032-04-01T00:00:00`
   - from `faction.nation_control_changed/nation:20/executive@2032-04-01T00:00:00`
   - from `nation.executive_change_recorded/nation:20@2032-04-01T00:00:00`
   - from `nation.unrest_attempts_changed/nation:20/faction:15@2032-04-01T00:00:00`
@@ -74,12 +71,6 @@ Analyzer results:
 
 - Fixture CP 10 (control point:10) controller: Fixture Resistance (faction:15) -> null; nation Fixture Northland (nation:20)
 - Fixture CP 9 (control point:9) controller: Fixture Servants (faction:16) -> Fixture Resistance (faction:15); nation Fixture Northland (nation:20); loss recorded by Fixture Servants (faction:16) on 2032-02-15T00:00:00
-- Fixture Councilor 100 (councilor:100) faction: Fixture Resistance (faction:15) -> Fixture Servants (faction:16)
-- Fixture Councilor 102 (councilor:102) faction: Fixture Servants (faction:16) -> null
-
-Councilor:
-
-- Fixture Councilor 100 (councilor:100) detaining faction: null -> Fixture Servants (faction:16) (faction Fixture Servants (faction:16))
 
 Faction:
 
@@ -92,7 +83,7 @@ Nation:
 - Fixture Northland (nation:20) unrest attempts by Fixture Resistance (faction:15): null -> 1
 - Fixture Northland (nation:20) unrest attempts by Fixture Servants (faction:16): 1 -> 2
 
-12 objective analyzer results omitted: not cited by a listed narrative event.
+15 objective analyzer results omitted: not cited by a listed narrative event.
 
 ### 2032-04-01T00:00:00 to 2032-07-01T00:00:00
 

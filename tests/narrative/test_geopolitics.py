@@ -248,7 +248,7 @@ def test_no_executive_or_sole_change_to_a_faction_is_no_takeover() -> None:
     assert of_type(built(stream, plain(K0, K1)), "faction.takeover") == []
 
 
-def test_an_executive_change_is_a_takeover_with_its_points_records_and_the_loser() -> None:
+def test_an_executive_change_is_a_takeover_with_its_points_records_and_the_loser_but_no_councilor() -> None:
     anchor = control(K1, "executive", RESISTANCE, SERVANTS)
     gained = point(K1, SERVANTS)
     record = event(
@@ -258,15 +258,19 @@ def test_an_executive_change_is_a_takeover_with_its_points_records_and_the_loser
         entities=[SERVANTS],
         attributes=[("recorded_on", "2032-02-15T00:00:00"), ("previous_executive", RESISTANCE)],
     )
+    # A takeover attaches no councilor event: one interval is no link between a councilor and the nation.
     defector = event("councilor.faction_changed", K1, COUNCILOR, entities=[RESISTANCE, SERVANTS])
-    elsewhere = event("councilor.faction_changed", K2, ref(EntityDomain.COUNCILOR, "31"), entities=[RESISTANCE])
+    departed = event("councilor.disappeared", K1, ref(EntityDomain.COUNCILOR, "31"), entities=[RESISTANCE])
+    detained = event(
+        "councilor.detaining_faction_changed", K1, ref(EntityDomain.COUNCILOR, "32"), entities=[RESISTANCE]
+    )
     other_nation = point(K1, SERVANTS, subject=SOUTH, point_ref=ref(EntityDomain.CONTROL_POINT, "8"))
-    stream = [anchor, gained, record, defector, elsewhere, other_nation]
+    stream = [anchor, gained, record, defector, departed, detained, other_nation]
 
-    takeover = only(built(stream, plain(K0, K1, K2)), "faction.takeover")
+    takeover = only(built(stream, plain(K0, K1)), "faction.takeover")
 
     assert roles(takeover) == [(Role.ACTOR, "faction:16"), (Role.TARGET, "nation:20"), (Role.LOSER, "faction:15")]
-    assert takeover.constituents == tuple(sorted(item.id for item in (anchor, gained, record, defector)))
+    assert takeover.constituents == tuple(sorted(item.id for item in (anchor, gained, record)))
     assert dict(takeover.attributes) | {"metric_shifts": ()} == {
         "scopes": ("executive",),
         "cause": "Politics",
@@ -459,34 +463,48 @@ def test_fewer_takeovers_than_the_minimum_are_no_wave() -> None:
     assert only(loose, "faction.takeover_wave").attribute("count") == 2
 
 
-def test_a_campaign_defining_takeover_stays_out_of_the_wave_while_minor_ones_join_it() -> None:
+@pytest.mark.parametrize(
+    ("power", "level"),
+    [(400.0, Significance.CAMPAIGN_DEFINING), (100.0, Significance.MAJOR)],
+    ids=["defining", "major"],
+)
+def test_a_takeover_above_minor_stays_out_of_the_wave_while_minor_ones_join_it(
+    power: float, level: Significance
+) -> None:
     stream = [_seized(K1, nation_ref) for nation_ref in (NORTH, SOUTH, EAST, WEST)]
-    before = powers(K0, (NORTH, 400.0), (SOUTH, 1.0), (EAST, 1.0), (WEST, 1.0))
+    before = powers(K0, (NORTH, power), (SOUTH, 1.0), (EAST, 1.0), (WEST, 1.0))
 
     events = built(stream, [before, powers(K1)])
 
-    assert by_target(of_type(events, TAKEOVER))[NORTH].significance is Significance.CAMPAIGN_DEFINING
+    assert by_target(of_type(events, TAKEOVER))[NORTH].significance is level
     wave = only(events, "faction.takeover_wave")
     assert wave.attribute("nations") == (SOUTH, EAST, WEST)
     assert wave.significance_basis is not None
     assert wave.significance_basis.entities == (SOUTH, EAST, WEST) and wave.significance_basis.share == 0.003
 
 
-def test_a_gate_admitting_levels_only_up_to_minor_excludes_a_major_takeover_from_the_members() -> None:
+def test_major_takeovers_stand_alone_and_form_no_wave() -> None:
     stream = [_seized(K1, nation_ref) for nation_ref in (NORTH, SOUTH, EAST, WEST)]
     # Each a tenth of the world's power: a nation of global weight, short of a superstate.
     situations = [powers(K0, *((item, 100.0) for item in (NORTH, SOUTH, EAST, WEST))), powers(K1)]
-    takeovers = of_type(built(stream, situations), TAKEOVER)
-    assert {item.significance for item in takeovers} == {Significance.MAJOR}
-    assert only(built(stream, situations), "faction.takeover_wave").attribute("count") == 4
-    minor_only = tuple(
-        replace(rule, admitted_levels=frozenset({Significance.TRIVIAL, Significance.MINOR}))
+
+    events = built(stream, situations)
+
+    assert {item.significance for item in of_type(events, TAKEOVER)} == {Significance.MAJOR}
+    assert not of_type(events, "faction.takeover_wave")
+
+
+def test_a_gate_widened_to_major_admits_a_major_takeover_as_a_member() -> None:
+    stream = [_seized(K1, nation_ref) for nation_ref in (NORTH, SOUTH, EAST, WEST)]
+    situations = [powers(K0, *((item, 100.0) for item in (NORTH, SOUTH, EAST, WEST))), powers(K1)]
+    up_to_major = tuple(
+        replace(rule, admitted_levels=frozenset({Significance.TRIVIAL, Significance.MINOR, Significance.MAJOR}))
         if isinstance(rule, TakeoverWaveRule)
         else rule
         for rule in NARRATIVE_RULES
     )
 
-    assert not of_type(aggregated(stream, situations, minor_only), "faction.takeover_wave")
+    assert only(aggregated(stream, situations, up_to_major), "faction.takeover_wave").attribute("count") == 4
 
 
 def test_every_declared_member_gate_is_listed_for_the_default_rules() -> None:
@@ -494,7 +512,7 @@ def test_every_declared_member_gate_is_listed_for_the_default_rules() -> None:
 
     gate = gates["faction.takeover_wave"]
     assert gate.member_type == TAKEOVER and gate.minimum == GeopoliticsSettings().takeover_wave_min_nations
-    assert gate.admitted_levels == {Significance.TRIVIAL, Significance.MINOR, Significance.MAJOR}
+    assert gate.admitted_levels == {Significance.TRIVIAL, Significance.MINOR}
 
 
 def test_the_public_rule_layers_put_the_wave_after_the_takeovers_it_reads() -> None:
@@ -1619,6 +1637,104 @@ def test_an_expansion_of_mergers_is_a_unification_and_a_member_leaving_by_merger
     assert expansion.attribute("losers") == (SOUTH, EAST)
     changes = only(events, "federation.lifecycle").attribute("member_changes")
     assert [dict(change.items).get("merged_into") for change in changes] == [NORTH, None]  # type: ignore[union-attr]
+
+
+def unifying_federation(
+    *, absorber: EntityRef = NORTH, final: Sequence[EntityRef] = (NORTH, EAST)
+) -> tuple[list[SituationReport], list[Event]]:
+    """Union [North, South, East]: South leaves at K1 merging into North, and Union dissolves at K2 with ``final``
+    listed, East merging into ``absorber``."""
+    situations = [
+        situation(K0, federations=[federation_row(UNION, [NORTH, SOUTH, EAST])]),
+        situation(K1, federations=[federation_row(UNION, list(final))]),
+        situation(K2),
+    ]
+    stream = [
+        *merged(K1, NORTH, SOUTH, SOUTH_REGION),
+        *merged(K2, absorber, EAST, EAST_REGION),
+        federation_event("federation.members_changed", K1, SOUTH, "removed"),
+        federation_event("federation.disappeared", K2),
+    ]
+    return situations, stream
+
+
+def test_a_federation_ended_by_one_nations_mergers_tells_them_and_no_expansion_repeats_them() -> None:
+    situations, stream = unifying_federation()
+
+    events = built(stream, situations)
+    lifecycle = only(events, "federation.lifecycle")
+    mergers = of_type(events, "nation.merger")
+
+    assert len(mergers) == 2 and {merger.id for merger in mergers} <= set(lifecycle.constituents)
+    assert of_type(events, "nation.expansion") == []  # the federation is the one telling of the unification
+    sides = {ref.entity_id for role, ref in lifecycle.roles if role is Role.SIDE}
+    assert sides == {NORTH.entity_id, SOUTH.entity_id, EAST.entity_id}  # its mergers add no member
+
+
+def tells_no_merger(events: Sequence[Event]) -> bool:
+    lifecycle = only(events, "federation.lifecycle")
+    return not set(lifecycle.constituents) & {merger.id for merger in of_type(events, "nation.merger")}
+
+
+def test_a_federation_keeps_only_its_own_story_unless_every_member_merged_into_one_nation() -> None:
+    # East is absorbed by West, not North; then West stays listed at dissolution without merging.
+    for situations, stream in (
+        unifying_federation(absorber=WEST),
+        unifying_federation(final=(NORTH, EAST, WEST)),
+    ):
+        assert tells_no_merger(built(stream, situations))
+
+
+def test_a_federation_a_member_left_without_merging_keeps_only_its_own_story() -> None:
+    situations, stream = unifying_federation()
+    left = [item for item in stream if item.event_type != "nation.unification" or K1 not in item.id]
+
+    assert tells_no_merger(built(left, situations))
+
+
+def test_a_member_joining_after_the_last_listing_and_not_merging_keeps_the_federations_own_story() -> None:
+    situations, stream = unifying_federation()
+
+    assert tells_no_merger(built([*stream, federation_event("federation.members_changed", K2, WEST)], situations))
+
+
+def test_an_open_federation_keeps_only_its_own_story() -> None:
+    situations, stream = unifying_federation()
+    situations[-1] = situation(K2, federations=[federation_row(UNION, [NORTH])])
+    still_open = [item for item in stream if item.event_type != "federation.disappeared"]
+
+    events = built(still_open, situations)
+
+    assert tells_no_merger(events)
+    assert len(of_type(events, "nation.merger")) == 2
+
+
+def test_an_expansion_holds_a_federation_that_told_its_mergers_in_place_of_them() -> None:
+    situations, stream = unifying_federation()
+    situations.append(situation(K3))
+    later = [*merged(K3, NORTH, WEST, NORTH_REGION)]
+
+    events = built([*stream, *later], situations)
+    lifecycle = only(events, "federation.lifecycle")
+    expansion = only(events, "nation.expansion")
+    alone = next(merger for merger in of_type(events, "nation.merger") if merger.id not in lifecycle.constituents)
+
+    assert set(expansion.constituents) >= {lifecycle.id, alone.id}
+    assert not set(expansion.constituents) & set(lifecycle.constituents)
+    assert expansion.attribute("mode") == "unification"
+    assert expansion.attribute("losers") == (SOUTH, EAST, WEST)
+    assert set(refs_attribute(expansion, "regions")) == {SOUTH_REGION, EAST_REGION, NORTH_REGION}
+
+
+def test_the_federation_reads_the_mergers_and_the_expansion_reads_the_federation() -> None:
+    layers = [[rule.name for rule in layer] for layer in rule_layers(NARRATIVE_RULES, _exclusive_types())]
+    position = {name: index for index, layer in enumerate(layers) for name in layer}
+
+    assert position["nation.merger"] < position["federation.lifecycle"] < position["nation.expansion"]
+
+
+def _exclusive_types() -> frozenset[str]:
+    return frozenset(kind.event_type for kind in KINDS.values() if kind.exclusive_constituents)
 
 
 # --- nation.release / nation.breakaway ---------------------------------------------------------------------------
