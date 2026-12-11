@@ -55,7 +55,7 @@ def _situation(date: str) -> dict[str, Any]:
             {
                 "nation": {"ref": ref, "name": name},
                 "shares": {},
-                "statistics": {"GDP": {"unknown": "missing"} if gdp is None else gdp},
+                "statistics": {"GDP_bn": {"unknown": "missing"} if gdp is None else gdp},
             }
             for ref, name, gdp in NATIONS
         ],
@@ -513,7 +513,7 @@ def test_continuity_carries_active_developments_and_recalls_the_rest() -> None:
         "significance": "campaign_defining",
         "start": QUARTERS[0],
         "end": QUARTERS[1],
-        "roles": [{"role": "actor", "entity": RESISTANCE}],
+        "roles": [{"role": "actor", "entity": {"ref": RESISTANCE["ref"]}}],
     }
     third = _embedded(plan, 2)["continuity"]
     assert third["continuing"] == []
@@ -951,7 +951,8 @@ def test_a_minimum_interval_cost_sorts_what_is_told_by_how_it_meets_the_span() -
     assert parts["told_here_began_before"] == 0
     # Both have their last constituent here, so both keep their attributes, open or not.
     assert parts["told_earlier"] == _compact([view("open", attributes=True), view("before", attributes=True)]) - 2
-    digest = {key: events["defining"][key] for key in ("id", "event_type", "significance", "start", "end", "roles")}
+    digest = {key: events["defining"][key] for key in ("id", "event_type", "significance", "start", "end")}
+    digest["roles"] = [{"role": "actor", "entity": {"ref": RESISTANCE["ref"]}}]
     assert parts["recalled_digest"] == _compact([digest]) - 2
     assert parts["situation_reports"] > 0
     first = costs["intervals"][0]["parts"]
@@ -1071,7 +1072,8 @@ def test_a_digest_takes_its_end_and_roles_from_the_standing_at_the_chapters_clos
 
     earlier = {event["id"]: event for event in _embedded(plan, 1)["continuity"]["earlier"]}
     standing = package["narrative"][1]["standings"][QUARTERS[1]]
-    assert (earlier["arc"]["end"], earlier["arc"]["roles"]) == (standing["end"], standing["roles"])
+    refs = [{**role, "entity": {"ref": role["entity"]["ref"]}} for role in standing["roles"]]
+    assert (earlier["arc"]["end"], earlier["arc"]["roles"]) == (standing["end"], refs)
     assert earlier["arc"]["start"] == package["narrative"][1]["start"]
 
 
