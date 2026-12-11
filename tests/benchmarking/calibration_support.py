@@ -218,8 +218,11 @@ def row(
     }
 
 
-FIRST, SECOND, THIRD = (next(name for name, number in INDEX["layers"].items() if number == n) for n in (1, 2, 3))
-"""A narrative type of each of the first three layers."""
+FIRST = next(name for name, number in INDEX["layers"].items() if number == 1)
+SECOND, THIRD = "nation.expansion", "campaign.first_milestone"
+"""Narrative types of three layers, each later than the one before: the hand-built rows, their must-tell entries and
+their roles were written against these."""
+assert INDEX["layers"][FIRST] < INDEX["layers"][SECOND] < INDEX["layers"][THIRD]
 STAND_INS: dict[str, dict[str, Any]] = {
     FIRST: {"base": "major", "reason": reason_entry(UNEXAMINED), "rule": None, "scaling": "population"},
     SECOND: {"base": "major", "reason": reason_entry(UNEXAMINED), "rule": None, "scaling": "population"},
@@ -277,14 +280,12 @@ def power(scale: float) -> tuple[tuple[str, float], ...]:
 
 def chain() -> list[dict[str, Any]]:
     """A population-measured atomic row, cited by a power-measured layer 1 row, up a 3-deep narrative chain."""
-    layers = INDEX["layers"]
-    first, second, third = (next(name for name, number in layers.items() if number == n) for n in (1, 2, 3))
     return with_oracle(
         [
             row("land", "atomic.land", shares=(("population", POPULATION * 10),)),
-            row("deal", first, tier="narrative", level="trivial", shares=power(-10), cited=("land",)),
-            row("grow", second, tier="narrative", level="trivial", cited=("deal",)),
-            row("arc", third, tier="narrative", level="trivial", cited=("grow",)),
+            row("deal", FIRST, tier="narrative", level="trivial", shares=power(-10), cited=("land",)),
+            row("grow", SECOND, tier="narrative", level="trivial", cited=("deal",)),
+            row("arc", THIRD, tier="narrative", level="trivial", cited=("grow",)),
         ]
     )
 
