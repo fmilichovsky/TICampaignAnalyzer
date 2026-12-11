@@ -27,9 +27,6 @@ Aggregated from the events of every interval below.
   - roles: actor: Fixture Resistance (faction:15); target: Fixture Northland (nation:20); loser: Fixture Servants (faction:16)
   - attributes: cause: `"Politics"`
   - from `control_point.controller_changed/control point:9@2032-04-01T00:00:00`
-  - from `councilor.detaining_faction_changed/councilor:100@2032-04-01T00:00:00`
-  - from `councilor.faction_changed/councilor:100@2032-04-01T00:00:00`
-  - from `councilor.faction_changed/councilor:102@2032-04-01T00:00:00`
   - from `faction.nation_control_changed/nation:20/executive@2032-04-01T00:00:00`
   - from `nation.executive_change_recorded/nation:20@2032-04-01T00:00:00`
   - from `nation.unrest_attempts_changed/nation:20/faction:15@2032-04-01T00:00:00`

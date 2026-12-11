@@ -52,7 +52,6 @@ from .rulekit import (
     last_date,
     latest,
     literal,
-    mentions,
     metric_shifts,
     overlaps,
     ref_attribute,
@@ -102,14 +101,6 @@ TAKEOVER_SCOPES = ("executive", "sole")
 """The ``faction.nation_control_changed`` scopes that anchor a takeover; a plurality is not control."""
 INDEPENDENCE_CAUSE = "Independence"
 """A control change with this cause belongs to the release and breakaway rule, not to a takeover."""
-TAKEOVER_COUNCILOR_TYPES = tuple(
-    kind.event_type
-    for kind in (
-        control_kinds.COUNCILOR_FACTION_CHANGED,
-        control_kinds.COUNCILOR_DISAPPEARED,
-        control_kinds.COUNCILOR_DETAINING_FACTION_CHANGED,
-    )
-)
 PRECURSOR_STATISTICS = frozenset({"unrest", "publicOpinion"})
 TAKEOVER_LEDGER_LABELS = frozenset({"Coup", "Purge", "Crackdown"})
 """Mission charges that corroborate a takeover under the bounds of ADR-0010."""
@@ -344,11 +335,6 @@ class TakeoverRule:
         nation = anchors[0].entities[0]
         actor = ref_attribute(anchors[0], "after")
         assert actor is not None
-        executive = [anchor for anchor in anchors if anchor.attribute("scope") == "executive"]
-        loser = next(
-            (ref for ref in (ref_attribute(anchor, "before") for anchor in (*executive, *anchors)) if ref is not None),
-            None,
-        )
         start = min((date for date in map(earliest, anchors) if date is not None), default=None)
         end = max((date for date in map(latest, anchors) if date is not None), default=None)
         before_start = shifted(start, -settings.takeover_precursor_days)
@@ -357,7 +343,6 @@ class TakeoverRule:
         candidates = stream.union(
             stream.mentioning(nation.entity_id, CONTROLLER_CHANGED),
             stream.of_subject(nation.entity_id, EXECUTIVE_RECORDED, UNREST_ATTEMPTS, STATISTIC_SHIFTED),
-            stream.mentioning(loser.entity_id, *TAKEOVER_COUNCILOR_TYPES) if loser is not None else (),
         )
         for event in candidates:
             if event.event_type == CONTROLLER_CHANGED:
@@ -367,9 +352,6 @@ class TakeoverRule:
                     attached.append(event)
             elif event.event_type == EXECUTIVE_RECORDED:
                 if subject_id(event) == nation.entity_id and interval_of(event.id) in anchor_intervals:
-                    attached.append(event)
-            elif event.event_type in TAKEOVER_COUNCILOR_TYPES:
-                if loser is not None and interval_of(event.id) in anchor_intervals and mentions(event, loser.entity_id):
                     attached.append(event)
             elif event.event_type == UNREST_ATTEMPTS:
                 attempts = ref_attribute(event, "faction")
