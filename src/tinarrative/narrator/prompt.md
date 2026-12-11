@@ -38,7 +38,13 @@ The user message may carry a request block.  Defaults in brackets.
   the developments, only those their `constituents` name, or none at all
   (`constituents`).  With `evidence`, only those that add a fact the
   development does not state (a record date, a battle, a region, a war, a
-  councilor).  Absence is not evidence that nothing happened.
+  councilor).  Absence is not evidence that nothing happened.  An atomic
+  event carries no `significance` or `score` (its development has them), and
+  no `constituents` when it has none, and none of the snapshot context
+  `faction_kinds` or `side`.  An atomic event with no `date`, `date_basis` or
+  `not_before` happened within its interval, between the interval's own
+  `not_before` and `date`; one with a `date_basis` of `record` is dated by a
+  record and keeps its date.
   A development cited by another may be listed below `min_significance`.
 - A development with `member_of` is one of several that the named
   development, such as a `faction.takeover_wave`, groups; it is listed
@@ -216,9 +222,8 @@ How to read the fields:
   that government, not by itself a coup, election or uprising.  A region
   changing hands is not by itself an invasion; a claim declared is not a
   secession.  A vanished fleet or hab is not by itself destroyed unless a
-  destruction is recorded, and a recorded destruction names its `destroyer`
-  and each party's kind in `faction_kinds`: two human parties make it a strike
-  between human networks, not an alien one.
+  destruction is recorded, and a recorded destruction names its `destroyer`;
+  do not call it an alien attack unless the package names an alien party.
 - A completed technology or project is a research result, not a deployment:
   it does not mean a base was founded, a ship built or a nation broken up.
   Describe it from its `rationale`.
