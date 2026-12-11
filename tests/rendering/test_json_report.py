@@ -213,6 +213,75 @@ def test_the_narrator_package_strips_constituents_it_does_not_list_and_drops_an_
     assert package["narrative"] == [{"id": "wave", "constituents": ["member", "listed"]}, {"id": "member"}]
 
 
+def _duplicating_event() -> dict[str, Any]:
+    nation = {"ref": "nation:1"}
+    shift = {
+        "nation": nation,
+        "statistic": "GDP",
+        "date": "2030-02-01",
+        "date_basis": "interval",
+        "not_before": "2030-01-01",
+    }
+    return {
+        "id": "a",
+        "entities": [nation],
+        "roles": [{"role": "target", "entity": nation}],
+        "date": "2030-02-01",
+        "date_basis": "interval",
+        "not_before": "2030-01-01",
+        "start": "2030-01-01",
+        "start_basis": "interval",
+        "end": "2030-02-01",
+        "end_basis": "interval",
+        "intervals": ["k"],
+        "attributes": {"metric_shifts": [shift, {**shift, "date": "2030-01-15"}]},
+    }
+
+
+def _package_of(narrative: list[dict[str, Any]]) -> dict[str, Any]:
+    document = {"campaign": {}, "skipped": [], "saves": [], "narrative": narrative, "intervals": []}
+    return _narrator_package(document, top_economies=0)
+
+
+def test_the_narrator_package_drops_what_a_narrative_event_states_twice() -> None:
+    event = _package_of([_duplicating_event()])["narrative"][0]
+
+    assert "entities" not in event
+    assert not {"date", "date_basis", "not_before"} & set(event)
+    assert event["intervals"] == ["k"]
+    first, second = event["attributes"]["metric_shifts"]
+    assert first == {"statistic": "GDP"}
+    assert second == {"statistic": "GDP", "date": "2030-01-15"}
+
+
+def test_a_narrative_event_keeps_a_date_that_differs_from_its_end() -> None:
+    raw = {**_duplicating_event(), "end": "2030-03-01", "start": "2029-12-01"}
+
+    event = _package_of([raw])["narrative"][0]
+
+    assert event["date"] == "2030-02-01"
+    assert event["not_before"] == "2030-01-01"
+
+
+def test_shifts_keep_their_nation_when_the_event_has_several_roles() -> None:
+    raw = _duplicating_event()
+    raw["roles"].append({"role": "actor", "entity": {"ref": "nation:2"}})
+
+    shift = _package_of([raw])["narrative"][0]["attributes"]["metric_shifts"][0]
+
+    assert shift["nation"] == {"ref": "nation:1"}
+
+
+def test_a_shift_keeps_a_nation_that_is_not_the_events_one_role() -> None:
+    raw = _duplicating_event()
+    raw["attributes"]["metric_shifts"][0]["nation"] = {"ref": "nation:9"}
+
+    first, second = _package_of([raw])["narrative"][0]["attributes"]["metric_shifts"]
+
+    assert first["nation"] == {"ref": "nation:9"}
+    assert "nation" not in second
+
+
 def _atomic(identifier: str, **fields: Any) -> dict[str, Any]:
     return {
         "id": identifier,

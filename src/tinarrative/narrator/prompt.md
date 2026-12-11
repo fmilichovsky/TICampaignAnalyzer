@@ -34,6 +34,12 @@ The user message may carry a request block.  Defaults in brackets.
   `significance`, `start`/`end` with their `_basis`, `open`, `roles`
   (`actor`, `target`, `side`, `beneficiary`, `loser`, `assisting`, `location`,
   `body`), `attributes` and `constituents` (IDs of the listed events it joins).
+  A development omits what another field already says: `entities` (its
+  `roles` name them), `date` and `date_basis` when they equal `end` and
+  `end_basis`, and `not_before` when it equals `start`.  A `metric_shifts`
+  entry likewise omits the `date`, `date_basis` and `not_before` its
+  development states (the entry has the development's), and its `nation` when
+  that is the development's one role entity.
 - `intervals[].events` and `intervals[].inferred`: the atomic events behind
   the developments, only those their `constituents` name, or none at all
   (`constituents`).  With `evidence`, only those that add a fact the
@@ -118,8 +124,10 @@ How to read the fields:
   `publicOpinion`) and summed `causes` when present; `relative_change` is
   unsigned.  `not_before` and
   `date` (with its `date_basis`) bound when the net change happened: date it
-  from them, never from the ID.  `metric_shifts_omitted` counts the smaller
-  shifts left out, so a statistic not listed may still have moved.  Statistics
+  from them (an entry without them has its development's: `date` and
+  `date_basis` then are its `end` and `end_basis`, `not_before` its `start`),
+  never from the ID.  `metric_shifts_omitted` counts the smaller shifts left
+  out, so a statistic not listed may still have moved.  Statistics
   are raw game values.  Say what they mean ("democracy slid sharply") and quote the
   number only when the number itself is the story.
 - `from_band` and `to_band` are the game's own labels for a value; use

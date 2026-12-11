@@ -111,6 +111,7 @@ def _narrator_package(document: dict[str, Any], *, top_economies: int) -> dict[s
         event.pop("sources", None)
         event.pop("significance_basis", None)
     _drop_shift_events(document["narrative"])
+    _drop_duplicates(document["narrative"])
     for interval in document["intervals"]:
         for atomic in (*interval["events"], *(interval["inferred"] or ())):
             _trim_atomic(atomic, interval)
@@ -180,6 +181,28 @@ def _drop_shift_events(narrative: list[dict[str, Any]]) -> None:
         for summary in summaries:
             for entry in (summary.get("attributes") or {}).get("metric_shifts") or ():
                 entry.pop("events", None)
+
+
+def _drop_duplicates(narrative: list[dict[str, Any]]) -> None:
+    """Drop from each narrative event what it states twice: ``entities`` (its roles name them), ``date`` and
+    ``date_basis`` when they equal ``end`` and ``end_basis``, ``not_before`` when it equals ``start``; and from its
+    ``metric_shifts`` entries the ``date``, ``date_basis`` and ``not_before`` the event states, and the ``nation``
+    when it is the event's one role entity. The audit form keeps them all."""
+    for event in narrative:
+        shifts = (event.get("attributes") or {}).get("metric_shifts") or ()
+        roles = event.get("roles")
+        sole = roles[0]["entity"].get("ref") if isinstance(roles, list) and len(roles) == 1 else None
+        for entry in shifts:
+            for key in ("date", "date_basis", "not_before"):
+                if key in event and key in entry and entry[key] == event[key]:
+                    del entry[key]
+            nation = entry.get("nation")
+            if sole is not None and isinstance(nation, dict) and nation.get("ref") == sole:
+                del entry["nation"]
+        event.pop("entities", None)
+        for key, twin in (("date", "end"), ("date_basis", "end_basis"), ("not_before", "start")):
+            if key in event and twin in event and event[key] == event[twin]:
+                del event[key]
 
 
 def _prune_nations(saves: list[dict[str, Any]], referenced: set[str]) -> None:
