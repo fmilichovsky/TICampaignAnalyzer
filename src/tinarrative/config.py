@@ -69,7 +69,7 @@ class GeopoliticsSettings:
     takeover_wave_window_days: int = _int(180, 0)
     """Takeovers by one faction starting at most this long after the first of them ended form one takeover wave."""
     takeover_wave_min_nations: int = _int(3, 2)
-    """A takeover wave needs at least this many nations, each taken by a takeover below ``campaign_defining``."""
+    """A takeover wave needs at least this many nations, each taken by a takeover the wave admits as a member."""
     takeover_precursor_days: int = _int(90, 0)
     """Unrest and opinion evidence of the nation this long before the takeover is attached as its precursors."""
     ledger_window_days: int = _int(28, 0)
