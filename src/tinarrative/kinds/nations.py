@@ -12,7 +12,7 @@ from ..model.events import Event, Role, Significance
 from ..model.kinds import UNEXAMINED, EventKind, EvidenceRole, Reason, Rule, Scaling, ShareOf
 from ..model.principles import Principle
 from ..model.values import Unknown
-from .narrative import TRANSFERRED, has_role, narrative_kind, role
+from .narrative import TRANSFERRED, count, has_role, narrative_kind, role
 from .text import (
     TRANSITION,
     attribute_label,
@@ -581,6 +581,19 @@ def _nuclear_arsenal(change: str) -> Callable[[Event], str]:
     return describe
 
 
+def _nuclear_strike(event: Event) -> str:
+    launcher = role(event, Role.ACTOR) if has_role(event, Role.ACTOR) else "An undetermined launcher"
+    text = (
+        f"{launcher} struck {role(event, Role.LOCATION)}, held by {role(event, Role.TARGET)}, with "
+        f"{count(event.attribute('detonations'), 'nuclear detonation')}"
+    )
+    if event.attribute("defensive") is True:
+        text += ", defensively"
+    if event.attribute("wars"):
+        text += f", in {attribute_label(event, 'wars')}"
+    return text
+
+
 def _space_program_growth(event: Event) -> str:
     return (
         f"{role(event, Role.ACTOR)} space program grew: boost {attribute_label(event, 'boost_before')} -> "
@@ -775,11 +788,13 @@ DIPLOMATIC_REALIGNMENT = narrative_kind(
     split_roles=frozenset({Role.TARGET}),
 )
 _ARSENAL = frozenset({"before", "after", "gdp_rank", "strength_rank"})
+_SPENT = frozenset({"spent"})
+"""The warheads the nation's own nuclear strikes used: part of the fall, not dismantled; omitted when none."""
 NUCLEAR_ARMAMENT = narrative_kind(
     "nation.nuclear_armament",
     _nuclear_arsenal("armed with nuclear weapons"),
     required=_ARSENAL,
-    optional=TRANSFERRED,
+    optional=TRANSFERRED | _SPENT,
     base=Significance.MAJOR,
     reason=UNEXAMINED,
     share=ShareOf.NUCLEAR_ARC,
@@ -789,7 +804,7 @@ NUCLEAR_BUILDUP = narrative_kind(
     "nation.nuclear_buildup",
     _nuclear_arsenal("built up its nuclear arsenal"),
     required=_ARSENAL,
-    optional=TRANSFERRED,
+    optional=TRANSFERRED | _SPENT,
     base=Significance.MAJOR,
     reason=UNEXAMINED,
     share=ShareOf.NUCLEAR_ARC,
@@ -799,11 +814,23 @@ NUCLEAR_DISARMAMENT = narrative_kind(
     "nation.nuclear_disarmament",
     _nuclear_arsenal("dismantled its nuclear arsenal"),
     required=_ARSENAL,
-    optional=TRANSFERRED,
+    optional=TRANSFERRED | _SPENT,
     base=Significance.MAJOR,
     reason=UNEXAMINED,
     share=ShareOf.NUCLEAR_ARC,
     scaling=Scaling.NUCLEAR,
+)
+NUCLEAR_STRIKE = narrative_kind(
+    "nation.nuclear_strike",
+    _nuclear_strike,
+    required=frozenset({"detonations", "wars"}),
+    optional=frozenset({"defensive"}),
+    base=Significance.CAMPAIGN_DEFINING,
+    reason=Reason(
+        Principle.CAMPAIGN_DEFINING_BY_CONSEQUENCE,
+        "a nuclear weapon fired at a region shakes the world whoever fires it and wherever it lands",
+        revision=1,
+    ),
 )
 SPACE_PROGRAM_GROWTH = narrative_kind(
     "nation.space_program_growth",
@@ -879,6 +906,7 @@ KINDS = (
     NUCLEAR_ARMAMENT,
     NUCLEAR_BUILDUP,
     NUCLEAR_DISARMAMENT,
+    NUCLEAR_STRIKE,
     SPACE_PROGRAM_GROWTH,
     SPACE_DEFENCES_ESTABLISHED,
     RANKING_CHANGED,

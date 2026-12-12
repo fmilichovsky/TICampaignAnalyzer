@@ -107,9 +107,10 @@ population of regions lost, relative to the earlier population, per year) was:
 
 The 7-day figures are a daily step annualized; the 21-day Appease interval saw no population change at all
 (*hypothesis*: population updates on a monthly tick). Over intervals of 61 days or more no nation lost more than
-1.2 % a year of its population beyond territory. `nuclearDetonations` was 0 on every region of every save and
-`TIGlobalValuesState.nuclearStrikes` was 0 throughout, so no depopulation event and no nuclear strike has been
-observed; a depopulation threshold is a hypothesis until one is.
+1.2 % a year of its population beyond territory. In these saves `nuclearDetonations` was 0 on every region and
+`TIGlobalValuesState.nuclearStrikes` was 0 throughout, so no depopulation event has been observed; a depopulation
+threshold is a hypothesis until one is. The later Protectorate saves hold two nuclear strikes (see *Nuclear
+strikes*); neither moved its nation's population beyond the threshold.
 
 ## Economic rates between saves
 
@@ -323,6 +324,27 @@ interval holds two `nation.nuclear_armament`, each citing a `nation.nuclear_prog
 `major` (GDP places 18 and 21). No buildup or disarmament in any interval of any campaign, and no
 `nation.policy_changed`. The dismantling of the two largest 2026 arsenals predates the Resist saves and is not
 datable from them.
+
+### Nuclear strikes
+
+**Observed** (2026-12-12, the `protectorate` benchmark campaign, saves of 2035-06-16 to 2036-12-16): two intervals
+each saw one region's `TIRegionState.nuclearDetonations` rise from 0 to 1, `TIGlobalValuesState.nuclearStrikes` rise
+by one and one nation's `numNuclearWeapons` fall by one. Every other region held 0 detonations and no other arsenal
+fell in either interval.
+
+| Interval | Region (holder at both ends) | Arsenal | `nuclearStrikes` | Wars with the holder (`_attackingAlliance` / `_defendingAlliance`) |
+| --- | --- | --- | --- | --- |
+| 2035-06-16 to 2035-12-16 | Guwahati (India) | India 2 to 1 | 0 to 1 | India, Pakistan / Alien Administration, Egypt, Ukraine: listed at the start only |
+| 2036-09-23 to 2036-12-16 | Seoul (South Korea) | South Korea 1 to 0 | 1 to 2 | two wars, Alien Administration / Japan, South Korea and Alien Administration / Brazil, South Korea, Japan: both listed at both ends, both with `dateOfLastFighting` within a day of each save |
+
+A detonation's count stays on the region afterwards (Guwahati still held 1 in the later saves). `TIWarState`
+`nukedRegions` was empty and `defensiveNukes` 0 in every war of these saves, including the two above. No save field
+names who launched or when; the 32-sample `historyNukes` buffer cannot date it.
+
+*Hypothesis*, from the game's rules as players describe them: a nation launches only while at war, and only onto
+territory held by that war's participants. `nation.nuclear_strike` pairs a detonation with its launcher on that
+rule. A war that began and ended between two saves is invisible to snapshots, so a strike in it pairs with no war
+and no launcher.
 
 ## Space-support assets
 

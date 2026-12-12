@@ -5,7 +5,7 @@ from .base import Analyzer
 from .campaign import GlobalValuesAnalyzer, NotificationAnalyzer
 from .common import run_analyzers
 from .faction import LedgerAnalyzer
-from .military import ArmyAnalyzer
+from .military import ArmyAnalyzer, DetonationAnalyzer
 from .politics import (
     ControlPointAnalyzer,
     CouncilorAnalyzer,
@@ -37,7 +37,7 @@ POLITICS_ANALYZERS: tuple[Analyzer, ...] = (
     CouncilorAnalyzer(),
     OrganizationAnalyzer(),
 )
-MILITARY_ANALYZERS: tuple[Analyzer, ...] = (ArmyAnalyzer(),)
+MILITARY_ANALYZERS: tuple[Analyzer, ...] = (ArmyAnalyzer(), DetonationAnalyzer())
 SPACE_ANALYZERS: tuple[Analyzer, ...] = (FleetAnalyzer(), ShipAnalyzer(), HabAnalyzer(), CombatAnalyzer())
 TECHNOLOGY_ANALYZERS: tuple[Analyzer, ...] = (TechnologyAnalyzer(), ProjectAnalyzer())
 ALIEN_ANALYZERS: tuple[Analyzer, ...] = (RegionAlienAnalyzer(),)

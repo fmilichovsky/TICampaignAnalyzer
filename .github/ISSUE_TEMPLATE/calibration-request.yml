@@ -147,6 +147,7 @@ body:
         - nation.nuclear_buildup
         - nation.nuclear_disarmament
         - nation.nuclear_program_changed
+        - nation.nuclear_strike
         - nation.pcgdp_trend
         - nation.policy_changed
         - nation.pollution_decline
@@ -185,6 +186,7 @@ body:
         - region.crashdown_changed
         - region.landing_changed
         - region.nation_changed
+        - region.nuclear_detonations_changed
         - region.xenoforming_changed
         - research.finished_techs_changed
         - ship.appeared
