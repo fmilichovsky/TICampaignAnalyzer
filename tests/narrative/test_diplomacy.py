@@ -127,6 +127,7 @@ def test_three_partners_in_one_interval_are_one_objective_realignment() -> None:
         "rivals_gained": (),
         "rivals_lost": (WEST,),
         "reversed_partners": (),
+        "relation_changes": item.attribute("relation_changes"),
         "partner_count": 3,
         "executive": None,
         "gdp_rank": 2,
@@ -237,3 +238,24 @@ def test_the_order_of_the_stream_does_not_matter() -> None:
 
     assert items
     assert built(list(reversed(stream))) == items
+
+
+def test_a_realignment_dates_each_relation_change_by_its_closing_save() -> None:
+    stream = [
+        relation(K1, NORTH, SOUTH),
+        relation(K2, NORTH, EAST, "rivals", "added"),
+        relation(K2, NORTH, WEST, "allies", "removed"),
+    ]
+
+    [item] = built(stream)
+
+    changes = item.attribute("relation_changes")
+    assert isinstance(changes, tuple)
+    assert [
+        tuple(dict(change.items)[key] for key in ("date", "nation", "relation", "transition"))  # type: ignore[union-attr]
+        for change in changes
+    ] == [
+        (K1, SOUTH, "allies", "added"),
+        (K2, WEST, "allies", "removed"),
+        (K2, EAST, "rivals", "added"),
+    ]

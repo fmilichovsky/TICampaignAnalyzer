@@ -1460,6 +1460,7 @@ class WarArcRule:
                 ("duration_days_at_most", None if recorded else measured),
                 ("attackers", attackers),
                 ("defenders", defenders),
+                ("side_changes", _side_changes(_begun_by(events, upto))),
                 ("regions_transferred", regions),
                 ("nuclear_strikes", strikes),
                 *bounded_shifts(shifts, roles, self.settings.metric_shifts_max),
@@ -1483,6 +1484,22 @@ class WarArcRule:
             if event.event_type == ALLIANCE_CHANGED.event_type and member is not None:
                 (attackers if event.attribute("side") == "attacking" else defenders).append(member)
         return unique_refs(attackers), unique_refs(defenders)
+
+
+def _side_changes(events: Iterable[Event]) -> tuple[FieldValue, ...]:
+    """One entry per alliance change that names its member, in date order."""
+    return tuple(
+        FrozenMap(
+            (
+                ("date", literal(event.date)),
+                ("side", literal(event.attribute("side"))),
+                ("member", member),
+                ("transition", literal(event.attribute("transition"))),
+            )
+        )
+        for event in sorted(events, key=event_order)
+        if event.event_type == ALLIANCE_CHANGED.event_type and (member := ref_attribute(event, "member")) is not None
+    )
 
 
 def _begun_by(events: Iterable[Event], upto: tuple[str, int] | None) -> list[Event]:

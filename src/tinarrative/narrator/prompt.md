@@ -179,7 +179,8 @@ How to read the fields:
 - A `nation.diplomatic_realignment` is a nation gaining or losing several
   partner nations as allies or rivals within a period: `allies_gained`,
   `allies_lost`, `rivals_gained` and `rivals_lost` name them, and
-  `reversed_partners` those that went from ally to rival or back.  An
+  `reversed_partners` those that went from ally to rival or back;
+  `relation_changes` dates each change by the save that closed its interval.  An
   alliance or rivalry is a standing relation between two governments, not a
   war fought or a treaty signed.  `executive` names the faction that took the
   nation's government inside the period, when one did: it says who held the
