@@ -128,6 +128,14 @@ Target: the [narrator package](commands/events.md#narrator-package).
   - [x] War arc standings (#766).
   - [x] Federation lifecycle standings (#767).
   - [x] Takeover succession in standings (#768).
+- [ ] Novelty: a first outranks its repeats
+  ([ADR-0031](adr/0031-novelty-lifts-a-kinds-early-occurrences-apart-from-its-share.md), #569):
+  - [x] Design.
+  - [ ] A kind's early occurrences are lifted (#939).
+  - [ ] A novelty tried in a calibration state (#940).
+  - [ ] Novelty view in the calibration report (#941).
+  - [ ] Novelty on the calibration page (#942).
+  - [ ] Calibration principles and skills judge a novelty (#943).
 
 ## Agent calibration framework
 
