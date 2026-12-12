@@ -16,6 +16,7 @@ from ..model.entities import EntityId, EntityRef
 from ..model.events import Event, Role
 from ..model.values import FieldValue, FrozenMap, Observed
 from .aggregation import AsOf, Join, NarrativeBuilder, Summary, interval_reports
+from .chronology import interval_of
 from .geopolitics import TAKEOVER
 from .rulekit import (
     bounded_shifts,
@@ -95,6 +96,7 @@ class DiplomaticRealignmentRule:
                         nation_kinds.DIPLOMATIC_REALIGNMENT,
                         summarize,
                         id_parts=[nation_id, *run.discriminator],
+                        id_interval=interval_of(run[0].id),
                         constituents=run,
                         corroborating=context,
                         join=Join.ENTITY,
