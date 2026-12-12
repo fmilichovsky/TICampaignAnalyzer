@@ -68,11 +68,13 @@ def test_every_event_is_dated_inside_its_interval(package: Any, audit: Any) -> N
     for document in (package, audit):
         for interval, event in interval_events(document):
             assert event["id"].endswith("@" + interval["key"]), event["id"]
-            assert event["not_before"] == interval["not_before"], event["id"]
-            assert event["date"][:10] <= interval["date"][:10], event["id"]
+            # The package leaves out a date or bound that is the interval's own.
+            dated = event.get("date", interval["date"])
+            assert event.get("not_before", interval["not_before"]) == interval["not_before"], event["id"]
+            assert dated[:10] <= interval["date"][:10], event["id"]
             # The first interval also reports what the saves record from before the sequence began.
             history = interval["index"] == 0 and event["attributes"].get("before_sequence") is True
-            assert history or interval["not_before"][:10] <= event["date"][:10], event["id"]
+            assert history or interval["not_before"][:10] <= dated[:10], event["id"]
     keys = {interval["key"] for interval in package["intervals"]}
     last = package["campaign"]["last_date"][:10]
     for event in package["narrative"]:
@@ -100,7 +102,7 @@ def test_every_narrative_event_rests_on_events_of_the_campaign(package: Any) -> 
     while pending:
         event = listed.get(pending.pop())
         if event is not None:
-            cited = set(event["constituents"]) - behind
+            cited = set(event.get("constituents", ())) - behind
             behind |= cited
             pending.extend(cited)
     assert set(listed) <= behind

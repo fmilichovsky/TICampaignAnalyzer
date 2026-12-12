@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..config import NarratorSettings
+from ..rendering.json_report import GDP_BN
 from .request import build_request, chapter_package, digest, prompt_version, render_request
 
 SIGNIFICANCE = ("trivial", "minor", "major", "campaign_defining")
@@ -62,7 +63,8 @@ VIEW_KEYS = (
 STANDING_KEYS = ("attributes", "roles", "end", "end_basis", "open")
 """What a standing in an entry's ``standings`` holds, and what a view takes from it."""
 DIGEST_KEYS = ("id", "event_type", "significance", "start", "end", "roles")
-"""What a digest in ``continuity.earlier`` keeps of its package entry."""
+"""What a digest in ``continuity.earlier`` keeps of its package entry; its ``roles`` name each entity by ``ref``
+alone, the glossary giving the name."""
 ATOMIC_PART = "atomic_stream"
 """The part a planned chapter adds to ``COST_PARTS``: the atomic events and inferences of its intervals."""
 
@@ -615,8 +617,8 @@ class _Planner:
         listed = {
             event["id"] for event in (*narrative_events, *continuity["continuing"], *continuity["earlier"], *atomic)
         }
-        narrative_events = [_resolving(event, listed) for event in narrative_events]
-        continuity["continuing"] = [_resolving(event, listed) for event in continuity["continuing"]]
+        narrative_events = [_unplaced(_resolving(event, listed)) for event in narrative_events]
+        continuity["continuing"] = [_unplaced(_resolving(event, listed)) for event in continuity["continuing"]]
         refs = referenced([narrative_events, continuity, atomic])
         told = referenced([narrative_events, continuity["continuing"], atomic])
         saves = [self._pruned(save, refs, told) for save in self._saves(chapter)]
@@ -761,6 +763,8 @@ class _Planner:
         if self._stands(event, chapter):
             standing = self._standing(event, chapter)
             digest.update({key: None if standing is None else standing[1].get(key) for key in ("end", "roles")})
+        if digest["roles"]:
+            digest["roles"] = [{**role, "entity": {"ref": role["entity"]["ref"]}} for role in digest["roles"]]
         return digest
 
     def _end(self, event: Mapping[str, Any]) -> int | None:
@@ -854,6 +858,13 @@ def _resolving(event: Mapping[str, Any], listed: Set[str]) -> Mapping[str, Any]:
     return {**rest, "constituents": kept} if kept else rest
 
 
+def _unplaced(event: Mapping[str, Any]) -> Mapping[str, Any]:
+    """``event`` without ``intervals``: the planner has placed it, and the chapter's reader has no use for the keys."""
+    if "intervals" not in event:
+        return event
+    return {key: value for key, value in event.items() if key != "intervals"}
+
+
 def _told(event: Mapping[str, Any]) -> Mapping[str, Any]:
     """An entry told in full: its standings are for the chapters it runs past."""
     if "standings" not in event:
@@ -868,7 +879,7 @@ def _landless(nation: Mapping[str, Any]) -> bool:
 
 def _gdp(nation: Mapping[str, Any]) -> float | None:
     statistics = nation.get("statistics")
-    value = statistics.get("GDP") if isinstance(statistics, dict) else None
+    value = statistics.get(GDP_BN) if isinstance(statistics, dict) else None
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
     return float(value)

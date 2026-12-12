@@ -9,7 +9,7 @@ from typing import Any
 from ..config import Settings
 from ..grouping import CampaignGroup
 from ..model.entities import IdentityConfidence
-from ..model.events import Event, Significance
+from ..model.events import DateBasis, Event, Significance
 from ..narrative.glossary import build_glossary
 from ..sequence import IntervalResult, SequencePlan, situations
 from .listing import Constituents, listing
@@ -29,6 +29,15 @@ ZERO_DROPPED = (
     "nuclear_weapons",
 )
 """Nation counts the narrator form leaves out when they are zero, as most nations' are."""
+ATOMIC_DROPPED_ATTRIBUTES = ("faction_kinds", "side")
+"""Attributes of an atomic event the narrator form leaves out: snapshot context, never evidence."""
+UNEXPLAINED_STATISTICS = ("spaceFunding_year", "militaryTechLevel")
+"""Statistics the prompt never explains; ``militaryTechLevel`` stays in the full report: the band rules read it."""
+DETAIL = ("population", "statistics", "strength", "armies", "navies", "boost", "mission_control")
+"""Nation members only the top economies and the nations named in a role of a listed narrative event keep: float
+drift changes most of them between saves, so they cannot be dropped as unchanged."""
+GDP_BN = "GDP_bn"
+"""The narrator form's key for ``GDP`` in billions; the chapter planner ranks by it."""
 DIGEST_KEYS = ("id", "event_type", "significance", "start", "start_basis", "end", "roles", "intervals")
 """What a narrative event listed as a digest keeps, besides ``member_of``."""
 
@@ -77,10 +86,10 @@ def build_document(
     if narrative is None:
         document["glossary"] = None
         return document
-    return _narrator_package(document)
+    return _narrator_package(document, top_economies=settings.narrator.top_economies)
 
 
-def _narrator_package(document: dict[str, Any]) -> dict[str, Any]:
+def _narrator_package(document: dict[str, Any], *, top_economies: int) -> dict[str, Any]:
     """The narrator package (ADR-0014): the report without provenance and paths, for a reader that cites IDs.
 
     Every ID here still resolves in the full report, and every constituent here in the package. The glossary is
@@ -94,19 +103,43 @@ def _narrator_package(document: dict[str, Any]) -> dict[str, Any]:
     events: list[dict[str, Any]] = list(document["narrative"])
     for interval in document["intervals"]:
         del interval["before"], interval["after"]
+        interval.pop("changes", None)
+        interval.pop("omitted", None)
         events.extend(interval["events"])
         events.extend(interval["inferred"] or ())
     for event in events:
         event.pop("sources", None)
         event.pop("significance_basis", None)
     _drop_shift_events(document["narrative"])
+    _drop_duplicates(document["narrative"])
+    for interval in document["intervals"]:
+        for atomic in (*interval["events"], *(interval["inferred"] or ())):
+            _trim_atomic(atomic, interval)
     _strip_constituents(document["narrative"], {event["id"] for event in events})
     _prune_nations(document["saves"], _referenced(events))
-    _slim_situations(document["saves"])
+    cast = _referenced([event.get("roles") for event in document["narrative"]])
+    _slim_situations(document["saves"], top_economies=top_economies, cast=cast)
     glossary = build_glossary(document)
     slimmed: dict[str, Any] = _slim(document)
     slimmed["glossary"] = glossary
     return slimmed
+
+
+def _trim_atomic(event: dict[str, Any], interval: Mapping[str, Any]) -> None:
+    """An atomic event keeps what its development does not already say: no score or significance (the developments
+    carry the level), no empty constituents, no snapshot-context attributes, and no date the interval's bounds give."""
+    for key in ("score", "significance"):
+        event.pop(key, None)
+    if not event.get("constituents"):
+        event.pop("constituents", None)
+    attributes = event.get("attributes")
+    if isinstance(attributes, dict):
+        for key in ATOMIC_DROPPED_ATTRIBUTES:
+            attributes.pop(key, None)
+    if event.get("date_basis") == DateBasis.INTERVAL.value and event.get("date") == interval.get("date"):
+        del event["date"], event["date_basis"]
+    if "not_before" in event and event["not_before"] == interval.get("not_before"):
+        del event["not_before"]
 
 
 def _entry(event: Event, digested: Mapping[str, str]) -> dict[str, Any]:
@@ -150,6 +183,28 @@ def _drop_shift_events(narrative: list[dict[str, Any]]) -> None:
                 entry.pop("events", None)
 
 
+def _drop_duplicates(narrative: list[dict[str, Any]]) -> None:
+    """Drop from each narrative event what it states twice: ``entities`` (its roles name them), ``date`` and
+    ``date_basis`` when they equal ``end`` and ``end_basis``, ``not_before`` when it equals ``start``; and from its
+    ``metric_shifts`` entries the ``date``, ``date_basis`` and ``not_before`` the event states, and the ``nation``
+    when it is the event's one role entity. The audit form keeps them all."""
+    for event in narrative:
+        shifts = (event.get("attributes") or {}).get("metric_shifts") or ()
+        roles = event.get("roles")
+        sole = roles[0]["entity"].get("ref") if isinstance(roles, list) and len(roles) == 1 else None
+        for entry in shifts:
+            for key in ("date", "date_basis", "not_before"):
+                if key in event and key in entry and entry[key] == event[key]:
+                    del entry[key]
+            nation = entry.get("nation")
+            if sole is not None and isinstance(nation, dict) and nation.get("ref") == sole:
+                del entry["nation"]
+        event.pop("entities", None)
+        for key, twin in (("date", "end"), ("date_basis", "end_basis"), ("not_before", "start")):
+            if key in event and twin in event and event[key] == event[twin]:
+                del event[key]
+
+
 def _prune_nations(saves: list[dict[str, Any]], referenced: set[str]) -> None:
     """Drop, from every report, the nations that hold no region in any report and that no listed event references."""
     reports = [save["situation"] for save in saves if save["situation"] is not None]
@@ -163,13 +218,19 @@ def _prune_nations(saves: list[dict[str, Any]], referenced: set[str]) -> None:
         report["nations"] = [nation for nation in report["nations"] if nation["nation"]["ref"] in kept]
 
 
-def _slim_situations(saves: list[dict[str, Any]]) -> None:
+def _slim_situations(saves: list[dict[str, Any]], *, top_economies: int, cast: Set[str]) -> None:
     """Reduce every report to what a reader narrates from; a faction's ``habs`` still counts every established hab.
 
-    Allies stay in the full report only.
+    Allies stay in the full report only. ``DETAIL`` stays only for the report's ``top_economies`` landed nations by
+    GDP and the nations in ``cast``; GDP is written in billions as ``GDP_bn``.
     """
     for report in (save["situation"] for save in saves if save["situation"] is not None):
-        for nation in report["nations"]:
+        largest = _largest(report["nations"], top_economies)
+        for position, nation in enumerate(report["nations"]):
+            if position not in largest and (nation.get("nation") or {}).get("ref") not in cast:
+                for key in DETAIL:
+                    nation.pop(key, None)
+            _statistics(nation)
             nation.pop("allies", None)
             for key, default in DEFAULT_DROPPED:
                 if key in nation and nation[key] == default and type(nation[key]) is type(default):
@@ -191,6 +252,40 @@ def _slim_situations(saves: list[dict[str, Any]]) -> None:
                     slim["other_bodies"] = len(bodies) - len(shared)
             factions.append(slim)
         report["factions"] = factions
+
+
+def _largest(nations: Sequence[Mapping[str, Any]], count: int) -> set[int]:
+    """The positions of the ``count`` landed nations with the largest known GDP, ties in report order."""
+    ranked = sorted(
+        (
+            (-gdp, position)
+            for position, nation in enumerate(nations)
+            if isinstance(regions := nation.get("regions"), int) and regions > 0 and (gdp := _gdp(nation)) is not None
+        )
+    )
+    return {position for _, position in ranked[:count]}
+
+
+def _gdp(nation: Mapping[str, Any]) -> float | None:
+    statistics = nation.get("statistics")
+    value = statistics.get("GDP") if isinstance(statistics, dict) else None
+    return None if isinstance(value, bool) or not isinstance(value, int | float) else float(value)
+
+
+def _statistics(nation: dict[str, Any]) -> None:
+    statistics = nation.get("statistics")
+    if not isinstance(statistics, dict):
+        return
+    slim: dict[str, Any] = {}
+    for key, value in statistics.items():
+        if key in UNEXPLAINED_STATISTICS:
+            continue
+        if key == "GDP":
+            numeric = isinstance(value, int | float) and not isinstance(value, bool)
+            slim[GDP_BN] = value / 1e9 if numeric else value
+        else:
+            slim[key] = value
+    nation["statistics"] = slim
 
 
 def _executive_holds_all(nation: dict[str, Any]) -> bool:

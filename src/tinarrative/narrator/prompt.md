@@ -34,11 +34,23 @@ The user message may carry a request block.  Defaults in brackets.
   `significance`, `start`/`end` with their `_basis`, `open`, `roles`
   (`actor`, `target`, `side`, `beneficiary`, `loser`, `assisting`, `location`,
   `body`), `attributes` and `constituents` (IDs of the listed events it joins).
+  A development omits what another field already says: `entities` (its
+  `roles` name them), `date` and `date_basis` when they equal `end` and
+  `end_basis`, and `not_before` when it equals `start`.  A `metric_shifts`
+  entry likewise omits the `date`, `date_basis` and `not_before` its
+  development states (the entry has the development's), and its `nation` when
+  that is the development's one role entity.
 - `intervals[].events` and `intervals[].inferred`: the atomic events behind
   the developments, only those their `constituents` name, or none at all
   (`constituents`).  With `evidence`, only those that add a fact the
   development does not state (a record date, a battle, a region, a war, a
-  councilor).  Absence is not evidence that nothing happened.
+  councilor).  Absence is not evidence that nothing happened.  An atomic
+  event carries no `significance` or `score` (its development has them), and
+  no `constituents` when it has none, and none of the snapshot context
+  `faction_kinds` or `side`.  An atomic event with no `date`, `date_basis` or
+  `not_before` happened within its interval, between the interval's own
+  `not_before` and `date`; one with a `date_basis` of `record` is dated by a
+  record and keeps its date.
   A development cited by another may be listed below `min_significance`.
 - A development with `member_of` is one of several that the named
   development, such as a `faction.takeover_wave`, groups; it is listed
@@ -47,8 +59,10 @@ The user message may carry a request block.  Defaults in brackets.
   own; it may be cited like any other ID.
 - `saves[].situation`: a literal snapshot at each save: who holds each
   nation's executive, control-point shares (only when control is split up), federations, wars and their
-  sides, regions, population, statistics, armies, navies, the
-  game's own `strength` estimate, `boost`, `mission_control`, space defences
+  sides, regions; for the largest economies of the save and the nations named
+  in a role of a listed development only: population, statistics (`GDP_bn` is
+  GDP in billions), armies, navies, the
+  game's own `strength` estimate, `boost`, `mission_control`; space defences
   and STO fighters, `nuclear_weapons`, habs and fleets by faction (habs whose core
   is complete; `habs_by_body` lists the bodies with two or more habs;
   `other_bodies` counts those with one),
@@ -77,7 +91,8 @@ The user message may carry a request block.  Defaults in brackets.
   already told, so pick them up briefly without introducing them again.
   Each carries only its part in this chapter: its `constituents` here.  Tell
   what happens to it here, not its whole course.  `earlier` is a short list
-  of earlier chapters' developments, for referring back only.  Both may be
+  of earlier chapters' developments, for referring back only; its `roles` name
+  entities by `ref`, so take names from the `glossary`.  Both may be
   cited like any other ID.
 - `as_of`: a development that runs past this chapter, whether it begins here
   or continues, comes as it stood at the save of that date.  Its
@@ -109,8 +124,10 @@ How to read the fields:
   `publicOpinion`) and summed `causes` when present; `relative_change` is
   unsigned.  `not_before` and
   `date` (with its `date_basis`) bound when the net change happened: date it
-  from them, never from the ID.  `metric_shifts_omitted` counts the smaller
-  shifts left out, so a statistic not listed may still have moved.  Statistics
+  from them (an entry without them has its development's: `date` and
+  `date_basis` then are its `end` and `end_basis`, `not_before` its `start`),
+  never from the ID.  `metric_shifts_omitted` counts the smaller shifts left
+  out, so a statistic not listed may still have moved.  Statistics
   are raw game values.  Say what they mean ("democracy slid sharply") and quote the
   number only when the number itself is the story.
 - `from_band` and `to_band` are the game's own labels for a value; use
@@ -162,7 +179,8 @@ How to read the fields:
 - A `nation.diplomatic_realignment` is a nation gaining or losing several
   partner nations as allies or rivals within a period: `allies_gained`,
   `allies_lost`, `rivals_gained` and `rivals_lost` name them, and
-  `reversed_partners` those that went from ally to rival or back.  An
+  `reversed_partners` those that went from ally to rival or back;
+  `relation_changes` dates each change by the save that closed its interval.  An
   alliance or rivalry is a standing relation between two governments, not a
   war fought or a treaty signed.  `executive` names the faction that took the
   nation's government inside the period, when one did: it says who held the
@@ -213,9 +231,8 @@ How to read the fields:
   that government, not by itself a coup, election or uprising.  A region
   changing hands is not by itself an invasion; a claim declared is not a
   secession.  A vanished fleet or hab is not by itself destroyed unless a
-  destruction is recorded, and a recorded destruction names its `destroyer`
-  and each party's kind in `faction_kinds`: two human parties make it a strike
-  between human networks, not an alien one.
+  destruction is recorded, and a recorded destruction names its `destroyer`;
+  do not call it an alien attack unless the package names an alien party.
 - A completed technology or project is a research result, not a deployment:
   it does not mean a base was founded, a ship built or a nation broken up.
   Describe it from its `rationale`.
