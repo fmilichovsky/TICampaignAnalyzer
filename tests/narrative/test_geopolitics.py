@@ -878,6 +878,33 @@ def test_a_war_started_before_the_first_save_starts_at_its_own_start_date() -> N
     assert (arc.end, arc.end_basis) == ("2032-05-01T00:00:00", DateBasis.RECORD)
 
 
+def test_a_war_arc_dates_each_side_change_by_its_closing_save() -> None:
+    row = war_row(WAR, [NORTH], [SOUTH], start_date="2032-02-01T00:00:00")
+    situations = [
+        situation(K0),
+        situation(K1, wars=[row]),
+        situation(K2, wars=[war_row(WAR, [NORTH, WEST], [SOUTH])]),
+        situation(K3, wars=[war_row(WAR, [NORTH], [SOUTH])]),
+    ]
+    appeared = war_event("war.appeared", K1, entities=[NORTH, SOUTH], started_on="2032-02-01T00:00:00")  # type: ignore[arg-type]
+    joined = war_event(
+        "war.alliance_changed", K2, entities=[WEST], side="attacking", member=WEST, transition="added", _parts=("w",)
+    )
+    left = war_event(
+        "war.alliance_changed", K3, entities=[WEST], side="attacking", member=WEST, transition="removed", _parts=("x",)
+    )
+
+    changes = only(built([appeared, joined, left], situations), "war.arc").attribute("side_changes")
+
+    assert isinstance(changes, tuple)
+    assert [
+        tuple(dict(change.items)[key] for key in ("date", "side", "member", "transition")) for change in changes
+    ] == [  # type: ignore[union-attr]
+        (K2, "attacking", WEST, "added"),
+        (K3, "attacking", WEST, "removed"),
+    ]
+
+
 def test_a_war_arc_leaves_out_what_closed_before_its_start_date() -> None:
     row = war_row(WAR, [NORTH], [SOUTH], start_date="2032-08-01T00:00:00")
     older = [shift(K1, "democracy", NORTH), war_event("war.alliance_changed", K1, entities=[NORTH, SOUTH])]
@@ -1208,6 +1235,35 @@ def test_gains_chained_within_the_gap_are_one_expansion_with_cessions_nested() -
     assert describe_event(expansion) == (
         "Northland (nation:20) expanded over Southland (nation:21), Eastland (nation:22): 2 regions (mixed)"
     )
+
+
+def dated_conquest(key: str, gainer: EntityRef, loser: EntityRef, region: EntityRef, date: str) -> list[Event]:
+    """An annexation that cites a conquest notification recorded on ``date``."""
+    note = event(
+        "notification.LogArmyConquersNation",
+        key,
+        region,
+        date=date,
+        date_basis=DateBasis.RECORD,
+    )
+    reading, *rest = annexation(key, gainer, loser, region)
+    return [replace(reading, constituents=(note.id,)), *rest, note]
+
+
+def test_an_expansion_and_a_war_arc_date_each_annexation_a_conquest_notification_dates() -> None:
+    sides = war_row(WAR, [NORTH], [SOUTH, EAST])
+    situations = [situation(key, wars=[sides]) for key in (K0, K1, K2)]
+    stream = [
+        *dated_conquest(K1, NORTH, SOUTH, SOUTH_REGION, "2032-03-09T00:00:00"),
+        *annexation(K2, NORTH, EAST, EAST_REGION),
+        war_event("war.appeared", K1, entities=[NORTH, SOUTH], started_on="2032-02-01T00:00:00"),
+    ]
+
+    events = built(stream, situations)
+
+    for item in (only(events, "nation.expansion"), only(events, "war.arc")):
+        [conquest] = item.attribute("conquered_on")  # type: ignore[misc]
+        assert dict(conquest.items) == {"nation": SOUTH, "date": "2032-03-09T00:00:00"}  # type: ignore[union-attr]
 
 
 def test_an_expansion_of_medium_gains_is_medium_and_inferred() -> None:

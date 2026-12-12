@@ -504,8 +504,8 @@ def _space_campaign(event: Event) -> str:
     lost = ", ".join(_lost(label, *pair) for label, pair in zip(labels, zip(ships, habs, strict=True), strict=True))
     text = f"{' and '.join(labels)} conducted hostile space manoeuvres, "
     text += f"{_years(event.attribute('span_from'), event.attribute('span_to'))}: {lost}"
-    if event.attribute("combats"):
-        text += f"; {_count(event.attribute('combats'), 'recorded combat')}"
+    if event.attribute("combat_count"):
+        text += f"; {_count(event.attribute('combat_count'), 'recorded combat')}"
         if any(won):
             text += f", {render_value(won[0])} won by {names[0]} and {render_value(won[1])} by {names[1]}"
     if event.attribute("bodies"):
@@ -536,6 +536,7 @@ SPACE_CAMPAIGN = narrative_kind(
             "alien",
             "ships_lost",
             "habs_lost",
+            "combat_count",
             "combats",
             "combats_won",
             "bodies",
@@ -552,7 +553,7 @@ SPACE_CAMPAIGN = narrative_kind(
 COLONISATION_WAVE = narrative_kind(
     "faction.colonisation_wave",
     _colonisation_wave,
-    required=frozenset({"bodies", "hab_count", "first_of_any_faction"}),
+    required=frozenset({"bodies", "hab_count", "habs", "first_of_any_faction"}),
     base=Significance.MAJOR,
     reason=UNEXAMINED,
     share=ShareOf.COLONY,

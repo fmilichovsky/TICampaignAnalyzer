@@ -623,7 +623,7 @@ def _ranking_changed(event: Event) -> str:
 EXPANSION = narrative_kind(
     "nation.expansion",
     _expansion,
-    required=frozenset({"losers", "regions", "region_count", "mode", "metric_shifts"}),
+    required=frozenset({"losers", "regions", "region_count", "conquered_on", "mode", "metric_shifts"}),
     base=Significance.MAJOR,
     reason=UNEXAMINED,
     share=ShareOf.REGIONS,
@@ -777,6 +777,7 @@ DIPLOMATIC_REALIGNMENT = narrative_kind(
         "rivals_gained",
         "rivals_lost",
         "reversed_partners",
+        "relation_changes",
         "partner_count",
         "executive",
         "strength_rank",

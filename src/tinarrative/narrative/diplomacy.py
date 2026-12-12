@@ -14,7 +14,7 @@ from ..kinds import nations as nation_kinds
 from ..kinds.nations import RELATION_CHANGED
 from ..model.entities import EntityId, EntityRef
 from ..model.events import Event, Role
-from ..model.values import Observed
+from ..model.values import FieldValue, FrozenMap, Observed
 from .aggregation import AsOf, Join, NarrativeBuilder, Summary, interval_reports
 from .geopolitics import TAKEOVER
 from .rulekit import (
@@ -26,6 +26,7 @@ from .rulekit import (
     intervals_of,
     last_date,
     latest,
+    literal,
     metric_shifts,
     overlaps,
     shifted,
@@ -121,6 +122,10 @@ class DiplomaticRealignmentRule:
             roles=roles,
             attributes=(
                 *_lists(nation_id, run),
+                (
+                    "relation_changes",
+                    tuple(_relation_change(nation_id, event) for event in sorted(run, key=event_order)),
+                ),
                 ("partner_count", len(partners)),
                 ("executive", executive),
                 ("gdp_rank", report.rank(nation_id, GDP) if report is not None else None),
@@ -141,6 +146,16 @@ def _actor(takeover: Event) -> EntityRef | None:
 
 def _targets(takeover: Event, nation_id: EntityId) -> bool:
     return any(role is Role.TARGET and ref.entity_id == nation_id for role, ref in takeover.roles)
+
+
+def _relation_change(nation_id: EntityId, event: Event) -> FrozenMap:
+    items: tuple[tuple[str, FieldValue], ...] = (
+        ("date", literal(event.date)),
+        ("nation", _partner(nation_id, event)),
+        ("relation", literal(event.attribute("relation"))),
+        ("transition", literal(event.attribute("transition"))),
+    )
+    return FrozenMap(items)
 
 
 def _lists(nation_id: EntityId, run: Iterable[Event]) -> tuple[tuple[str, Observed], ...]:

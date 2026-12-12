@@ -140,7 +140,7 @@ def test_losses_and_combats_of_one_pair_form_a_campaign_with_summed_counts() -> 
     assert campaign.attribute("sides") == (UNION, ALIENS)
     assert campaign.attribute("ships_lost") == (0, 2)
     assert campaign.attribute("habs_lost") == (1, 0)
-    assert campaign.attribute("combats") == 1
+    assert campaign.attribute("combat_count") == 1
     assert campaign.attribute("combats_won") == (1, 0)
     assert campaign.attribute("alien") == (False, True)
     assert [(role, ref_.entity_id.key) for role, ref_ in campaign.roles] == [
@@ -150,6 +150,52 @@ def test_losses_and_combats_of_one_pair_form_a_campaign_with_summed_counts() -> 
     ]
     assert set(campaign.constituents) == {forward.id, backward.id, fought.id}
     assert "the aliens" in describe_event(campaign)
+
+
+def test_a_campaign_lists_its_combats_with_the_named_losses_of_each_in_date_order() -> None:
+    hab, ship = ref(EntityDomain.SPACE_OBJECT, "9"), ref(EntityDomain.SHIP, "3")
+    destruction = make(
+        "faction.hab_destruction_recorded/hab:9",
+        K1,
+        [ALIENS],
+        [("hab", hab), ("owner", ALIENS), ("destroyer", UNION), ("space_body", LUNA), ("recorded_on", "2032-02-01")],
+    )
+    other = replace(
+        destruction,
+        id=destruction.id + "/other",
+        attributes=tuple(
+            (name, "2032-03-01" if name == "recorded_on" else None if name == "hab" else value)
+            for name, value in destruction.attributes
+        ),
+    )
+    base = combat(K1, 1, UNION, ALIENS, winner=UNION)
+    fought = replace(
+        base,
+        attributes=(
+            *(item for item in base.attributes if item[0] not in ("hab_faction", "recorded_on")),
+            ("hab_faction", ALIENS),
+            ("recorded_on", "2032-02-01"),
+        ),
+    )
+    taken = replace(losses(K1, UNION, ALIENS, habs_lost=1), constituents=(destruction.id, other.id))
+    taken = replace(
+        taken,
+        attributes=tuple((n, (ship,) if n == "ships" else (hab,) if n == "habs" else v) for n, v in taken.attributes),
+    )
+
+    [campaign] = of_type(built([taken, destruction, other, fought]), "faction.space_campaign")
+
+    entries = [dict(entry.items) for entry in campaign.attribute("combats")]  # type: ignore[union-attr]
+    named = [[dict(loss.items) for loss in entry["losses"]] for entry in entries]  # type: ignore[union-attr]
+    assert [(entry.get("recorded_on"), entry.get("body"), entry.get("winner")) for entry in entries] == [
+        ("2032-02-01", LUNA, UNION),
+        ("2032-03-01", LUNA, None),
+    ]
+    assert named[0] == [
+        {"type": "hab", "name": hab, "owner": ALIENS, "destroyer": UNION},
+        {"type": "ship", "name": ship, "owner": ALIENS, "destroyer": UNION},
+    ]
+    assert named[1] == [{"type": "hab", "name": None, "owner": ALIENS, "destroyer": UNION}]
 
 
 def test_both_directions_of_a_pair_are_one_campaign() -> None:
@@ -163,7 +209,7 @@ def test_both_directions_of_a_pair_are_one_campaign() -> None:
 def test_a_recorded_combat_alone_starts_a_campaign() -> None:
     [campaign] = of_type(built([combat(K1, 1, UNION, ALIENS)]), "faction.space_campaign")
 
-    assert campaign.attribute("combats") == 1
+    assert campaign.attribute("combat_count") == 1
     assert campaign.attribute("ships_lost") == (0, 0)
 
 
@@ -172,7 +218,7 @@ def test_a_combat_logged_twice_by_index_is_two_combats_and_one_side_alone_is_non
 
     [campaign] = of_type(built(stream), "faction.space_campaign")
 
-    assert campaign.attribute("combats") == 2
+    assert campaign.attribute("combat_count") == 2
 
 
 def test_a_gap_beyond_the_campaign_window_splits_the_campaign() -> None:
@@ -215,6 +261,32 @@ def test_two_bodies_within_the_window_are_a_wave() -> None:
     assert wave.attribute("hab_count") == 2
     assert wave.attribute("first_of_any_faction") == (True, False)
     assert "Luna" in describe_event(wave) and "Mars" in describe_event(wave)
+
+
+def test_a_wave_lists_its_habs_with_the_record_date_of_their_founding_in_date_order() -> None:
+    luna_hab, mars_hab = ref(EntityDomain.SPACE_OBJECT, "60"), ref(EntityDomain.SPACE_OBJECT, "61")
+    stream = [
+        replace(first_hab(K1, LUNA), attributes=(("body", LUNA), ("habs", (luna_hab,)), ("hab_count", 1))),
+        replace(first_hab(K2, MARS), attributes=(("body", MARS), ("habs", (mars_hab,)), ("hab_count", 1))),
+        make(
+            "hab.established/space object:60",
+            K1,
+            [luna_hab, UNION, LUNA],
+            [("body", LUNA)],
+            date="2032-03-01T00:00:00",
+            date_basis=DateBasis.RECORD,
+        ),
+        make("hab.established/space object:61", K2, [mars_hab, UNION, MARS], [("body", MARS)]),
+    ]
+
+    [wave] = of_type(built(stream), "faction.colonisation_wave")
+
+    habs = wave.attribute("habs")
+    assert isinstance(habs, tuple)
+    assert [dict(item.items) for item in habs] == [  # type: ignore[union-attr]
+        {"hab": luna_hab, "body": LUNA, "established_on": "2032-03-01T00:00:00"},
+        {"hab": mars_hab, "body": MARS},
+    ]
 
 
 def test_a_wave_attaches_the_establishment_of_its_habs_not_their_launch() -> None:

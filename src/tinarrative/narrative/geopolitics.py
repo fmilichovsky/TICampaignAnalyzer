@@ -32,6 +32,7 @@ from ..kinds.wars import DISAPPEARED as WAR_DISAPPEARED
 from ..model.entities import EntityDomain, EntityId, EntityRef
 from ..model.events import DateBasis, Event, Role, Significance
 from ..model.values import FieldValue, FrozenMap, Observed, number
+from ..reconstruction.territorial import CONQUEST_LOG
 from .aggregation import AsOf, Join, MemberGate, NarrativeBuilder, Summary, days_between, interval_reports, present_in
 from .chronology import TIE_SEPARATOR, interval_of, interval_sort_key
 from .rulekit import (
@@ -1263,6 +1264,7 @@ class ExpansionRule:
                 ("losers", losers),
                 ("regions", regions),
                 ("region_count", len(regions)),
+                ("conquered_on", _conquered_on(stream, (g for g in run if g.event_type == ANNEXATION))),
                 ("mode", mode),
                 *bounded_shifts(shifts, roles, self.settings.metric_shifts_max),
             ),
@@ -1460,7 +1462,9 @@ class WarArcRule:
                 ("duration_days_at_most", None if recorded else measured),
                 ("attackers", attackers),
                 ("defenders", defenders),
+                ("side_changes", _side_changes(_begun_by(events, upto))),
                 ("regions_transferred", regions),
+                ("conquered_on", _conquered_on(stream, _begun_by(facts.annexations, upto))),
                 ("nuclear_strikes", strikes),
                 *bounded_shifts(shifts, roles, self.settings.metric_shifts_max),
             ),
@@ -1483,6 +1487,40 @@ class WarArcRule:
             if event.event_type == ALLIANCE_CHANGED.event_type and member is not None:
                 (attackers if event.attribute("side") == "attacking" else defenders).append(member)
         return unique_refs(attackers), unique_refs(defenders)
+
+
+def _conquered_on(stream: EventStream, annexations: Iterable[Event]) -> tuple[FieldValue, ...]:
+    """The annexed nations whose conquest a notification dates, with its record date, in date order."""
+    found = []
+    for annexation in annexations:
+        dates = sorted(
+            note.date
+            for note_id in annexation.constituents
+            if (note := stream.get(note_id)) is not None
+            and note.event_type == CONQUEST_LOG
+            and note.date_basis is DateBasis.RECORD
+            and isinstance(note.date, str)
+        )
+        if dates and len(annexation.entities) > 1:
+            found.append((dates[0], annexation.entities[1]))
+    found.sort(key=lambda item: (item[0], item[1].entity_id.sort_key))
+    return tuple(FrozenMap((("nation", nation), ("date", date))) for date, nation in found)
+
+
+def _side_changes(events: Iterable[Event]) -> tuple[FieldValue, ...]:
+    """One entry per alliance change that names its member, in date order."""
+    return tuple(
+        FrozenMap(
+            (
+                ("date", literal(event.date)),
+                ("side", literal(event.attribute("side"))),
+                ("member", member),
+                ("transition", literal(event.attribute("transition"))),
+            )
+        )
+        for event in sorted(events, key=event_order)
+        if event.event_type == ALLIANCE_CHANGED.event_type and (member := ref_attribute(event, "member")) is not None
+    )
 
 
 def _begun_by(events: Iterable[Event], upto: tuple[str, int] | None) -> list[Event]:
