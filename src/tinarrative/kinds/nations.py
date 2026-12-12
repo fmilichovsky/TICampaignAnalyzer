@@ -789,7 +789,8 @@ DIPLOMATIC_REALIGNMENT = narrative_kind(
 )
 _ARSENAL = frozenset({"before", "after", "gdp_rank", "strength_rank"})
 _SPENT = frozenset({"spent"})
-"""The warheads the nation's own nuclear strikes used: part of the fall, not dismantled; omitted when none."""
+"""The warheads the nation's nuclear strikes used, or may have used where a strike names no launcher: part of the
+fall, not dismantled; omitted when none."""
 NUCLEAR_ARMAMENT = narrative_kind(
     "nation.nuclear_armament",
     _nuclear_arsenal("armed with nuclear weapons"),
@@ -824,7 +825,7 @@ NUCLEAR_STRIKE = narrative_kind(
     "nation.nuclear_strike",
     _nuclear_strike,
     required=frozenset({"detonations", "wars"}),
-    optional=frozenset({"defensive"}),
+    optional=frozenset({"defensive", "candidates"}),
     base=Significance.CAMPAIGN_DEFINING,
     reason=Reason(
         Principle.CAMPAIGN_DEFINING_BY_CONSEQUENCE,

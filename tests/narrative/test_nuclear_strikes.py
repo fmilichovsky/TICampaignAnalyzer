@@ -141,7 +141,7 @@ def test_when_both_sides_launch_the_strike_names_no_launcher() -> None:
     (strike,) = built(stream, reports([fought]))
 
     assert Role.ACTOR not in roles(strike) and roles(strike)[Role.TARGET] == [NORTH]
-    assert strike.attribute("wars") == (WAR,)
+    assert strike.attribute("wars") == (WAR,) and strike.attribute("candidates") == (NORTH, SOUTH)
     assert "defensive" not in dict(strike.attributes)
     assert describe_event(strike).startswith("An undetermined launcher struck Capital City (region:40)")
 
@@ -197,10 +197,17 @@ def test_warheads_spent_count_only_up_to_the_arsenals_fall() -> None:
     assert built(stream, reports([fought]), "nation.nuclear_buildup", NUCLEAR_DISARMAMENT) == []
 
 
-def test_an_undetermined_launcher_spends_nobodys_warheads() -> None:
+def test_an_undetermined_strike_counts_against_every_nation_that_may_have_launched_it() -> None:
     fought = war_row(WAR, attackers=[NORTH], defenders=[SOUTH])
     stream = [detonated(CITY, NORTH), weapons(NORTH, 2, 1), weapons(SOUTH, 2, 1)]
 
-    disarmed = built(stream, reports([fought]), NUCLEAR_DISARMAMENT)
+    assert built(stream, reports([fought]), NUCLEAR_DISARMAMENT) == []
 
-    assert {arc.entities[0] for arc in disarmed} == {NORTH, SOUTH}
+
+def test_an_undetermined_strike_covers_at_most_its_detonations_of_each_candidates_fall() -> None:
+    fought = war_row(WAR, attackers=[NORTH], defenders=[SOUTH])
+    stream = [detonated(CITY, NORTH), weapons(NORTH, 6, 2), weapons(SOUTH, 2, 1)]
+
+    (arc,) = built(stream, reports([fought]), NUCLEAR_DISARMAMENT)
+
+    assert arc.entities == (NORTH,) and arc.attribute("spent") == 1.0

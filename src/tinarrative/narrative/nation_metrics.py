@@ -466,19 +466,24 @@ def _warheads(row: NationSituation) -> Observed:
 
 
 def _spent(stream: EventStream) -> dict[tuple[EntityId, str], float]:
-    """The detonations of each launcher's strikes, by launcher and interval."""
+    """The detonations each nation launched or, where the strike names no launcher, may have launched, by nation and
+    interval."""
     spent: dict[tuple[EntityId, str], float] = {}
     for strike in by_type(stream, NUCLEAR_STRIKE):
         launcher = next((ref for role, ref in strike.roles if role is Role.ACTOR), None)
+        nations = (launcher,) if launcher is not None else refs_attribute(strike, "candidates")
         detonations = number(strike.attribute("detonations"))
-        if launcher is not None and detonations is not None:
-            key = (launcher.entity_id, strike.intervals[0])
+        if detonations is None:
+            continue
+        for nation in nations:
+            key = (nation.entity_id, strike.intervals[0])
             spent[key] = spent.get(key, 0.0) + detonations
     return spent
 
 
 def _spent_by(spent: Mapping[tuple[EntityId, str], float], nation: EntityId, shifts: Sequence[Event]) -> float:
-    """What ``nation``'s strikes detonated in the intervals of its arsenal ``shifts``, at most each shift's fall."""
+    """What ``nation``'s strikes detonated, or may have, in the intervals of its arsenal ``shifts``, at most each
+    shift's fall."""
     total = 0.0
     for shift in shifts:
         values = _values(shift)
@@ -535,10 +540,10 @@ class NuclearStrikeRule:
 
     The launcher is the one nation whose arsenal fell in the interval and that shares a war, listed at either end, with
     a nation that held the region at either end (``docs/game-data-notes/nation-metrics.md``, "Nuclear strikes"); the
-    strike names every war that fits them. With several such nations it names none of them and the wars of all; with
-    none, no launcher and no war. ``defensive`` only where the launcher, or a nation on its side of a war listed at
-    both ends, held the region at both ends. A nation absorbed in the interval lost its warheads to the absorption,
-    not to a launch.
+    strike names every war that fits them. With several such nations it names none of them, lists them as
+    ``candidates`` and names the wars of all; with none, no launcher and no war. ``defensive`` only where the
+    launcher, or a nation on its side of a war listed at both ends, held the region at both ends. A nation absorbed
+    in the interval lost its warheads to the absorption, not to a launch.
     """
 
     name: str = NUCLEAR_STRIKE
@@ -627,6 +632,11 @@ class NuclearStrikeRule:
             attributes=(
                 ("detonations", detonations),
                 ("wars", named),
+                *(
+                    (("candidates", tuple(drops[nation].entities[0] for nation in candidates)),)
+                    if len(candidates) > 1
+                    else ()
+                ),
                 *((("defensive", True),) if defensive else ()),
             ),
             open=False,
