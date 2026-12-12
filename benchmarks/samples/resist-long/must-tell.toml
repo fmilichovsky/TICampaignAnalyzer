@@ -797,7 +797,7 @@ note = "Heavy investment in clean energy cuts its greenhouse emissions: its sust
 [[entries]]
 title = "The Resistance wins at 391 Ingeborg"
 concerns = ["Resistance", "Aliens"]
-types = ["faction.space_losses", "faction.hab_destruction_recorded", "faction.combat_recorded"]
+types = ["faction.space_campaign", "faction.space_losses", "faction.hab_destruction_recorded", "faction.combat_recorded"]
 period = [2039-10-16, 2040-10-16]
 floor = "major"
 source = "recalled"
