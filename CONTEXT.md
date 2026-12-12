@@ -171,8 +171,9 @@ of confidence.
 _Avoid_: importance, priority, weight
 
 **Base level**:
-The significance an event kind starts from before its share moves it: the level of the kind's ordinary instance,
-neither the largest nor the smallest it records. Every event kind declares one.
+The significance an event kind starts from before its share or its novelty moves it: the level of the kind's
+ordinary instance, neither the largest nor the smallest it records, nor an early occurrence. Every event kind
+declares one.
 _Avoid_: default level, ceiling, floor
 
 **Context rule**:
@@ -204,6 +205,19 @@ _Avoid_: cut-off (the rise share is only the first cut-off above), threshold, re
 The share at which an event moves a given number of levels from the level it starts from. The rise share is the
 first cut-off above and the drop share the first below; every further one is as far again, by the scaling's width.
 _Avoid_: threshold, band edge
+
+**Novelty**:
+What lifts the early occurrences of an event kind above what they would otherwise score: the first rises one
+level, each repeat rises less by an even step, and after the number of occurrences the novelty lasts an event
+scores as any other of its kind. The lift comes on top of what the event's share made of its score, and a novelty
+never lowers an event. A kind whose every event is a first by nature declares none.
+_Avoid_: freshness, decay (nothing sinks below what it would otherwise score), first bonus
+
+**Occurrence**:
+An event's place among the events of its kind in one line of a campaign, counted from the first in the order the
+campaign's history holds them. A trivial event is no occurrence: a novelty neither counts nor lifts it. Only the
+count wears a novelty off: time since the first never restores it.
+_Avoid_: ordinal, repeat count, instance number
 
 **Nuclear share**:
 The warheads a nuclear arc built or dismantled, net, as a share of the world's warheads: the larger world total of
