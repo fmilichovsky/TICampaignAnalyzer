@@ -263,6 +263,32 @@ def test_two_bodies_within_the_window_are_a_wave() -> None:
     assert "Luna" in describe_event(wave) and "Mars" in describe_event(wave)
 
 
+def test_a_wave_lists_its_habs_with_the_record_date_of_their_founding_in_date_order() -> None:
+    luna_hab, mars_hab = ref(EntityDomain.SPACE_OBJECT, "60"), ref(EntityDomain.SPACE_OBJECT, "61")
+    stream = [
+        replace(first_hab(K1, LUNA), attributes=(("body", LUNA), ("habs", (luna_hab,)), ("hab_count", 1))),
+        replace(first_hab(K2, MARS), attributes=(("body", MARS), ("habs", (mars_hab,)), ("hab_count", 1))),
+        make(
+            "hab.established/space object:60",
+            K1,
+            [luna_hab, UNION, LUNA],
+            [("body", LUNA)],
+            date="2032-03-01T00:00:00",
+            date_basis=DateBasis.RECORD,
+        ),
+        make("hab.established/space object:61", K2, [mars_hab, UNION, MARS], [("body", MARS)]),
+    ]
+
+    [wave] = of_type(built(stream), "faction.colonisation_wave")
+
+    habs = wave.attribute("habs")
+    assert isinstance(habs, tuple)
+    assert [dict(item.items) for item in habs] == [  # type: ignore[union-attr]
+        {"hab": luna_hab, "body": LUNA, "established_on": "2032-03-01T00:00:00"},
+        {"hab": mars_hab, "body": MARS},
+    ]
+
+
 def test_a_wave_attaches_the_establishment_of_its_habs_not_their_launch() -> None:
     luna_hab, mars_hab = ref(EntityDomain.SPACE_OBJECT, "60"), ref(EntityDomain.SPACE_OBJECT, "61")
     stream = [
