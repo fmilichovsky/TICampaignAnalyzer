@@ -22,7 +22,6 @@ PART_LABELS: Final = {
     "told_here_ends_later": "told here, ends later",
     "told_here_began_before": "told here, began before",
     "told_earlier": "told earlier",
-    "atomic_stream": "atomic stream",
 }
 """The name each part of a request cost is shown under."""
 
@@ -34,7 +33,6 @@ PART_COLOURS: Final = {
     "told_here_ends_later": ("#2a78d6", "#3987e5"),
     "told_here_began_before": ("#104281", "#9ec5f4"),
     "told_earlier": ("#eb6834", "#d95926"),
-    "atomic_stream": ("#6250d6", "#9085e9"),
 }
 """Light and dark fill of each part. Fixed overhead is neutral, the three parts told here are one blue in three
 steps, and the cost re-sent for earlier developments is the one warm accent."""

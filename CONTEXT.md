@@ -97,8 +97,8 @@ and in the narrator package.
 _Avoid_: event kind (that is the declaration, not the identifier)
 
 **Event kind**:
-The single declaration of one event type: its identifier, how an event of it is told, how much it matters, whether
-the narrator treats it as evidence, and the attributes it carries.
+The single declaration of one event type: its identifier, how an event of it is told, how much it matters, and the
+attributes it carries.
 _Avoid_: event type (that is only the identifier), template, event definition
 
 **Confidence**:
@@ -417,8 +417,8 @@ _Avoid_: scenario, what-if, trial base level
 ### Narration
 
 **Narrator package**:
-The campaign history as handed to a language model or a reader who wants facts without prose: narrative events,
-the evidence they cite and the campaign's context.
+The campaign history as handed to a language model or a reader who wants facts without prose: narrative events and
+the campaign's context, and for audit the atomic events they cite. The model reads only the narrative events.
 _Avoid_: export, events JSON
 
 **Tier**:
@@ -446,7 +446,7 @@ _Avoid_: event count, chapter size (size is the request's tokens)
 
 **Minimum interval cost**:
 The tokens of the smallest request any chapter holding an interval can be: that interval as a chapter of its own,
-every earlier interval told before it, and no atomic stream. A campaign fits an input budget only when every
+every earlier interval told before it. A campaign fits an input budget only when every
 interval's minimum cost does.
 _Avoid_: interval floor, interval size (size is the request's tokens)
 
@@ -463,10 +463,11 @@ are the event's. A chapter carries any development that runs past it as its stan
 _Avoid_: snapshot (the parsed save), partial event, interim state
 
 **Continuing development**:
-A narrative event told in an earlier chapter with an event the chapter tells happening inside this one. The chapter
-carries it as already told: its standing at the chapter's closing save, with only its own constituents inside the
-chapter. An open development with nothing in the chapter, or only events the package leaves out, is not continuing
-there; a chapter carries only what it is expected to tell.
+A narrative event told in an earlier chapter with something the chapter tells happening inside this one: a
+development the chapter tells, or a part of its own with figures to tell there. The chapter carries it as already
+told: its standing at the chapter's closing save, with only its own constituents inside the chapter. An open
+development with nothing in the chapter, or only a development the chapter does not tell, is not continuing there;
+a chapter carries only what it is expected to tell.
 _Avoid_: carried-over event, running event, open event (open means still running at the last save)
 
 **Councilor article**:

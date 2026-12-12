@@ -8,26 +8,22 @@ the package) and leaves everything above that floor to the model: how a change
 was presented and received, what it may have meant, what an actor may have
 wanted. The result should read as history, not as a report on the package.
 
-Hand the model the JSON of `tinarrative events --narrative --constituents evidence
---format json` with `--min-significance` at the level of the narrative events the
-history should cover, and a request block as described in the prompt. That
-package carries IDs but no provenance or file paths. Its atomic events are only
-the constituents of the listed narrative events, whatever their significance, that
-are narrator evidence: they state a fact the narrative event does not carry, while
-bookkeeping the narrative event already sums up (control-point changes behind a
-takeover, band crossings behind a band shift, statistic shifts already carried
-in `metric_shifts` or nuclear arcs, fleet and hab presence behind a battle) is
-left out. A narrative event's `constituents` there name only the events the
-package lists, and the key is dropped when none is listed; the audit form below
-keeps the full lists. `--constituents all` lists every constituent in the package,
-and the default `--constituents none` carries narrative events, situations and
-glossary only. A chapter request strips its constituents the same way. The audit form is the same command
-with `--inferred` instead of `--narrative` and no `--min-significance`: it lists
-every atomic and inferred event with its save locations, and a narrative event
-is audited through its constituents
-([events, narrator package](commands/events.md#narrator-package)). `major` is
-the practical level for a whole campaign; `minor` adds narrative events such as
-fleet buildups and technology milestones, and their constituents with them.
+Hand the model the JSON of `tinarrative events --narrative --format json` with
+`--min-significance` at the level of the narrative events the history should
+cover, and a request block as described in the prompt. That package carries IDs
+but no provenance or file paths. The model reads only narrative events
+([ADR-0031](adr/0031-the-narrator-reads-only-narrative-events.md)): a chapter
+request never carries an atomic event, whatever the package holds, so a fact the
+history needs is in the narrative event that cites it. A narrative event's
+`constituents` there name only the narrative events the package lists, and the
+key is dropped when none is listed. `--constituents all` also lists the atomic
+events behind them, for audit and drill-down; `narrate` leaves them out of every
+request. The audit form is the same command with `--inferred` instead of
+`--narrative` and no `--min-significance`: it lists every atomic and inferred
+event with its save locations, and a narrative event is audited through its
+constituents ([events, narrator package](commands/events.md#narrator-package)).
+`major` is the practical level for a whole campaign; `minor` adds narrative
+events such as fleet buildups and technology milestones.
 Citations are one footnote per entry, so a sentence is audited through the entry
 it belongs to. A package too large for one request is cut into chapters by
 [`tinarrative narrate`](commands/narrate.md), by size and not by calendar

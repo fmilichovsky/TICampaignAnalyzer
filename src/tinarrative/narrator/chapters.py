@@ -27,8 +27,6 @@ TOKENS_PER_WORD = 1.5
 """Output tokens per word of prose, footnotes and headings included."""
 PROSE_SHARE = 0.5
 """The part of ``max_output_tokens`` a chapter's length may take; the rest is left for reasoning."""
-REDUCTIONS = ("atomic_dropped",)
-"""Set only on a chapter of a single interval (ADR-0025)."""
 PLANNER_KEYS = (
     "max_input_tokens",
     "max_output_tokens",
@@ -65,19 +63,18 @@ STANDING_KEYS = ("attributes", "roles", "end", "end_basis", "open")
 DIGEST_KEYS = ("id", "event_type", "significance", "start", "end", "roles")
 """What a digest in ``continuity.earlier`` keeps of its package entry; its ``roles`` name each entity by ``ref``
 alone, the glossary giving the name."""
-ATOMIC_PART = "atomic_stream"
-"""The part a planned chapter adds to ``COST_PARTS``: the atomic events and inferences of its intervals."""
+ATOMIC_KEYS = ("events", "inferred")
+"""The interval keys of a package's atomic events, which no chapter carries (ADR-0031)."""
+UNCARRIED_KEYS = ("constituents",)
+"""Package keys no chapter carries: which atomic events the package lists says nothing to a chapter."""
 
 
 @dataclass(frozen=True)
 class Chapter:
-    """``first`` and ``last`` are inclusive interval positions in the package; ``reduction`` is one of
-    ``REDUCTIONS``."""
+    """``first`` and ``last`` are inclusive interval positions in the package."""
 
     first: int
     last: int
-    atomic: bool = True
-    reduction: str | None = None
 
 
 @dataclass(frozen=True)
@@ -122,8 +119,6 @@ class ChapterPlan:
                     "continuing": planned.continuing,
                     "recalled": planned.recalled,
                     "estimate": planned.estimate,
-                    "reduction": planned.chapter.reduction,
-                    "atomic": planned.chapter.atomic,
                     "request_sha256": planned.request_sha256,
                 }
                 for planned in self.chapters
@@ -133,8 +128,8 @@ class ChapterPlan:
 
 @dataclass(frozen=True)
 class OverBudget:
-    """A single interval whose request, without atomic stream, needs more than the budget: ``input`` tokens for the
-    request, or ``output`` tokens for the length its narrative weight asks for."""
+    """A single interval whose request needs more than the budget: ``input`` tokens for the request, or ``output``
+    tokens for the length its narrative weight asks for."""
 
     interval: str
     needed: int
@@ -222,9 +217,8 @@ def plan_chapters(
 ) -> ChapterPlan | OverBudget:
     """Chapters by size (ADR-0025): the fewest that fit both budgets, then the smallest sum of squared estimates.
 
-    A single interval that does not fit with its atomic stream is a chapter of its own without it; one that does not
-    fit even so, or whose length needs more output than the budget, is ``OverBudget``. Without ``length``, the length
-    is ``WORDS_PER_WEIGHT`` per point of narrative weight."""
+    A single interval that does not fit, or whose length needs more output than the budget, is ``OverBudget``.
+    Without ``length``, the length is ``WORDS_PER_WEIGHT`` per point of narrative weight."""
     planner = _Planner(validate(dict(package)), options, settings, length)
     chapters = planner.plan()
     if isinstance(chapters, OverBudget):
@@ -254,10 +248,9 @@ def cost_parts(
     chars_per_token: float,
     *,
     entries: Mapping[str, Mapping[str, Any]],
-    atomic: bool = False,
 ) -> dict[str, int]:
     """The estimated tokens of ``request``, holding the chapter ``package`` of the intervals ``first`` to ``last``,
-    by part: ``COST_PARTS``, then ``ATOMIC_PART`` when ``atomic``.
+    by part: ``COST_PARTS``.
 
     Characters are turned into tokens by cumulative rounding, so the parts add up to the request's estimate. The
     prompt is what the other parts leave: the system text, the request framing, the glossary and the package around
@@ -285,17 +278,11 @@ def cost_parts(
         **{name: _listed(events) for name, events in told.items()},
         "told_earlier": _listed(continuity["continuing"]),
     }
-    names = list(COST_PARTS)
-    if atomic:
-        sizes[ATOMIC_PART] = sum(
-            _listed(interval["events"]) + _listed(interval["inferred"] or []) for interval in package["intervals"]
-        )
-        names.append(ATOMIC_PART)
     total = len(request["system"]) + sum(len(message["content"]) for message in request["messages"])
     sizes["prompt"] = total - sum(sizes.values())
     parts: dict[str, int] = {}
     below = used = 0
-    for name in names:
+    for name in COST_PARTS:
         used += sizes[name]
         reach = math.ceil(used / chars_per_token)
         parts[name] = reach - below
@@ -304,7 +291,7 @@ def cost_parts(
 
 
 def chapter_costs(plan: ChapterPlan, package: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """Each planned chapter's request split into ``COST_PARTS`` and ``ATOMIC_PART``, with the span and interval count
+    """Each planned chapter's request split into ``COST_PARTS``, with the span and interval count
     the cost chart shows it under. ``package`` is the package the plan was made from."""
     position_of = {interval["key"]: position for position, interval in enumerate(package["intervals"])}
     entries = {event["id"]: event for event in package["narrative"]}
@@ -321,7 +308,6 @@ def chapter_costs(plan: ChapterPlan, package: Mapping[str, Any]) -> list[dict[st
                 planned.chapter.last,
                 plan.settings.chars_per_token,
                 entries=entries,
-                atomic=True,
             ),
         }
         for planned in plan.chapters
@@ -377,51 +363,33 @@ class _Planner:
         interval_position = self.interval_position
         self.starts = [filing_position(event, self.intervals, interval_position) for event in package["narrative"]]
         self.events: dict[str, Mapping[str, Any]] = {event["id"]: event for event in package["narrative"]}
-        self.narrative_ids = frozenset(self.events)
         self.placed: dict[str, set[int]] = {
             event["id"]: {interval_position[key] for key in event.get("intervals") or () if key in interval_position}
             for event in package["narrative"]
         }
-        for position, interval in enumerate(self.intervals):
-            for event in self._atomic(interval):
-                self.events.setdefault(event["id"], event)
-                self.placed.setdefault(event["id"], set()).add(position)
         self.estimates: dict[tuple[int, int], int] = {}
-
-    @staticmethod
-    def _atomic(interval: Mapping[str, Any]) -> list[Mapping[str, Any]]:
-        return [*(interval.get("events") or ()), *(interval.get("inferred") or ())]
 
     # Planning
 
     def plan(self) -> list[Chapter] | OverBudget:
-        """A single interval that does not fit with its atomic stream is a chapter of its own, so it bounds the
-        stretches that are balanced around it."""
-        chapters: list[Chapter] = []
-        first = 0
+        """Every interval must fit alone; then the whole run is balanced."""
         for position in range(len(self.intervals)):
-            single = self._single(position)
-            if isinstance(single, OverBudget):
-                return single
-            if single.reduction is not None:
-                chapters += [*self._balanced(first, position - 1), single]
-                first = position + 1
-        return [*chapters, *self._balanced(first, len(self.intervals) - 1)]
+            over = self._over_budget(position)
+            if over is not None:
+                return over
+        return self._balanced(0, len(self.intervals) - 1)
 
-    def _single(self, position: int) -> Chapter | OverBudget:
-        """One interval as the smallest chapter holding it: with its atomic stream when that fits."""
+    def _over_budget(self, position: int) -> OverBudget | None:
+        """What one interval as the smallest chapter holding it needs beyond a budget, or ``None`` when it fits."""
         interval = self.intervals[position]["key"]
         alone = Chapter(position, position)
         if self._over_output(alone):
             needed = math.ceil(math.ceil(self._words(alone)) * TOKENS_PER_WORD / PROSE_SHARE)
             return OverBudget(interval, needed, self.settings.max_output_tokens, kind="output")
-        if self._fits(position, position):
-            return alone
-        bare = Chapter(position, position, atomic=False, reduction="atomic_dropped")
-        needed = self._estimate(bare)
+        needed = self._cached_estimate(position, position)
         if needed > self.settings.max_input_tokens:
             return OverBudget(interval, needed, self.settings.max_input_tokens)
-        return bare
+        return None
 
     def _balanced(self, first: int, last: int) -> list[Chapter]:
         """The intervals ``first`` to ``last``, each fitting alone, in the fewest chapters, then the smallest sum of
@@ -476,12 +444,12 @@ class _Planner:
         return [Chapter(start, end - 1) for start, end in zip(starts, [*starts[1:], last + 1], strict=True)]
 
     def _fits(self, first: int, last: int) -> bool:
-        """Whether the intervals ``first`` to ``last`` fit as one chapter with their atomic stream."""
+        """Whether the intervals ``first`` to ``last`` fit as one chapter."""
         chapter = Chapter(first, last)
         return not self._over_output(chapter) and self._cached_estimate(first, last) <= self.settings.max_input_tokens
 
     def _cached_estimate(self, first: int, last: int) -> int:
-        """``_estimate`` of the intervals ``first`` to ``last`` with their atomic stream, computed once."""
+        """``_estimate`` of the intervals ``first`` to ``last``, computed once."""
         key = (first, last)
         if key not in self.estimates:
             self.estimates[key] = self._estimate(Chapter(first, last))
@@ -505,12 +473,12 @@ class _Planner:
         return estimate(request, self.settings.chars_per_token)
 
     def interval_costs(self) -> list[dict[str, Any]]:
-        """Each interval as a chapter of its own without atomic stream, as ``_estimate`` takes it."""
+        """Each interval as a chapter of its own, as ``_estimate`` takes it."""
         widest = len(self.intervals)
         position_of = {interval["key"]: position for position, interval in enumerate(self.intervals)}
         costs = []
         for position, interval in enumerate(self.intervals):
-            chapter = Chapter(position, position, atomic=False, reduction="atomic_dropped")
+            chapter = Chapter(position, position)
             package = self.chapter_package(chapter, index=widest, count=widest, part="middle")
             options = self._options(chapter, index=widest, count=widest, part="middle", length=self.length)
             request = build_request(package, options)
@@ -601,31 +569,23 @@ class _Planner:
     def chapter_package(self, chapter: Chapter, *, index: int, count: int, part: str) -> dict[str, Any]:
         narrative_events = self._narrative_events(chapter)
         continuity = self._continuity(chapter)
-        roots = [*narrative_events, *continuity["continuing"]]
-        kept = self._closure(roots) if chapter.atomic else set()
         intervals = [
-            {
-                **interval,
-                "events": [event for event in interval.get("events") or () if event["id"] in kept],
-                "inferred": None
-                if interval.get("inferred") is None
-                else [event for event in interval["inferred"] if event["id"] in kept],
-            }
+            {key: value for key, value in interval.items() if key not in ATOMIC_KEYS}
             for interval in self.intervals[chapter.first : chapter.last + 1]
         ]
-        atomic = [event for interval in intervals for event in self._atomic(interval)]
-        listed = {
-            event["id"] for event in (*narrative_events, *continuity["continuing"], *continuity["earlier"], *atomic)
-        }
+        listed = {event["id"] for event in (*narrative_events, *continuity["continuing"], *continuity["earlier"])}
         narrative_events = [_unplaced(_resolving(event, listed)) for event in narrative_events]
         continuity["continuing"] = [_unplaced(_resolving(event, listed)) for event in continuity["continuing"]]
-        refs = referenced([narrative_events, continuity, atomic])
-        told = referenced([narrative_events, continuity["continuing"], atomic])
+        refs = referenced([narrative_events, continuity])
+        told = referenced([narrative_events, continuity["continuing"]])
         saves = [self._pruned(save, refs, told) for save in self._saves(chapter)]
         covers = self._covers(chapter)
         restricted: dict[str, Any] = {}
         for key, value in self.package.items():
-            restricted[key] = {"saves": saves, "intervals": intervals, "narrative": narrative_events}.get(key, value)
+            if key not in UNCARRIED_KEYS:
+                restricted[key] = {"saves": saves, "intervals": intervals, "narrative": narrative_events}.get(
+                    key, value
+                )
         restricted["chapter"] = {
             "index": index,
             "count": count,
@@ -695,30 +655,34 @@ class _Planner:
         }
 
     def _active(self, views: Sequence[Mapping[str, Any]], chapter: Chapter) -> set[str]:
-        """The IDs of the ``views`` with something the chapter tells (ADR-0025): a constituent filed in the chapter
-        or itself active there, or an atomic one. Without the atomic stream, an atomic constituent counts only for a
-        view with attributes; a member of a group told earlier never counts."""
+        """The IDs of the ``views`` with something the chapter tells (ADR-0025, ADR-0031): a constituent filed in the
+        chapter or itself active there, or figures to tell and a part of its own there. A member of a group told
+        earlier never counts."""
         filed = {event["id"] for event in self._filed(chapter)}
+        own = {view["id"] for view in views if "attributes" in view and self._own_part(view["id"], chapter)}
         active: set[str] = set()
         while True:
             # A development active through another one waits for it; the set only grows, so this ends.
-            found = {
+            found = own | {
                 view["id"]
                 for view in views
-                if any(
-                    identifier in filed
-                    or identifier in active
-                    or (identifier not in self.narrative_ids and (chapter.atomic or "attributes" in view))
-                    for identifier in view["constituents"]
-                )
+                if any(identifier in filed or identifier in active for identifier in view["constituents"])
             }
             if found == active:
                 return active
             active = found
 
+    def _own_part(self, identifier: str, chapter: Chapter) -> bool:
+        """Whether a narrative event has an interval in the chapter that none of its narrative constituents has: its
+        atomic events happen there, though no chapter lists them."""
+        inside = {position for position in self.placed[identifier] if chapter.first <= position <= chapter.last}
+        for constituent in self.events[identifier].get("constituents") or ():
+            inside -= self.placed.get(constituent) or set()
+        return bool(inside)
+
     def _view(self, event: Mapping[str, Any], chapter: Chapter) -> dict[str, Any]:
         """A narrative event as ``chapter`` carries its own part of it, selected from its entry (ADR-0025):
-        ``VIEW_KEYS`` and the constituents inside the chapter.
+        ``VIEW_KEYS`` and the narrative constituents inside the chapter.
 
         Running past the chapter, it is its standing at the chapter's closing save: ``STANDING_KEYS`` from the latest
         standing by the chapter's last interval and ``as_of``, the date of that standing's save. One with no standing
@@ -775,17 +739,6 @@ class _Planner:
     def _inside(self, identifier: str, chapter: Chapter) -> bool:
         """Whether an event the package places happens in one of the chapter's intervals."""
         return any(chapter.first <= position <= chapter.last for position in self.placed.get(identifier) or ())
-
-    def _closure(self, roots: Iterable[Mapping[str, Any]]) -> set[str]:
-        seen: set[str] = set()
-        pending = [constituent for root in roots for constituent in root.get("constituents") or ()]
-        while pending:
-            identifier = pending.pop()
-            if identifier in seen:
-                continue
-            seen.add(identifier)
-            pending.extend((self.events.get(identifier) or {}).get("constituents") or ())
-        return seen
 
     def _saves(self, chapter: Chapter) -> list[Mapping[str, Any]]:
         saves = self.package["saves"]

@@ -41,6 +41,14 @@ VERDICTS: Final = ("stated", "low", "member", "buried", "missing")
 """The verdicts, best first."""
 _TIER_CLASSES: Final = {"member": "member", "cited only": "buried", "explained": "buried", "below": "missing"}
 """The verdict a candidate in each tier but top-level gives."""
+BALANCE_VERDICTS: Final = {
+    "stated": "stated",
+    "low": "low",
+    "member": "member",
+    "buried": "missing",
+    "missing": "missing",
+}
+"""Where the balance line counts each verdict: a buried entry counts as missing (ADR-0031), keeping its label."""
 FACTION_NAMES: Final = {
     "AlienCouncil": "the Aliens",
     "AppeaseCouncil": "the Protectorate",
@@ -1258,7 +1266,10 @@ def _tally(entries: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     told = [entry for entry in entries if entry["known_gap"] is None]
     return {
         "entries": len(entries),
-        "verdicts": {verdict: sum(1 for entry in told if entry["verdict"] == verdict) for verdict in VERDICTS},
+        "verdicts": {
+            counted: sum(1 for entry in told if BALANCE_VERDICTS[entry["verdict"]] == counted)
+            for counted in dict.fromkeys(BALANCE_VERDICTS.values())
+        },
         "known_gaps": len(entries) - len(told),
     }
 

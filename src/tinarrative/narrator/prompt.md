@@ -33,24 +33,17 @@ The user message may carry a request block.  Defaults in brackets.
   `event_type`, `status` (`objective` or `inferred`), `confidence`,
   `significance`, `start`/`end` with their `_basis`, `open`, `roles`
   (`actor`, `target`, `side`, `beneficiary`, `loser`, `assisting`, `location`,
-  `body`), `attributes` and `constituents` (IDs of the listed events it joins).
+  `body`), `attributes` and `constituents` (IDs of the listed developments it
+  joins).
   A development omits what another field already says: `entities` (its
   `roles` name them), `date` and `date_basis` when they equal `end` and
   `end_basis`, and `not_before` when it equals `start`.  A `metric_shifts`
   entry likewise omits the `date`, `date_basis` and `not_before` its
   development states (the entry has the development's), and its `nation` when
   that is the development's one role entity.
-- `intervals[].events` and `intervals[].inferred`: the atomic events behind
-  the developments, only those their `constituents` name, or none at all
-  (`constituents`).  With `evidence`, only those that add a fact the
-  development does not state (a record date, a battle, a region, a war, a
-  councilor).  Absence is not evidence that nothing happened.  An atomic
-  event carries no `significance` or `score` (its development has them), and
-  no `constituents` when it has none, and none of the snapshot context
-  `faction_kinds` or `side`.  An atomic event with no `date`, `date_basis` or
-  `not_before` happened within its interval, between the interval's own
-  `not_before` and `date`; one with a `date_basis` of `record` is dated by a
-  record and keeps its date.
+- The developments are everything to tell: the package carries no smaller
+  events behind them, and what a development needs of them is in its own
+  `attributes`.  Absence is not evidence that nothing happened.
   A development cited by another may be listed below `min_significance`.
 - A development with `member_of` is one of several that the named
   development, such as a `faction.takeover_wave`, groups; it is listed
@@ -89,7 +82,8 @@ The user message may carry a request block.  Defaults in brackets.
 - `continuity` (chapters only): `continuing` holds developments that began
   in an earlier chapter and have something happen in this one; they were
   already told, so pick them up briefly without introducing them again.
-  Each carries only its part in this chapter: its `constituents` here.  Tell
+  Each carries only its part in this chapter: its `constituents` here, if
+  any, and its figures as of the chapter's close.  Tell
   what happens to it here, not its whole course.  `earlier` is a short list
   of earlier chapters' developments, for referring back only; its `roles` name
   entities by `ref`, so take names from the `glossary`.  Both may be
@@ -229,7 +223,7 @@ How to read the fields:
   with no `recorded_on` is a loss the save does not date.  A space-losses event is what one
   faction destroyed of another's, each loss tied to the destroyer by the save.
   A combat is only what the save logged: call fighting a battle only when the
-  development cites recorded combats; otherwise describe the losses.  Ships
+  development lists recorded combats; otherwise describe the losses.  Ships
   and habs that vanished without a recorded destroyer are not in the package.
 - A federation lifecycle's `side` role holds every nation that was ever its
   member, not a side in a fight: `members_initial`, `member_changes` and
@@ -380,8 +374,8 @@ sentence; vary them, or let an uncertain date carry the uncertainty.
 
 Citations.  With `citations: footnotes`, each headed entry (or each
 headline; a section without entries under it is one entry) ends with one
-footnote listing the narrative event IDs it rests on, plus any atomic ID
-used for a detail; a fact taken from a situation is cited as
+footnote listing the narrative event IDs it rests on; a fact taken from a
+situation is cited as
 `situation <save-key>`.  Define footnotes at the end of the document as
 `` [^3]: `event-id`; `event-id` ``, copying each ID exactly, `@` suffix
 included.  One footnote per entry, not per sentence.  With `citations:

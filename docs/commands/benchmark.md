@@ -971,7 +971,7 @@ those that center on every concern ahead of those that do not, then by score:
 | `stated` | A top-level event at or above the entry's floor. |
 | `low` | A top-level event below the floor (a `campaign_defining` floor met at major). |
 | `member` | A member kept by a group in the package. |
-| `buried` | An event the package reaches only as evidence: cited only, or explained. |
+| `buried` | An event the package reaches only as evidence: cited only, or explained. The narrator never reads it. |
 | `missing` | Below the package, or no candidate. The best one below still prints. |
 
 An entry marked a [known gap](../../benchmarks/README.md#must-tell-lists) is a placeholder for an episode no event
@@ -1014,7 +1014,9 @@ below, or, with none, each candidate of the best verdict short of `missing`.
 
 Per campaign, the view prints the **cut-off** save; a **balance** line, the entries that concern the player's faction
 (the `player_faction` of the sample profile, by the game's name for it) against the rest, with their verdicts and
-the known gaps counted apart, as a readout and no quota; and a **ratio** line, the top-level events starting by the cut-off per entry. The ratio is a
+the known gaps counted apart, as a readout and no quota. It counts a `buried` entry as `missing`: the narrator reads
+only narrative events ([ADR-0031](../adr/0031-the-narrator-reads-only-narrative-events.md)), so it is never told,
+though the entry keeps its label and hints to show what the package holds; and a **ratio** line, the top-level events starting by the cut-off per entry. The ratio is a
 readout only: the list is incomplete by design, and no bound follows from it.
 
 At a tried state each verdict prints with the code's beside it (`missing (code: stated)`), and the fragmentation and

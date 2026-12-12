@@ -6,7 +6,7 @@ from __future__ import annotations
 from ..diff.render import render_value
 from ..model.entities import EntityDomain, EntityId, EntityRef
 from ..model.events import Event, Role, Significance
-from ..model.kinds import UNEXAMINED, EventKind, EvidenceRole, Reason, Rule, Scaling, ShareOf, Template
+from ..model.kinds import UNEXAMINED, EventKind, Reason, Rule, Scaling, ShareOf, Template
 from ..model.principles import Principle
 from ..model.values import FrozenMap, Observed, Unknown
 from .narrative import count as _count
@@ -195,7 +195,6 @@ _LIST_OPTIONAL = frozenset({"member", "before", "after"})
 FLEET_FACTION_CHANGED = EventKind(
     "fleet.faction_changed",
     plain("faction"),
-    EvidenceRole.BOOKKEEPING,
     TRANSITION,
     share=ShareOf.FLEET,
     scaling=Scaling.FLEET,
@@ -205,7 +204,6 @@ FLEET_FACTION_CHANGED = EventKind(
 FLEET_DOCKED_LOCATION_CHANGED = EventKind(
     "fleet.docked_location_changed",
     _trailing("docked location", EntityDomain.FACTION),
-    EvidenceRole.BOOKKEEPING,
     TRANSITION,
     base=Significance.TRIVIAL,
     reason=Reason(Principle.TRIVIAL_IS_A_ROLE, "regular fleet maneuvers; churn", 1),
@@ -213,7 +211,6 @@ FLEET_DOCKED_LOCATION_CHANGED = EventKind(
 FLEET_ORBIT_CHANGED = EventKind(
     "fleet.orbit_changed",
     _trailing("orbit", EntityDomain.FACTION),
-    EvidenceRole.BOOKKEEPING,
     TRANSITION,
     base=Significance.TRIVIAL,
     reason=Reason(Principle.TRIVIAL_IS_A_ROLE, "regular fleet maneuvers; churn", 1),
@@ -221,7 +218,6 @@ FLEET_ORBIT_CHANGED = EventKind(
 FLEET_BARYCENTER_CHANGED = EventKind(
     "fleet.barycenter_changed",
     _trailing("barycenter", EntityDomain.FACTION),
-    EvidenceRole.BOOKKEEPING,
     TRANSITION,
     base=Significance.TRIVIAL,
     reason=Reason(Principle.TRIVIAL_IS_A_ROLE, "regular fleet maneuvers; churn", 1),
@@ -229,7 +225,6 @@ FLEET_BARYCENTER_CHANGED = EventKind(
 FLEET_PARENT_CHANGED = EventKind(
     "fleet.parent_fleet_changed",
     _trailing("parent fleet", EntityDomain.FACTION),
-    EvidenceRole.BOOKKEEPING,
     TRANSITION,
     base=Significance.TRIVIAL,
     reason=Reason(Principle.TRIVIAL_IS_A_ROLE, "fleet reorganization; churn", 1),
@@ -237,7 +232,6 @@ FLEET_PARENT_CHANGED = EventKind(
 FLEET_IN_COMBAT_CHANGED = EventKind(
     "fleet.in_combat_changed",
     _trailing("in-combat flag", EntityDomain.FACTION),
-    EvidenceRole.BOOKKEEPING,
     TRANSITION,
     base=Significance.TRIVIAL,
     reason=Reason(Principle.TRIVIAL_IS_A_ROLE, "regular fleet maneuvers; churn", 1),
@@ -245,7 +239,6 @@ FLEET_IN_COMBAT_CHANGED = EventKind(
 FLEET_APPEARED = EventKind(
     "fleet.appeared",
     lambda event: _presence(event, EntityDomain.FACTION, "faction"),
-    EvidenceRole.BOOKKEEPING,
     frozenset({"side"}),
     base=Significance.TRIVIAL,
     reason=Reason(Principle.TRIVIAL_IS_A_ROLE, "regular fleet maneuvers - often merging and splitting; churn", 1),
@@ -253,7 +246,6 @@ FLEET_APPEARED = EventKind(
 FLEET_DISAPPEARED = EventKind(
     "fleet.disappeared",
     lambda event: _presence(event, EntityDomain.FACTION, "faction"),
-    EvidenceRole.BOOKKEEPING,
     frozenset({"side"}),
     base=Significance.TRIVIAL,
     reason=Reason(Principle.TRIVIAL_IS_A_ROLE, "regular fleet maneuvers - often merging and splitting; churn", 1),
@@ -261,7 +253,6 @@ FLEET_DISAPPEARED = EventKind(
 FACTION_FLEETS_CHANGED = EventKind(
     "faction.fleets_changed",
     list_changed,
-    EvidenceRole.BOOKKEEPING,
     frozenset({"transition"}),
     _LIST_OPTIONAL,
     base=Significance.TRIVIAL,
@@ -270,7 +261,6 @@ FACTION_FLEETS_CHANGED = EventKind(
 HAB_DOCKED_FLEETS_CHANGED = EventKind(
     "hab.docked_fleets_changed",
     list_changed,
-    EvidenceRole.BOOKKEEPING,
     frozenset({"transition"}),
     _LIST_OPTIONAL,
     base=Significance.TRIVIAL,
@@ -279,7 +269,6 @@ HAB_DOCKED_FLEETS_CHANGED = EventKind(
 SHIP_FLEET_CHANGED = EventKind(
     "ship.fleet_changed",
     plain("fleet"),
-    EvidenceRole.BOOKKEEPING,
     TRANSITION,
     base=Significance.TRIVIAL,
     reason=Reason(Principle.TRIVIAL_IS_A_ROLE, "regular fleet maneuvers; churn", 1),
@@ -287,7 +276,6 @@ SHIP_FLEET_CHANGED = EventKind(
 SHIP_LAST_REFIT_CHANGED = EventKind(
     "ship.last_refit_date_changed",
     contextual("last refit date", EntityDomain.FLEET, "fleet "),
-    EvidenceRole.BOOKKEEPING,
     TRANSITION,
     base=Significance.TRIVIAL,
     reason=Reason(Principle.TRIVIAL_IS_A_ROLE, "refit bookkeeping, churn by nature", 1),
@@ -295,7 +283,6 @@ SHIP_LAST_REFIT_CHANGED = EventKind(
 SHIP_APPEARED = EventKind(
     "ship.appeared",
     _ship_presence,
-    EvidenceRole.BOOKKEEPING,
     frozenset({"side"}),
     frozenset({"hull"}),
     base=Significance.TRIVIAL,
@@ -304,7 +291,6 @@ SHIP_APPEARED = EventKind(
 SHIP_DISAPPEARED = EventKind(
     "ship.disappeared",
     _ship_presence,
-    EvidenceRole.BOOKKEEPING,
     frozenset({"side"}),
     frozenset({"hull"}),
     base=Significance.TRIVIAL,
@@ -313,7 +299,6 @@ SHIP_DISAPPEARED = EventKind(
 FLEET_SHIPS_CHANGED = EventKind(
     "fleet.ships_changed",
     list_changed,
-    EvidenceRole.BOOKKEEPING,
     frozenset({"transition"}),
     _LIST_OPTIONAL,
     base=Significance.TRIVIAL,
@@ -323,7 +308,6 @@ FLEET_SHIPS_CHANGED = EventKind(
 HAB_FACTION_CHANGED = EventKind(
     "hab.faction_changed",
     plain("faction"),
-    EvidenceRole.BOOKKEEPING,
     TRANSITION,
     share=ShareOf.HAB,
     scaling=Scaling.HAB,
@@ -334,7 +318,6 @@ HAB_FACTION_CHANGED = EventKind(
 HAB_TYPE_CHANGED = EventKind(
     "hab.type_changed",
     _trailing("type", EntityDomain.FACTION),
-    EvidenceRole.BOOKKEEPING,
     TRANSITION,
     base=Significance.MINOR,
     rule=Rule.STAKED_HAB,
@@ -343,7 +326,6 @@ HAB_TYPE_CHANGED = EventKind(
 HAB_TIER_CHANGED = EventKind(
     "hab.tier_changed",
     _trailing("tier", EntityDomain.FACTION),
-    EvidenceRole.BOOKKEEPING,
     TRANSITION,
     base=Significance.MINOR,
     rule=Rule.STAKED_HAB,
@@ -352,7 +334,6 @@ HAB_TIER_CHANGED = EventKind(
 HAB_IN_COMBAT_CHANGED = EventKind(
     "hab.in_combat_changed",
     _trailing("in-combat flag", EntityDomain.FACTION),
-    EvidenceRole.BOOKKEEPING,
     TRANSITION,
     base=Significance.TRIVIAL,
     reason=Reason(Principle.TRIVIAL_IS_A_ROLE, "combat events bookkeeping; churn", 1),
@@ -360,7 +341,6 @@ HAB_IN_COMBAT_CHANGED = EventKind(
 HAB_UNDER_ASSAULT_CHANGED = EventKind(
     "hab.under_assault_changed",
     _trailing("under-assault flag", EntityDomain.FACTION),
-    EvidenceRole.BOOKKEEPING,
     TRANSITION,
     base=Significance.MINOR,
     rule=Rule.STAKED_HAB,
@@ -369,7 +349,6 @@ HAB_UNDER_ASSAULT_CHANGED = EventKind(
 HAB_UNDER_BOMBARDMENT_CHANGED = EventKind(
     "hab.under_bombardment_changed",
     _trailing("under-bombardment flag", EntityDomain.FACTION),
-    EvidenceRole.BOOKKEEPING,
     TRANSITION,
     base=Significance.MINOR,
     rule=Rule.STAKED_HAB,
@@ -378,7 +357,6 @@ HAB_UNDER_BOMBARDMENT_CHANGED = EventKind(
 HAB_CORE_COMPLETED_CHANGED = EventKind(
     "hab.core_completed_changed",
     _trailing("core-completed flag", EntityDomain.FACTION),
-    EvidenceRole.BOOKKEEPING,
     TRANSITION,
     base=Significance.TRIVIAL,
     reason=Reason(
@@ -388,7 +366,6 @@ HAB_CORE_COMPLETED_CHANGED = EventKind(
 HAB_APPEARED = EventKind(
     "hab.appeared",
     _hab_presence,
-    EvidenceRole.BOOKKEEPING,
     frozenset({"side"}),
     frozenset({"core_completed", "projected_arrival", "projected_completion"}),
     share=ShareOf.HAB,
@@ -400,7 +377,6 @@ HAB_APPEARED = EventKind(
 HAB_DISAPPEARED = EventKind(
     "hab.disappeared",
     lambda event: _presence(event, EntityDomain.FACTION, "faction"),
-    EvidenceRole.BOOKKEEPING,
     frozenset({"side"}),
     base=Significance.TRIVIAL,
     reason=Reason(
@@ -412,7 +388,6 @@ HAB_DISAPPEARED = EventKind(
 FACTION_HAB_DESTRUCTION_RECORDED = EventKind(
     "faction.hab_destruction_recorded",
     _destruction_recorded,
-    EvidenceRole.EVIDENCE,
     frozenset({"hab_type", "space_body", "destroyer", "recorded_on"}),
     frozenset({"hab", "owner"}),
     base=Significance.MINOR,
@@ -422,7 +397,6 @@ FACTION_HAB_DESTRUCTION_RECORDED = EventKind(
 FACTION_COMBAT_RECORDED = EventKind(
     "faction.combat_recorded",
     _combat_recorded,
-    EvidenceRole.EVIDENCE,
     frozenset({"sides", "winner", "hab_faction", "attack_count", "surprising", "recorded_on", "side_dry_mass"}),
     share=ShareOf.COMBAT,
     scaling=Scaling.BATTLE,
@@ -432,7 +406,6 @@ FACTION_COMBAT_RECORDED = EventKind(
 FACTION_COMBAT_ENTRY_REMOVED = EventKind(
     "faction.combat_entry_removed",
     _combat_entry_removed,
-    EvidenceRole.BOOKKEEPING,
     frozenset({"sides", "winner", "hab_faction", "attack_count", "surprising", "recorded_on"}),
     base=Significance.TRIVIAL,
     reason=Reason(Principle.TRIVIAL_IS_A_ROLE, "combat ledger cleanup; bookkeeping", 1),
@@ -441,7 +414,6 @@ FACTION_COMBAT_ENTRY_REMOVED = EventKind(
 HAB_ESTABLISHED = EventKind(
     "hab.established",
     _hab_established,
-    EvidenceRole.EVIDENCE,
     frozenset({"faction", "body"}),
     base=Significance.MAJOR,
     reason=UNEXAMINED,
@@ -449,7 +421,6 @@ HAB_ESTABLISHED = EventKind(
 FACTION_FIRST_HAB_ON_BODY = EventKind(
     "faction.first_hab_on_body",
     _first_hab_on_body,
-    EvidenceRole.EVIDENCE,
     frozenset({"body", "habs", "hab_count", "first_of_any_faction", "milestones"}),
     share=ShareOf.HAB,
     scaling=Scaling.HAB,
@@ -459,7 +430,6 @@ FACTION_FIRST_HAB_ON_BODY = EventKind(
 HAB_DESTROYED = EventKind(
     "hab.destroyed",
     _hab_destroyed,
-    EvidenceRole.EVIDENCE,
     frozenset({"hab_type", "body", "signals", "ambiguous"}),
     frozenset({"destroyer", "recorded_on", "destroyers", "recorded_dates", "candidates", "vanished"}),
     share=ShareOf.HAB,
@@ -470,7 +440,6 @@ HAB_DESTROYED = EventKind(
 FACTION_SPACE_LOSSES = EventKind(
     "faction.space_losses",
     _space_losses,
-    EvidenceRole.EVIDENCE,
     frozenset({"victim", "ships_lost", "habs_lost", "ships", "habs"}),
     share=ShareOf.SPACE_LOSSES,
     scaling=Scaling.SPACE_LOSS,

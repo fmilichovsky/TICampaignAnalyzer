@@ -7,7 +7,7 @@ from collections.abc import Callable
 
 from ..model.entities import EntityDomain
 from ..model.events import Event, Role, Significance
-from ..model.kinds import UNEXAMINED, EventKind, EvidenceRole, Reason, Rule, Scaling, ShareOf
+from ..model.kinds import UNEXAMINED, EventKind, Reason, Rule, Scaling, ShareOf
 from ..model.principles import Principle
 from .narrative import TRANSFERRED, count, narrative_kind, role
 from .text import TRANSITION, attribute_label, contextual, list_changed, subject_label, transition_label
@@ -38,7 +38,6 @@ def _faction_changed(event: Event) -> str:
 REGION_CHANGED = EventKind(
     "army.region_changed",
     contextual("region", EntityDomain.FACTION),
-    EvidenceRole.BOOKKEEPING,
     required=TRANSITION,
     optional=frozenset({"home_nation"}),
     base=Significance.MINOR,
@@ -47,7 +46,6 @@ REGION_CHANGED = EventKind(
 FACTION_CHANGED = EventKind(
     "army.faction_changed",
     _faction_changed,
-    EvidenceRole.BOOKKEEPING,
     required=TRANSITION,
     optional=frozenset({"home_nation"}),
     base=Significance.MAJOR,
@@ -56,7 +54,6 @@ FACTION_CHANGED = EventKind(
 DESTROYED_CHANGED = EventKind(
     "army.destroyed_changed",
     contextual("destroyed flag", EntityDomain.FACTION),
-    EvidenceRole.BOOKKEEPING,
     required=TRANSITION,
     optional=frozenset({"home_nation"}),
     base=Significance.MAJOR,
@@ -65,7 +62,6 @@ DESTROYED_CHANGED = EventKind(
 STRENGTH_CHANGED = EventKind(
     "army.strength_changed",
     contextual("strength", EntityDomain.FACTION),
-    EvidenceRole.BOOKKEEPING,
     required=TRANSITION,
     optional=frozenset({"home_nation"}),
     base=Significance.MINOR,
@@ -74,7 +70,6 @@ STRENGTH_CHANGED = EventKind(
 TYPE_CHANGED = EventKind(
     "army.type_changed",
     contextual("type", EntityDomain.FACTION),
-    EvidenceRole.BOOKKEEPING,
     required=TRANSITION,
     optional=frozenset({"home_nation"}),
     base=Significance.MINOR,
@@ -83,7 +78,6 @@ TYPE_CHANGED = EventKind(
 DEPLOYMENT_TYPE_CHANGED = EventKind(
     "army.deployment_type_changed",
     contextual("deployment type", EntityDomain.FACTION),
-    EvidenceRole.BOOKKEEPING,
     required=TRANSITION,
     optional=frozenset({"home_nation"}),
     base=Significance.MINOR,
@@ -92,7 +86,6 @@ DEPLOYMENT_TYPE_CHANGED = EventKind(
 HOME_REGION_CHANGED = EventKind(
     "army.home_region_changed",
     contextual("home region", EntityDomain.FACTION),
-    EvidenceRole.BOOKKEEPING,
     required=TRANSITION,
     optional=frozenset({"home_nation"}),
     base=Significance.MINOR,
@@ -101,7 +94,6 @@ HOME_REGION_CHANGED = EventKind(
 APPEARED = EventKind(
     "army.appeared",
     _presence("appeared"),
-    EvidenceRole.BOOKKEEPING,
     required=frozenset({"side"}),
     optional=frozenset({"deployment_type", "megafauna", "home_nation"}),
     rule=Rule.ARMY_PRESENCE,
@@ -111,7 +103,6 @@ APPEARED = EventKind(
 DISAPPEARED = EventKind(
     "army.disappeared",
     _presence("disappeared"),
-    EvidenceRole.BOOKKEEPING,
     required=frozenset({"side"}),
     optional=frozenset({"deployment_type", "megafauna", "home_nation"}),
     rule=Rule.ARMY_PRESENCE,
@@ -122,7 +113,6 @@ DISAPPEARED = EventKind(
 FACTION_ARMIES_CHANGED = EventKind(
     "faction.armies_changed",
     list_changed,
-    EvidenceRole.BOOKKEEPING,
     required=frozenset({"transition"}),
     optional=frozenset({"member", "before", "after"}),
     base=Significance.TRIVIAL,
@@ -131,7 +121,6 @@ FACTION_ARMIES_CHANGED = EventKind(
 NATION_ARMIES_CHANGED = EventKind(
     "nation.armies_changed",
     list_changed,
-    EvidenceRole.BOOKKEEPING,
     required=frozenset({"transition"}),
     optional=frozenset({"member", "before", "after"}),
     base=Significance.TRIVIAL,
@@ -140,7 +129,6 @@ NATION_ARMIES_CHANGED = EventKind(
 REGION_ARMIES_CHANGED = EventKind(
     "region.armies_changed",
     list_changed,
-    EvidenceRole.BOOKKEEPING,
     required=frozenset({"transition"}),
     optional=frozenset({"member", "before", "after"}),
     base=Significance.TRIVIAL,
@@ -186,7 +174,6 @@ DEMOBILIZATION = narrative_kind(
 NUCLEAR_DETONATIONS_CHANGED = EventKind(
     "region.nuclear_detonations_changed",
     contextual("nuclear detonations", EntityDomain.NATION),
-    EvidenceRole.BOOKKEEPING,
     required=TRANSITION | {"nation_before", "nation_after"},
     base=Significance.TRIVIAL,
     reason=Reason(Principle.TRIVIAL_IS_A_ROLE, "evidence for the nuclear strikes that cite the count", revision=1),

@@ -5,11 +5,11 @@
 
 [[events]]
 id = "major"  # the package `narrate` builds from saves
-args = ["--narrative", "--constituents", "evidence", "--format", "json", "--min-significance", "major"]
+args = ["--narrative", "--format", "json", "--min-significance", "major"]
 
 [[events]]
 id = "minor"
-args = ["--narrative", "--constituents", "evidence", "--format", "json", "--min-significance", "minor"]
+args = ["--narrative", "--format", "json", "--min-significance", "minor"]
 
 [[events]]
 id = "trivial-all"

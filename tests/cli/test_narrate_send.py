@@ -19,7 +19,6 @@ from tinarrative.cli import (
     EXIT_SUCCESS,
     EXIT_UNSUPPORTED_INPUT,
     EXIT_USAGE_ERROR,
-    NARRATE_CONSTITUENTS,
     main,
 )
 from tinarrative.host import HttpResponse
@@ -79,8 +78,6 @@ def _package_file(tmp_path_factory: pytest.TempPathFactory, monkeypatch_module: 
         "--narrative",
         "--min-significance",
         "major",
-        "--constituents",
-        NARRATE_CONSTITUENTS,
     ]
     monkeypatch_module.chdir(FIXTURE_DIR)
     monkeypatch_module.setattr("sys.stdout", out)
@@ -107,7 +104,7 @@ def host(monkeypatch: pytest.MonkeyPatch) -> FakeHost:
 def _settings(tmp_path: Path, text: str = "") -> Path:
     path = tmp_path / "settings.toml"
     path.write_text(
-        '[llm]\nmax_input_tokens = 11000\nprovider = "anthropic"\nmodel = "some-model"\n'
+        '[llm]\nmax_input_tokens = 10800\nprovider = "anthropic"\nmodel = "some-model"\n'
         'api_key_env = "TEST_NARRATOR_KEY"\nchars_per_token = 3\n' + text,
         encoding="utf-8",
     )
@@ -166,7 +163,7 @@ def test_the_provider_settings_never_change_the_plan_or_the_requests(
     tmp_path: Path, host: FakeHost, capsys: pytest.CaptureFixture[str]
 ) -> None:
     plain = tmp_path / "plain.toml"
-    plain.write_text("[llm]\nmax_input_tokens = 11000\nchars_per_token = 3\n", encoding="utf-8")
+    plain.write_text("[llm]\nmax_input_tokens = 10800\nchars_per_token = 3\n", encoding="utf-8")
 
     assert main(["narrate", *PACKAGE, "--config", str(plain), "--output", str(tmp_path / "plain")]) == EXIT_SUCCESS
     assert _narrate(tmp_path, "--send", "--model", "other-model", host=host) == EXIT_SUCCESS
@@ -349,7 +346,7 @@ def test_assemble_without_a_plan_is_an_input_error(tmp_path: Path, capsys: pytes
     [
         (["--send"], "--send"),
         (["--output", "x", "--model", "m"], "--output, --model"),
-        (["--constituents", "all"], "--constituents"),
+        (["--min-significance", "minor"], "--min-significance"),
         (SAVES, "PATH"),
     ],
 )

@@ -4,9 +4,8 @@
 ```
 tinarrative narrate [--package FILE] [--campaign SELECTOR]
                     [--min-significance {trivial,minor,major,campaign_defining}]
-                    [--constituents {all,evidence,none}] [--citations {footnotes,none}]
-                    [--style {chronicle,headlines}] [--length WORDS] [--output DIR] [--send]
-                    [--force] [--assemble DIR] [--profile NAME]
+                    [--citations {footnotes,none}] [--style {chronicle,headlines}] [--length WORDS]
+                    [--output DIR] [--send] [--force] [--assemble DIR] [--profile NAME]
                     [--provider {anthropic,openai,openrouter,ollama}] [--model MODEL]
                     [--base-url URL] [--max-input-tokens TOKENS] [--max-output-tokens TOKENS]
                     [--temperature TEMPERATURE] [--config FILE] [--jobs N]
@@ -37,7 +36,9 @@ tinarrative narrate --assemble run/
 
 Saves are chosen as described in [saves and campaigns](README.md#saves-and-campaigns). `--package` narrates a package
 from [`events --narrative --format json`](events.md#narrator-package) instead; save paths, `--campaign`,
-`--min-significance`, `--constituents` and `--jobs` do not apply to it.
+`--min-significance` and `--jobs` do not apply to it. Built from saves, the package is the one
+`events --narrative --format json` prints. A request carries only its narrative events, never an atomic event, whatever
+the package holds ([ADR-0031](../adr/0031-the-narrator-reads-only-narrative-events.md)).
 
 ## Options
 
@@ -48,7 +49,6 @@ from [`events --narrative --format json`](events.md#narrator-package) instead; s
 | `--package FILE` | A narrator package from 'events --narrative --format json' to narrate instead; '-' reads stdin. |
 | `--campaign SELECTOR` | The campaign to use when the saves hold several: a key, a unique key prefix, a listing number or 'latest'. |
 | `--min-significance trivial\|minor\|major\|campaign_defining` | Lowest significance of a narrative event told, from saves (default major). |
-| `--constituents all\|evidence\|none` | Which events behind the narrative events the model also gets (default evidence). |
 | `--citations footnotes\|none` | Footnotes citing event IDs, or none (default footnotes). |
 | `--style chronicle\|headlines` | Running prose or headlines (default chronicle). |
 | `--length WORDS` | Target length of the whole history (default: from how much happened). |
@@ -73,9 +73,8 @@ their estimated input tokens are most even. A development is
 told in the chapter where it starts; a chapter carries a development that began earlier or runs on past it only as its
 own part there, a chapter view, and the others only through a capped digest
 ([ADR-0025](../adr/0025-a-chapter-carries-only-what-it-tells.md)). A development that runs past a chapter is shown
-there as it stood at the chapter's closing save. A single interval between two saves that does not
-fit with its atomic events becomes a chapter of its own without them; the plan marks it `atomic_dropped`. When it does
-not fit even so, the command stops before writing the plan or the requests (exit 2): raise
+there as it stood at the chapter's closing save. When a single interval between two saves does not
+fit, the command stops before writing the plan or the requests (exit 2): raise
 `llm.max_input_tokens` or `--max-input-tokens`. With `--output DIR` the message names `DIR/costs.json` and its chart
 `DIR/costs.html`, which say what makes each interval costly. No option sections the prose: the prompt has the
 model divide it by what happened, each section a stretch of the history with its date range, inside the chapter's
@@ -103,8 +102,7 @@ earlier developments continuing there) that add up to its `total`. It does not d
 written even when the command stops over budget, so it shows which interval is too costly and why.
 
 `costs.html` is the cost chart: a page that opens from disk and loads nothing from the network. It stacks each
-interval's parts against `llm.max_input_tokens` and, when there is a plan, each planned chapter's parts, with the
-atomic stream on top. Hovering a bar or moving to it with the arrow keys shows its parts in thousands of tokens; the
+interval's parts against `llm.max_input_tokens` and, when there is a plan, each planned chapter's parts. Hovering a bar or moving to it with the arrow keys shows its parts in thousands of tokens; the
 table under each chart holds every value.
 
 The run stops at the first failed chapter (exit 10) and keeps the chapters before it; a rerun resumes there.

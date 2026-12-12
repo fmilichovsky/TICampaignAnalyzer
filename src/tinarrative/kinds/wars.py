@@ -4,13 +4,10 @@ from __future__ import annotations
 
 from ..model.entities import EntityDomain
 from ..model.events import Event, Role, Significance
-from ..model.kinds import UNEXAMINED, EventKind, EvidenceRole, Scaling, ShareOf, Template
+from ..model.kinds import UNEXAMINED, EventKind, Scaling, ShareOf, Template
 from ..model.values import Unknown
 from .narrative import narrative_kind, role
 from .text import attribute_label, attribute_text, list_changed, plain, region_count, subject_label, transition_label
-
-BOOKKEEPING = EvidenceRole.BOOKKEEPING
-EVIDENCE = EvidenceRole.EVIDENCE
 
 
 def _side_list(event: Event) -> str:
@@ -51,7 +48,6 @@ def _alliance_list(side: str) -> Template:
 APPEARED = EventKind(
     "war.appeared",
     _presence("appeared"),
-    EVIDENCE,
     frozenset({"side"}),
     optional=frozenset({"started_on"}),
     base=Significance.MAJOR,
@@ -60,7 +56,6 @@ APPEARED = EventKind(
 DISAPPEARED = EventKind(
     "war.disappeared",
     _presence("disappeared"),
-    EVIDENCE,
     frozenset({"side"}),
     base=Significance.MAJOR,
     reason=UNEXAMINED,
@@ -68,7 +63,6 @@ DISAPPEARED = EventKind(
 ALLIANCE_CHANGED = EventKind(
     "war.alliance_changed",
     _alliance_changed,
-    EVIDENCE,
     frozenset({"side", "member", "transition"}),
     base=Significance.MAJOR,
     reason=UNEXAMINED,
@@ -76,7 +70,6 @@ ALLIANCE_CHANGED = EventKind(
 ATTACKER_CHANGED = EventKind(
     "war.attacker_changed",
     plain("attacker"),
-    BOOKKEEPING,
     required=frozenset({"transition", "before", "after"}),
     base=Significance.MINOR,
     reason=UNEXAMINED,
@@ -84,7 +77,6 @@ ATTACKER_CHANGED = EventKind(
 DEFENDER_CHANGED = EventKind(
     "war.defender_changed",
     plain("defender"),
-    BOOKKEEPING,
     required=frozenset({"transition", "before", "after"}),
     base=Significance.MINOR,
     reason=UNEXAMINED,
@@ -92,7 +84,6 @@ DEFENDER_CHANGED = EventKind(
 LAST_FIGHTING_CHANGED = EventKind(
     "war.last_fighting_changed",
     plain("date of last fighting"),
-    EVIDENCE,
     required=frozenset({"transition", "before", "after"}),
     base=Significance.MINOR,
     reason=UNEXAMINED,
@@ -100,7 +91,6 @@ LAST_FIGHTING_CHANGED = EventKind(
 ATTACKING_ALLIANCE_CHANGED = EventKind(
     "war.attacking_alliance_changed",
     _alliance_list("attacking"),
-    BOOKKEEPING,
     required=frozenset({"transition"}),
     optional=frozenset({"member", "before", "after"}),
     base=Significance.MINOR,
@@ -109,7 +99,6 @@ ATTACKING_ALLIANCE_CHANGED = EventKind(
 DEFENDING_ALLIANCE_CHANGED = EventKind(
     "war.defending_alliance_changed",
     _alliance_list("defending"),
-    BOOKKEEPING,
     required=frozenset({"transition"}),
     optional=frozenset({"member", "before", "after"}),
     base=Significance.MINOR,
@@ -118,7 +107,6 @@ DEFENDING_ALLIANCE_CHANGED = EventKind(
 NATION_WARS_CHANGED = EventKind(
     "nation.wars_changed",
     list_changed,
-    BOOKKEEPING,
     required=frozenset({"transition"}),
     optional=frozenset({"member", "before", "after"}),
     base=Significance.MINOR,
