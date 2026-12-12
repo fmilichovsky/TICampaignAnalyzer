@@ -764,6 +764,7 @@ DIPLOMATIC_REALIGNMENT = narrative_kind(
         "rivals_gained",
         "rivals_lost",
         "reversed_partners",
+        "relation_changes",
         "partner_count",
         "executive",
         "strength_rank",
