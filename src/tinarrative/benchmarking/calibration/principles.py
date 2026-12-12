@@ -91,12 +91,13 @@ def load_records(path: Path) -> dict[str, PrincipleRecord]:
 
 
 def citations() -> list[Citation]:
-    """Every stated reason of the code's kinds and scalings."""
+    """Every stated reason of the code's kinds, their novelties and the scalings."""
     from tinarrative.kinds.registry import KINDS
     from tinarrative.model.kinds import Reason
     from tinarrative.narrative.scalings import SCALINGS
 
     owned = [(f"kind {event_type}", kind.reason) for event_type, kind in KINDS.items()]
+    owned += [(f"novelty {event_type}", kind.novelty.reason) for event_type, kind in KINDS.items() if kind.novelty]
     owned += [(f"scaling {scaling.value}", spec.reason) for scaling, spec in SCALINGS.items()]
     return [
         Citation(owner, reason.principle.identifier, reason.revision)

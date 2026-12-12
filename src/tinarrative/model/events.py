@@ -257,8 +257,14 @@ class Event:
     intervals: tuple[str, ...] = ()
     roles: tuple[tuple[Role, EntityRef], ...] = ()
     standings: tuple[Standing, ...] = ()
+    occurrence: int | None = None
+    """The event's occurrence, set where its kind declares a novelty (ADR-0031); ``None`` otherwise."""
+    lift: int = 0
+    """The points the novelty lifts the event by at its occurrence; ``score`` holds them up to 100."""
 
     def __post_init__(self) -> None:
+        if self.lift < 0 or (self.lift and self.occurrence is None):
+            raise ValueError(f"event {self.id}: a lift of {self.lift} needs an occurrence and is never negative")
         if self.score == UNSCORED:
             object.__setattr__(self, "score", self.significance.base)
         elif Significance.of(self.score) is not self.significance:
@@ -305,6 +311,8 @@ class Event:
         }
         if self.significance_basis is not None:
             document["significance_basis"] = self.significance_basis.to_dict()
+        if self.occurrence is not None:
+            document["novelty"] = {"occurrence": self.occurrence, "lift": self.lift}
         if self.is_narrative:
             document.update(
                 {

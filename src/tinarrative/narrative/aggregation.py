@@ -32,6 +32,7 @@ from ..model.kinds import EventKind
 from ..model.values import Observed, Unknown
 from ..reconstruction.common import Support, cite, lower
 from .chronology import chronological, interval_keys, interval_of, interval_sort_key, qualified_id
+from .novelty import Kinds, lifted
 from .shares import SaveShares
 from .significance import IntervalShares, score_event
 from .situation import SituationReport
@@ -436,7 +437,8 @@ def aggregate(
 ) -> list[Event]:
     """Rules run in layers derived from what they read and which ``kinds`` have exclusive constituents, each layer by
     rule name. ``kinds`` is the registry; tests pass their own to declare fixture kinds exclusive. ``shares`` are the
-    saves' shares (one per situation report) that scale the narrative events; without them none is scaled.
+    saves' shares (one per situation report) that scale the narrative events; without them none is scaled. A type's
+    events are lifted by their kind's novelty once its last emitting layer has run.
 
     Narrative events already in ``stream`` are hidden from a rule that does not read their type, like those the rules
     build. These programming errors raise ``ValueError``: a duplicate rule name or event ID (naming the rule when one
@@ -458,6 +460,9 @@ def aggregate(
         if (kind := kinds(event_type)) is not None and kind.exclusive_constituents
     )
     layers = rule_layers(rules, exclusive)
+    last_emitted = {
+        event_type: index for index, layer in enumerate(layers) for rule in layer for event_type in rule.emitted_types
+    }
     started = time.perf_counter()
     build = NarrativeBuilder(situations, shares)
     built: list[Event] = []
@@ -480,11 +485,24 @@ def aggregate(
                 _check(rule, event, seen, same_layer)
             logger.debug("narrative rule done %s", fields(rule=rule.name, layer=layer, events=len(events)))
             built.extend(events)
+        built = _lift_complete(
+            built, {event_type for event_type, index in last_emitted.items() if index == layer}, kinds
+        )
     _check_exclusive(built, _owners(chronological([*stream, *built]), exclusive))
     narrative = chronological(built)
     logger.info("narrative aggregated %s", fields(rules=len(rules), stream=len(stream), events=len(narrative)))
     timing.info("aggregate %s", fields(seconds=round(time.perf_counter() - started, 4)))
     return narrative
+
+
+def _lift_complete(built: list[Event], complete: set[str], kinds: Kinds) -> list[Event]:
+    """``built`` with the events of the ``complete`` types, whose every emitter has run, lifted by their kinds'
+    novelties, before any rule that reads them runs (ADR-0031)."""
+    if not complete:
+        return built
+    finished = lifted([event for event in built if event.event_type in complete], kinds)
+    by_id = {event.id: event for event in finished}
+    return [by_id.get(event.id, event) for event in built]
 
 
 def rule_layers(rules: Sequence[NarrativeRule], exclusive: frozenset[str]) -> list[list[NarrativeRule]]:

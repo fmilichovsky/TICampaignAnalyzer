@@ -424,6 +424,18 @@ def test_an_event_score_defaults_to_its_level_base_and_never_leaves_its_band() -
         _event(significance=Significance.CAMPAIGN_DEFINING, score=101)
 
 
+def test_an_event_shows_its_occurrence_and_lift_only_where_its_kind_declares_a_novelty() -> None:
+    plain = _event(significance=Significance.MAJOR, score=60)
+    lifted = replace(plain, occurrence=2, lift=10)
+
+    assert "novelty" not in plain.to_dict()
+    assert lifted.to_dict()["novelty"] == {"occurrence": 2, "lift": 10}
+    with pytest.raises(ValueError, match="needs an occurrence"):
+        replace(plain, lift=10)
+    with pytest.raises(ValueError, match="never negative"):
+        replace(lifted, lift=-1)
+
+
 def _event(**overrides: object) -> Event:
     fields: dict[str, object] = {
         "id": "nation.renamed/nation:1",

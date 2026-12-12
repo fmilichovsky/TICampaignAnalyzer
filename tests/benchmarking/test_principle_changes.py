@@ -20,7 +20,7 @@ from tinarrative.benchmarking.calibration.principles import (
     render_lines,
 )
 from tinarrative.kinds.registry import KINDS
-from tinarrative.model.kinds import UNEXAMINED, Measure, Reason, Scaling
+from tinarrative.model.kinds import UNEXAMINED, Measure, Novelty, Reason, Scaling
 from tinarrative.model.principles import Principle
 from tinarrative.narrative.scalings import ScalingSpec
 
@@ -90,7 +90,11 @@ def test_the_comment_starts_with_its_marker_and_says_when_nothing_changed() -> N
 def test_the_codes_citations_are_its_stated_reasons(monkeypatch: pytest.MonkeyPatch) -> None:
     stated = Reason(Principle.THE_ORDINARY_INSTANCE, "the rise of a regional power", revision=1)
     some = next(iter(KINDS.values()))
-    kinds = {"kind.stated": replace(some, reason=stated), "kind.unexamined": replace(some, reason=UNEXAMINED)}
+    kinds = {
+        "kind.stated": replace(some, reason=stated),
+        "kind.unexamined": replace(some, reason=UNEXAMINED, novelty=Novelty(2, UNEXAMINED)),
+        "kind.novel": replace(some, reason=UNEXAMINED, novelty=Novelty(2, stated)),
+    }
     scalings = {
         Scaling.POWER: ScalingSpec(Measure.POWER, rise=0.1, reason=stated),
         Scaling.HAB: ScalingSpec(Measure.HAB, rise=0.1, reason=UNEXAMINED),
@@ -100,6 +104,7 @@ def test_the_codes_citations_are_its_stated_reasons(monkeypatch: pytest.MonkeyPa
 
     assert citations() == [
         Citation("kind kind.stated", Principle.THE_ORDINARY_INSTANCE.identifier, 1),
+        Citation("novelty kind.novel", Principle.THE_ORDINARY_INSTANCE.identifier, 1),
         Citation("scaling power", Principle.THE_ORDINARY_INSTANCE.identifier, 1),
     ]
 
