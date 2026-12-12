@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..model.events import Event, Significance
-from ..model.kinds import UNEXAMINED, EventKind, EvidenceRole
+from ..model.kinds import UNEXAMINED, EventKind
 from .text import attribute_label, attribute_text, subject_label
 
 
@@ -21,7 +21,6 @@ def _transaction_recorded(event: Event) -> str:
 TRANSACTION_RECORDED = EventKind(
     "faction.transaction_recorded",
     _transaction_recorded,
-    EvidenceRole.EVIDENCE,
     required=frozenset({"label", "resource", "amount", "recorded_on"}),
     base=Significance.MINOR,
     reason=UNEXAMINED,

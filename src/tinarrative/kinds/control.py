@@ -6,7 +6,7 @@ from collections.abc import Callable
 
 from ..model.entities import EntityDomain, EntityRef
 from ..model.events import Event, Role, Significance
-from ..model.kinds import UNEXAMINED, EventKind, EvidenceRole, Reason, Scaling, ShareOf
+from ..model.kinds import UNEXAMINED, EventKind, Reason, Scaling, ShareOf
 from ..model.principles import Principle
 from ..model.values import Unknown
 from .narrative import count, has_role, narrative_kind, role
@@ -21,9 +21,6 @@ from .text import (
     subject_label,
     transition_label,
 )
-
-BOOKKEEPING = EvidenceRole.BOOKKEEPING
-EVIDENCE = EvidenceRole.EVIDENCE
 
 
 def _controller_changed(event: Event) -> str:
@@ -106,7 +103,6 @@ def _nation_control_changed(event: Event) -> str:
 CONTROL_POINT_CONTROLLER_CHANGED = EventKind(
     "control_point.controller_changed",
     _controller_changed,
-    BOOKKEEPING,
     required=TRANSITION,
     optional=frozenset({"loss_recorded_on"}),
     share=ShareOf.CONTROL_POINT,
@@ -119,12 +115,11 @@ CONTROL_POINT_CONTROLLER_CHANGED = EventKind(
     ),
 )
 CONTROL_POINT_NATION_CHANGED = EventKind(
-    "control_point.nation_changed", plain("nation"), BOOKKEEPING, TRANSITION, base=Significance.MINOR, reason=UNEXAMINED
+    "control_point.nation_changed", plain("nation"), TRANSITION, base=Significance.MINOR, reason=UNEXAMINED
 )
 CONTROL_POINT_APPEARED = EventKind(
     "control_point.appeared",
     _control_point_presence,
-    BOOKKEEPING,
     frozenset({"side"}),
     base=Significance.MINOR,
     reason=UNEXAMINED,
@@ -132,7 +127,6 @@ CONTROL_POINT_APPEARED = EventKind(
 CONTROL_POINT_DISAPPEARED = EventKind(
     "control_point.disappeared",
     _control_point_presence,
-    BOOKKEEPING,
     frozenset({"side"}),
     base=Significance.MINOR,
     reason=UNEXAMINED,
@@ -140,7 +134,6 @@ CONTROL_POINT_DISAPPEARED = EventKind(
 CONTROL_POINT_LOSS_RECORDED = EventKind(
     "control_point.loss_recorded",
     _loss_recorded,
-    BOOKKEEPING,
     required=frozenset({"recorded_on"}),
     optional=frozenset({"previous_recorded_on"}),
     base=Significance.MINOR,
@@ -149,7 +142,6 @@ CONTROL_POINT_LOSS_RECORDED = EventKind(
 FACTION_CONTROL_POINTS_CHANGED = EventKind(
     "faction.control_points_changed",
     _members("control points"),
-    BOOKKEEPING,
     required=frozenset({"transition"}),
     optional=frozenset({"member", "before", "after"}),
     base=Significance.MINOR,
@@ -158,7 +150,6 @@ FACTION_CONTROL_POINTS_CHANGED = EventKind(
 NATION_CONTROL_POINTS_CHANGED = EventKind(
     "nation.control_points_changed",
     _members("control points"),
-    BOOKKEEPING,
     required=frozenset({"transition"}),
     optional=frozenset({"member", "before", "after"}),
     base=Significance.MINOR,
@@ -168,7 +159,6 @@ NATION_CONTROL_POINTS_CHANGED = EventKind(
 COUNCILOR_FACTION_CHANGED = EventKind(
     "councilor.faction_changed",
     plain("faction"),
-    EVIDENCE,
     TRANSITION,
     share=ShareOf.LEFT_FACTION,
     scaling=Scaling.FACTION,
@@ -180,7 +170,6 @@ COUNCILOR_FACTION_CHANGED = EventKind(
 COUNCILOR_STATUS_CHANGED = EventKind(
     "councilor.status_changed",
     _councilor_field("status"),
-    EVIDENCE,
     TRANSITION,
     base=Significance.MINOR,
     reason=UNEXAMINED,
@@ -188,7 +177,6 @@ COUNCILOR_STATUS_CHANGED = EventKind(
 COUNCILOR_LOCATION_CHANGED = EventKind(
     "councilor.location_changed",
     _councilor_field("location"),
-    EVIDENCE,
     TRANSITION,
     base=Significance.TRIVIAL,
     reason=UNEXAMINED,
@@ -196,7 +184,6 @@ COUNCILOR_LOCATION_CHANGED = EventKind(
 COUNCILOR_DETAINING_FACTION_CHANGED = EventKind(
     "councilor.detaining_faction_changed",
     _councilor_field("detaining faction"),
-    EVIDENCE,
     TRANSITION,
     base=Significance.TRIVIAL,
     reason=Reason(
@@ -208,7 +195,6 @@ COUNCILOR_DETAINING_FACTION_CHANGED = EventKind(
 COUNCILOR_APPEARED = EventKind(
     "councilor.appeared",
     _councilor_presence,
-    EVIDENCE,
     frozenset({"side"}),
     base=Significance.TRIVIAL,
     reason=Reason(
@@ -220,7 +206,6 @@ COUNCILOR_APPEARED = EventKind(
 COUNCILOR_DISAPPEARED = EventKind(
     "councilor.disappeared",
     _councilor_presence,
-    EVIDENCE,
     frozenset({"side"}),
     base=Significance.TRIVIAL,
     reason=Reason(
@@ -232,7 +217,6 @@ COUNCILOR_DISAPPEARED = EventKind(
 FACTION_COUNCILORS_CHANGED = EventKind(
     "faction.councilors_changed",
     _members("councilors"),
-    BOOKKEEPING,
     required=frozenset({"transition"}),
     optional=frozenset({"member", "before", "after"}),
     base=Significance.MINOR,
@@ -242,7 +226,6 @@ FACTION_COUNCILORS_CHANGED = EventKind(
 ORGANIZATION_APPEARED = EventKind(
     "organization.appeared",
     _organization_presence,
-    BOOKKEEPING,
     frozenset({"side"}),
     base=Significance.TRIVIAL,
     reason=Reason(Principle.TRIVIAL_IS_A_ROLE, "organization churn", revision=1),
@@ -250,7 +233,6 @@ ORGANIZATION_APPEARED = EventKind(
 ORGANIZATION_DISAPPEARED = EventKind(
     "organization.disappeared",
     _organization_presence,
-    BOOKKEEPING,
     frozenset({"side"}),
     base=Significance.TRIVIAL,
     reason=Reason(Principle.TRIVIAL_IS_A_ROLE, "organization churn", revision=1),
@@ -258,7 +240,6 @@ ORGANIZATION_DISAPPEARED = EventKind(
 ORGANIZATION_ASSIGNED_COUNCILOR_CHANGED = EventKind(
     "organization.assigned_councilor_changed",
     plain("assigned councilor"),
-    BOOKKEEPING,
     TRANSITION,
     share=ShareOf.ORGANIZATION,
     scaling=Scaling.ORGANIZATION,
@@ -268,7 +249,6 @@ ORGANIZATION_ASSIGNED_COUNCILOR_CHANGED = EventKind(
 ORGANIZATION_FACTION_ORBIT_CHANGED = EventKind(
     "organization.faction_orbit_changed",
     plain("faction orbit"),
-    BOOKKEEPING,
     TRANSITION,
     base=Significance.MINOR,
     reason=UNEXAMINED,
@@ -276,7 +256,6 @@ ORGANIZATION_FACTION_ORBIT_CHANGED = EventKind(
 COUNCILOR_ORGS_CHANGED = EventKind(
     "councilor.orgs_changed",
     _members("organizations"),
-    EVIDENCE,
     required=frozenset({"transition"}),
     optional=frozenset({"member", "before", "after"}),
     base=Significance.TRIVIAL,
@@ -285,7 +264,6 @@ COUNCILOR_ORGS_CHANGED = EventKind(
 FACTION_UNASSIGNED_ORGS_CHANGED = EventKind(
     "faction.unassigned_orgs_changed",
     _members("unassigned organizations"),
-    BOOKKEEPING,
     required=frozenset({"transition"}),
     optional=frozenset({"member", "before", "after"}),
     base=Significance.TRIVIAL,
@@ -295,7 +273,6 @@ FACTION_UNASSIGNED_ORGS_CHANGED = EventKind(
 NATION_CONTROL_CHANGED = EventKind(
     "faction.nation_control_changed",
     _nation_control_changed,
-    BOOKKEEPING,
     required=frozenset(
         {
             "scope",

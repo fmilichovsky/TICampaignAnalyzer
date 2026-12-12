@@ -4,9 +4,9 @@
 ```
 tinarrative events [--campaign SELECTOR] [--format {markdown,json}]
                    [--min-significance {trivial,minor,major,campaign_defining}]
-                   [--constituents {all,evidence,none}]
-                   [--output MIN_SIGNIFICANCE:CONSTITUENTS:PATH] [--period {year,half,quarter}]
-                   [--inferred] [--changes] [--narrative] [--config FILE] [--jobs N]
+                   [--constituents {all,none}] [--output MIN_SIGNIFICANCE:CONSTITUENTS:PATH]
+                   [--period {year,half,quarter}] [--inferred] [--changes] [--narrative]
+                   [--config FILE] [--jobs N]
                    PATH [PATH ...]
 ```
 <!-- end generated -->
@@ -23,8 +23,8 @@ described in [saves and campaigns](README.md#saves-and-campaigns); one usable sa
 # Everything that happened in the campaign being played.
 tinarrative events ~/saves --campaign latest > report.md
 
-# The major narrative events only, each with the evidence behind it.
-tinarrative events ~/saves --narrative --min-significance major --constituents evidence
+# The major narrative events only, each with the events behind it.
+tinarrative events ~/saves --narrative --min-significance major --constituents all
 
 # The narrator package, for narrate --package or your own model.
 tinarrative events ~/saves --narrative --format json > package.json
@@ -46,7 +46,7 @@ tinarrative events ~/saves --narrative --format json \
 | `--campaign SELECTOR` | The campaign to use when the saves hold several: a key, a unique key prefix, a listing number or 'latest'. |
 | `--format markdown\|json` | Report format (default markdown). |
 | `--min-significance trivial\|minor\|major\|campaign_defining` | Lowest significance listed; with --narrative, of the narrative events (default trivial). |
-| `--constituents all\|evidence\|none` | With --narrative, which events behind the listed narrative events to list (default none). |
+| `--constituents all\|none` | With --narrative, which events behind the listed narrative events to list (default none). |
 | `--output MIN_SIGNIFICANCE:CONSTITUENTS:PATH` | Write the report to PATH with this significance cut and constituents instead of printing it; repeatable, the campaign is analyzed once. Not with --min-significance or --constituents. |
 | `--period year\|half\|quarter` | How the Markdown narrative section is grouped (default year). |
 | `--inferred` | Also list the events inferred in each interval, with the results they rest on. |
@@ -81,8 +81,9 @@ Entities are named as `Name (domain:key)`, such as `Germany (nation:3857)`. Ever
   - from `faction.nation_control_changed/executive/nation:20@2032-04-01T00:00:00`
 ```
 
-`(open)` marks a narrative event still under way in the last save. With `--narrative`, the interval sections list
-only the events that `--constituents` keeps.
+`(open)` marks a narrative event still under way in the last save. With `--narrative`, a narrative event below
+`--min-significance` is listed too when a listed one cites it, and the interval sections list only the events that
+`--constituents` keeps: with `all`, every atomic and inferred event behind the listed narrative events.
 
 `--format json` prints the same report as one document, with a situation report per save and a glossary of the
 entities it references. Every event carries a `significance` level and a `score` from 0 to 100.
@@ -91,7 +92,9 @@ entities it references. Every event carries a `significance` level and a `score`
 
 `events --narrative --format json` is the narrator package: the input of [`narrate --package`](narrate.md) and of any
 LLM narrator ([narrator](../narrator.md)). It holds the narrative events, a situation report per save, the glossary
-and, with `--constituents all` or `evidence`, the events behind them, but no file paths or locations in the saves.
+and, with `--constituents all`, the events behind them, but no file paths or locations in the saves. Those are for
+audit and drill-down: `narrate` never sends them to the model
+([ADR-0031](../adr/0031-the-narrator-reads-only-narrative-events.md)).
 
 ## Exit codes
 

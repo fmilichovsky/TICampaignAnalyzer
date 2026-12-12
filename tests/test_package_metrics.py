@@ -22,7 +22,6 @@ from tinarrative.benchmarking.manifest import decompress_samples, update_samples
 from tinarrative.benchmarking.metrics import (
     BASE_COLOUR,
     BUDGET_COLOUR,
-    CHART_PARTS,
     COMMENT_LIMIT,
     DATED_INTERVALS,
     HEAD_COLOUR,
@@ -37,7 +36,7 @@ from tinarrative.benchmarking.metrics import (
     member_changes,
 )
 from tinarrative.benchmarking.profile import PROFILE_FIELDS
-from tinarrative.narrator.chapters import ATOMIC_PART, COST_PARTS
+from tinarrative.narrator.chapters import COST_PARTS
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 
@@ -57,7 +56,6 @@ def _metrics(label: str, *, members: dict[str, int], est_tokens: int = 100, narr
         "chapters": 1,
         "estimate_total": est_tokens + 50,
         "estimate_max": est_tokens + 50,
-        "reductions": {},
         "chars": {"system": 150, "block": 10, "package": chars, "total": chars + 160},
         "members": members,
     }
@@ -154,7 +152,7 @@ def _charted(metrics: dict[str, Any], *, costs: bool = True, chapters: bool = Tr
             for index in range(3)
         ]
     if chapters:
-        plan["per_chapter"] = [{"index": 1, "estimate": 80, "parts": dict.fromkeys(CHART_PARTS, 10)}]
+        plan["per_chapter"] = [{"index": 1, "estimate": 80, "parts": dict.fromkeys(COST_PARTS, 10)}]
     narrate["budget-80k"] = {"exit": 2, "error": "e", "needs_tokens": 90, "package": "major", "max_input_tokens": 80}
     return metrics
 
@@ -394,7 +392,7 @@ def test_a_measurement_runs_the_matrix_against_every_campaign(tmp_path: Path) ->
     samples = synthetic_samples(tmp_path)
     matrix = tmp_path / "matrix.toml"
     matrix.write_text(
-        '[[events]]\nid = "major"\nargs = ["--narrative", "--constituents", "evidence", "--format", "json"]\n'
+        '[[events]]\nid = "major"\nargs = ["--narrative", "--constituents", "none", "--format", "json"]\n'
         '[[narrate]]\nid = "default"\npackage = "major"\nargs = []\n'
         '[[narrate]]\nid = "tiny"\npackage = "major"\nargs = ["--max-input-tokens", "1000"]\n',
         encoding="utf-8",
@@ -430,7 +428,7 @@ def test_a_measurement_runs_the_matrix_against_every_campaign(tmp_path: Path) ->
 def test_a_measurement_keeps_the_interval_costs_and_the_parts_of_each_planned_chapter(tmp_path: Path) -> None:
     matrix = tmp_path / "matrix.toml"
     matrix.write_text(
-        '[[events]]\nid = "major"\nargs = ["--narrative", "--constituents", "evidence", "--format", "json"]\n'
+        '[[events]]\nid = "major"\nargs = ["--narrative", "--constituents", "none", "--format", "json"]\n'
         '[[narrate]]\nid = "default"\npackage = "major"\nargs = []\n'
         '[[narrate]]\nid = "tiny"\npackage = "major"\nargs = ["--max-input-tokens", "1000"]\n',
         encoding="utf-8",
@@ -456,7 +454,7 @@ def test_a_measurement_keeps_the_interval_costs_and_the_parts_of_each_planned_ch
         assert list(cost["parts"]) == list(COST_PARTS)
         assert sum(cost["parts"].values()) == cost["total"]
     for chapter in narrate["default"]["per_chapter"]:
-        assert list(chapter["parts"]) == [*COST_PARTS, ATOMIC_PART]
+        assert list(chapter["parts"]) == list(COST_PARTS)
         assert sum(chapter["parts"].values()) == chapter["estimate"]
     over = narrate["tiny"]
     assert over["exit"] == 2
@@ -506,7 +504,7 @@ def test_events_runs_get_one_job_only_where_the_revision_takes_it(tmp_path: Path
 
 
 GROUPABLE = (
-    '[[events]]\nid = "major"\nargs = ["--narrative", "--constituents", "evidence", "--format", "json", '
+    '[[events]]\nid = "major"\nargs = ["--narrative", "--constituents", "none", "--format", "json", '
     '"--min-significance", "major"]\n'
     '[[events]]\nid = "bare"\nargs = ["--narrative", "--format", "json"]\n'
     '[[events]]\nid = "minor-all"\nargs = ["--narrative", "--format", "json", "--min-significance=minor", '
@@ -570,7 +568,7 @@ def test_entries_sharing_their_analysis_run_as_one_process_and_fail_together(tmp
         assert "--min-significance" not in run and "--constituents" not in run
         outputs = [part for part in run.split() if part.count(":") >= 2]
         assert [output.split(":", 2)[:2] for output in outputs] == [
-            ["major", "evidence"],
+            ["major", "none"],
             ["trivial", "none"],
             ["minor", "all"],
         ]
@@ -591,7 +589,7 @@ def test_a_grouped_events_process_gets_its_share_of_the_jobs(jobs: int, processe
 
 def test_entries_are_grouped_by_their_args_without_the_cut_and_the_constituents() -> None:
     entries = [
-        {"id": "a", "args": ["--narrative", "--min-significance", "major", "--constituents", "evidence"]},
+        {"id": "a", "args": ["--narrative", "--min-significance", "major", "--constituents", "none"]},
         {"id": "b", "args": ["--narrative"]},
         {"id": "c", "args": ["--format", "json"]},
         {"id": "d", "args": ["--constituents=all", "--narrative"]},
@@ -600,7 +598,7 @@ def test_entries_are_grouped_by_their_args_without_the_cut_and_the_constituents(
     groups = benchmark_metrics.group_events(entries)
 
     assert [(group.args, group.outputs) for group in groups] == [
-        (("--narrative",), (("a", "major", "evidence"), ("b", "trivial", "none"), ("d", "trivial", "all"))),
+        (("--narrative",), (("a", "major", "none"), ("b", "trivial", "none"), ("d", "trivial", "all"))),
         (("--format", "json"), (("c", "trivial", "none"),)),
     ]
 
@@ -643,7 +641,7 @@ def test_concurrent_campaigns_keep_the_matrix_order_and_log_in_one_piece_each(tm
     matrix = tmp_path / "matrix.toml"
     matrix.write_text(
         '[[events]]\nid = "bare"\nargs = ["--narrative", "--format", "json"]\n'
-        '[[events]]\nid = "major"\nargs = ["--narrative", "--constituents", "evidence", "--format", "json"]\n'
+        '[[events]]\nid = "major"\nargs = ["--narrative", "--constituents", "none", "--format", "json"]\n'
         '[[events]]\nid = "broken"\nargs = ["--no-such-option"]\n'
         '[[narrate]]\nid = "default"\npackage = "major"\nargs = []\n'
         '[[narrate]]\nid = "orphan"\npackage = "broken"\nargs = []\n',

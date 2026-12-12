@@ -434,10 +434,15 @@ def test_the_campaign_lines_balance_and_ratio() -> None:
     assert campaign["balance"]["player"] == {
         "faction": "the Resistance",
         "entries": 2,
-        "verdicts": {"stated": 1, "low": 0, "member": 1, "buried": 0, "missing": 0},
+        "verdicts": {"stated": 1, "low": 0, "member": 1, "missing": 0},
         "known_gaps": 0,
     }
-    assert campaign["balance"]["rest"]["entries"] == 4
+    # France reforms is buried: the narrator never reads it, so the balance counts it missing.
+    assert campaign["balance"]["rest"] == {
+        "entries": 4,
+        "verdicts": {"stated": 1, "low": 1, "member": 0, "missing": 2},
+        "known_gaps": 0,
+    }
     # Seven top-level events start up to the cut-off: the union, both Spanish events, the wave, the Academy's
     # takeover, the summit and the milestone.
     assert campaign["ratio"] == {"events": {"replay": 7, "code": 7}, "entries": 6}
@@ -646,7 +651,7 @@ def test_a_known_gap_matches_no_event_and_is_counted_apart() -> None:
     assert gap["crowd"] == [] and gap["unlinked"] is None and gap["no_candidate_hint"] is False
     # Counted apart: on no verdict count of the balance.
     rest = campaign["balance"]["rest"]
-    assert (rest["entries"], rest["verdicts"]["missing"], rest["known_gaps"]) == (5, 1, 1)
+    assert (rest["entries"], rest["verdicts"]["missing"], rest["known_gaps"]) == (5, 2, 1)  # France reforms is buried
 
 
 def test_an_event_naming_a_known_gap_s_concerns_stays_a_blind_spot() -> None:

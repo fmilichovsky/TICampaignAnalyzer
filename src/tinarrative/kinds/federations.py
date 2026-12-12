@@ -4,12 +4,9 @@ from __future__ import annotations
 
 from ..model.entities import EntityDomain, EntityRef
 from ..model.events import Event, Role, Significance
-from ..model.kinds import UNEXAMINED, EventKind, EvidenceRole, Scaling, ShareOf
+from ..model.kinds import UNEXAMINED, EventKind, Scaling, ShareOf
 from .narrative import count, narrative_kind, role
 from .text import attribute_label, list_changed, plain, subject_label
-
-BOOKKEEPING = EvidenceRole.BOOKKEEPING
-EVIDENCE = EvidenceRole.EVIDENCE
 
 
 def _side_list(event: Event) -> str:
@@ -36,16 +33,13 @@ def _renamed(event: Event) -> str:
     return f"{subject_label(event)} renamed: {attribute_label(event, 'before')} -> {attribute_label(event, 'after')}"
 
 
-APPEARED = EventKind(
-    "federation.appeared", _appeared, EVIDENCE, frozenset({"side"}), base=Significance.MAJOR, reason=UNEXAMINED
-)
+APPEARED = EventKind("federation.appeared", _appeared, frozenset({"side"}), base=Significance.MAJOR, reason=UNEXAMINED)
 DISAPPEARED = EventKind(
-    "federation.disappeared", _disappeared, EVIDENCE, frozenset({"side"}), base=Significance.MAJOR, reason=UNEXAMINED
+    "federation.disappeared", _disappeared, frozenset({"side"}), base=Significance.MAJOR, reason=UNEXAMINED
 )
 MEMBERS_CHANGED = EventKind(
     "federation.members_changed",
     _members_changed,
-    EVIDENCE,
     required=frozenset({"transition"}),
     optional=frozenset({"member", "before", "after"}),
     base=Significance.MAJOR,
@@ -54,7 +48,6 @@ MEMBERS_CHANGED = EventKind(
 RENAMED = EventKind(
     "federation.renamed",
     _renamed,
-    EVIDENCE,
     required=frozenset({"transition", "before", "after"}),
     optional=frozenset({"federation_name_before", "federation_name_after"}),
     base=Significance.MAJOR,
@@ -63,7 +56,6 @@ RENAMED = EventKind(
 NATION_FEDERATION_CHANGED = EventKind(
     "nation.federation_changed",
     plain("federation"),
-    BOOKKEEPING,
     required=frozenset({"transition", "before", "after"}),
     share=ShareOf.NATION,
     scaling=Scaling.POWER,

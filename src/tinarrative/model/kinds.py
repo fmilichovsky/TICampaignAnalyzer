@@ -108,15 +108,6 @@ class Scaling(StrEnum):
     FACTION_TAKEOVER = "faction.takeover"
 
 
-class EvidenceRole(StrEnum):
-    """Whether the narrator package lists an event of the kind when a narrative event cites it."""
-
-    EVIDENCE = "evidence"
-    """States a fact its narrative event does not carry: a record date, a place, a destruction."""
-    BOOKKEEPING = "bookkeeping"
-    """Already stated in summary form by the narrative event that cites it."""
-
-
 Template = Callable[[Event], str]
 
 
@@ -192,7 +183,6 @@ class EventKind:
     base: Significance = field(kw_only=True)
     reason: Reason | Unexamined = field(kw_only=True)
     """Why the base level sits there, or ``UNEXAMINED``."""
-    evidence: EvidenceRole
     required: frozenset[str]
     optional: frozenset[str] = frozenset()
     rule: Rule | None = None

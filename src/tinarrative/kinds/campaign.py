@@ -5,7 +5,7 @@ from __future__ import annotations
 from ..diff.render import render_value
 from ..model.entities import EntityDomain
 from ..model.events import Event, Role, Significance
-from ..model.kinds import UNEXAMINED, EventKind, EvidenceRole, Reason
+from ..model.kinds import UNEXAMINED, EventKind, Reason
 from ..model.plain import is_plain, plain_timestamp
 from ..model.principles import Principle
 from ..model.values import Unknown
@@ -120,7 +120,6 @@ def _notification_changed(event: Event) -> str:
 GLOBAL_VALUES_APPEARED = EventKind(
     "campaign.global_values_appeared",
     _side_presence,
-    EvidenceRole.BOOKKEEPING,
     required=frozenset({"side"}),
     base=Significance.MINOR,
     reason=UNEXAMINED,
@@ -128,7 +127,6 @@ GLOBAL_VALUES_APPEARED = EventKind(
 GLOBAL_VALUES_DISAPPEARED = EventKind(
     "campaign.global_values_disappeared",
     _side_presence,
-    EvidenceRole.BOOKKEEPING,
     required=frozenset({"side"}),
     base=Significance.MINOR,
     reason=UNEXAMINED,
@@ -137,7 +135,6 @@ GLOBAL_VALUES_DISAPPEARED = EventKind(
 GLOBAL_MILESTONE_RECORDED = EventKind(
     "campaign.global_milestone_recorded",
     _milestone_recorded,
-    EvidenceRole.EVIDENCE,
     required=frozenset({"milestone", "faction"}),
     base=Significance.CAMPAIGN_DEFINING,
     reason=UNEXAMINED,
@@ -145,7 +142,6 @@ GLOBAL_MILESTONE_RECORDED = EventKind(
 GLOBAL_MILESTONE_CHANGED = EventKind(
     "campaign.global_milestone_changed",
     _milestone_changed,
-    EvidenceRole.BOOKKEEPING,
     required=frozenset({"milestone", "transition", "before", "after"}),
     base=Significance.MINOR,
     reason=UNEXAMINED,
@@ -153,7 +149,6 @@ GLOBAL_MILESTONE_CHANGED = EventKind(
 NUCLEAR_STRIKES_CHANGED = EventKind(
     "campaign.nuclear_strikes_changed",
     _nuclear_strikes,
-    EvidenceRole.BOOKKEEPING,
     required=frozenset({"transition", "before", "after"}),
     base=Significance.CAMPAIGN_DEFINING,
     reason=Reason(
@@ -165,7 +160,6 @@ NUCLEAR_STRIKES_CHANGED = EventKind(
 SEA_LEVEL_RISE_TRIGGERED = EventKind(
     "campaign.sea_level_rise_triggered",
     _sea_level_rise,
-    EvidenceRole.BOOKKEEPING,
     required=frozenset({"stage", "transition", "before", "after"}),
     base=Significance.CAMPAIGN_DEFINING,
     reason=UNEXAMINED,
@@ -174,7 +168,6 @@ SEA_LEVEL_RISE_TRIGGERED = EventKind(
 NARRATIVE_EVENT_TRIGGERED = EventKind(
     "campaign.narrative_event_triggered",
     _narrative_event,
-    EvidenceRole.BOOKKEEPING,
     required=frozenset({"narrative_event", "scope"}),
     optional=frozenset({"targets"}),
     base=Significance.MAJOR,
@@ -183,7 +176,6 @@ NARRATIVE_EVENT_TRIGGERED = EventKind(
 GLOBAL_VALUE_CHANGED = EventKind(
     "campaign.global_value_changed",
     _global_value,
-    EvidenceRole.BOOKKEEPING,
     required=frozenset({"field"}),
     optional=frozenset({"transition", "before", "after", "added", "removed", "changed"}),
     base=Significance.MINOR,
@@ -192,7 +184,6 @@ GLOBAL_VALUE_CHANGED = EventKind(
 INTERSTATE_WARS_CHANGED = EventKind(
     "campaign.interstate_wars_changed",
     _interstate_wars,
-    EvidenceRole.BOOKKEEPING,
     required=frozenset({"transition"}),
     optional=frozenset({"member", "before", "after"}),
     base=Significance.MINOR,
@@ -213,7 +204,6 @@ _BEFORE_ENTRY = frozenset(
 NOTIFICATION_ENTRY = EventKind(
     "notification.*",
     _notification,
-    EvidenceRole.EVIDENCE,
     required=frozenset(
         {"template", "summary", "outcome", "subject", "alien_related", "news_feed_factions", "summary_log_factions"}
     ),
@@ -223,7 +213,6 @@ NOTIFICATION_ENTRY = EventKind(
 NOTIFICATION_UNKNOWN_TEMPLATE = EventKind(
     "notification.unknown_template",
     _notification,
-    EvidenceRole.EVIDENCE,
     required=NOTIFICATION_ENTRY.required,
     base=Significance.MINOR,
     reason=UNEXAMINED,
@@ -231,7 +220,6 @@ NOTIFICATION_UNKNOWN_TEMPLATE = EventKind(
 NOTIFICATION_QUEUE_APPEARED = EventKind(
     "notification.queue_appeared",
     _side_presence,
-    EvidenceRole.EVIDENCE,
     required=frozenset({"side"}),
     base=Significance.MINOR,
     reason=UNEXAMINED,
@@ -239,7 +227,6 @@ NOTIFICATION_QUEUE_APPEARED = EventKind(
 NOTIFICATION_QUEUE_DISAPPEARED = EventKind(
     "notification.queue_disappeared",
     _side_presence,
-    EvidenceRole.EVIDENCE,
     required=frozenset({"side"}),
     base=Significance.MINOR,
     reason=UNEXAMINED,
@@ -247,7 +234,6 @@ NOTIFICATION_QUEUE_DISAPPEARED = EventKind(
 NOTIFICATION_QUEUE_VALUE_CHANGED = EventKind(
     "notification.queue_value_changed",
     _global_value,
-    EvidenceRole.EVIDENCE,
     required=frozenset({"field"}),
     optional=GLOBAL_VALUE_CHANGED.optional,
     base=Significance.MINOR,
@@ -256,7 +242,6 @@ NOTIFICATION_QUEUE_VALUE_CHANGED = EventKind(
 NOTIFICATION_ENTRY_REMOVED = EventKind(
     "notification.entry_removed",
     _notification_removed,
-    EvidenceRole.EVIDENCE,
     required=NOTIFICATION_ENTRY.required | {"logged_on"},
     base=Significance.TRIVIAL,
     reason=Reason(Principle.TRIVIAL_IS_A_ROLE, "the pruning of the notification log, churn by nature", revision=1),
@@ -264,7 +249,6 @@ NOTIFICATION_ENTRY_REMOVED = EventKind(
 NOTIFICATION_ENTRY_CHANGED = EventKind(
     "notification.entry_changed",
     _notification_changed,
-    EvidenceRole.EVIDENCE,
     required=NOTIFICATION_ENTRY.required | {"logged_on"} | _BEFORE_ENTRY,
     base=Significance.TRIVIAL,
     reason=Reason(Principle.TRIVIAL_IS_A_ROLE, "the notification log's own churn", revision=1),

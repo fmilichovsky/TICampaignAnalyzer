@@ -51,7 +51,7 @@ purposes--ask the user to choose.  Otherwise use the deterministic rule above.
 Create a private run directory and preserve these three named artifacts there:
 
 ```sh
-tinarrative events real_saves --campaign <campaign-key> --narrative --include-constituents \
+tinarrative events real_saves --campaign <campaign-key> --narrative \
   --format json --min-significance major > package.json
 tinarrative events real_saves --campaign <campaign-key> --inferred --format json \
   > audit-package.json
@@ -62,7 +62,7 @@ The first command is the canonical deterministic reconstruction for this
 skill.  The second is the audit view: it has every atomic and
 inferred ID plus source locations, without narrative aggregation.  Check that
 both commands succeed, that their campaign key and save keys agree, and that
-every atomic and constituent ID of the package resolves in the audit before
+every constituent ID of the package resolves in the audit before
 handing either package to an agent.  `narrator-request.json`
 is a transport-neutral representation of the exact system text and user
 content; adapt it only to the receiving agent's documented message format.

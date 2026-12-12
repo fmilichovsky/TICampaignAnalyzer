@@ -18,7 +18,7 @@ from tests.samples import run_cli, run_json, save_paths
 
 pytestmark = pytest.mark.samples
 
-PACKAGE = ("--format", "json", "--narrative", "--constituents", "evidence")
+PACKAGE = ("--format", "json", "--narrative", "--constituents", "all")
 
 
 @pytest.fixture(scope="session")
@@ -68,13 +68,11 @@ def test_every_event_is_dated_inside_its_interval(package: Any, audit: Any) -> N
     for document in (package, audit):
         for interval, event in interval_events(document):
             assert event["id"].endswith("@" + interval["key"]), event["id"]
-            # The package leaves out a date or bound that is the interval's own.
-            dated = event.get("date", interval["date"])
-            assert event.get("not_before", interval["not_before"]) == interval["not_before"], event["id"]
-            assert dated[:10] <= interval["date"][:10], event["id"]
+            assert event["not_before"] == interval["not_before"], event["id"]
+            assert event["date"][:10] <= interval["date"][:10], event["id"]
             # The first interval also reports what the saves record from before the sequence began.
             history = interval["index"] == 0 and event["attributes"].get("before_sequence") is True
-            assert history or interval["not_before"][:10] <= dated[:10], event["id"]
+            assert history or interval["not_before"][:10] <= event["date"][:10], event["id"]
     keys = {interval["key"] for interval in package["intervals"]}
     last = package["campaign"]["last_date"][:10]
     for event in package["narrative"]:
@@ -90,14 +88,13 @@ def test_every_narrative_event_rests_on_events_of_the_campaign(package: Any) -> 
         if "member_of" in event:
             assert event["member_of"] in narrative, event["id"]
             continue
-        # A constituent the package does not list is stripped, so every one left resolves; an event whose
-        # constituents are all bookkeeping carries none (#271).
+        # With every constituent listed, each one resolves, and an event without constituents carries no list.
         constituents = event.get("constituents", ())
         assert constituents != [], event["id"]
         for constituent in constituents:
             assert constituent in listed or constituent in narrative, (event["id"], constituent)
         behind.update(constituents)
-    # The listed interval events are evidence behind the narrative events, directly or through other events.
+    # The listed interval events are behind the narrative events, directly or through other events.
     pending = list(behind)
     while pending:
         event = listed.get(pending.pop())

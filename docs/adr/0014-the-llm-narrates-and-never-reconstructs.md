@@ -1,3 +1,5 @@
+Superseded in part by [ADR-0031](0031-the-narrator-reads-only-narrative-events.md)
+
 # The LLM narrates and never reconstructs
 
 The deterministic half of the pipeline establishes the facts. An LLM only turns them into prose.

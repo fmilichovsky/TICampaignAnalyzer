@@ -28,7 +28,6 @@ from tinarrative.cli import (
     main,
 )
 from tinarrative.config import CONFIG_ENV_VAR, DEFAULT_SETTINGS
-from tinarrative.kinds import is_evidence
 from tinarrative.model.events import Significance
 from tinarrative.picker import PROMPT
 
@@ -44,7 +43,6 @@ MARKDOWN_GOLDENS = [
     ("narrative.md", ["--narrative"]),
     ("narrative.major.md", ["--narrative", "--min-significance", "major"]),
     ("narrative.constituents.md", ["--narrative", "--constituents", "all"]),
-    ("narrative.evidence.md", ["--narrative", "--constituents", "evidence"]),
 ]
 
 
@@ -505,7 +503,7 @@ def _references(node: Any, *, bare: bool = False) -> set[str]:
         ["--min-significance", "major"],
         ["--min-significance", "campaign_defining"],
         ["--constituents", "all"],
-        ["--constituents", "evidence", "--min-significance", "major"],
+        ["--constituents", "none", "--min-significance", "major"],
     ],
 )
 def test_the_glossary_holds_only_ids_referenced_without_a_name_and_renamed_or_same_named_entities(
@@ -668,7 +666,6 @@ def test_the_package_lists_exactly_the_constituents_of_its_narrative_events(
     monkeypatch.chdir(FIXTURE_DIR)
 
     package = _json(capsys, "--narrative", "--constituents", "all", "--min-significance", level)
-    evidence = _json(capsys, "--narrative", "--constituents", "evidence", "--min-significance", level)
     without = _json(capsys, "--narrative", "--min-significance", level)
     audit = _json(capsys, "--inferred")
 
@@ -685,14 +682,6 @@ def test_the_package_lists_exactly_the_constituents_of_its_narrative_events(
             pending.extend(by_id[current].get("constituents", ()))  # every citation resolves inside the package
     assert set(_ids(package)) == reached - {event["id"] for event in package["narrative"]}
     assert package["constituents"] == "all" and without["constituents"] == "none"
-    assert evidence["constituents"] == "evidence"
-    _assert_resolving(evidence, package)
-    assert _ids(evidence) == [
-        event["id"]
-        for interval in package["intervals"]
-        for event in interval["events"] + interval["inferred"]
-        if is_evidence(event["event_type"])
-    ]
     assert _ids(without) == []
     _assert_resolving(without, package)
     for kept, empty, full in zip(package["intervals"], without["intervals"], audit["intervals"], strict=True):
@@ -700,7 +689,7 @@ def test_the_package_lists_exactly_the_constituents_of_its_narrative_events(
         assert empty["events"] == [] and empty["inferred"] == []
 
 
-@pytest.mark.parametrize("mode", ["all", "evidence"])
+@pytest.mark.parametrize("mode", ["all", "none"])
 def test_constituents_change_nothing_without_narrative(
     mode: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -772,7 +761,7 @@ def test_the_narrator_package_refuses_literal_changes(
 
 
 OUTPUT_RUNS = [
-    ("major", "evidence"),
+    ("major", "none"),
     ("minor", "none"),
     ("trivial", "all"),
 ]

@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TextIO, cast
 
-from ..narrator.chapters import ATOMIC_PART, COST_PARTS, cost_parts
+from ..narrator.chapters import COST_PARTS, cost_parts
 from ..rendering import cost_chart
 from ..rendering.listing import EVENTS_CONSTITUENTS, EVENTS_MIN_SIGNIFICANCE
 from .manifest import MANIFEST, decompress_samples, sample_files, sha256_file
@@ -41,7 +41,6 @@ MEMBER_FLOOR = 1.0
 """Breakdown tables list the members holding at least this share of the package (per cent), and every changed one."""
 CHART_RUN = "default"
 """The ``narrate`` run whose interval costs and planned chapters the report charts."""
-CHART_PARTS = (*COST_PARTS, ATOMIC_PART)
 BREAKDOWN_ROOM = 600
 """The characters the charts leave for the breakdowns' heading and the note that the rest did not fit."""
 DATED_INTERVALS = 12
@@ -294,7 +293,6 @@ def measure_narration(directory: Path, planned: Mapping[str, Any]) -> dict[str, 
                 max(places),
                 chars_per_token,
                 entries=entries,
-                atomic=True,
             )
             if places
             else None
@@ -303,16 +301,12 @@ def measure_narration(directory: Path, planned: Mapping[str, Any]) -> dict[str, 
             {
                 **{
                     key: chapter[key]
-                    for key in ("index", "part", "narrative_events", "continuing", "recalled", "estimate", "reduction")
+                    for key in ("index", "part", "narrative_events", "continuing", "recalled", "estimate")
                 },
                 "parts": parts,
             }
         )
     estimates = [chapter["estimate"] for chapter in chapters]
-    reductions: dict[str, int] = {}
-    for chapter in chapters:
-        if chapter["reduction"] is not None:
-            reductions[chapter["reduction"]] = reductions.get(chapter["reduction"], 0) + 1
     return {
         "prompt_version": plan["prompt_version"],
         "settings": plan["settings"],
@@ -320,7 +314,6 @@ def measure_narration(directory: Path, planned: Mapping[str, Any]) -> dict[str, 
         "chapters": len(chapters),
         "estimate_total": sum(estimates),
         "estimate_max": max(estimates, default=0),
-        "reductions": reductions,
         "chars": {**totals, "total": sum(totals.values())},
         "members": members,
         "per_chapter": per_chapter,
@@ -713,8 +706,8 @@ def compare(
     narrate = [
         "### `narrate` plans",
         "",
-        "| Campaign | Run | Chapters | Est. tokens, all chapters | Δ | Largest chapter | Reductions |",
-        "| --- | --- | ---: | ---: | ---: | ---: | --- |",
+        "| Campaign | Run | Chapters | Est. tokens, all chapters | Δ | Largest chapter |",
+        "| --- | --- | ---: | ---: | ---: | ---: |",
     ]
     details: list[tuple[bool, bool, list[str]]] = []
     for campaign in campaigns:
@@ -784,15 +777,10 @@ def _row(
         token_change = delta(get(before, "est_tokens"), get(after, "est_tokens"))
         counts = [pair("counts", name) for name in ("narrative", "interval_events", "glossary")]
         return f"| {campaign} | `{run_id}` | {pair('est_tokens')} | {token_change} | {' | '.join(counts)} |"
-    reductions = {
-        side: ", ".join(f"{name} ×{count}" for name, count in (get(result, "reductions") or {}).items()) or "–"
-        for side, result in (("base", before), ("head", after))
-    }
-    reduced = reductions["head"] if reductions["base"] == reductions["head"] else " → ".join(reductions.values())
     total_change = delta(get(before, "estimate_total"), get(after, "estimate_total"))
     return (
         f"| {campaign} | `{run_id}` | {pair('chapters')} | {pair('estimate_total')} | {total_change} | "
-        f"{pair('estimate_max')} | {reduced} |"
+        f"{pair('estimate_max')} |"
     )
 
 
@@ -854,7 +842,7 @@ def _chapter_columns(chapters: Sequence[Mapping[str, Any]], budget: int | None) 
             label=str(chapter["index"]),
             heading=f"Chapter {chapter['index']}",
             notes=(f"{chapter['narrative_events']:,} narrative events",) if "narrative_events" in chapter else (),
-            parts={part: int(chapter["parts"].get(part, 0)) for part in CHART_PARTS},
+            parts={part: int(chapter["parts"].get(part, 0)) for part in COST_PARTS},
             headroom=budget,
         )
         for chapter in chapters
@@ -899,7 +887,7 @@ def _campaign_sections(campaign: str, base: Mapping[str, Any], head: Mapping[str
             cost_chart.Chart(
                 f"{side.capitalize()} chapters, {label}",
                 f"Each chapter the {side} plans for the {CHART_RUN} run, in estimated tokens, split into its parts.",
-                CHART_PARTS,
+                COST_PARTS,
                 _chapter_columns(planned, budget),
                 () if budget is None else (cost_chart.Budget(budget, f"{cost_chart.tick(budget)} budget"),),
             )

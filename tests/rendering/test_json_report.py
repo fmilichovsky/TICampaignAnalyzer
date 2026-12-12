@@ -145,7 +145,7 @@ def test_shift_entries_lose_their_event_ids_and_nothing_else() -> None:
     ]
 
 
-def test_the_narrator_package_drops_the_significance_basis_and_keeps_a_narrative_score() -> None:
+def test_the_narrator_package_drops_the_significance_basis_and_keeps_the_score() -> None:
     scaled = {"id": "a", "score": 70, "significance_basis": {"base": 62}, "sources": []}
     document = {
         "campaign": {},
@@ -158,8 +158,8 @@ def test_the_narrator_package_drops_the_significance_basis_and_keeps_a_narrative
     package = _narrator_package(document, top_economies=10)
 
     assert package["narrative"] == [{"id": "a", "score": 70}]
-    assert package["intervals"][0]["events"] == [{"id": "a"}]
-    assert package["intervals"][0]["inferred"] == [{"id": "a"}]
+    assert package["intervals"][0]["events"] == [{"id": "a", "score": 70}]
+    assert package["intervals"][0]["inferred"] == [{"id": "a", "score": 70}]
 
 
 def test_a_digested_member_keeps_its_headline_and_names_its_wave() -> None:
@@ -316,33 +316,20 @@ def _one_interval(events: list[dict[str, Any]], inferred: list[dict[str, Any]] |
     return {"campaign": {}, "skipped": [], "saves": [], "narrative": [], "intervals": [interval]}
 
 
-def test_an_atomic_event_keeps_only_what_the_narrator_reads() -> None:
-    package = _narrator_package(_one_interval([_atomic("a")]), top_economies=10)
-
-    kept = package["intervals"][0]["events"][0]
-    assert not {"score", "significance", "constituents", "date", "date_basis", "not_before"} & set(kept)
-    assert kept["attributes"] == {"cause": "Politics"}
-    assert {"id", "event_type", "status", "confidence", "entities"} <= set(kept)
-
-
-def test_an_atomic_event_keeps_a_date_the_interval_does_not_give() -> None:
+def test_an_atomic_event_keeps_its_fields_for_drill_down() -> None:
     recorded = _atomic("r", date="2030-01-15T00:00:00", date_basis="record", not_before="2029-12-01T00:00:00")
 
-    package = _narrator_package(_one_interval([recorded], [_atomic("i")]), top_economies=10)
+    package = _narrator_package(_one_interval([_atomic("a"), recorded], [_atomic("i")]), top_economies=10)
 
-    kept = package["intervals"][0]["events"][0]
-    assert (kept["date"], kept["date_basis"], kept["not_before"]) == (
+    kept, dated = package["intervals"][0]["events"]
+    assert {"score", "significance", "constituents", "date", "date_basis", "not_before"} <= set(kept)
+    assert kept["attributes"] == {"faction_kinds": {"faction:2": "human"}, "side": "after", "cause": "Politics"}
+    assert (dated["date"], dated["date_basis"], dated["not_before"]) == (
         "2030-01-15T00:00:00",
         "record",
         "2029-12-01T00:00:00",
     )
-    assert "date" not in package["intervals"][0]["inferred"][0]
-
-
-def test_an_atomic_event_keeps_its_constituents_when_it_has_some() -> None:
-    package = _narrator_package(_one_interval([_atomic("a", constituents=["b"]), _atomic("b")]), top_economies=10)
-
-    assert package["intervals"][0]["events"][0]["constituents"] == ["b"]
+    assert "sources" not in kept and "date" in package["intervals"][0]["inferred"][0]
 
 
 def test_interval_entries_lose_their_audit_data() -> None:

@@ -5,7 +5,7 @@ import re
 import xml.etree.ElementTree as ET
 from typing import Any
 
-from tinarrative.narrator.chapters import ATOMIC_PART, COST_PARTS
+from tinarrative.narrator.chapters import COST_PARTS
 from tinarrative.rendering.cost_chart import (
     LABEL_WIDTH,
     PART_COLOURS,
@@ -22,7 +22,7 @@ from tinarrative.rendering.cost_chart import (
     run_page,
 )
 
-PARTS = (*COST_PARTS, ATOMIC_PART)
+PARTS = COST_PARTS
 
 
 def _interval(day: int, **parts: int) -> dict[str, Any]:

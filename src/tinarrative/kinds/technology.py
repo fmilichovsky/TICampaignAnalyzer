@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..model.events import Event, Role, Significance
-from ..model.kinds import UNEXAMINED, EventKind, EvidenceRole, Rule
+from ..model.kinds import UNEXAMINED, EventKind, Rule
 from ..model.values import Unknown
 from .narrative import has_role, narrative_kind, role
 from .text import attribute_label, attribute_text, plain, subject_label, transition_label
@@ -45,7 +45,6 @@ def _finished_projects_changed(event: Event) -> str:
 TECHNOLOGY_COMPLETED = EventKind(
     "technology.completed",
     _technology_completed,
-    EvidenceRole.EVIDENCE,
     required=frozenset(),
     optional=frozenset({"side", "transition", "before", "after", "completions"}),
     rule=Rule.COMPLETION,
@@ -55,7 +54,6 @@ TECHNOLOGY_COMPLETED = EventKind(
 TECHNOLOGY_FINISHED_CHANGED = EventKind(
     "technology.finished_changed",
     plain("finished"),
-    EvidenceRole.BOOKKEEPING,
     required=frozenset({"transition"}),
     optional=frozenset({"before", "after"}),
     base=Significance.MINOR,
@@ -64,7 +62,6 @@ TECHNOLOGY_FINISHED_CHANGED = EventKind(
 TECHNOLOGY_APPEARED = EventKind(
     "technology.appeared",
     _technology_presence,
-    EvidenceRole.BOOKKEEPING,
     required=frozenset({"side", "finished"}),
     base=Significance.TRIVIAL,
     reason=UNEXAMINED,
@@ -72,7 +69,6 @@ TECHNOLOGY_APPEARED = EventKind(
 TECHNOLOGY_DISAPPEARED = EventKind(
     "technology.disappeared",
     _technology_presence,
-    EvidenceRole.BOOKKEEPING,
     required=frozenset({"side", "finished"}),
     base=Significance.TRIVIAL,
     reason=UNEXAMINED,
@@ -80,7 +76,6 @@ TECHNOLOGY_DISAPPEARED = EventKind(
 RESEARCH_FINISHED_TECHS_CHANGED = EventKind(
     "research.finished_techs_changed",
     _finished_techs_changed,
-    EvidenceRole.BOOKKEEPING,
     required=frozenset({"transition"}),
     optional=frozenset({"member", "before", "after"}),
     base=Significance.TRIVIAL,
@@ -89,7 +84,6 @@ RESEARCH_FINISHED_TECHS_CHANGED = EventKind(
 FACTION_PROJECT_COMPLETED = EventKind(
     "faction.project_completed",
     _project_completed,
-    EvidenceRole.EVIDENCE,
     required=frozenset({"project"}),
     optional=frozenset({"completions"}),
     rule=Rule.COMPLETION,
@@ -99,7 +93,6 @@ FACTION_PROJECT_COMPLETED = EventKind(
 FACTION_FINISHED_PROJECT_NAMES_CHANGED = EventKind(
     "faction.finished_project_names_changed",
     _finished_projects_changed,
-    EvidenceRole.BOOKKEEPING,
     required=frozenset({"transition"}),
     optional=frozenset({"member", "before", "after", "count"}),
     base=Significance.MINOR,

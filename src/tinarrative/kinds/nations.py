@@ -1,6 +1,5 @@
 """Nation territory, structure, relations, claims, names, statistics, population, space and rank, the territorial
-readings inferred from region transfers, and the narrative events told from them. Narrator evidence: territory, names,
-a nation's end, statistic and band moves, population, space assets, the nuclear program and relations."""
+readings inferred from region transfers, and the narrative events told from them."""
 
 from __future__ import annotations
 
@@ -9,7 +8,7 @@ from types import MappingProxyType
 
 from ..model.entities import EntityDomain, EntityRef
 from ..model.events import Event, Role, Significance
-from ..model.kinds import UNEXAMINED, EventKind, EvidenceRole, Reason, Rule, Scaling, ShareOf
+from ..model.kinds import UNEXAMINED, EventKind, Reason, Rule, Scaling, ShareOf
 from ..model.principles import Principle
 from ..model.values import Unknown
 from .narrative import TRANSFERRED, count, has_role, narrative_kind, role
@@ -29,9 +28,6 @@ from .text import (
     subject_label,
     transition_label,
 )
-
-EVIDENCE = EvidenceRole.EVIDENCE
-BOOKKEEPING = EvidenceRole.BOOKKEEPING
 
 
 def _relation_changed(event: Event) -> str:
@@ -196,7 +192,6 @@ AMBIGUITY = frozenset({"ambiguous", ALTERNATIVES})
 REGION_NATION_CHANGED = EventKind(
     "region.nation_changed",
     plain("nation"),
-    EVIDENCE,
     required=TRANSITION,
     share=ShareOf.TERRITORY,
     scaling=Scaling.POPULATION,
@@ -206,7 +201,6 @@ REGION_NATION_CHANGED = EventKind(
 CAPITAL_CHANGED = EventKind(
     "nation.capital_changed",
     plain("capital"),
-    BOOKKEEPING,
     required=TRANSITION,
     base=Significance.MINOR,
     reason=UNEXAMINED,
@@ -214,7 +208,6 @@ CAPITAL_CHANGED = EventKind(
 RELATION_CHANGED = EventKind(
     "nation.relation_changed",
     _relation_changed,
-    EVIDENCE,
     required=frozenset({"relation", "transition", "reciprocal"}),
     optional=frozenset({"listed_by"}),
     rule=Rule.RELATION_CHANGED,
@@ -226,7 +219,6 @@ RELATION_CHANGED = EventKind(
 BREAKAWAY_PARENT_CHANGED = EventKind(
     "nation.breakaway_parent_changed",
     plain("breakaway parent"),
-    BOOKKEEPING,
     required=TRANSITION,
     base=Significance.MINOR,
     reason=UNEXAMINED,
@@ -234,7 +226,6 @@ BREAKAWAY_PARENT_CHANGED = EventKind(
 EXECUTIVE_CHANGE_RECORDED = EventKind(
     "nation.executive_change_recorded",
     _executive_change,
-    BOOKKEEPING,
     required=frozenset({"new_executive", "recorded_on", "cause"}),
     optional=frozenset({"previous_executive", "previous_recorded_on", "previous_cause"}),
     share=ShareOf.NATION,
@@ -245,7 +236,6 @@ EXECUTIVE_CHANGE_RECORDED = EventKind(
 APPEARED = EventKind(
     "nation.appeared",
     _presence("appeared"),
-    BOOKKEEPING,
     required=frozenset({"side", "population"}),
     share=ShareOf.NATION,
     scaling=Scaling.POWER,
@@ -255,7 +245,6 @@ APPEARED = EventKind(
 DISAPPEARED = EventKind(
     "nation.disappeared",
     _presence("disappeared"),
-    EVIDENCE,
     required=frozenset({"side", "population"}),
     share=ShareOf.NATION,
     scaling=Scaling.POWER,
@@ -265,7 +254,6 @@ DISAPPEARED = EventKind(
 CLAIMS_CHANGED = EventKind(
     "nation.claims_changed",
     _claims_changed("claims"),
-    BOOKKEEPING,
     required=frozenset(),
     optional=TRANSITION | {"added", "removed", "added_owners"},
     rule=Rule.CLAIMS_CHANGED,
@@ -277,19 +265,15 @@ CLAIMS_CHANGED = EventKind(
 HOSTILE_CLAIMS_CHANGED = EventKind(
     "nation.hostile_claims_changed",
     _claims_changed("hostile claims"),
-    BOOKKEEPING,
     required=frozenset(),
     optional=TRANSITION | {"added", "removed", "added_owners"},
     base=Significance.MINOR,
     reason=UNEXAMINED,
 )
-RENAMED = EventKind(
-    "nation.renamed", _renamed, EVIDENCE, required=TRANSITION, base=Significance.MAJOR, reason=UNEXAMINED
-)
+RENAMED = EventKind("nation.renamed", _renamed, required=TRANSITION, base=Significance.MAJOR, reason=UNEXAMINED)
 UNREST_ATTEMPTS_CHANGED = EventKind(
     "nation.unrest_attempts_changed",
     _unrest_attempts_changed,
-    BOOKKEEPING,
     required=frozenset({"before", "after"}),
     optional=frozenset({"transition", "faction"}),
     base=Significance.MINOR,
@@ -298,7 +282,6 @@ UNREST_ATTEMPTS_CHANGED = EventKind(
 NEW_GOVERNMENT_RECORDED = EventKind(
     "nation.new_government_recorded",
     _new_government_recorded,
-    BOOKKEEPING,
     required=TRANSITION,
     base=Significance.MINOR,
     reason=UNEXAMINED,
@@ -306,7 +289,6 @@ NEW_GOVERNMENT_RECORDED = EventKind(
 NUCLEAR_PROGRAM_CHANGED = EventKind(
     "nation.nuclear_program_changed",
     plain("nuclear program"),
-    EVIDENCE,
     required=TRANSITION,
     base=Significance.MINOR,
     reason=UNEXAMINED,
@@ -314,7 +296,6 @@ NUCLEAR_PROGRAM_CHANGED = EventKind(
 POLICY_CHANGED = EventKind(
     "nation.policy_changed",
     _policy_changed,
-    BOOKKEEPING,
     required=TRANSITION | {"policy"},
     base=Significance.MINOR,
     reason=UNEXAMINED,
@@ -328,7 +309,6 @@ def _list_changed_kind(field: str) -> EventKind:
     return EventKind(
         f"nation.{field}_changed",
         list_changed,
-        BOOKKEEPING,
         required=frozenset({"transition"}),
         optional=frozenset({"member", "before", "after"}),
         base=Significance.MINOR,
@@ -342,7 +322,6 @@ LIST_CHANGED: Mapping[str, EventKind] = MappingProxyType({field: _list_changed_k
 BAND_CROSSED = EventKind(
     "nation.band_crossed",
     _band_crossed,
-    BOOKKEEPING,  # Folded into each BAND_SHIFTS event (including its causes); kept as an audit constituent.
     required=frozenset(
         {"statistic", "before", "after", "from_band", "to_band", "bands_crossed", "margin", "interval_days"}
     ),
@@ -353,7 +332,6 @@ BAND_CROSSED = EventKind(
 PCGDP_TREND = EventKind(
     "nation.pcgdp_trend",
     _pcgdp_trend,
-    EVIDENCE,
     required=frozenset(
         {
             "direction",
@@ -372,7 +350,6 @@ PCGDP_TREND = EventKind(
 STATISTIC_SHIFTED = EventKind(
     "nation.statistic_shifted",
     _statistic_shifted,
-    BOOKKEEPING,  # Summarized in metric_shifts and nuclear arcs; kept as an audit constituent.
     required=frozenset({"statistic", "before", "after", "relative_change", "interval_days"}),
     optional=frozenset({"causes", "key"}),
     share=ShareOf.NATION,
@@ -383,7 +360,6 @@ STATISTIC_SHIFTED = EventKind(
 SUSTAINABILITY_MOVED = EventKind(
     "nation.sustainability_moved",
     _sustainability_moved,
-    BOOKKEEPING,  # Summarized in pollution declines and emissions neutrality; kept as an audit constituent.
     required=frozenset({"before", "after", "interval_days"}),
     base=Significance.TRIVIAL,
     reason=Reason(Principle.TRIVIAL_IS_A_ROLE, "evidence for the pollution readings that cite the move", revision=1),
@@ -391,7 +367,6 @@ SUSTAINABILITY_MOVED = EventKind(
 POPULATION_CHANGED = EventKind(
     "nation.population_changed",
     _population_changed,
-    EVIDENCE,
     required=frozenset(
         {"direction", "before", "after", "residual", "relative_change", "interval_days", "nuked_regions", "causes"}
     ),
@@ -402,7 +377,6 @@ POPULATION_CHANGED = EventKind(
 SPACE_ASSETS_CHANGED = EventKind(
     "nation.space_assets_changed",
     _space_assets_changed,
-    EVIDENCE,
     required=frozenset(
         {
             "statistic",
@@ -425,7 +399,6 @@ SPACE_ASSETS_CHANGED = EventKind(
 RANK_CHANGED = EventKind(
     "nation.rank_changed",
     _rank_changed,
-    BOOKKEEPING,
     required=frozenset({"metric", "before_rank", "after_rank", "before", "after"}),
     base=Significance.TRIVIAL,
     reason=Reason(Principle.TRIVIAL_IS_A_ROLE, "evidence for the ranking events that cite it", revision=1),
@@ -434,7 +407,6 @@ RANK_CHANGED = EventKind(
 TERRITORY_GAINED = EventKind(
     "nation.territory_gained",
     _territory_gained,
-    EVIDENCE,
     required=frozenset({"regions", "region_count", "population", "counterparts", "territory_causes"}),
     share=ShareOf.TERRITORY,
     scaling=Scaling.POPULATION,
@@ -444,7 +416,6 @@ TERRITORY_GAINED = EventKind(
 TERRITORY_LOST = EventKind(
     "nation.territory_lost",
     _territory_lost,
-    EVIDENCE,
     required=frozenset({"regions", "region_count", "population", "counterparts", "territory_causes"}),
     share=ShareOf.TERRITORY,
     scaling=Scaling.POPULATION,
@@ -454,7 +425,6 @@ TERRITORY_LOST = EventKind(
 INDEPENDENCE = EventKind(
     "nation.independence",
     _independence,
-    EVIDENCE,
     required=frozenset({"parents", "signals", "independence_causes", "released"}),
     optional=frozenset({"release_causes", "releasing_nation", "releasing_basis", "releasing_executive_faction"})
     | AMBIGUITY,
@@ -466,7 +436,6 @@ INDEPENDENCE = EventKind(
 UNIFICATION = EventKind(
     "nation.unification",
     _unification,
-    EVIDENCE,
     required=frozenset({"unified", "unifying_faction", "bases", "executive_since"}),
     optional=frozenset({"signals"}) | AMBIGUITY,
     share=ShareOf.TERRITORY,
@@ -477,7 +446,6 @@ UNIFICATION = EventKind(
 ANNEXATION = EventKind(
     "nation.annexation",
     _annexation,
-    EVIDENCE,
     required=frozenset({"regions", "region_count", "signals"}),
     optional=AMBIGUITY,
     share=ShareOf.TERRITORY,

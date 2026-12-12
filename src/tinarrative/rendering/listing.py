@@ -1,7 +1,8 @@
 """Which events a sequence report lists, shared by the Markdown and the JSON renderer so the two cannot drift.
 
-With a narrative, an atomic event is listed only as a transitive constituent of a listed narrative event; a cited
-narrative event is listed whatever its significance, as a digest when it is a member (``_split``).
+With a narrative, an atomic event is listed only as a transitive constituent of a listed narrative event, and only when
+``constituents`` is ``"all"``; a cited narrative event is listed whatever its significance, as a digest when it is a
+member (``_split``).
 """
 
 from __future__ import annotations
@@ -11,12 +12,12 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Final, Literal
 
-from ..kinds import is_evidence, kind_for
+from ..kinds import kind_for
 from ..model.events import Event, Significance
 from ..sequence import IntervalResult, event_stream
 
-Constituents = Literal["all", "evidence", "none"]
-CONSTITUENTS: Final[tuple[Constituents, ...]] = ("all", "evidence", "none")
+Constituents = Literal["all", "none"]
+CONSTITUENTS: Final[tuple[Constituents, ...]] = ("all", "none")
 EVENTS_MIN_SIGNIFICANCE: Final = Significance.TRIVIAL
 """What ``events`` lists without ``--min-significance``."""
 EVENTS_CONSTITUENTS: Final[Constituents] = "none"
@@ -24,14 +25,12 @@ EVENTS_CONSTITUENTS: Final[Constituents] = "none"
 
 WITHHELD: Final = "omitted with --constituents none"
 NOT_CITED: Final = "omitted: not cited by a listed narrative event"
-NOT_EVIDENCE: Final = "omitted: not narrator evidence"
 
 
 @dataclass(frozen=True)
 class Listing:
-    """``constituents`` is ``None`` when atomic events are filtered by significance.
-
-    ``reached`` holds every objective and inferred event the listed narrative events are built from, listed or not.
+    """``constituents`` is ``None`` when atomic events are filtered by significance; else it holds the objective and
+    inferred events the listed narrative events are built from, with ``--constituents all``, and none otherwise.
     ``digested`` maps each narrative event listed as a digest to the narrative event it is a member of; ``narrative``
     holds both kinds.
     """
@@ -39,7 +38,6 @@ class Listing:
     minimum: Significance
     narrative: tuple[Event, ...] | None
     constituents: frozenset[str] | None
-    reached: frozenset[str]
     mode: Constituents
     digested: Mapping[str, str] = field(default_factory=dict)
 
@@ -62,14 +60,12 @@ class Listing:
             return f"below {self.minimum.value} significance omitted"
         if self.mode == "none":
             return WITHHELD
-        if event.id not in self.reached:
-            return NOT_CITED
-        return NOT_EVIDENCE
+        return NOT_CITED
 
     def omissions(self, events: Iterable[Event]) -> list[tuple[int, str]]:
         """How many of ``events`` are not listed, per reason, in a fixed order."""
         counts = Counter(self.reason(event) for event in events if not self.keeps(event))
-        order = (f"below {self.minimum.value} significance omitted", WITHHELD, NOT_CITED, NOT_EVIDENCE)
+        order = (f"below {self.minimum.value} significance omitted", WITHHELD, NOT_CITED)
         return [(counts[reason], reason) for reason in order if counts[reason]]
 
 
@@ -81,9 +77,9 @@ def listing(
     constituents: Constituents = "none",
 ) -> Listing:
     if narrative is None:
-        return Listing(minimum, None, None, frozenset(), constituents)
+        return Listing(minimum, None, None, constituents)
     roots = {event.id for event in narrative if event.significance.rank >= minimum.rank}
-    full, digested = _split(narrative, roots, follow=constituents != "none")
+    full, digested = _split(narrative, roots)
     atomic: dict[str, Event] = {}
     if constituents != "none":
         narrative_ids = {event.id for event in narrative}
@@ -98,22 +94,20 @@ def listing(
                 continue
             atomic[current] = found
             pending.extend(found.constituents)
-    kept = {key for key, event in atomic.items() if constituents == "all" or is_evidence(event.event_type)}
     return Listing(
         minimum,
         tuple(event for event in narrative if event.id in full or event.id in digested),
-        frozenset(kept),
         frozenset(atomic),
         constituents,
         digested,
     )
 
 
-def _split(narrative: Sequence[Event], roots: set[str], *, follow: bool) -> tuple[set[str], dict[str, str]]:
+def _split(narrative: Sequence[Event], roots: set[str]) -> tuple[set[str], dict[str, str]]:
     """The narrative events listed in full, and those listed as digests with the narrative event citing them.
 
     An event is decided after every event citing it (citations only reach earlier layers, so this terminates): in full
-    when a full non-digesting event cites it and it is a root or ``follow`` holds, else a digest when a full
+    when a full non-digesting event cites it, else a digest when a full
     event whose kind ``digests_members`` cites it, else in full when it is a root. Such an event tells its members
     together: a member only it cites is a digest whatever its own significance, and the member's own constituents are
     not reached through it.
@@ -136,7 +130,7 @@ def _split(narrative: Sequence[Event], roots: set[str], *, follow: bool) -> tupl
             decide(citer.id)
         listing_citers = [citer for citer in citers[identifier] if citer.id in full]
         waves = [citer for citer in listing_citers if _digests_members(citer)]
-        if len(waves) < len(listing_citers) and (follow or identifier in roots):
+        if len(waves) < len(listing_citers):
             full.add(identifier)
         elif waves:
             digested[identifier] = waves[0].id

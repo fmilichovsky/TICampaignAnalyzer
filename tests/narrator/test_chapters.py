@@ -16,7 +16,6 @@ import pytest
 from tinarrative.config import NarratorSettings
 from tinarrative.narrative.glossary import build_glossary
 from tinarrative.narrator.chapters import (
-    ATOMIC_PART,
     COST_PARTS,
     STANDING_KEYS,
     VIEW_KEYS,
@@ -71,7 +70,7 @@ def _package(
         "campaign": {"key": "fixture"},
         "saves": [{"key": date, "sha256": "0" * 64, "date": date, "situation": _situation(date)} for date in dates],
         "min_significance": "major",
-        "constituents": "evidence",
+        "constituents": "none",
         "settings": {"narrative": {}},
         "narrative": narrative,
         "narrative_omitted": 0,
@@ -150,7 +149,7 @@ def _block(plan: ChapterPlan, index: int) -> str:
 
 
 def _quarterly(padding: dict[int, int] | None = None) -> dict[str, Any]:
-    """One narrative event per quarter, each built from one atomic event of its interval."""
+    """One narrative event per quarter, of ``padding`` characters."""
     padding = padding or {}
     narrative = [
         _narrative_event(
@@ -158,15 +157,11 @@ def _quarterly(padding: dict[int, int] | None = None) -> dict[str, Any]:
             QUARTERS[position],
             QUARTERS[position + 1],
             intervals=(QUARTERS[position + 1],),
-            constituents=(f"atom{position}@{QUARTERS[position + 1]}",),
+            padding=padding.get(position, 0),
         )
         for position in range(4)
     ]
-    atomic = {
-        position: [_atomic(f"atom{position}@{QUARTERS[position + 1]}", padding=padding.get(position, 0))]
-        for position in range(4)
-    }
-    return _package(QUARTERS, narrative, atomic)
+    return _package(QUARTERS, narrative)
 
 
 def test_a_small_package_is_one_whole_chapter() -> None:
@@ -176,7 +171,7 @@ def test_a_small_package_is_one_whole_chapter() -> None:
 
     assert len(plan.chapters) == 1
     chapter = plan.chapters[0]
-    assert (chapter.part, chapter.chapter.reduction, chapter.covers) == ("whole", None, (QUARTERS[0], QUARTERS[-1]))
+    assert (chapter.part, chapter.covers) == ("whole", (QUARTERS[0], QUARTERS[-1]))
     assert _block(plan, 0) == "chapter: 1 of 1\npart: whole\ncovers: 2032-01-01 to 2033-01-01\nlength: about 48 words"
     embedded = _embedded(plan, 0)
     assert embedded["narrative"] == [_unplaced(event) for event in package["narrative"]]
@@ -203,7 +198,6 @@ def test_chapters_are_runs_of_whole_intervals_within_the_budget() -> None:
 
     assert [chapter.part for chapter in plan.chapters] == ["first", "middle", "middle", "last"]
     assert [chapter.covers for chapter in plan.chapters] == list(zip(QUARTERS, QUARTERS[1:], strict=False))
-    assert all(chapter.chapter.reduction is None for chapter in plan.chapters)
     assert all(chapter.estimate <= settings.max_input_tokens for chapter in plan.chapters)
     for position, chapter in enumerate(plan.chapters):
         assert estimate(chapter.request, 1) == chapter.estimate
@@ -229,7 +223,6 @@ def test_the_fewest_chapters_are_cut_where_their_estimates_are_most_even() -> No
 
     # Filling from the start would give three intervals and one.
     assert [chapter.covers for chapter in plan.chapters] == [(QUARTERS[0], QUARTERS[2]), (QUARTERS[2], QUARTERS[4])]
-    assert all(chapter.chapter.reduction is None and chapter.chapter.atomic for chapter in plan.chapters)
     assert all(chapter.estimate <= settings.max_input_tokens for chapter in plan.chapters)
 
 
@@ -240,41 +233,16 @@ def test_chapter_bounds_ignore_calendar_periods() -> None:
     plan = _plan(package, settings)
 
     assert len(plan.chapters) == 2
-    assert all(chapter.chapter.reduction is None and chapter.chapter.atomic for chapter in plan.chapters)
 
 
-def test_a_stretch_over_budget_is_split_at_saves_and_keeps_its_atomic_stream() -> None:
+def test_a_stretch_over_budget_is_split_at_saves() -> None:
     package = _quarterly({position: 12_000 for position in range(4)})
     settings = _budget(30_000)
 
     plan = _plan(package, settings)
 
     assert [chapter.covers for chapter in plan.chapters] == [(QUARTERS[0], QUARTERS[2]), (QUARTERS[2], QUARTERS[4])]
-    assert all(chapter.chapter.atomic and chapter.chapter.reduction is None for chapter in plan.chapters)
     assert all(chapter.estimate <= settings.max_input_tokens for chapter in plan.chapters)
-
-
-def test_only_a_single_interval_that_does_not_fit_with_its_atomic_stream_loses_it() -> None:
-    package = _quarterly({1: 50_000})
-
-    plan = _plan(package, _budget(30_000))
-
-    assert [chapter.covers for chapter in plan.chapters] == [
-        (QUARTERS[0], QUARTERS[1]),
-        (QUARTERS[1], QUARTERS[2]),
-        (QUARTERS[2], QUARTERS[4]),
-    ]
-    assert [chapter.chapter.reduction for chapter in plan.chapters] == [None, "atomic_dropped", None]
-    reduced = _embedded(plan, 1)
-    assert [interval["events"] for interval in reduced["intervals"]] == [[]]
-    # With no atomic stream, nothing the development is built from is listed.
-    assert reduced["narrative"] == [
-        {key: value for key, value in package["narrative"][1].items() if key not in ("constituents", "intervals")}
-    ]
-    assert [interval["events"] for interval in _embedded(plan, 2)["intervals"]] == [
-        package["intervals"][2]["events"],
-        package["intervals"][3]["events"],
-    ]
 
 
 def _monthly(padding: int) -> dict[str, Any]:
@@ -295,7 +263,6 @@ def test_a_quarter_over_budget_is_split_at_saves() -> None:
     plan = _plan(package, settings)
 
     assert [chapter.covers for chapter in plan.chapters] == [(MONTHS[0], MONTHS[1]), (MONTHS[1], MONTHS[3])]
-    assert [chapter.chapter.reduction for chapter in plan.chapters] == [None, None]
     assert sum(chapter.narrative_events for chapter in plan.chapters) == len(package["narrative"])
     assert all(chapter.estimate <= settings.max_input_tokens for chapter in plan.chapters)
     assert "covers: 2032-01-01 to 2032-03-01" in _block(plan, 1)
@@ -328,8 +295,7 @@ def test_an_episode_over_several_intervals_is_filed_where_it_starts_with_only_it
     assert _filed(plan)["arc"] == 0
     arc = {event["id"]: event for event in _embedded(plan, 0)["narrative"]}["arc"]
     entry = next(event for event in package["narrative"] if event["id"] == "arc")
-    assert arc == {**{key: entry[key] for key in VIEW_KEYS if key in entry}, "constituents": [f"a0@{QUARTERS[1]}"]}
-    assert f"a2@{QUARTERS[3]}" not in [event["id"] for event in _embedded(plan, 0)["intervals"][0]["events"]]
+    assert arc == {key: entry[key] for key in VIEW_KEYS if key in entry}
 
 
 def test_an_open_development_is_filed_where_it_starts_not_in_the_last_interval() -> None:
@@ -343,8 +309,7 @@ def test_an_open_development_is_filed_where_it_starts_not_in_the_last_interval()
     assert (filed["idle"], filed["running"]) == (0, 0)
     assert {"idle", "running"}.isdisjoint(event["id"] for event in _embedded(plan, 3)["narrative"])
     running = {event["id"]: event for event in _embedded(plan, 0)["narrative"]}["running"]
-    assert "attributes" not in running
-    assert running["constituents"] == [f"r0@{QUARTERS[1]}"]
+    assert "attributes" not in running and "constituents" not in running
 
 
 def test_an_episode_inside_one_interval_is_filed_there_in_full() -> None:
@@ -356,7 +321,7 @@ def test_an_episode_inside_one_interval_is_filed_there_in_full() -> None:
             QUARTERS[2],
             start_basis="interval",
             intervals=(QUARTERS[2],),
-            constituents=(f"atom1@{QUARTERS[2]}",),
+            constituents=(f"ne1@{QUARTERS[2]}",),
             padding=10,
         ),
         _narrative_event("open", QUARTERS[3], QUARTERS[4], open=True, intervals=(QUARTERS[4],), padding=10),
@@ -382,36 +347,21 @@ def test_an_interval_that_cannot_fit_stops_the_plan_with_the_budget_it_needs() -
     assert result.needed > len(system_prompt()) + 40_000
 
 
-def test_the_atomic_stream_keeps_the_constituents_followed_transitively() -> None:
-    date = QUARTERS[1]
-    package = _package(
-        QUARTERS[:2],
-        [_narrative_event(f"ne@{date}", QUARTERS[0], date, constituents=(f"inferred@{date}",))],
-        {0: [_atomic(f"objective@{date}"), _atomic(f"stray@{date}")]},
-    )
-    package["intervals"][0]["inferred"] = [_atomic(f"inferred@{date}", constituents=(f"objective@{date}",))]
-
-    interval = _embedded(_plan(package, NarratorSettings()), 0)["intervals"][0]
-
-    assert [event["id"] for event in interval["events"]] == [f"objective@{date}"]
-    assert interval["inferred"] == package["intervals"][0]["inferred"]
-    assert interval["omitted"] == package["intervals"][0]["omitted"]
-
-
 def test_a_chapter_strips_the_constituents_it_does_not_list_and_drops_an_emptied_list() -> None:
     date = QUARTERS[1]
     package = _package(
         QUARTERS[:2],
         [
-            _narrative_event("kept", QUARTERS[0], date, constituents=(f"objective@{date}", f"bookkeeping@{date}")),
-            _narrative_event("emptied", QUARTERS[0], date, constituents=(f"bookkeeping@{date}",)),
+            _narrative_event("cited", QUARTERS[0], date, significance="minor"),
+            _narrative_event("kept", QUARTERS[0], date, constituents=("cited", f"objective@{date}")),
+            _narrative_event("emptied", QUARTERS[0], date, constituents=(f"objective@{date}",)),
         ],
         {0: [_atomic(f"objective@{date}")]},
     )
 
     narrative = {event["id"]: event for event in _embedded(_plan(package, NarratorSettings()), 0)["narrative"]}
 
-    assert narrative["kept"]["constituents"] == [f"objective@{date}"]
+    assert narrative["kept"]["constituents"] == ["cited"]
     assert "constituents" not in narrative["emptied"]
 
 
@@ -498,7 +448,6 @@ def test_continuity_carries_active_developments_and_recalls_the_rest() -> None:
             QUARTERS[0],
             QUARTERS[2],
             intervals=(QUARTERS[1], QUARTERS[2]),
-            constituents=(f"atom0@{QUARTERS[1]}", f"atom1@{QUARTERS[2]}"),
         ),
         _narrative_event("defining", QUARTERS[0], QUARTERS[1], significance="campaign_defining"),
         _narrative_event("minor", QUARTERS[0], QUARTERS[1], significance="minor"),
@@ -530,30 +479,23 @@ def test_continuity_carries_active_developments_and_recalls_the_rest() -> None:
 
 
 def _arcs() -> dict[str, Any]:
-    """Four one-interval chapters and three developments that start in the first: an idle open one, one active in
-    the third and fourth chapters that ends in the fourth, and an open one active in the third."""
+    """Four one-interval chapters and three developments that start in the first, placed by their intervals: an idle
+    open one, one with a part in the third and fourth chapters that ends in the fourth, and an open one with a part in
+    the third."""
     package = _quarterly({position: 20_000 for position in range(4)})
     keys = QUARTERS[1:]
-    arcs = {
-        "idle": {0: "i0"},
-        "arc": {0: "a0", 2: "a2", 3: "a3"},
-        "running": {0: "r0", 2: "r2"},
-    }
+    arcs = {"idle": (0,), "arc": (0, 2, 3), "running": (0, 2)}
     package["narrative"][:0] = [
         _narrative_event(
             name,
             QUARTERS[0],
-            keys[max(atoms)],
+            keys[max(places)],
             open=name != "arc",
-            intervals=tuple(keys[position] for position in atoms),
-            constituents=tuple(f"{atom}@{keys[position]}" for position, atom in atoms.items()),
+            intervals=tuple(keys[position] for position in places),
             padding=10,
         )
-        for name, atoms in arcs.items()
+        for name, places in arcs.items()
     ]
-    for atoms in arcs.values():
-        for position, atom in atoms.items():
-            package["intervals"][position]["events"].append(_atomic(f"{atom}@{keys[position]}"))
     return package
 
 
@@ -562,7 +504,7 @@ def _continuing(plan: ChapterPlan, index: int) -> dict[str, dict[str, Any]]:
 
 
 def test_an_open_development_with_nothing_in_a_chapter_is_recalled_not_continuing() -> None:
-    plan = _plan(_arcs(), _budget(30_000))
+    plan = _plan(_standing_arcs(), _budget(30_000))
 
     for index in range(1, 4):
         continuity = _embedded(plan, index)["continuity"]
@@ -570,8 +512,8 @@ def test_an_open_development_with_nothing_in_a_chapter_is_recalled_not_continuin
         assert "idle" in [event["id"] for event in continuity["earlier"]]
 
 
-def test_a_development_continues_only_in_the_chapters_where_it_has_a_constituent() -> None:
-    plan = _plan(_arcs(), _budget(30_000))
+def test_a_development_continues_only_in_the_chapters_where_it_has_a_part() -> None:
+    plan = _plan(_standing_arcs(), _budget(30_000))
 
     assert list(_continuing(plan, 1)) == []
     assert list(_continuing(plan, 2)) == ["arc", "running"]
@@ -580,27 +522,15 @@ def test_a_development_continues_only_in_the_chapters_where_it_has_a_constituent
     assert (plan.chapters[2].continuing, plan.chapters[3].continuing) == (2, 1)
 
 
-def test_a_continuing_development_carries_its_identity_and_its_constituents_inside_the_chapter() -> None:
+def test_without_standings_a_development_continues_only_in_the_chapter_where_it_ends() -> None:
     package = _arcs()
     plan = _plan(package, _budget(30_000))
 
-    arc = _continuing(plan, 2)["arc"]
-    entry = package["narrative"][1]
-    assert arc == {
-        **{key: entry[key] for key in VIEW_KEYS if key in entry},
-        "constituents": [f"a2@{QUARTERS[3]}"],
-    }
-    atomic = [event["id"] for event in _embedded(plan, 2)["intervals"][0]["events"]]
-    assert f"a2@{QUARTERS[3]}" in atomic
-
-
-def test_whole_span_attributes_reach_only_the_chapter_where_the_episode_ends() -> None:
-    package = _arcs()
-    plan = _plan(package, _budget(30_000))
-
-    assert "attributes" not in _continuing(plan, 2)["arc"]
+    # It runs past the third chapter without a standing, so that chapter has no figures of it to tell.
+    assert "arc" not in _continuing(plan, 2)
+    assert "arc" in _earlier(plan, 2)
     assert _continuing(plan, 3)["arc"]["attributes"] == package["narrative"][1]["attributes"]
-    assert _continuing(plan, 3)["arc"]["constituents"] == [f"a3@{QUARTERS[4]}"]
+    assert "constituents" not in _continuing(plan, 3)["arc"]
 
 
 def test_an_open_development_carries_its_attributes_in_the_chapter_of_its_last_constituent() -> None:
@@ -618,63 +548,31 @@ def test_an_open_development_carries_its_attributes_in_the_chapter_of_its_last_c
 def test_an_open_development_active_at_the_last_save_carries_its_attributes_there() -> None:
     package = _arcs()
     package["narrative"][2]["intervals"].append(QUARTERS[4])
-    package["narrative"][2]["constituents"].append(f"r3@{QUARTERS[4]}")
-    package["intervals"][3]["events"].append(_atomic(f"r3@{QUARTERS[4]}"))
 
     running = _continuing(_plan(package, _budget(30_000)), 3)["running"]
 
     assert running["attributes"] == package["narrative"][2]["attributes"]
-    assert running["constituents"] == [f"r3@{QUARTERS[4]}"]
+    assert "constituents" not in running
 
 
 def _earlier(plan: ChapterPlan, index: int) -> list[str]:
     return [event["id"] for event in _embedded(plan, index)["continuity"]["earlier"]]
 
 
-def _unlisted_in_second(package: dict[str, Any]) -> dict[str, Any]:
-    """``package`` with ``running`` placed in the second chapter by a constituent the package does not list."""
-    running = next(event for event in package["narrative"] if event["id"] == "running")
-    running["intervals"].insert(1, QUARTERS[2])
-    running["constituents"].insert(1, f"unlisted@{QUARTERS[2]}")
-    return package
-
-
-def test_a_development_whose_only_part_in_a_chapter_is_unlisted_is_recalled_not_continuing() -> None:
-    plan = _plan(_unlisted_in_second(_arcs()), _budget(30_000))
-
-    assert "running" not in _continuing(plan, 1)
-    assert "running" in _earlier(plan, 1)
-    assert plan.chapters[1].continuing == 0
-
-
 def _grouped() -> dict[str, Any]:
-    """``_arcs`` with three developments filed in the first chapter whose part in the third is a development: one
-    filed there, one continuing there, and a member of the group told in the first chapter."""
-    package = _arcs()
+    """``_standing_arcs`` with three developments filed in the first chapter whose only part in the third is a
+    development: one filed there, one continuing there, and a member of the group told in the first chapter."""
+    package = _standing_arcs()
     keys = QUARTERS[1:]
     groups = {"filed_there": f"ne2@{keys[2]}", "via_arc": "arc", "via_member": "member"}
-    member = _narrative_event(
-        "member",
-        QUARTERS[0],
-        keys[2],
-        intervals=(keys[0], keys[2]),
-        constituents=(f"m0@{keys[0]}", f"m2@{keys[2]}"),
-    )
+    member = _narrative_event("member", QUARTERS[0], keys[2], intervals=(keys[0], keys[2]))
     package["narrative"][:0] = [
         *(
-            _narrative_event(
-                name,
-                QUARTERS[0],
-                keys[2],
-                intervals=(keys[0], keys[2]),
-                constituents=(f"{name}0@{keys[0]}", part),
-            )
+            _narrative_event(name, QUARTERS[0], keys[2], intervals=(keys[0], keys[2]), constituents=(part,))
             for name, part in groups.items()
         ),
         {**member, "member_of": "via_member"},
     ]
-    package["intervals"][0]["events"] += [_atomic(f"{name}0@{keys[0]}") for name in groups] + [_atomic(f"m0@{keys[0]}")]
-    package["intervals"][2]["events"].append(_atomic(f"m2@{keys[2]}"))
     return package
 
 
@@ -688,49 +586,8 @@ def test_a_development_continues_through_a_development_only_where_the_chapter_li
     assert "via_member" in _earlier(plan, 2)
 
 
-def test_a_chapter_without_its_atomic_stream_keeps_the_developments_continuing_there() -> None:
-    package = _quarterly({1: 50_000})
-    package["narrative"][:0] = [
-        _narrative_event(
-            "long",
-            QUARTERS[0],
-            QUARTERS[2],
-            intervals=(QUARTERS[1], QUARTERS[2]),
-            constituents=(f"atom0@{QUARTERS[1]}", f"atom1@{QUARTERS[2]}"),
-        )
-    ]
-
-    plan = _plan(package, _budget(30_000))
-
-    assert plan.chapters[1].chapter.reduction == "atomic_dropped"
-    long = _continuing(plan, 1)["long"]
-    assert "constituents" not in long
-    assert long["attributes"] == package["narrative"][0]["attributes"]
-
-
-def test_a_chapter_without_its_atomic_stream_recalls_a_development_it_would_leave_with_nothing() -> None:
-    package = _quarterly({1: 50_000})
-    package["narrative"][:0] = [
-        _narrative_event(
-            "past",
-            QUARTERS[0],
-            QUARTERS[3],
-            intervals=(QUARTERS[1], QUARTERS[2], QUARTERS[3]),
-            constituents=(f"atom0@{QUARTERS[1]}", f"atom1@{QUARTERS[2]}", f"atom2@{QUARTERS[3]}"),
-        )
-    ]
-
-    plan = _plan(package, _budget(30_000))
-
-    # It runs past the reduced chapter without a standing, so that chapter has neither its events nor its figures.
-    assert plan.chapters[1].chapter.reduction == "atomic_dropped"
-    assert "past" not in _continuing(plan, 1)
-    assert "past" in _earlier(plan, 1)
-    assert "past" in _continuing(plan, 2)
-
-
 def test_no_continuing_view_is_left_with_neither_constituents_nor_attributes() -> None:
-    plan = _plan(_unlisted_in_second(_grouped()), _budget(30_000))
+    plan = _plan(_grouped(), _budget(30_000))
 
     for index in range(len(plan.chapters)):
         for view in _embedded(plan, index)["continuity"]["continuing"]:
@@ -738,7 +595,7 @@ def test_no_continuing_view_is_left_with_neither_constituents_nor_attributes() -
 
 
 def test_continuing_developments_add_no_narrative_weight() -> None:
-    plan = _plan(_arcs(), _budget(30_000))
+    plan = _plan(_standing_arcs(), _budget(30_000))
 
     assert len({plan.chapters[position].continuing for position in range(1, 4)}) > 1
     lengths = [_block(plan, position).rpartition("length: about ")[2] for position in range(1, 4)]
@@ -836,7 +693,6 @@ def test_intervals_whose_length_needs_more_output_than_the_budget_go_to_separate
     plan = _plan(package, replace(NarratorSettings(), max_output_tokens=60))
 
     assert [chapter.covers for chapter in plan.chapters] == list(zip(QUARTERS, QUARTERS[1:], strict=False))
-    assert all(chapter.chapter.reduction is None and chapter.chapter.atomic for chapter in plan.chapters)
     assert plan.to_dict()["settings"]["max_output_tokens"] == 60
 
 
@@ -846,20 +702,6 @@ def test_the_output_budget_splits_a_chapter_that_fits_the_input() -> None:
     plan = _plan(package, replace(NarratorSettings(), max_output_tokens=72))
 
     assert [chapter.covers for chapter in plan.chapters] == [(QUARTERS[0], QUARTERS[2]), (QUARTERS[2], QUARTERS[4])]
-    assert all(chapter.chapter.reduction is None and chapter.chapter.atomic for chapter in plan.chapters)
-
-
-def test_a_quarter_whose_length_needs_more_output_is_split_at_saves_with_its_atomic_stream() -> None:
-    package = _monthly(0)
-    package["intervals"][1]["events"] = [_atomic("atom")]
-    package["narrative"][1]["constituents"] = ["atom"]
-
-    plan = _plan(package, replace(NarratorSettings(), max_output_tokens=60))
-
-    assert [chapter.covers for chapter in plan.chapters] == list(zip(MONTHS, MONTHS[1:], strict=False))
-    assert [(chapter.chapter.reduction, chapter.chapter.atomic) for chapter in plan.chapters] == [(None, True)] * 3
-    assert [interval["events"] for interval in _embedded(plan, 1)["intervals"]] == [[_atomic("atom")]]
-    assert [entry["atomic"] for entry in plan.to_dict()["chapters"]] == [True] * 3
 
 
 def test_an_interval_whose_length_cannot_fit_the_output_stops_the_plan_with_the_budget_it_needs() -> None:
@@ -947,7 +789,7 @@ def test_a_minimum_interval_cost_sorts_what_is_told_by_how_it_meets_the_span() -
     parts = costs["intervals"][2]["parts"]
 
     def view(name: str, *, attributes: bool) -> dict[str, Any]:
-        # Without its atomic stream, the chapter lists none of the constituents.
+        # The chapter lists none of the constituents: they are atomic.
         left_out = ("intervals", "constituents") if attributes else ("attributes", "intervals", "constituents")
         return {key: value for key, value in events[name].items() if key not in left_out}
 
@@ -999,7 +841,7 @@ def test_a_planned_chapter_cost_splits_its_request_into_parts_that_add_up_to_its
         (chapter["index"], chapter["covers"], chapter["intervals"]) for chapter in planned
     ]
     for each, chapter in zip(costs, planned, strict=True):
-        assert list(each["parts"]) == [*COST_PARTS, ATOMIC_PART]
+        assert list(each["parts"]) == list(COST_PARTS)
         assert sum(each["parts"].values()) == chapter["estimate"]
 
 
@@ -1046,7 +888,6 @@ def test_a_development_running_past_its_chapter_carries_its_standing_at_the_chap
         **{key: entry[key] for key in IDENTITY_KEYS if key in entry},
         **entry["standings"][QUARTERS[1]],
         "as_of": QUARTERS[1],
-        "constituents": [f"a0@{QUARTERS[1]}"],
     }
     assert arc["significance"] == entry["significance"] and arc["start"] == entry["start"]
 
@@ -1058,8 +899,7 @@ def test_a_continuing_development_carries_its_standing_at_the_chapters_closing_s
     arc = _continuing(plan, 2)["arc"]
     assert arc["attributes"] == {"note": "as of 2"}
     assert arc["as_of"] == QUARTERS[3] and arc["end"] == QUARTERS[3]
-    assert arc["constituents"] == [f"a2@{QUARTERS[3]}"]
-    assert "standings" not in arc
+    assert "constituents" not in arc and "standings" not in arc
 
 
 def test_the_chapter_where_a_development_ends_carries_its_entry_without_as_of() -> None:
@@ -1236,3 +1076,52 @@ def test_a_name_another_entity_bears_at_the_time_is_never_offered_from_saves_to_
         "domain": "nation",
         "name": "Australia",
     }
+
+
+def test_a_chapter_never_carries_atomic_events_whatever_the_package_holds() -> None:
+    date = QUARTERS[1]
+    package = _package(
+        QUARTERS[:2],
+        [_narrative_event(f"ne@{date}", QUARTERS[0], date, intervals=(date,), constituents=(f"objective@{date}",))],
+        {0: [_atomic(f"objective@{date}")]},
+    )
+    package["intervals"][0]["inferred"] = [_atomic(f"inferred@{date}", constituents=(f"objective@{date}",))]
+
+    embedded = _embedded(_plan(package, NarratorSettings()), 0)
+
+    assert not {"events", "inferred"} & {key for interval in embedded["intervals"] for key in interval}
+    assert "constituents" not in embedded["narrative"][0]
+
+
+def _standing_past(name: str, intervals: tuple[str, ...], constituents: tuple[str, ...] = ()) -> dict[str, Any]:
+    """A development filed in the first quarter that runs to the last, with a standing at every interval it has."""
+    event = _narrative_event(name, QUARTERS[0], QUARTERS[4], intervals=intervals, constituents=constituents, padding=10)
+    event["standings"] = {key: {"attributes": {"note": f"as of {key}"}, "end": key} for key in intervals}
+    return event
+
+
+def test_a_development_continues_where_it_has_figures_and_a_part_of_its_own() -> None:
+    package = _quarterly({position: 20_000 for position in range(4)})
+    package["narrative"][:0] = [_standing_past("own", (QUARTERS[1], QUARTERS[3], QUARTERS[4]))]
+
+    plan = _plan(package, _budget(30_000))
+
+    assert "own" not in _continuing(plan, 1)
+    assert "own" in _earlier(plan, 1)
+    own = _continuing(plan, 2)["own"]
+    assert own["attributes"] == {"note": f"as of {QUARTERS[3]}"} and "constituents" not in own
+    assert "own" in _continuing(plan, 3)
+
+
+def test_a_development_whose_part_in_a_chapter_is_an_untold_development_does_not_continue_there() -> None:
+    package = _quarterly({position: 20_000 for position in range(4)})
+    member = _narrative_event("member", QUARTERS[0], QUARTERS[3], intervals=(QUARTERS[1], QUARTERS[3]))
+    package["narrative"][:0] = [
+        _standing_past("via_member", (QUARTERS[1], QUARTERS[3]), constituents=("member",)),
+        {**member, "member_of": "via_member"},
+    ]
+
+    plan = _plan(package, _budget(30_000))
+
+    assert "via_member" not in _continuing(plan, 2)
+    assert "via_member" in _earlier(plan, 2)

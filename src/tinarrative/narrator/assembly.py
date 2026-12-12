@@ -148,15 +148,11 @@ def citations(definition: str) -> list[str]:
 
 
 def citable(package: Mapping[str, Any]) -> set[str]:
-    """Includes ``situation <save-key>`` for each of the chapter's saves."""
+    """The chapter's narrative events, earlier ones included, and ``situation <save-key>`` for each of its saves;
+    never an atomic event (ADR-0031)."""
     continuity = package.get("continuity") or {}
     entries = [
         *(package.get("narrative") or ()),
-        *(
-            event
-            for interval in package.get("intervals") or ()
-            for event in (*(interval.get("events") or ()), *(interval.get("inferred") or ()))
-        ),
         *(continuity.get("continuing") or ()),
         *(continuity.get("earlier") or ()),
     ]
@@ -280,7 +276,6 @@ def _manifest(
             "part": chapter.entry.get("part"),
             "covers": chapter.entry["covers"],
             "estimate": chapter.entry.get("estimate"),
-            "reduction": chapter.entry.get("reduction"),
             "request_sha256": chapter.entry["request_sha256"],
             "request_characters": chapter.characters,
             **{key: chapter.response.get(key) for key in SENT_WITH},

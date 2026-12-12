@@ -12,12 +12,12 @@ from tests.analyzers.support import AFTER, BEFORE, snapshot
 from tests.fixtures import FIXTURES_ROOT
 from tinarrative.analyzers.common import EventBuilder
 from tinarrative.config import DEFAULT_SETTINGS, GeopoliticsSettings
-from tinarrative.kinds import KINDS, attributes, describe_event, is_evidence, kind_for, known_event_types
+from tinarrative.kinds import KINDS, attributes, describe_event, kind_for, known_event_types
 from tinarrative.kinds.campaign import INTERSTATE_WARS_CHANGED, NOTIFICATION_ENTRY, NOTIFICATION_UNKNOWN_TEMPLATE
 from tinarrative.kinds.nations import BAND_SHIFTS
 from tinarrative.kinds.registry import FAMILIES, PREFIX_KINDS
 from tinarrative.model.events import Role
-from tinarrative.model.kinds import UNEXAMINED, EventKind, EvidenceRole, Reason, ReasonStatus, ShareOf, reason_status
+from tinarrative.model.kinds import UNEXAMINED, EventKind, Reason, ReasonStatus, ShareOf, reason_status
 from tinarrative.model.principles import Principle
 from tinarrative.model.values import Unknown
 from tinarrative.narrative.assets import asset_rules
@@ -34,7 +34,6 @@ PAIRS = sorted(path.name.removesuffix("_before.json") for path in FIXTURE_DIR.gl
 KIND = EventKind(
     "fixture.kind_checked",
     lambda event: event.id,
-    EvidenceRole.BOOKKEEPING,
     required=frozenset({"before", "after"}),
     optional=frozenset({"note"}),
     base=None,
@@ -52,7 +51,6 @@ def test_every_declared_kind_has_exactly_one_entry() -> None:
 def test_a_narrative_event_kind_is_exactly_one_a_rule_emits() -> None:
     narrative = {event_type for rule in NARRATIVE_RULES for event_type in rule.emitted_types}
     assert {event_type for event_type, kind in KINDS.items() if kind.narrative} == narrative
-    assert all(KINDS[event_type].evidence is EvidenceRole.BOOKKEEPING for event_type in narrative)
 
 
 def test_every_geopolitics_nation_nuclear_and_scaled_space_kind_declares_its_share_and_no_other_one() -> None:
@@ -209,11 +207,6 @@ def test_the_merger_the_cession_the_expansion_and_the_federation_own_their_const
     owners = sorted(event_type for event_type, kind in KINDS.items() if kind.exclusive_constituents)
 
     assert owners == ["federation.lifecycle", "nation.cession", "nation.expansion", "nation.merger"]
-
-
-def test_band_crossings_and_statistic_shifts_are_bookkeeping_not_narrator_evidence() -> None:
-    assert not is_evidence("nation.band_crossed")
-    assert not is_evidence("nation.statistic_shifted")
 
 
 def test_every_stated_reason_names_a_principle_at_a_revision_it_has_and_says_what_applies_it() -> None:

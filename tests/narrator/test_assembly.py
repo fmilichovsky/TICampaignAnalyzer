@@ -40,16 +40,13 @@ def _package(
     saves: Sequence[str],
     narrative: Sequence[tuple[str, str]] = (),
     *,
-    events: Sequence[str] = (),
     continuing: Sequence[str] = (),
     earlier: Sequence[str] = (),
 ) -> dict[str, Any]:
     return {
         "campaign": {"index": 1, "key": "fixture-campaign"},
         "saves": [{"key": key, "date": key} for key in saves],
-        "intervals": [
-            {"key": saves[-1], "not_before": saves[0], "date": saves[-1], "events": [{"id": i} for i in events]}
-        ],
+        "intervals": [{"key": saves[-1], "not_before": saves[0], "date": saves[-1], "events": [{"id": "atomic.x"}]}],
         "narrative": [{"id": identifier, "significance": level} for identifier, level in narrative],
         "glossary": [{"ref": "nation:1", "name": "Freedonia"}],
         "continuity": {
@@ -77,7 +74,6 @@ def _chapter(
         "part": "first" if index == 1 else "last",
         "covers": {"from": saves[0]["key"], "to": saves[-1]["key"]},
         "estimate": 500,
-        "reduction": None,
         "request_sha256": sha,
     }
     response = {
@@ -100,7 +96,6 @@ def _chapter(
 FIRST = _package(
     ["2030-01-01T00:00:00", "2030-07-01T00:00:00"],
     [("ne.a", "major"), ("ne.b", "campaign_defining"), ("ne.minor", "minor")],
-    events=["atomic.x"],
 )
 SECOND = _package(
     ["2030-07-01T00:00:00", "2031-01-01T00:00:00"],
@@ -197,7 +192,7 @@ def test_citable_ids_are_the_chapter_package_entries_and_its_situations() -> Non
     }
 
 
-def test_the_audit_checks_each_citation_against_its_own_chapter_package() -> None:
+def test_the_audit_checks_each_citation_against_its_own_chapter_package_and_never_an_atomic_event() -> None:
     first = _chapter(
         1,
         FIRST,
@@ -213,6 +208,7 @@ def test_the_audit_checks_each_citation_against_its_own_chapter_package() -> Non
 
     audit = assembly.manifest["audit"]
     assert audit["unmatched"] == [
+        {"chapter": 1, "footnote": 1, "id": "atomic.x"},
         {"chapter": 1, "footnote": 1, "id": "nation:1"},
         {"chapter": 1, "footnote": 2, "id": "ne.c"},
         {"chapter": 2, "footnote": 3, "id": "ne.a@2030-01-01"},
@@ -221,7 +217,7 @@ def test_the_audit_checks_each_citation_against_its_own_chapter_package() -> Non
     # ne.b is cited only by the later chapter, through continuity; ne.minor is below major.
     assert audit["uncited"] == [{"chapter": 2, "id": "ne.uncited", "significance": "major"}]
     assert (audit["footnotes"], audit["cited_ids"]) == (4, 9)
-    assert assembly.findings == {"unmatched": 4, "uncited": 1}
+    assert assembly.findings == {"unmatched": 5, "uncited": 1}
 
 
 def test_a_wave_member_is_citable_but_never_reported_uncited() -> None:

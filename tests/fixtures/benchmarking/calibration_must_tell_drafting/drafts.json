@@ -647,7 +647,6 @@
                 "stated": 1,
                 "low": 0,
                 "member": 1,
-                "buried": 0,
                 "missing": 0
               },
               "known_gaps": 0
@@ -658,8 +657,7 @@
                 "stated": 1,
                 "low": 1,
                 "member": 0,
-                "buried": 1,
-                "missing": 1
+                "missing": 2
               },
               "known_gaps": 0
             }

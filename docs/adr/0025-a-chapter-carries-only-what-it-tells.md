@@ -1,3 +1,5 @@
+Superseded in part by [ADR-0031](0031-the-narrator-reads-only-narrative-events.md)
+
 # A chapter carries only what it tells
 
 A long campaign does not fit one model request, so it is cut into chapters, each its own request. This replaces

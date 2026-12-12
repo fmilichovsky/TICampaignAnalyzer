@@ -3,7 +3,7 @@ state  #lowered (delta against the code's state)
 must-tell view - span margin 3 months
 
 c - cut-off 2031-01-01 - 6 entries
-balance  the Resistance: 2 entries (stated 1, member 1); the rest: 4 entries (low 1, buried 1, missing 2)
+balance  the Resistance: 2 entries (stated 1, member 1); the rest: 4 entries (low 1, missing 3)
 ratio    1.00 -0.17 top-level events per entry (6 -1 up to the cut-off)
 
 Germany unites

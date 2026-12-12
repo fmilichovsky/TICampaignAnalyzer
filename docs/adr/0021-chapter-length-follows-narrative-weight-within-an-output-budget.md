@@ -1,3 +1,5 @@
+Superseded in part by [ADR-0031](0031-the-narrator-reads-only-narrative-events.md)
+
 # Chapter length follows narrative weight within an output budget
 
 [ADR-0015](0015-chapters-are-independent-requests.md) bounds a chapter by its request's input alone. The length a

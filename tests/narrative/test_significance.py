@@ -43,7 +43,7 @@ from tinarrative.model.events import (
     Significance,
     SignificanceBasis,
 )
-from tinarrative.model.kinds import UNEXAMINED, EventKind, EvidenceRole, Measure, Rule, Scaling, ShareOf
+from tinarrative.model.kinds import UNEXAMINED, EventKind, Measure, Rule, Scaling, ShareOf
 from tinarrative.model.snapshot import SaveSnapshot
 from tinarrative.model.values import Observed, Unknown
 from tinarrative.narrative import assign_significance, significance_of
@@ -541,7 +541,6 @@ def test_a_context_rule_that_names_trivial_decides_outright() -> None:
     kind = EventKind(
         "councilor.scaled",
         lambda event: "",
-        EvidenceRole.EVIDENCE,
         frozenset({"side"}),
         base=Significance.MINOR,
         reason=UNEXAMINED,
@@ -565,7 +564,6 @@ def test_a_kind_declares_a_scaling_exactly_with_a_share() -> None:
         EventKind(
             "x.y",
             lambda event: "",
-            EvidenceRole.EVIDENCE,
             frozenset(),
             base=Significance.MINOR,
             reason=UNEXAMINED,
@@ -575,7 +573,6 @@ def test_a_kind_declares_a_scaling_exactly_with_a_share() -> None:
         EventKind(
             "x.y",
             lambda event: "",
-            EvidenceRole.EVIDENCE,
             frozenset(),
             base=Significance.MINOR,
             reason=UNEXAMINED,

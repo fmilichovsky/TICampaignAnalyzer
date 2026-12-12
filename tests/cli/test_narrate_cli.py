@@ -18,6 +18,7 @@ from tinarrative.cli import (
     EXIT_USAGE_ERROR,
     main,
 )
+from tinarrative.narrator.request import chapter_package
 
 FIXTURE_DIR = FIXTURES_ROOT / "io" / "terra_invicta_json_v1"
 SAVES = ["politics_reverted.json", "politics_before.json", "politics_after.json"]
@@ -27,7 +28,7 @@ def _files(directory: Path) -> dict[str, bytes]:
     return {str(path.relative_to(directory)): path.read_bytes() for path in sorted(directory.rglob("*.json"))}
 
 
-def _package(tmp_path: Path, capsys: pytest.CaptureFixture[str], constituents: str = "evidence") -> Path:
+def _package(tmp_path: Path, capsys: pytest.CaptureFixture[str], constituents: str = "none") -> Path:
     args = ["events", "--format", "json", "--narrative", "--constituents", constituents, "--min-significance", "major"]
     assert main([*args, *SAVES]) == EXIT_SUCCESS
     path = tmp_path / f"package.{constituents}.json"
@@ -51,7 +52,7 @@ def test_saves_a_package_file_and_stdin_give_the_same_bytes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     package = _package(tmp_path, capsys)
-    options = ["--style", "headlines", "--length", "1500", "--config", str(_settings(tmp_path, 11000))]
+    options = ["--style", "headlines", "--length", "1500", "--config", str(_settings(tmp_path, 10800))]
 
     assert main(["narrate", *SAVES, *options, "--output", str(tmp_path / "saves")]) == EXIT_SUCCESS
     assert main(["narrate", "--package", str(package), *options, "--output", str(tmp_path / "file")]) == EXIT_SUCCESS
@@ -69,21 +70,28 @@ def test_saves_a_package_file_and_stdin_give_the_same_bytes(
     assert request["messages"][0]["content"].startswith(
         "chapter: 2 of 2\npart: last\ncovers: 2032-04-01 to 2032-07-01\n"
     )
-    assert out.startswith("2 chapters, max_input_tokens 11000 at 3 characters per token:\n- 1 (first) ")
+    assert out.startswith("2 chapters, max_input_tokens 10800 at 3 characters per token:\n- 1 (first) ")
 
 
 @pytest.mark.usefixtures("in_fixtures")
-def test_constituents_choose_the_atomic_stream_of_the_package_built_from_saves(
+def test_a_request_carries_no_atomic_event_whatever_the_package_holds(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    package = _package(tmp_path, capsys, "none")
+    every = _package(tmp_path, capsys, "all")
+    bare = _package(tmp_path, capsys, "none")
 
-    assert main(["narrate", *SAVES, "--constituents", "none", "--output", str(tmp_path / "saves")]) == EXIT_SUCCESS
-    assert main(["narrate", "--package", str(package), "--output", str(tmp_path / "file")]) == EXIT_SUCCESS
-    assert main(["narrate", *SAVES, "--output", str(tmp_path / "default")]) == EXIT_SUCCESS
+    assert main(["narrate", *SAVES, "--output", str(tmp_path / "saves")]) == EXIT_SUCCESS
+    assert main(["narrate", "--package", str(every), "--output", str(tmp_path / "all")]) == EXIT_SUCCESS
+    assert main(["narrate", "--package", str(bare), "--output", str(tmp_path / "none")]) == EXIT_SUCCESS
 
-    assert _files(tmp_path / "saves") == _files(tmp_path / "file") != _files(tmp_path / "default")
-    assert '\\"constituents\\":\\"none\\"' in _files(tmp_path / "saves")["requests/01.json"].decode()
+    def requests(name: str) -> dict[str, bytes]:
+        return {path: data for path, data in _files(tmp_path / name).items() if path.startswith("requests/")}
+
+    assert requests("saves") == requests("all") == requests("none")
+    request = json.loads(requests("all")["requests/01.json"])
+    package = chapter_package(request)
+    assert "constituents" not in package
+    assert not {"events", "inferred"} & {key for interval in package["intervals"] for key in interval}
 
 
 @pytest.mark.usefixtures("in_fixtures")
@@ -173,7 +181,6 @@ def test_costs_and_their_chart_are_written_with_the_plan(tmp_path: Path, capsys:
     [
         ([], "give save paths or --package FILE"),
         (["--min-significance", "minor"], "--package is narrated as it was built"),
-        (["--constituents", "all"], "--package is narrated as it was built"),
         (["save.json"], "--package is narrated as it was built"),
         (["--jobs", "2"], "--package is narrated as it was built"),
     ],

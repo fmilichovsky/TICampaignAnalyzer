@@ -90,7 +90,6 @@ from .model.values import Observed, to_jsonable
 from .narrative import build_dossier
 from .narrator.assembly import Assembly
 from .narrator.chapters import (
-    ATOMIC_PART,
     COST_PARTS,
     ChapterPlan,
     OverBudget,
@@ -356,7 +355,6 @@ EXIT_CODES: dict[str, ExitCodes] = {
 """Each leaf command's exit codes and when they occur; ``--help`` and the command pages are rendered from these."""
 
 NARRATE_MIN_SIGNIFICANCE = Significance.MAJOR
-NARRATE_CONSTITUENTS: Constituents = "evidence"
 SIGNIFICANCE_LEVELS = tuple(level.value for level in SIGNIFICANCE_ORDER)
 BENCHMARK_ROOT = Path("benchmarks")
 BENCHMARK_SAMPLES_DIR = BENCHMARK_ROOT / "samples"
@@ -1951,15 +1949,11 @@ def _run_narrate(args: argparse.Namespace) -> int:
     saves = cast(list[Path], args.saves)
     source = cast("str | None", args.package)
     if source is not None and (
-        saves
-        or args.campaign is not None
-        or args.min_significance is not None
-        or args.constituents is not None
-        or args.jobs is not None
+        saves or args.campaign is not None or args.min_significance is not None or args.jobs is not None
     ):
         print(
             "tinarrative narrate: --package is narrated as it was built; drop the save paths, --campaign, "
-            "--min-significance, --constituents and --jobs",
+            "--min-significance and --jobs",
             file=sys.stderr,
         )
         return EXIT_USAGE_ERROR
@@ -1996,7 +1990,7 @@ def _run_narrate(args: argparse.Namespace) -> int:
             )
         else:
             problem = (
-                f"interval {plan.interval} needs about {plan.needed} input tokens without its atomic stream, over "
+                f"interval {plan.interval} needs about {plan.needed} input tokens, over "
                 f"max_input_tokens {plan.budget}; raise llm.max_input_tokens"
                 + (
                     ""
@@ -2049,7 +2043,6 @@ def _run_narrate(args: argparse.Namespace) -> int:
             chapters=len(plan.chapters),
             narrative_events=sum(planned.narrative_events for planned in plan.chapters),
             largest_estimate=max(planned.estimate for planned in plan.chapters),
-            reduced=sum(planned.chapter.reduction is not None for planned in plan.chapters),
             written=output is not None,
             sent=sent if target is not None else None,
             kept=kept if target is not None else None,
@@ -2064,7 +2057,6 @@ _ASSEMBLE_EXCLUDED = (
     ("--package", "package"),
     ("--campaign", "campaign"),
     ("--min-significance", "min_significance"),
-    ("--constituents", "constituents"),
     ("--citations", "citations"),
     ("--style", "style"),
     ("--length", "length"),
@@ -2258,9 +2250,7 @@ def _cost_chart(
         chapters = None
     else:
         note, chapters = None, chapter_costs(plan, package)
-    return cost_chart.run_page(
-        subtitle, costs["intervals"], COST_PARTS, chapters, (*COST_PARTS, ATOMIC_PART), budget, note
-    )
+    return cost_chart.run_page(subtitle, costs["intervals"], COST_PARTS, chapters, COST_PARTS, budget, note)
 
 
 def _run_directory_write_failed(
@@ -2313,7 +2303,6 @@ def _build_package(args: argparse.Namespace, saves: list[Path], settings: Settin
         settings=settings,
         narrative=analysis.narrative,
         min_significance=Significance(cast("str | None", args.min_significance) or NARRATE_MIN_SIGNIFICANCE.value),
-        constituents=cast("Constituents | None", args.constituents) or NARRATE_CONSTITUENTS,
     )
     package: object = json.loads(json.dumps(document))
     return package
@@ -2326,13 +2315,11 @@ def _render_plan(plan: ChapterPlan, output: Path | None) -> str:
         f"{_count(count, 'chapter')}, max_input_tokens "
         f"{settings.max_input_tokens} at {settings.chars_per_token:g} characters per token:"
     ]
-    reductions = {"atomic_dropped": "; atomic stream left out"}
     for planned in plan.chapters:
         lines.append(
             f"- {planned.index} ({planned.part}) {planned.covers[0][:10]} to {planned.covers[1][:10]}: "
             f"{_count(planned.narrative_events, 'narrative event')}, "
             f"{planned.continuing} continuing, {planned.recalled} recalled; ~{planned.estimate} input tokens"
-            f"{reductions.get(planned.chapter.reduction or '', '')}"
         )
     if output is not None:
         lines.append(f"Wrote plan.json and {_count(count, 'request')} to {output}.")
@@ -2661,12 +2648,6 @@ def _add_narrate_parser(subcommands: Subcommands) -> None:
         choices=SIGNIFICANCE_LEVELS,
         default=None,
         help=f"Lowest significance of a narrative event told, from saves (default {NARRATE_MIN_SIGNIFICANCE.value}).",
-    )
-    parser.add_argument(
-        "--constituents",
-        choices=CONSTITUENTS,
-        default=None,
-        help=f"Which events behind the narrative events the model also gets (default {NARRATE_CONSTITUENTS}).",
     )
     parser.add_argument(
         "--citations", choices=CITATIONS, help=f"Footnotes citing event IDs, or none (default {CITATIONS[0]})."

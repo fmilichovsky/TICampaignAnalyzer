@@ -1,12 +1,9 @@
-"""Alien presence on Earth as the region sub-states show it: crashdowns, landings, facilities, xenoforming.
-
-None is narrator evidence: no narrative event cites them yet.
-"""
+"""Alien presence on Earth as the region sub-states show it: crashdowns, landings, facilities, xenoforming."""
 
 from __future__ import annotations
 
 from ..model.events import Event, Significance
-from ..model.kinds import UNEXAMINED, EventKind, EvidenceRole
+from ..model.kinds import UNEXAMINED, EventKind
 from ..model.values import Unknown
 from .text import TRANSITION, attribute_text, plain, subject_label, transition_label
 
@@ -23,7 +20,6 @@ def _crashdown(event: Event) -> str:
 CRASHDOWN_CHANGED = EventKind(
     "region.crashdown_changed",
     _crashdown,
-    EvidenceRole.BOOKKEEPING,
     required=TRANSITION,
     optional=frozenset({"crashdown_time"}),
     base=Significance.MAJOR,
@@ -32,7 +28,6 @@ CRASHDOWN_CHANGED = EventKind(
 LANDING_CHANGED = EventKind(
     "region.landing_changed",
     plain("landing present"),
-    EvidenceRole.BOOKKEEPING,
     required=TRANSITION,
     base=Significance.MAJOR,
     reason=UNEXAMINED,
@@ -40,7 +35,6 @@ LANDING_CHANGED = EventKind(
 ALIEN_FACILITY_CHANGED = EventKind(
     "region.alien_facility_changed",
     plain("alien facility built"),
-    EvidenceRole.BOOKKEEPING,
     required=TRANSITION,
     base=Significance.MAJOR,
     reason=UNEXAMINED,
@@ -48,7 +42,6 @@ ALIEN_FACILITY_CHANGED = EventKind(
 XENOFORMING_CHANGED = EventKind(
     "region.xenoforming_changed",
     plain("xenoforming level"),
-    EvidenceRole.BOOKKEEPING,
     required=TRANSITION,
     base=Significance.MINOR,
     reason=UNEXAMINED,

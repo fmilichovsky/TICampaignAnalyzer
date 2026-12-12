@@ -1,11 +1,11 @@
-"""What every narrative-event kind shares: significance scores it from its base level and context rule; it is
-bookkeeping when another narrative event cites it, and its template names entities by role."""
+"""What every narrative-event kind shares: significance scores it from its base level and context rule, and its
+template names entities by role."""
 
 from __future__ import annotations
 
 from ..diff.render import render_value
 from ..model.events import Event, Role, Significance
-from ..model.kinds import EventKind, EvidenceRole, Reason, Rule, Scaling, ShareOf, Template, Unexamined
+from ..model.kinds import EventKind, Reason, Rule, Scaling, ShareOf, Template, Unexamined
 from ..model.values import Observed
 
 METRIC_SHIFTS_OMITTED = frozenset({"metric_shifts_omitted"})
@@ -37,7 +37,6 @@ def narrative_kind(
     return EventKind(
         event_type,
         template,
-        EvidenceRole.BOOKKEEPING,
         required,
         optional,
         rule=rule,
