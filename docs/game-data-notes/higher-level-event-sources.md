@@ -654,7 +654,25 @@ trade, transfers, `Effect.*`, org trades, rewards and hashed labels are counted 
   - *Alien claims.* The alien administration (`alienNation`) holds claims on far more regions than any human
     nation, which makes its `nation.claims_changed` and `nation.claims_declared` the largest events of a
     package. *Published* (Terra Invicta game rules, transcribed 2026-10-23): the alien nation has implicit claims on
-    every region, so the rules treat it separately.
+    every region. While it holds no regions it is a placeholder nation (next item), and its claims are not told.
+  - *Placeholder nations and claims* (observed 2026-12-12 on the `protectorate` and `resist-long` samples; counts
+    read from `benchmark calibrate report` and one raw Protectorate save; evidence for the placeholder test of
+    `nation.claims_declared` and for the founding claims of `nation.release` and `nation.breakaway`). A save keeps
+    nations that hold no regions: in that Protectorate save 127 of 295 `TINationState` entries have an empty
+    `regions` list. No field tells a nation not yet formed from one that held regions once: every placeholder has
+    `exists = true` and `archived = false`, and no field names it formable. The fields that come closest (empty
+    `adjacentNations`, zero `priorityEffectPopScaling`, and a null `capital` with zero cohesion, democracy,
+    education and inequality on about 95%) do not separate them either, and the placeholders that claim regions
+    nearly all keep a `capital`. Empty `regions` is the only usable test. Their `claims` lists still change: of the
+    99 `nation.claims_declared` events the two samples built before the test, 69 came from a nation holding no
+    regions on both sides of its interval, every one scored exactly 62 whatever it claimed. 61 of those nations never
+    held a region in their campaign: the United Nations (363 regions claimed on 2037-06-26), 10 European separatists
+    on 2035-06-16 and batches of 16, 15 and 22 nations on single dates in Resist. 7 had held regions before and been
+    absorbed. 8 formed later, each by a release or a breakaway that cited none of their claims: the Caliphate (claims
+    2033-08-16, released 2034-01-11), China (2037-05-01, 2037-10-01), Silesia (2035-06-16, 2037-04-10) and five
+    United States breakaways (2043-03-16, 2044-11 to 2045-08). Four more claims came in an interval in which the
+    nation's region count crossed zero: Borneo, Sumatra and England from 0 to 1, Tanzania from 3 to 0. Resist's
+    earlier *hypothesis* under *Independence* holds: a released nation existed before, without regions.
   - *Transformations.* In Resist, 4 nation-intervals had 2 or more distinct statistics among
     democracy, GDP, inequality, cohesion and unrest. Three of those 4 belong to a nation with a
     release, cession or takeover in the same interval, which already carries the shifts. The

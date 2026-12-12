@@ -1027,7 +1027,10 @@ def readings(stream: Iterable[Event]) -> dict[tuple[EntityId, str], Event]:
 class IndependenceRule:
     """``nation.release`` / ``nation.breakaway``: a nation became independent, with its own events that follow.
 
-    ``executive_faction`` is context, never a claim that the faction acted.
+    ``executive_faction`` is context, never a claim that the faction acted. The claims the nation was formed with are
+    cited and their regions lifted into ``claims``: every claims change of its while it held no regions, from its
+    previous independence (else the first save) through this one's interval, whatever the window. They are what the
+    nation would be, which ``ClaimsDeclaredRule`` never tells on its own.
     """
 
     settings: GeopoliticsSettings
@@ -1045,8 +1048,10 @@ class IndependenceRule:
         days = self.settings.release_window_days
         own_types = (nation_kinds.APPEARED.event_type, BREAKAWAY_PARENT_CHANGED, NATION_CONTROL)
         own = by_subject(by_type(stream, *own_types))
+        claims = by_subject(by_type(stream, nation_kinds.CLAIMS_CHANGED.event_type))
+        previous: dict[EntityId, str] = {}
         built = []
-        for anchor in sorted(by_type(stream, INDEPENDENCE), key=lambda event: event.id):
+        for anchor in sorted(by_type(stream, INDEPENDENCE), key=event_order):
             nation = anchor.entities[0]
             high = shifted(latest(anchor), days)
             attached = [
@@ -1054,7 +1059,15 @@ class IndependenceRule:
                 for event in own.get(nation.entity_id, [])
                 if overlaps(event, earliest(anchor), high) and stream.citable(event)
             ]
+            interval = interval_of(anchor.id)
+            founding = [
+                event
+                for event in claims.get(nation.entity_id, [])
+                if _founding_claim(event, previous.get(nation.entity_id), interval, reports) and stream.citable(event)
+            ]
+            previous[nation.entity_id] = interval
             constituents = [anchor, *attached]
+            claimed = tuple(dict.fromkeys(region for event in founding for region in refs_attribute(event, "added")))
             released = anchor.attribute("released") is True
             parents = refs_attribute(anchor, "parents")
             releasing = ref_attribute(anchor, "releasing_nation")
@@ -1066,12 +1079,14 @@ class IndependenceRule:
                 build.event(
                     nation_kinds.RELEASE if released else nation_kinds.BREAKAWAY,
                     id_parts=[nation.entity_id],
-                    constituents=constituents,
+                    constituents=[*constituents, *founding],
                     roles=roles,
                     join=Join.ENTITY,
+                    id_interval=interval,
                     attributes=(
                         ("parents", parents),
                         ("releasing_nation", releasing),
+                        *((("claims", claimed),) if claimed else ()),
                         ("executive_faction", _executive_after(attached, reports, anchor, nation.entity_id)),
                         *bounded_shifts(
                             metric_shifts(
@@ -1109,7 +1124,9 @@ def _executive_after(
 class ClaimsDeclaredRule:
     """``nation.claims_declared``: a nation's claim list gained regions held by other nations.
 
-    The alien administration is skipped: its claims cover every region implicitly.
+    A claimant holding no regions in either save of the interval is skipped: a placeholder nation's claims, the claims
+    a nation is formed with and those of a nation losing its last region are part of what it would be, not something
+    it did. The alien administration is one such placeholder until it holds territory. An unknown count holds regions.
     """
 
     settings: GeopoliticsSettings
@@ -1124,9 +1141,7 @@ class ClaimsDeclaredRule:
         reports = interval_reports(situations)
         for anchor in sorted(by_type(stream, nation_kinds.CLAIMS_CHANGED.event_type), key=lambda event: event.id):
             nation = anchor.entities[0]
-            around = reports.get(interval_of(anchor.id))
-            claimant = around[1].nation(nation.entity_id) if around is not None else None
-            if claimant is not None and claimant.alien:
+            if _holds_no_regions(nation.entity_id, reports.get(interval_of(anchor.id))):
                 continue
             regions = refs_attribute(anchor, "added")
             targets = [ref for ref in refs_attribute(anchor, "added_owners") if ref.entity_id != nation.entity_id]
@@ -1149,6 +1164,29 @@ class ClaimsDeclaredRule:
                 )
             )
         return built
+
+
+def _founding_claim(
+    event: Event,
+    after: str | None,
+    through: str,
+    reports: Mapping[str, tuple[SituationReport, SituationReport]],
+) -> bool:
+    """A claims change that added regions while its nation held none, after the interval ``after`` (if any) and no
+    later than ``through``."""
+    key = interval_sort_key(interval_of(event.id))
+    return (
+        bool(refs_attribute(event, "added"))
+        and (after is None or key > interval_sort_key(after))
+        and key <= interval_sort_key(through)
+        and _holds_no_regions(event.entities[0].entity_id, reports.get(interval_of(event.id)))
+    )
+
+
+def _holds_no_regions(nation: EntityId, around: tuple[SituationReport, SituationReport] | None) -> bool:
+    """Whether either save of the interval shows ``nation`` holding no regions; a missing row or count holds some."""
+    rows = [report.nation(nation) for report in around] if around is not None else []
+    return any(row is not None and row.regions == 0 for row in rows)
 
 
 @dataclass(frozen=True)

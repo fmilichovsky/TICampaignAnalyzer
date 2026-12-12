@@ -298,11 +298,7 @@
               "value": 20
             }
           ],
-          "claims": [
-            {
-              "value": 40
-            }
-          ],
+          "claims": [],
           "hostileClaims": [],
           "factionUnrestAttempts": {},
           "wars": [
@@ -377,6 +373,55 @@
           "breakaways": [],
           "$type": "PavonisInteractive.TerraInvicta.TINationState"
         }
+      },
+      {
+        "Key": {
+          "value": 25
+        },
+        "Value": {
+          "ID": {
+            "value": 25
+          },
+          "templateName": "FixtureWestland",
+          "displayName": "Fixture Westland",
+          "archived": false,
+          "exists": true,
+          "capital": {
+            "value": 45
+          },
+          "regions": [
+            {
+              "value": 45
+            }
+          ],
+          "allies": [],
+          "rivals": [],
+          "claims": [
+            {
+              "value": 40
+            }
+          ],
+          "hostileClaims": [],
+          "factionUnrestAttempts": {},
+          "wars": [],
+          "armies": [],
+          "publicOpinion": {
+            "Resist": 0.5,
+            "Submit": 0.5
+          },
+          "GDP": 100.0,
+          "inequality": 0.3,
+          "education": 7.0,
+          "democracy": 6.0,
+          "cohesion": 5.0,
+          "unrest": 1.0,
+          "militaryTechLevel": 4.0,
+          "controlPoints": [],
+          "federation": null,
+          "breakawayParent": null,
+          "breakaways": [],
+          "$type": "PavonisInteractive.TerraInvicta.TINationState"
+        }
       }
     ],
     "PavonisInteractive.TerraInvicta.TIRegionState": [
@@ -442,6 +487,28 @@
           "leadOccupier": null,
           "occupations": {},
           "populationInMillions": 10.0,
+          "armies": [],
+          "$type": "PavonisInteractive.TerraInvicta.TIRegionState"
+        }
+      },
+      {
+        "Key": {
+          "value": 45
+        },
+        "Value": {
+          "ID": {
+            "value": 45
+          },
+          "templateName": "FixtureWest",
+          "displayName": "Fixture West",
+          "archived": false,
+          "exists": true,
+          "nation": {
+            "value": 25
+          },
+          "leadOccupier": null,
+          "occupations": {},
+          "populationInMillions": 5.0,
           "armies": [],
           "$type": "PavonisInteractive.TerraInvicta.TIRegionState"
         }

@@ -104,7 +104,7 @@ def host(monkeypatch: pytest.MonkeyPatch) -> FakeHost:
 def _settings(tmp_path: Path, text: str = "") -> Path:
     path = tmp_path / "settings.toml"
     path.write_text(
-        '[llm]\nmax_input_tokens = 10800\nprovider = "anthropic"\nmodel = "some-model"\n'
+        '[llm]\nmax_input_tokens = 11100\nprovider = "anthropic"\nmodel = "some-model"\n'
         'api_key_env = "TEST_NARRATOR_KEY"\nchars_per_token = 3\n' + text,
         encoding="utf-8",
     )
@@ -163,7 +163,7 @@ def test_the_provider_settings_never_change_the_plan_or_the_requests(
     tmp_path: Path, host: FakeHost, capsys: pytest.CaptureFixture[str]
 ) -> None:
     plain = tmp_path / "plain.toml"
-    plain.write_text("[llm]\nmax_input_tokens = 10800\nchars_per_token = 3\n", encoding="utf-8")
+    plain.write_text("[llm]\nmax_input_tokens = 11100\nchars_per_token = 3\n", encoding="utf-8")
 
     assert main(["narrate", *PACKAGE, "--config", str(plain), "--output", str(tmp_path / "plain")]) == EXIT_SUCCESS
     assert _narrate(tmp_path, "--send", "--model", "other-model", host=host) == EXIT_SUCCESS

@@ -476,14 +476,20 @@ def _merger(event: Event) -> str:
     return f"{text} under {name(faction)}" if isinstance(faction, EntityRef) else text
 
 
+def _founding_claims(event: Event) -> str:
+    """``, claiming <n> regions`` for the claims a nation was formed with; empty when it was formed with none."""
+    claimed = event.attribute("claims")
+    return f", claiming {region_count(len(claimed))}" if isinstance(claimed, tuple) and claimed else ""
+
+
 def _release(event: Event) -> str:
     if has_role(event, Role.ACTOR):
-        return f"{role(event, Role.ACTOR)} released {role(event, Role.BENEFICIARY)}"
-    return f"{role(event, Role.BENEFICIARY)} was released by one of {refs(event, 'parents')}"
+        return f"{role(event, Role.ACTOR)} released {role(event, Role.BENEFICIARY)}{_founding_claims(event)}"
+    return f"{role(event, Role.BENEFICIARY)} was released by one of {refs(event, 'parents')}{_founding_claims(event)}"
 
 
 def _breakaway(event: Event) -> str:
-    return f"{role(event, Role.ACTOR)} broke away from {role(event, Role.TARGET)}"
+    return f"{role(event, Role.ACTOR)} broke away from {role(event, Role.TARGET)}{_founding_claims(event)}"
 
 
 def _claims_declared(event: Event) -> str:
@@ -623,11 +629,14 @@ MERGER = narrative_kind(
     split_roles=frozenset({Role.TARGET}),
 )
 _INDEPENDENCE = frozenset({"parents", "releasing_nation", "executive_faction", "metric_shifts"})
+_FOUNDING = frozenset({"claims"})
+"""The regions a nation was formed claiming: its claims changes while it held no regions, up to its independence."""
 # Trivial: the independence or claims change they cite sets their level.
 RELEASE = narrative_kind(
     "nation.release",
     _release,
     required=_INDEPENDENCE,
+    optional=_FOUNDING,
     base=Significance.TRIVIAL,
     reason=UNEXAMINED,
     share=ShareOf.INDEPENDENT_NATION,
@@ -637,6 +646,7 @@ BREAKAWAY = narrative_kind(
     "nation.breakaway",
     _breakaway,
     required=_INDEPENDENCE,
+    optional=_FOUNDING,
     base=Significance.TRIVIAL,
     reason=UNEXAMINED,
     share=ShareOf.INDEPENDENT_NATION,
