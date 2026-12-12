@@ -878,6 +878,33 @@ def test_a_war_started_before_the_first_save_starts_at_its_own_start_date() -> N
     assert (arc.end, arc.end_basis) == ("2032-05-01T00:00:00", DateBasis.RECORD)
 
 
+def test_a_war_arc_dates_each_side_change_by_its_closing_save() -> None:
+    row = war_row(WAR, [NORTH], [SOUTH], start_date="2032-02-01T00:00:00")
+    situations = [
+        situation(K0),
+        situation(K1, wars=[row]),
+        situation(K2, wars=[war_row(WAR, [NORTH, WEST], [SOUTH])]),
+        situation(K3, wars=[war_row(WAR, [NORTH], [SOUTH])]),
+    ]
+    appeared = war_event("war.appeared", K1, entities=[NORTH, SOUTH], started_on="2032-02-01T00:00:00")  # type: ignore[arg-type]
+    joined = war_event(
+        "war.alliance_changed", K2, entities=[WEST], side="attacking", member=WEST, transition="added", _parts=("w",)
+    )
+    left = war_event(
+        "war.alliance_changed", K3, entities=[WEST], side="attacking", member=WEST, transition="removed", _parts=("x",)
+    )
+
+    changes = only(built([appeared, joined, left], situations), "war.arc").attribute("side_changes")
+
+    assert isinstance(changes, tuple)
+    assert [
+        tuple(dict(change.items)[key] for key in ("date", "side", "member", "transition")) for change in changes
+    ] == [  # type: ignore[union-attr]
+        (K2, "attacking", WEST, "added"),
+        (K3, "attacking", WEST, "removed"),
+    ]
+
+
 def test_a_war_arc_leaves_out_what_closed_before_its_start_date() -> None:
     row = war_row(WAR, [NORTH], [SOUTH], start_date="2032-08-01T00:00:00")
     older = [shift(K1, "democracy", NORTH), war_event("war.alliance_changed", K1, entities=[NORTH, SOUTH])]

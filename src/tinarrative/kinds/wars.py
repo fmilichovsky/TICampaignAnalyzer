@@ -145,6 +145,7 @@ ARC = narrative_kind(
             "duration_days_at_most",
             "attackers",
             "defenders",
+            "side_changes",
             "regions_transferred",
             "nuclear_strikes",
             "metric_shifts",
