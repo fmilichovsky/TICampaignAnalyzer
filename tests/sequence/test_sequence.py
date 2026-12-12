@@ -6,16 +6,21 @@ import gc
 import hashlib
 import shutil
 import weakref
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
 import pytest
 
 from tests.fixtures import fixture_path
+from tinarrative import sequence
 from tinarrative.config import DEFAULT_SETTINGS
 from tinarrative.io.save_loader import load_raw_save
+from tinarrative.kinds import kind_for
+from tinarrative.kinds.nations import REGION_NATION_CHANGED
 from tinarrative.model.changes import StateDiff
-from tinarrative.model.events import Event, EventStatus
+from tinarrative.model.events import Event, EventStatus, Significance
+from tinarrative.model.kinds import UNEXAMINED, Novelty
 from tinarrative.model.snapshot import SaveSnapshot
 from tinarrative.narrative import SaveShares, build_shares
 from tinarrative.narrative.situation import build_situation
@@ -218,6 +223,27 @@ def test_a_subject_that_changes_in_two_intervals_is_two_events_in_the_stream() -
         for inferred in interval.inferred or ():
             assert inferred.status is EventStatus.INFERRED
             assert inferred.constituents and set(inferred.constituents) <= own
+
+
+def test_a_kinds_occurrences_are_counted_across_intervals_once_every_interval_has_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    novel = replace(REGION_NATION_CHANGED, novelty=Novelty(1, UNEXAMINED))
+    # No real kind declares a novelty, so the sequence's kind lookup is the seam that gives one to an emitted type.
+    monkeypatch.setattr(
+        sequence, "kind_for", lambda event_type: novel if event_type == novel.event_type else kind_for(event_type)
+    )
+    plan = plan_sequence(surveyed(*(fixture(name) for name in SEQUENCE)))
+
+    intervals = list(run_sequence(plan, inferred=True))
+
+    region = [event for event in event_stream(intervals) if event.event_type == novel.event_type]
+    counted = [event for event in region if event.significance is not Significance.TRIVIAL]
+    assert {event.date for event in counted} == {DATES[1], DATES[2]}
+    assert [(event.occurrence, event.lift > 0) for event in counted] == [(1, True), (2, False)]
+    assert {event.event_type for interval in intervals for event in interval.events() if event.occurrence} == {
+        novel.event_type
+    }
 
 
 def test_fewer_than_two_distinct_saves_produce_no_interval() -> None:

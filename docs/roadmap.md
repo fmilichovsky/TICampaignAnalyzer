@@ -131,7 +131,7 @@ Target: the [narrator package](commands/events.md#narrator-package).
 - [ ] Novelty: a first outranks its repeats
   ([ADR-0031](adr/0031-novelty-lifts-a-kinds-early-occurrences-apart-from-its-share.md), #569):
   - [x] Design.
-  - [ ] A kind's early occurrences are lifted (#939).
+  - [x] A kind's early occurrences are lifted (#939).
   - [ ] A novelty tried in a calibration state (#940).
   - [ ] Novelty view in the calibration report (#941).
   - [ ] Novelty on the calibration page (#942).

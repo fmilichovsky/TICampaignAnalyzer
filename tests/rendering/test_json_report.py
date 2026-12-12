@@ -145,8 +145,14 @@ def test_shift_entries_lose_their_event_ids_and_nothing_else() -> None:
     ]
 
 
-def test_the_narrator_package_drops_the_significance_basis_and_keeps_the_score() -> None:
-    scaled = {"id": "a", "score": 70, "significance_basis": {"base": 62}, "sources": []}
+def test_the_narrator_package_drops_the_significance_basis_and_the_novelty_and_keeps_the_score() -> None:
+    scaled = {
+        "id": "a",
+        "score": 70,
+        "significance_basis": {"base": 62},
+        "novelty": {"occurrence": 1, "lift": 8},
+        "sources": [],
+    }
     document = {
         "campaign": {},
         "skipped": [],

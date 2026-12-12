@@ -13,7 +13,7 @@ import time
 from collections import defaultdict
 from collections.abc import Callable, Generator, Iterable, Iterator, Sequence
 from concurrent.futures import Future
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -22,6 +22,7 @@ from .analyzers import ALL_ANALYZERS, FIRST_INTERVAL_ANALYZERS, run_analyzers
 from .config import DEFAULT_SETTINGS, NarrativeSettings
 from .diff import diff_states
 from .io.save_loader import load_raw_save, load_save
+from .kinds import kind_for
 from .log import TIMING_LOGGER, fields, get_logger, safe_path
 from .model.changes import StateChange, StateDiff
 from .model.events import Event
@@ -37,6 +38,7 @@ from .narrative import (
     build_situation,
 )
 from .narrative.chronology import TIE_SEPARATOR, chronological, interval_keys, qualify
+from .narrative.novelty import lifted
 from .parsing.continuity import CampaignProfile
 from .parsing.errors import SaveLoadError
 from .parsing.nation_values import nation_values
@@ -354,8 +356,21 @@ def run_sequence(
     With ``changes`` every result also keeps its literal state changes. With ``jobs`` above one the intervals are cut
     into contiguous chunks run by worker processes (``load`` must then be picklable); each chunk normalizes its first
     save once more, and the results are the same. ``on_save`` is told each save of the plan once, when its work is
-    done; with workers the saves of different chunks arrive in any order, from one coordinator thread.
+    done; with workers the saves of different chunks arrive in any order, from one coordinator thread. Once every
+    interval has run, the events of a kind that declares a novelty are lifted (ADR-0031).
     """
+    yield from novelty_lifted(list(_analyzed_intervals(plan, inferred, changes, load, narrative, jobs, on_save)))
+
+
+def _analyzed_intervals(
+    plan: SequencePlan,
+    inferred: bool,
+    changes: bool,
+    load: Callable[[str], SaveSnapshot],
+    narrative: NarrativeSettings,
+    jobs: int,
+    on_save: Callable[[SaveRef], None] | None,
+) -> Iterator[IntervalResult]:
     if len(plan.saves) < 2:
         return
     options = _Options(inferred, changes, load, narrative)
@@ -471,6 +486,29 @@ def _interval_results(chunk: _Chunk, on_save: Callable[[int], None] | None) -> I
             on_save(index)
         yield result
         before, before_situation, before_shares, before_nations = after, after_situation, after_shares, after_nations
+
+
+def novelty_lifted(intervals: Sequence[IntervalResult]) -> list[IntervalResult]:
+    """``intervals`` with the events of a kind that declares a novelty lifted, counted over all of them in the
+    stream's order (``narrative.novelty.lifted``)."""
+    events = [event for interval in intervals for event in interval.events()]
+    changed = {
+        after.id: after for before, after in zip(events, lifted(events, kind_for), strict=True) if after is not before
+    }
+    if not changed:
+        return list(intervals)
+
+    def swapped(found: tuple[Event, ...]) -> tuple[Event, ...]:
+        return tuple(changed.get(event.id, event) for event in found)
+
+    return [
+        replace(
+            interval,
+            objective=swapped(interval.objective),
+            inferred=None if interval.inferred is None else swapped(interval.inferred),
+        )
+        for interval in intervals
+    ]
 
 
 def event_stream(intervals: Iterable[IntervalResult]) -> list[Event]:

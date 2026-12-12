@@ -165,6 +165,20 @@ def reason_status(reason: Reason | Unexamined) -> ReasonStatus:
 
 
 @dataclass(frozen=True)
+class Novelty:
+    """How many occurrences of a kind stay news, and why (ADR-0031): the first is lifted one level, each repeat an
+    even step less, and after ``lasts`` occurrences nothing is."""
+
+    lasts: int
+    reason: Reason | Unexamined
+    """Why the novelty lasts that long, or ``UNEXAMINED``; held to a base level's reason checks."""
+
+    def __post_init__(self) -> None:
+        if isinstance(self.lasts, bool) or not isinstance(self.lasts, int) or self.lasts < 1:
+            raise ValueError(f"a novelty lasts a positive whole number of occurrences, not {self.lasts!r}")
+
+
+@dataclass(frozen=True)
 class EventKind:
     """The single declaration of one event type.
 
@@ -175,7 +189,8 @@ class EventKind:
     as a digest under it. A narrative-event kind with ``exclusive_constituents`` cites them as its own: no
     narrative event of another kind may cite them (ADR-0002). A narrative-event kind declares how the holders of
     each role with several divide it into statements: a ``split_roles`` holder each makes a statement of its own,
-    the ``shared_roles`` holders are all part of one statement (ADR-0027).
+    the ``shared_roles`` holders are all part of one statement (ADR-0027). A kind with a ``novelty`` has its early
+    occurrences lifted (ADR-0031); one without is never lifted.
     """
 
     event_type: str
@@ -196,6 +211,7 @@ class EventKind:
     """The roles whose holders each get a statement of their own (a takeover wave's targets)."""
     shared_roles: frozenset[Role] = frozenset()
     """The roles whose holders all share one statement (a war's attackers)."""
+    novelty: Novelty | None = None
 
     @property
     def is_prefix(self) -> bool:
