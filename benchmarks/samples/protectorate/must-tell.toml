@@ -500,10 +500,10 @@ note = "Japan, a bastion of the Resistance, enters the conflict with the Alien A
 [[entries]]
 title = "India strikes its own territory with nuclear weapons"
 concerns = ["India"]
+types = ["nation.nuclear_strike"]
 period = [2035-12-16, 2035-12-16]
 floor = "major"
 source = "recalled"
-known_gap = "https://github.com/fmilichovsky/TICampaignAnalyzer/issues/930"
 note = "A desperate measure: India's new government launches a nuclear barrage on its own territory at Guwahati to slow the invaders, and it works. See recollection/protectorate_recollection.md#2032-2034-alien-administration-crisis: 'deploy a nuclear barrage on their own territory in Guwahati'."
 
 [[entries]]
@@ -528,10 +528,10 @@ note = "Two small probes or colonisation vessels bound for a moon of Jupiter are
 [[entries]]
 title = "South Korea strikes its own territory with nuclear weapons"
 concerns = ["South Korea"]
+types = ["nation.nuclear_strike"]
 period = [2036-09-23, 2036-12-16]
 floor = "major"
 source = "recalled"
-known_gap = "https://github.com/fmilichovsky/TICampaignAnalyzer/issues/930"
 note = "Slowly occupied by alien war platforms, South Korea launches nuclear weapons on its own territory to slow the alien forces. See recollection/protectorate_recollection.md#2035-2036---status-quo-settling: 'launches nukes defensively on its own territory'."
 
 [[entries]]

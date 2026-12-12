@@ -175,7 +175,17 @@ How to read the fields:
   `nation.nuclear_buildup` and `nation.nuclear_disarmament` its arsenal
   growing or shrinking, `before` to `after` weapons; state them as fact.
   `transferred` is how many of `after` came with nations it absorbed, not
-  built.
+  built; `spent` is how many of the fall its nuclear strikes used, or may
+  have used, not dismantled.
+- A `nation.nuclear_strike` is nuclear weapons detonated on a region
+  (`location`) within the period: `detonations` is how many, `target` the
+  nation that held the region.  The `actor` launched them; without one the
+  package does not know who did, so do not name a launcher; `candidates`
+  then lists the nations that may have, any of them.  `wars` names
+  the wars the strike falls within, all of them when several fit; empty,
+  the package knows of no war behind it.  `defensive` means the launcher
+  struck territory its own side held throughout: a strike to slow an
+  invader, not an attack.  The day of the strike is not known.
 - A `nation.diplomatic_realignment` is a nation gaining or losing several
   partner nations as allies or rivals within a period: `allies_gained`,
   `allies_lost`, `rivals_gained` and `rivals_lost` name them, and

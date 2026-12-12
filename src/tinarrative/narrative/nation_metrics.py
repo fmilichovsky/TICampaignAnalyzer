@@ -1,6 +1,5 @@
-"""The nation metric narrative rules: band shifts, population collapse, GDP trajectory, nuclear arcs, pollution.
-
-No rule names why a value changed: tracked causes are carried as ``causes`` for the narrator.
+"""The nation metric narrative rules: band shifts, population collapse, GDP trajectory, nuclear arcs and strikes,
+pollution. No rule names why a value changed: tracked causes are carried as ``causes`` for the narrator.
 """
 
 from __future__ import annotations
@@ -16,6 +15,7 @@ from ..analyzers.politics.nation_population import DROP
 from ..config import GeopoliticsSettings, NarrativeSettings, NationMetricsSettings
 from ..kinds import nations as nation_kinds
 from ..kinds.campaign import NUCLEAR_STRIKES_CHANGED as NUCLEAR_STRIKES_CHANGED_KIND
+from ..kinds.military import NUCLEAR_DETONATIONS_CHANGED
 from ..model.entities import EntityId, EntityRef
 from ..model.events import Event, Role
 from ..model.kinds import EventKind
@@ -45,14 +45,16 @@ from .rulekit import (
     latest,
     metric_shifts,
     overlaps,
+    ref_attribute,
     refs_attribute,
     shifted,
     sorted_keys,
     subject,
     subject_id,
+    unique_refs,
     within,
 )
-from .situation import NationSituation, SituationReport
+from .situation import NationSituation, SituationReport, WarSituation
 from .stream import EventStream
 
 BAND_CROSSED = nation_kinds.BAND_CROSSED.event_type
@@ -67,6 +69,7 @@ NUCLEAR_ARC = "nation.nuclear_arc"
 NUCLEAR_ARMAMENT = nation_kinds.NUCLEAR_ARMAMENT.event_type
 NUCLEAR_BUILDUP = nation_kinds.NUCLEAR_BUILDUP.event_type
 NUCLEAR_DISARMAMENT = nation_kinds.NUCLEAR_DISARMAMENT.event_type
+NUCLEAR_STRIKE = nation_kinds.NUCLEAR_STRIKE.event_type
 NUCLEAR_WEAPONS = "numNuclearWeapons"
 ARC_MIN_FRACTION = 0.5
 """A buildup gains, and a disarmament loses, at least this share of the arsenal it started from."""
@@ -358,13 +361,14 @@ class NuclearArcRule:
 
     The size of the move is the run's first ``before`` to its last ``after``; a smaller net move stays context. The
     warheads of nations it absorbed whole in the run are ``transferred``, never its own: the kind is judged on the rest,
-    and a decline is told only where the arsenal fell. A nation's fall in the interval it was absorbed is not told.
+    and a decline is told only where the arsenal fell. The warheads its own ``nation.nuclear_strike`` events detonated
+    in the run are ``spent``, never dismantled. A nation's fall in the interval it was absorbed is not told.
     """
 
     settings: NationMetricsSettings
     name: str = NUCLEAR_ARC
     emitted_types: frozenset[str] = frozenset({NUCLEAR_ARMAMENT, NUCLEAR_BUILDUP, NUCLEAR_DISARMAMENT})
-    reads: frozenset[str] = frozenset()
+    reads: frozenset[str] = frozenset({NUCLEAR_STRIKE})
     explains: frozenset[str] = frozenset()
 
     @property
@@ -388,7 +392,8 @@ class NuclearArcRule:
             if event.attribute("after") is True
         )
         grouped = by_subject(shifts)
-        summarize = partial(self._arsenal, reports, absorptions)
+        spent = _spent(stream)
+        summarize = partial(self._arsenal, reports, absorptions, spent)
         built = []
         for nation_id in sorted_keys(grouped):
             for run in chained(grouped[nation_id], days):
@@ -397,6 +402,7 @@ class NuclearArcRule:
                 if subject(first) is None or start is None or end is None or intervals_of(run)[-1] not in reports:
                     continue
                 own = end - absorptions.transferred(reports, nation_id, intervals_of(run), _warheads)
+                own += _spent_by(spent, nation_id, run)
                 corroborating: list[Event] = []
                 if start == 0 < own:
                     kind = nation_kinds.NUCLEAR_ARMAMENT
@@ -425,12 +431,17 @@ class NuclearArcRule:
         return built
 
     def _arsenal(
-        self, reports: Mapping[str, tuple[SituationReport, SituationReport]], absorptions: Absorptions, as_of: AsOf
+        self,
+        reports: Mapping[str, tuple[SituationReport, SituationReport]],
+        absorptions: Absorptions,
+        spent: Mapping[tuple[EntityId, str], float],
+        as_of: AsOf,
     ) -> Summary:
         """The run's first ``before`` to its latest ``after``, ranked at its latest shift's save."""
         run = as_of.constituents
         nation = _actor(run[0])
         transferred = absorptions.transferred(reports, nation.entity_id, intervals_of(run), _warheads)
+        used = _spent_by(spent, nation.entity_id, run)
         pair = reports.get(intervals_of(run)[-1])
         report = pair[1] if pair is not None else None
         ranks: tuple[tuple[str, Observed], ...] = (
@@ -444,6 +455,7 @@ class NuclearArcRule:
                 ("after", number(run[-1].attribute("after"))),
                 *ranks,
                 *((("transferred", transferred),) if transferred else ()),
+                *((("spent", used),) if used else ()),
             ),
             open=within(latest(run[-1]), last_date(as_of.situations), self.settings.nuclear_window_days),
         )
@@ -451,6 +463,185 @@ class NuclearArcRule:
 
 def _warheads(row: NationSituation) -> Observed:
     return row.nuclear_weapons
+
+
+def _spent(stream: EventStream) -> dict[tuple[EntityId, str], float]:
+    """The detonations each nation launched or, where the strike names no launcher, may have launched, by nation and
+    interval."""
+    spent: dict[tuple[EntityId, str], float] = {}
+    for strike in by_type(stream, NUCLEAR_STRIKE):
+        launcher = next((ref for role, ref in strike.roles if role is Role.ACTOR), None)
+        nations = (launcher,) if launcher is not None else refs_attribute(strike, "candidates")
+        detonations = number(strike.attribute("detonations"))
+        if detonations is None:
+            continue
+        for nation in nations:
+            key = (nation.entity_id, strike.intervals[0])
+            spent[key] = spent.get(key, 0.0) + detonations
+    return spent
+
+
+def _spent_by(spent: Mapping[tuple[EntityId, str], float], nation: EntityId, shifts: Sequence[Event]) -> float:
+    """What ``nation``'s strikes detonated, or may have, in the intervals of its arsenal ``shifts``, at most each
+    shift's fall."""
+    total = 0.0
+    for shift in shifts:
+        values = _values(shift)
+        if values is not None and values[1] < values[0]:
+            total += min(spent.get((nation, interval_of(shift.id)), 0.0), values[0] - values[1])
+    return total
+
+
+@dataclass(frozen=True)
+class _War:
+    """One war as the two reports of an interval list it: its sides at each end where it is listed."""
+
+    ref: EntityRef
+    sides: tuple[tuple[frozenset[EntityId], frozenset[EntityId]], ...]
+    throughout: bool
+
+    @property
+    def participants(self) -> frozenset[EntityId]:
+        return frozenset().union(*(attackers | defenders for attackers, defenders in self.sides))
+
+    def allied_throughout(self, first: EntityId, second: EntityId) -> bool:
+        """Listed at both ends with ``first`` and ``second`` on one side at each."""
+        return self.throughout and all(
+            {first, second} <= attackers or {first, second} <= defenders for attackers, defenders in self.sides
+        )
+
+
+def _wars(pair: tuple[SituationReport, SituationReport]) -> list[_War]:
+    """The wars listed at either end of the interval, in ID order."""
+    listed: dict[EntityId, list[WarSituation]] = {}
+    for report in pair:
+        for war in report.wars:
+            listed.setdefault(war.war.entity_id, []).append(war)
+    return [
+        _War(
+            rows[0].war,
+            tuple(
+                (frozenset(_entity_ids(row.attacking_alliance)), frozenset(_entity_ids(row.defending_alliance)))
+                for row in rows
+            ),
+            len(rows) == len(pair),
+        )
+        for war_id, rows in sorted(listed.items(), key=lambda item: item[0].sort_key)
+    ]
+
+
+def _entity_ids(value: Observed) -> set[EntityId]:
+    return {item.entity_id for item in value if isinstance(item, EntityRef)} if isinstance(value, tuple) else set()
+
+
+@dataclass(frozen=True)
+class NuclearStrikeRule:
+    """``nation.nuclear_strike``: a region's detonation count rose, one event per region and interval.
+
+    The launcher is the one nation whose arsenal fell in the interval and that shares a war, listed at either end, with
+    a nation that held the region at either end (``docs/game-data-notes/nation-metrics.md``, "Nuclear strikes"); the
+    strike names every war that fits them. With several such nations it names none of them, lists them as
+    ``candidates`` and names the wars of all; with none, no launcher and no war. ``defensive`` only where the
+    launcher, or a nation on its side of a war listed at both ends, held the region at both ends. A nation absorbed
+    in the interval lost its warheads to the absorption, not to a launch.
+    """
+
+    name: str = NUCLEAR_STRIKE
+    emitted_types: frozenset[str] = frozenset({NUCLEAR_STRIKE})
+    reads: frozenset[str] = frozenset()
+    explains: frozenset[str] = frozenset()
+    window_days: int | None = 0
+
+    def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
+        reports = interval_reports(situations)
+        absorptions = Absorptions.of(stream, reports)
+        drops: dict[str, dict[EntityId, Event]] = {}
+        for shift in by_type(stream, nation_kinds.STATISTIC_SHIFTED.event_type):
+            values, nation, key = _values(shift), subject_id(shift), interval_of(shift.id)
+            if (
+                shift.attribute("statistic") == NUCLEAR_WEAPONS
+                and values is not None
+                and values[1] < values[0]
+                and nation is not None
+                and not absorptions.absorbed(nation, key)
+            ):
+                drops.setdefault(key, {})[nation] = shift
+        counters: dict[str, list[Event]] = {}
+        for counter in by_type(stream, NUCLEAR_STRIKES_CHANGED):
+            counters.setdefault(interval_of(counter.id), []).append(counter)
+        built = []
+        for detonation in sorted(by_type(stream, NUCLEAR_DETONATIONS_CHANGED.event_type), key=event_order):
+            values, key = _values(detonation), interval_of(detonation.id)
+            pair = reports.get(key)
+            region = subject(detonation)
+            if values is None or values[1] <= values[0] or pair is None or region is None:
+                continue
+            built.append(
+                self._strike(
+                    stream,
+                    build,
+                    detonation,
+                    region,
+                    round(values[1] - values[0]),
+                    _wars(pair),
+                    drops.get(key, {}),
+                    counters.get(key, []),
+                )
+            )
+        return built
+
+    @staticmethod
+    def _strike(
+        stream: EventStream,
+        build: NarrativeBuilder,
+        detonation: Event,
+        region: EntityRef,
+        detonations: int,
+        wars: Sequence[_War],
+        drops: Mapping[EntityId, Event],
+        counters: Sequence[Event],
+    ) -> Event:
+        earlier, later = ref_attribute(detonation, "nation_before"), ref_attribute(detonation, "nation_after")
+        holders = {ref.entity_id for ref in (earlier, later) if ref is not None}
+        fitting = {
+            nation: [war for war in wars if nation in war.participants and holders & war.participants]
+            for nation in sorted(drops, key=lambda nation: nation.sort_key)
+        }
+        candidates = {nation: found for nation, found in fitting.items() if found}
+        launcher = next(iter(candidates)) if len(candidates) == 1 else None
+        named = unique_refs(war.ref for found in candidates.values() for war in found)
+        held = earlier if earlier is not None and later is not None and earlier.entity_id == later.entity_id else None
+        defensive = (
+            launcher is not None
+            and held is not None
+            and (held.entity_id == launcher or any(war.allied_throughout(launcher, held.entity_id) for war in wars))
+        )
+        shift = drops[launcher] if launcher is not None else None
+        actor = subject(shift) if shift is not None else None
+        target = later if later is not None else earlier
+        return build.event(
+            nation_kinds.NUCLEAR_STRIKE,
+            id_parts=[region.entity_id],
+            constituents=[detonation, *((shift,) if shift is not None and stream.citable(shift) else ())],
+            roles=[
+                *(((Role.ACTOR, actor),) if actor is not None else ()),
+                *(((Role.TARGET, target),) if target is not None else ()),
+                (Role.LOCATION, region),
+            ],
+            join=Join.HEURISTIC if named else Join.ENTITY,
+            attributes=(
+                ("detonations", detonations),
+                ("wars", named),
+                *(
+                    (("candidates", tuple(drops[nation].entities[0] for nation in candidates)),)
+                    if len(candidates) > 1
+                    else ()
+                ),
+                *((("defensive", True),) if defensive else ()),
+            ),
+            open=False,
+            corroborating=counters,
+        )
 
 
 def _territory_intervals(stream: EventStream) -> dict[EntityId, set[str]]:
@@ -611,6 +802,7 @@ NationMetricRule = (
     | PopulationCollapseRule
     | EconomicTrajectoryRule
     | NuclearArcRule
+    | NuclearStrikeRule
     | PollutionDeclineRule
     | EmissionsNeutralRule
 )
@@ -622,6 +814,7 @@ def nation_metric_rules(settings: NarrativeSettings) -> tuple[NationMetricRule, 
         PopulationCollapseRule(settings.geopolitics),
         EconomicTrajectoryRule(),
         NuclearArcRule(settings.nation_metrics),
+        NuclearStrikeRule(),
         PollutionDeclineRule(settings.nation_metrics),
         EmissionsNeutralRule(),
     )

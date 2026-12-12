@@ -1,4 +1,5 @@
-"""Army movements and deployments, and the buildups and navies told from a nation's army counts."""
+"""Army movements and deployments, the buildups and navies told from a nation's army counts, and a region's nuclear
+detonations."""
 
 from __future__ import annotations
 
@@ -6,7 +7,8 @@ from collections.abc import Callable
 
 from ..model.entities import EntityDomain
 from ..model.events import Event, Role, Significance
-from ..model.kinds import UNEXAMINED, EventKind, EvidenceRole, Rule, Scaling, ShareOf
+from ..model.kinds import UNEXAMINED, EventKind, EvidenceRole, Reason, Rule, Scaling, ShareOf
+from ..model.principles import Principle
 from .narrative import TRANSFERRED, count, narrative_kind, role
 from .text import TRANSITION, attribute_label, contextual, list_changed, subject_label, transition_label
 
@@ -181,6 +183,14 @@ DEMOBILIZATION = narrative_kind(
     share=ShareOf.ACTOR,
     scaling=Scaling.POWER,
 )
+NUCLEAR_DETONATIONS_CHANGED = EventKind(
+    "region.nuclear_detonations_changed",
+    contextual("nuclear detonations", EntityDomain.NATION),
+    EvidenceRole.BOOKKEEPING,
+    required=TRANSITION | {"nation_before", "nation_after"},
+    base=Significance.TRIVIAL,
+    reason=Reason(Principle.TRIVIAL_IS_A_ROLE, "evidence for the nuclear strikes that cite the count", revision=1),
+)
 NAVY_ESTABLISHED = narrative_kind(
     "nation.navy_established",
     _navy_established,
@@ -204,6 +214,7 @@ KINDS = (
     FACTION_ARMIES_CHANGED,
     NATION_ARMIES_CHANGED,
     REGION_ARMIES_CHANGED,
+    NUCLEAR_DETONATIONS_CHANGED,
     MILITARY_BUILDUP,
     DEMOBILIZATION,
     NAVY_ESTABLISHED,
