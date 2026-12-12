@@ -1237,6 +1237,35 @@ def test_gains_chained_within_the_gap_are_one_expansion_with_cessions_nested() -
     )
 
 
+def dated_conquest(key: str, gainer: EntityRef, loser: EntityRef, region: EntityRef, date: str) -> list[Event]:
+    """An annexation that cites a conquest notification recorded on ``date``."""
+    note = event(
+        "notification.LogArmyConquersNation",
+        key,
+        region,
+        date=date,
+        date_basis=DateBasis.RECORD,
+    )
+    reading, *rest = annexation(key, gainer, loser, region)
+    return [replace(reading, constituents=(note.id,)), *rest, note]
+
+
+def test_an_expansion_and_a_war_arc_date_each_annexation_a_conquest_notification_dates() -> None:
+    sides = war_row(WAR, [NORTH], [SOUTH, EAST])
+    situations = [situation(key, wars=[sides]) for key in (K0, K1, K2)]
+    stream = [
+        *dated_conquest(K1, NORTH, SOUTH, SOUTH_REGION, "2032-03-09T00:00:00"),
+        *annexation(K2, NORTH, EAST, EAST_REGION),
+        war_event("war.appeared", K1, entities=[NORTH, SOUTH], started_on="2032-02-01T00:00:00"),
+    ]
+
+    events = built(stream, situations)
+
+    for item in (only(events, "nation.expansion"), only(events, "war.arc")):
+        [conquest] = item.attribute("conquered_on")  # type: ignore[misc]
+        assert dict(conquest.items) == {"nation": SOUTH, "date": "2032-03-09T00:00:00"}  # type: ignore[union-attr]
+
+
 def test_an_expansion_of_medium_gains_is_medium_and_inferred() -> None:
     stream = [*annexation(K1, NORTH, SOUTH, SOUTH_REGION), *annexation(K2, NORTH, EAST, EAST_REGION)]
 
