@@ -552,7 +552,7 @@ SPACE_CAMPAIGN = narrative_kind(
 COLONISATION_WAVE = narrative_kind(
     "faction.colonisation_wave",
     _colonisation_wave,
-    required=frozenset({"bodies", "hab_count", "first_of_any_faction"}),
+    required=frozenset({"bodies", "hab_count", "habs", "first_of_any_faction"}),
     base=Significance.MAJOR,
     reason=UNEXAMINED,
     share=ShareOf.COLONY,

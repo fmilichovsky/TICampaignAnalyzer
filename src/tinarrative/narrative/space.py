@@ -31,7 +31,7 @@ from ..kinds.space import (
 from ..kinds.technology import MILESTONE as TECHNOLOGY_MILESTONE_KIND
 from ..model.entities import EntityId, EntityRef
 from ..model.events import DateBasis, Event, Role
-from ..model.values import FrozenMap
+from ..model.values import FieldValue, FrozenMap
 from .aggregation import AsOf, Join, NarrativeBuilder, Summary
 from .chronology import interval_of
 from .milestones import PROJECT_COMPLETED, TECHNOLOGY_COMPLETED, completed_template, milestone_of
@@ -222,6 +222,30 @@ def _total(events: Sequence[Event], name: str) -> int:
     )
 
 
+def _habs_told(run: Sequence[Event], established: Sequence[Event]) -> tuple[FrozenMap, ...]:
+    """One entry per hab the wave tells, in founding order, undated ones last. A hab is dated by the record date of
+    its establishment, else by that of its first-hab event when that names it alone."""
+    founded = {subject_id(event): event for event in established}
+    told: dict[EntityId, tuple[str | None, FrozenMap]] = {}
+    for event in run:
+        habs = refs_attribute(event, "habs")
+        for hab in habs:
+            source = founded.get(hab.entity_id)
+            body = (ref_attribute(source, "body") if source is not None else None) or ref_attribute(event, "body")
+            by = next((e for e in (source, event if len(habs) == 1 else None) if _recorded(e)), None)
+            on = by.date if by is not None and isinstance(by.date, str) else None
+            items: list[tuple[str, FieldValue]] = [("hab", hab), ("body", body)]
+            if on is not None:
+                items.append(("established_on", on))
+            told.setdefault(hab.entity_id, (on, FrozenMap(tuple(items))))
+    ordered = sorted(told.items(), key=lambda item: (item[1][0] is None, item[1][0] or "", item[0].sort_key))
+    return tuple(entry for _, (_, entry) in ordered)
+
+
+def _recorded(event: Event | None) -> bool:
+    return event is not None and event.date_basis is DateBasis.RECORD and isinstance(event.date, str)
+
+
 @dataclass(frozen=True)
 class ColonisationWaveRule:
     """``faction.colonisation_wave``: a faction reached two or more new bodies close together."""
@@ -266,6 +290,7 @@ class ColonisationWaveRule:
                         attributes=(
                             ("bodies", tuple(body_refs)),
                             ("hab_count", _total(run, "hab_count")),
+                            ("habs", _habs_told(run, attached)),
                             (
                                 "first_of_any_faction",
                                 tuple(event.attribute("first_of_any_faction") is True for event in run),
