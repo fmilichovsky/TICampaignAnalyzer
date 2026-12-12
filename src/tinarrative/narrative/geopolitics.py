@@ -1462,6 +1462,7 @@ class WarArcRule:
                 ("duration_days_at_most", None if recorded else measured),
                 ("attackers", attackers),
                 ("defenders", defenders),
+                ("side_changes", _side_changes(_begun_by(events, upto))),
                 ("regions_transferred", regions),
                 ("conquered_on", _conquered_on(stream, _begun_by(facts.annexations, upto))),
                 ("nuclear_strikes", strikes),
@@ -1504,6 +1505,22 @@ def _conquered_on(stream: EventStream, annexations: Iterable[Event]) -> tuple[Fi
             found.append((dates[0], annexation.entities[1]))
     found.sort(key=lambda item: (item[0], item[1].entity_id.sort_key))
     return tuple(FrozenMap((("nation", nation), ("date", date))) for date, nation in found)
+
+
+def _side_changes(events: Iterable[Event]) -> tuple[FieldValue, ...]:
+    """One entry per alliance change that names its member, in date order."""
+    return tuple(
+        FrozenMap(
+            (
+                ("date", literal(event.date)),
+                ("side", literal(event.attribute("side"))),
+                ("member", member),
+                ("transition", literal(event.attribute("transition"))),
+            )
+        )
+        for event in sorted(events, key=event_order)
+        if event.event_type == ALLIANCE_CHANGED.event_type and (member := ref_attribute(event, "member")) is not None
+    )
 
 
 def _begun_by(events: Iterable[Event], upto: tuple[str, int] | None) -> list[Event]:
