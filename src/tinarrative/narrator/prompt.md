@@ -212,8 +212,10 @@ How to read the fields:
 - A space campaign has two `side` roles and counts per side, in the order of
   its `sides`: `ships_lost`, `habs_lost` and `combats_won` hold one number for
   each, and `alien` says which side is the aliens.  `ships_lost` and
-  `habs_lost` are what each side lost to the other; `combats` counts the
-  combats the save logged between them.  A space-losses event is what one
+  `habs_lost` are what each side lost to the other; `combat_count` counts the
+  combats the save logged between them, and `combats` lists them by date with
+  the ships and habs each cost, named, their owner and their destroyer; one
+  with no `recorded_on` is a loss the save does not date.  A space-losses event is what one
   faction destroyed of another's, each loss tied to the destroyer by the save.
   A combat is only what the save logged: call fighting a battle only when the
   development cites recorded combats; otherwise describe the losses.  Ships

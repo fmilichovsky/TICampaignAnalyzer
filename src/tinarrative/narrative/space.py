@@ -17,6 +17,7 @@ from ..kinds.faction import TRANSACTION_RECORDED
 from ..kinds.space import (
     FACTION_COMBAT_RECORDED,
     FACTION_FIRST_HAB_ON_BODY,
+    FACTION_HAB_DESTRUCTION_RECORDED,
     FACTION_SPACE_LOSSES,
 )
 from ..kinds.space import (
@@ -31,7 +32,7 @@ from ..kinds.space import (
 from ..kinds.technology import MILESTONE as TECHNOLOGY_MILESTONE_KIND
 from ..model.entities import EntityId, EntityRef
 from ..model.events import DateBasis, Event, Role
-from ..model.values import FrozenMap
+from ..model.values import FieldValue, FrozenMap
 from .aggregation import AsOf, Join, NarrativeBuilder, Summary
 from .chronology import interval_of
 from .milestones import PROJECT_COMPLETED, TECHNOLOGY_COMPLETED, completed_template, milestone_of
@@ -64,6 +65,7 @@ TECHNOLOGY_MILESTONE = TECHNOLOGY_MILESTONE_KIND.event_type
 SPACE_LOSSES = FACTION_SPACE_LOSSES.event_type
 HAB_DESTROYED = HAB_DESTROYED_KIND.event_type
 COMBAT_RECORDED = FACTION_COMBAT_RECORDED.event_type
+HAB_DESTRUCTION_RECORDED = FACTION_HAB_DESTRUCTION_RECORDED.event_type
 FIRST_HAB_ON_BODY = FACTION_FIRST_HAB_ON_BODY.event_type
 HAB_ESTABLISHED = HAB_ESTABLISHED_KIND.event_type
 GLOBAL_MILESTONE = campaign_kinds.GLOBAL_MILESTONE_RECORDED.event_type
@@ -174,7 +176,8 @@ class SpaceCampaignRule:
                 ("alien", tuple(_alien(run, side) for side in sides)),
                 ("ships_lost", tuple(_total(events, "ships_lost") for events in lost)),
                 ("habs_lost", tuple(_total(events, "habs_lost") for events in lost)),
-                ("combats", len(combats)),
+                ("combat_count", len(combats)),
+                ("combats", _combats_told(stream, sides, losses, combats)),
                 ("combats_won", tuple(sum(_winner(event) == entity_id for event in combats) for entity_id in pair)),
                 ("bodies", bodies),
                 ("span_from", start),
@@ -182,6 +185,80 @@ class SpaceCampaignRule:
             ),
             open=within(end, last_date(as_of.situations), self.settings.campaign_gap_days),
         )
+
+
+def _recorded_on(event: Event) -> str | None:
+    value = event.attribute("recorded_on")
+    return value if isinstance(value, str) else None
+
+
+def _loss(kind: str, name: FieldValue, owner: FieldValue, destroyer: FieldValue) -> FrozenMap:
+    return FrozenMap((("type", kind), ("name", name), ("owner", owner), ("destroyer", destroyer)))
+
+
+def _combats_told(
+    stream: EventStream, sides: tuple[EntityRef, EntityRef], losses: Sequence[Event], combats: Sequence[Event]
+) -> tuple[FrozenMap, ...]:
+    """One entry per recorded combat, then per date and body of the hab destructions no combat took in, then per
+    ship loss no single combat dates; in date order. A destruction belongs to the combat of its date at its owner's
+    hab, and a ship loss to the only combat between its two sides inside its interval (ADR-0005)."""
+    ordered = sorted(combats, key=lambda event: (_recorded_on(event) or "~", event.id))
+    taken: dict[str, list[FrozenMap]] = {combat.id: [] for combat in ordered}
+    bodies: dict[str, EntityRef] = {}
+    winners = {combat.id: ref_attribute(combat, "winner") for combat in ordered}
+    free: dict[tuple[str | None, EntityId | None], list[tuple[EntityRef | None, FrozenMap]]] = {}
+    alone: list[FrozenMap] = []
+    for loss in sorted(losses, key=lambda event: event.id):
+        destroyer, victim = subject(loss), ref_attribute(loss, "victim")
+        for entry in (stream.get(item) for item in loss.constituents):
+            if entry is None or entry.event_type != HAB_DESTRUCTION_RECORDED:
+                continue
+            owner = ref_attribute(entry, "owner") or entry.entities[0]
+            by = ref_attribute(entry, "destroyer") or destroyer
+            hab_type = entry.attribute("hab_type")
+            habbed = ref_attribute(entry, "hab") or (hab_type if isinstance(hab_type, str) else None)
+            body, date = ref_attribute(entry, "space_body"), _recorded_on(entry)
+            found = _loss("hab", habbed, owner, by)
+            match = next(
+                (
+                    combat
+                    for combat in ordered
+                    if date is not None
+                    and _recorded_on(combat) == date
+                    and (hab_faction := ref_attribute(combat, "hab_faction")) is not None
+                    and hab_faction.entity_id == owner.entity_id
+                ),
+                None,
+            )
+            if match is not None:
+                taken[match.id].append(found)
+                if body is not None:
+                    bodies.setdefault(match.id, body)
+            else:
+                free.setdefault((date, body.entity_id if body else None), []).append((body, found))
+        ships = refs_attribute(loss, "ships")
+        if ships and destroyer is not None and victim is not None:
+            candidates = [combat for combat in ordered if overlaps(combat, earliest(loss), latest(loss))]
+            candidates = [
+                combat for combat in candidates if {destroyer.entity_id, victim.entity_id} <= _side_ids(combat)
+            ]
+            found_ships = [_loss("ship", ship, victim, destroyer) for ship in ships]
+            if len(candidates) == 1:
+                taken[candidates[0].id].extend(found_ships)
+            else:
+                alone.append(FrozenMap((("losses", tuple(found_ships)),)))
+    entries: list[tuple[tuple[bool, str], FrozenMap]] = []
+    for combat in ordered:
+        date, winner, body = _recorded_on(combat), winners[combat.id], bodies.get(combat.id)
+        items: list[tuple[str, FieldValue]] = [("losses", tuple(taken[combat.id]))]
+        items += [(name, value) for name, value in (("recorded_on", date), ("body", body), ("winner", winner)) if value]
+        entries.append(((date is None, date or ""), FrozenMap(tuple(items))))
+    for (date, _body), group in free.items():
+        items = [("losses", tuple(found for _, found in group))]
+        items += [(name, value) for name, value in (("recorded_on", date), ("body", group[0][0])) if value]
+        entries.append(((date is None, date or ""), FrozenMap(tuple(items))))
+    entries += [((True, ""), entry) for entry in alone]
+    return tuple(entry for _, entry in sorted(entries, key=lambda item: item[0]))
 
 
 def _pair(first: EntityId, second: EntityId) -> tuple[EntityId, EntityId]:
