@@ -425,6 +425,15 @@ source = "added"
 note = "Deuterium-tritium fusion, the root of every fusion reactor and drive."
 
 [[entries]]
+title = "South Korea arms itself with nuclear weapons"
+concerns = ["South Korea"]
+types = ["nation.nuclear_armament"]
+period = [2034-09-16, 2035-06-16]
+floor = "major"
+source = "added"
+note = "With alien war platforms closing in, South Korea starts a nuclear program and builds its first warhead."
+
+[[entries]]
 title = "The Alien Administration's invasion of India ends in peace"
 concerns = ["Alien Administration", "India"]
 types = ["war.arc"]
@@ -450,15 +459,6 @@ period = [2035-06-16, 2036-12-16]
 floor = "major"
 source = "recalled"
 note = "Under the invasion and the background threat of the Sentinel Complexes, India's government quickly folds and realigns with the Protectorate. See recollection/protectorate_recollection.md#2032-2034-alien-administration-crisis: 'quickly folds and realigns itself with the Protectorate'."
-
-[[entries]]
-title = "South Korea strikes its own territory with nuclear weapons"
-concerns = ["South Korea"]
-types = ["nation.nuclear_armament", "nation.nuclear_disarmament"]
-period = [2035-06-16, 2036-12-16]
-floor = "major"
-source = "recalled"
-note = "Slowly occupied by alien war platforms, South Korea launches nuclear weapons on its own territory to slow the alien forces. See recollection/protectorate_recollection.md#2035-2036---status-quo-settling: 'launches nukes defensively on its own territory'."
 
 [[entries]]
 title = "The Protectorate's appeasement spreads across Europe and South Asia"
@@ -500,10 +500,10 @@ note = "Japan, a bastion of the Resistance, enters the conflict with the Alien A
 [[entries]]
 title = "India strikes its own territory with nuclear weapons"
 concerns = ["India"]
-types = ["nation.nuclear_disarmament"]
 period = [2035-12-16, 2035-12-16]
 floor = "major"
 source = "recalled"
+known_gap = "https://github.com/fmilichovsky/TICampaignAnalyzer/issues/930"
 note = "A desperate measure: India's new government launches a nuclear barrage on its own territory at Guwahati to slow the invaders, and it works. See recollection/protectorate_recollection.md#2032-2034-alien-administration-crisis: 'deploy a nuclear barrage on their own territory in Guwahati'."
 
 [[entries]]
@@ -524,6 +524,15 @@ period = [2036-09-23, 2036-09-23]
 floor = "major"
 source = "recalled"
 note = "Two small probes or colonisation vessels bound for a moon of Jupiter are destroyed on arrival: the aliens will accept no human presence beyond the asteroid belt. See recollection/protectorate_recollection.md#2035-2036---status-quo-settling: 'promptly destroyed on arrival'."
+
+[[entries]]
+title = "South Korea strikes its own territory with nuclear weapons"
+concerns = ["South Korea"]
+period = [2036-09-23, 2036-12-16]
+floor = "major"
+source = "recalled"
+known_gap = "https://github.com/fmilichovsky/TICampaignAnalyzer/issues/930"
+note = "Slowly occupied by alien war platforms, South Korea launches nuclear weapons on its own territory to slow the alien forces. See recollection/protectorate_recollection.md#2035-2036---status-quo-settling: 'launches nukes defensively on its own territory'."
 
 [[entries]]
 title = "Kazakhstan builds a nuclear arsenal"
