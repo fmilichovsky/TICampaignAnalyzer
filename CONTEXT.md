@@ -133,6 +133,14 @@ It links a set of entities when its statements connect them to each other: a wav
 taken, but no two of those nations.
 _Avoid_: names, is about, relates, concerns (what a must-tell entry does)
 
+### Nations
+
+**Placeholder nation**:
+A nation the save keeps while it holds no regions: one not yet formed (the United Nations, the Caliphate, the Alien
+Administration before it takes territory) or one left behind after it was absorbed. Its claims are part of what it
+would be, not something it did, and are never told.
+_Avoid_: unreleased nation, dormant nation, formable nation
+
 ### Control of nations
 
 **Takeover**:

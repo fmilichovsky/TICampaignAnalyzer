@@ -97,13 +97,13 @@ def test_politics_pair_covers_every_transition_once() -> None:
         "nation.rank_changed": 1,
     }
     by_id = {event.id: event for event in events}
-    claims = by_id["nation.claims_changed/nation:21"]
+    claims = by_id["nation.claims_changed/nation:25"]
     assert [str(value.entity_id) for value in claims.attribute("added")] == ["region:40"]  # type: ignore[union-attr]
     assert claims.attribute("removed") == ()
     assert [(s.role, s.change.field, str(s.member.entity_id)) for s in claims.sources] == [  # type: ignore[union-attr]
         (SourceRole.PRIMARY, "claims", "region:40")
     ]
-    assert [str(ref.entity_id) for ref in claims.entities] == ["nation:21", "region:40", "nation:20"]
+    assert [str(ref.entity_id) for ref in claims.entities] == ["nation:25", "region:40", "nation:20"]
     hostile = by_id["nation.hostile_claims_changed/nation:22"]
     assert [str(ref.entity_id) for ref in hostile.entities] == ["nation:22", "region:42", "nation:20"]
     attempts = {

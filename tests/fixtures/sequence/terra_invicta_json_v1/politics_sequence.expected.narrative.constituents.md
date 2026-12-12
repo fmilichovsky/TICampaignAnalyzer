@@ -35,9 +35,9 @@ Aggregated from the events of every interval below.
   - from `control_point.controller_changed/control point:9@2032-07-01T00:00:00`
   - from `faction.nation_control_changed/nation:20/executive@2032-07-01T00:00:00`
   - from `nation.unrest_attempts_changed/nation:20/faction:16@2032-04-01T00:00:00`
-- `2032-01-01T00:00:00` to `2032-04-01T00:00:00`: Fixture Southland (nation:21) claimed regions of Fixture Northland (nation:20) (objective, confidence `high`, significance `major`)
-  - roles: actor: Fixture Southland (nation:21); target: Fixture Northland (nation:20)
-  - from `nation.claims_changed/nation:21@2032-04-01T00:00:00`
+- `2032-01-01T00:00:00` to `2032-04-01T00:00:00`: Fixture Westland (nation:25) claimed regions of Fixture Northland (nation:20) (objective, confidence `high`, significance `major`)
+  - roles: actor: Fixture Westland (nation:25); target: Fixture Northland (nation:20)
+  - from `nation.claims_changed/nation:25@2032-04-01T00:00:00`
 - `2032-04-01T00:00:00` to `2032-07-01T00:00:00`: Fixture Northland (nation:20) ceded 1 region to Fixture Southland (nation:21) (inferred, confidence `low`, significance `campaign_defining`)
   - roles: actor: Fixture Northland (nation:20); beneficiary: Fixture Southland (nation:21); location: Fixture South (region:42)
   - attributes: region_count: `1`
@@ -79,7 +79,7 @@ Faction:
 Nation:
 
 - Fixture Northland (nation:20) new executive Fixture Resistance (faction:15) (previously Fixture Servants (faction:16)); change recorded 2032-02-15T00:00:00
-- Fixture Southland (nation:21) claims list +1/-0: +[Fixture North (region:40)]
+- Fixture Westland (nation:25) claims list +1/-0: +[Fixture North (region:40)]
 - Fixture Northland (nation:20) unrest attempts by Fixture Resistance (faction:15): null -> 1
 - Fixture Northland (nation:20) unrest attempts by Fixture Servants (faction:16): 1 -> 2
 

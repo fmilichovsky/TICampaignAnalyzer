@@ -17,7 +17,8 @@ Observed on 2026-10-23 in thirteen private complete saves of three campaigns, re
 The Appease and Protectorate campaigns start at the same game date with the same 174 nations holding regions;
 Resist has 53. "Nation" below means a nation holding at least one region on both sides of an interval; placeholder
 nations never change (see the
-[metric shift magnitudes](higher-level-event-sources.md#observations-on-already-normalized-fields)).
+[metric shift magnitudes](higher-level-event-sources.md#observations-on-already-normalized-fields); their claims are
+recorded there too, under *Placeholder nations and claims*).
 
 ## Summary
 

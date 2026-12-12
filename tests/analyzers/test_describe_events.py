@@ -65,7 +65,7 @@ EXPECTED_POLITICS = {
     "(listed by Fixture Northland (nation:20) only)",
     "Fixture Northland (nation:20) and Fixture Southland (nation:21): wars entry added (listed by both)",
     "Fixture South (region:42) nation: Fixture Southland (nation:21) -> Fixture Northland (nation:20)",
-    "Fixture Southland (nation:21) claims list +1/-0: +[Fixture North (region:40)]",
+    "Fixture Westland (nation:25) claims list +1/-0: +[Fixture North (region:40)]",
     "Fixture Eastland (nation:22) hostile claims list +1/-0: +[Fixture South (region:42)]",
     "Fixture Northland (nation:20) unrest attempts by Fixture Resistance (faction:15): null -> 1",
     "Fixture Northland (nation:20) unrest attempts by Fixture Servants (faction:16): 1 -> 2",
