@@ -200,6 +200,16 @@ def test_a_takeover_inside_the_window_is_cited_as_context_and_names_the_executiv
     assert describe_event(item).endswith("; executive Servants (faction:16)")
 
 
+def test_two_runs_citing_one_takeover_keep_their_own_ids() -> None:
+    takeover = [executive_change(K1, RESISTANCE, SERVANTS), executive_change(K2, RESISTANCE, SERVANTS)]
+    stream = [*takeover, *three_partners(K1), *three_partners(K3)]
+
+    items = built(stream, realignment_window_days=30)
+
+    assert [item.id for item in items] == [f"{REALIGNMENT}/nation:20@{K1}", f"{REALIGNMENT}/nation:20@{K3}"]
+    assert all(any(item.startswith("faction.takeover") for item in event.constituents) for event in items)
+
+
 def test_a_takeover_outside_the_window_or_of_another_nation_is_not_cited() -> None:
     far_back = executive_change(K1, RESISTANCE, SERVANTS)
     other = executive_change(K4, RESISTANCE, SERVANTS, subject=SOUTH)
