@@ -98,3 +98,5 @@ Each fact has exactly one home. Point to it; do not restate it.
 ## Pull requests
 
 - Small and focused, matching one roadmap item or linked to a specific issue.
+- Naming conventions: PR titles end up as commit messages on `main`. Describe the change in imperative form
+("If applied, this commit/PR will [description]").
