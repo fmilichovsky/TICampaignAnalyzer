@@ -13,6 +13,7 @@ import pytest
 
 from tests.fake_host import FakeHost
 from tests.fixtures import FIXTURES_ROOT
+from tests.narrate_package import expand_package, measure_budget_window
 from tinarrative.cli import (
     EXIT_INPUT_ERROR,
     EXIT_PROVIDER_ERROR,
@@ -28,6 +29,7 @@ FIXTURE_DIR = FIXTURES_ROOT / "io" / "terra_invicta_json_v1"
 SAVES = ["politics_reverted.json", "politics_before.json", "politics_after.json"]
 PACKAGE: list[str] = []
 """``--package FILE`` of the fixture saves, built once so that no test parses a save."""
+SPLIT_BUDGET = 0
 KEY = "sk-test-0123456789-secret"
 PROSE = "The Resistance quietly took the capital."
 
@@ -69,6 +71,7 @@ class FakeTransport:
 
 @pytest.fixture(scope="module", autouse=True)
 def _package_file(tmp_path_factory: pytest.TempPathFactory, monkeypatch_module: pytest.MonkeyPatch) -> None:
+    global SPLIT_BUDGET
     path = tmp_path_factory.mktemp("package") / "package.json"
     out = io.StringIO()
     args = [
@@ -84,7 +87,9 @@ def _package_file(tmp_path_factory: pytest.TempPathFactory, monkeypatch_module: 
     assert main([*args, *SAVES]) == EXIT_SUCCESS
     monkeypatch_module.undo()
     path.write_text(out.getvalue(), encoding="utf-8")
+    expand_package(path)
     PACKAGE[:] = ["--package", str(path)]
+    _, _, SPLIT_BUDGET = measure_budget_window(path, path.parent / "budget")
 
 
 @pytest.fixture(scope="module")
@@ -104,7 +109,7 @@ def host(monkeypatch: pytest.MonkeyPatch) -> FakeHost:
 def _settings(tmp_path: Path, text: str = "") -> Path:
     path = tmp_path / "settings.toml"
     path.write_text(
-        '[llm]\nmax_input_tokens = 10800\nprovider = "anthropic"\nmodel = "some-model"\n'
+        f'[llm]\nmax_input_tokens = {SPLIT_BUDGET}\nprovider = "anthropic"\nmodel = "some-model"\n'
         'api_key_env = "TEST_NARRATOR_KEY"\nchars_per_token = 3\n' + text,
         encoding="utf-8",
     )
@@ -163,7 +168,7 @@ def test_the_provider_settings_never_change_the_plan_or_the_requests(
     tmp_path: Path, host: FakeHost, capsys: pytest.CaptureFixture[str]
 ) -> None:
     plain = tmp_path / "plain.toml"
-    plain.write_text("[llm]\nmax_input_tokens = 10800\nchars_per_token = 3\n", encoding="utf-8")
+    plain.write_text(f"[llm]\nmax_input_tokens = {SPLIT_BUDGET}\nchars_per_token = 3\n", encoding="utf-8")
 
     assert main(["narrate", *PACKAGE, "--config", str(plain), "--output", str(tmp_path / "plain")]) == EXIT_SUCCESS
     assert _narrate(tmp_path, "--send", "--model", "other-model", host=host) == EXIT_SUCCESS
@@ -182,7 +187,16 @@ def test_a_profile_and_flags_override_the_narrator_keys(
     )
 
     code = _narrate(
-        tmp_path, "--send", "--profile", "local", "--max-output-tokens", "5000", settings=settings, host=host
+        tmp_path,
+        "--send",
+        "--profile",
+        "local",
+        "--max-output-tokens",
+        "5000",
+        "--length",
+        "500",
+        settings=settings,
+        host=host,
     )
 
     assert code == EXIT_SUCCESS

@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from tests.fixtures import FIXTURES_ROOT
+from tests.narrate_package import expand_package, measure_budget_window, settings_file
 from tinarrative.cli import (
     EXIT_CONFIG_ERROR,
     EXIT_INPUT_ERROR,
@@ -25,7 +26,7 @@ SAVES = ["politics_reverted.json", "politics_before.json", "politics_after.json"
 
 
 def _files(directory: Path) -> dict[str, bytes]:
-    return {str(path.relative_to(directory)): path.read_bytes() for path in sorted(directory.rglob("*.json"))}
+    return {path.relative_to(directory).as_posix(): path.read_bytes() for path in sorted(directory.rglob("*.json"))}
 
 
 def _package(tmp_path: Path, capsys: pytest.CaptureFixture[str], constituents: str = "none") -> Path:
@@ -52,7 +53,7 @@ def test_saves_a_package_file_and_stdin_give_the_same_bytes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     package = _package(tmp_path, capsys)
-    options = ["--style", "headlines", "--length", "1500", "--config", str(_settings(tmp_path, 10800))]
+    options = ["--style", "headlines", "--length", "1500", "--config", str(_settings(tmp_path, 200000))]
 
     assert main(["narrate", *SAVES, *options, "--output", str(tmp_path / "saves")]) == EXIT_SUCCESS
     assert main(["narrate", "--package", str(package), *options, "--output", str(tmp_path / "file")]) == EXIT_SUCCESS
@@ -61,16 +62,47 @@ def test_saves_a_package_file_and_stdin_give_the_same_bytes(
     out = capsys.readouterr().out
 
     written = _files(tmp_path / "saves")
-    assert list(written) == ["costs.json", "plan.json", "requests/01.json", "requests/02.json"]
+    assert list(written) == ["costs.json", "plan.json", "requests/01.json"]
     assert written == _files(tmp_path / "file") == _files(tmp_path / "stdin")
     plan = json.loads(written["plan.json"])
-    assert [chapter["part"] for chapter in plan["chapters"]] == ["first", "last"]
+    assert [chapter["part"] for chapter in plan["chapters"]] == ["whole"]
     assert plan["request"] == {"style": "headlines", "length": 1500}
-    request = json.loads(written["requests/02.json"])
+    request = json.loads(written["requests/01.json"])
     assert request["messages"][0]["content"].startswith(
-        "chapter: 2 of 2\npart: last\ncovers: 2032-04-01 to 2032-07-01\n"
+        "chapter: 1 of 1\npart: whole\ncovers: 2032-01-01 to 2032-07-01\n"
     )
-    assert out.startswith("2 chapters, max_input_tokens 10800 at 3 characters per token:\n- 1 (first) ")
+    assert out.startswith("1 chapter, max_input_tokens 200000 at 3 characters per token:\n- 1 (whole) ")
+
+
+@pytest.mark.usefixtures("in_fixtures")
+def test_a_two_chapter_budget_has_ten_percent_headroom(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    package = _package(tmp_path, capsys)
+    expand_package(package)
+    options = ["--style", "headlines", "--length", "1500"]
+    lower, upper, budget = measure_budget_window(package, tmp_path, options=options)
+
+    assert budget - lower > budget // 10
+    assert upper - budget > budget // 10
+    for label, candidate in (("low", budget - budget // 10), ("high", budget + budget // 10)):
+        output = tmp_path / label
+        settings = settings_file(tmp_path / f"{label}.toml", candidate)
+        assert (
+            main(
+                [
+                    "narrate",
+                    "--package",
+                    str(package),
+                    *options,
+                    "--config",
+                    str(settings),
+                    "--output",
+                    str(output),
+                ]
+            )
+            == EXIT_SUCCESS
+        )
+        plan = json.loads((output / "plan.json").read_text(encoding="utf-8"))
+        assert len(plan["chapters"]) == 2
 
 
 @pytest.mark.usefixtures("in_fixtures")
