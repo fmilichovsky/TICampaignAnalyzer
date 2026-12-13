@@ -50,7 +50,7 @@ Nation:
 - Fixture Northland (nation:20) new executive Fixture Resistance (faction:15) (previously Fixture Servants (faction:16)); change recorded 2032-02-15T00:00:00
 - Fixture Eastland (nation:22) breakaway parent: null -> Fixture Northland (nation:20)
 - Fixture Northland (nation:20) capital: Fixture North (region:40) -> Fixture East (region:41)
-- Fixture Southland (nation:21) claims list +1/-0: +[Fixture North (region:40)]
+- Fixture Westland (nation:25) claims list +1/-0: +[Fixture North (region:40)]
 - Fixture Eastland (nation:22) control points: added Fixture CP 10 (control point:10)
 - Fixture Eastland (nation:22) hostile claims list +1/-0: +[Fixture South (region:42)]
 - Fixture Southland (nation:21) GDP rank: 2 -> unranked
@@ -100,13 +100,13 @@ Nation:
 - nation:20 regions: +region:42
 - nation:20 rivals: -nation:21
 - nation:20 wars: +nation:21
-- nation:21 claims: +region:40
 - nation:21 controlPoints: -control point:11
 - nation:21 regions: -region:42
 - nation:21 wars: +nation:20
 - nation:22 breakawayParent: null -> nation:20
 - nation:22 controlPoints: +control point:10
 - nation:22 hostileClaims: +region:42
+- nation:25 claims: +region:40
 
 Region:
 

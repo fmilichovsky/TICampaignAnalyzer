@@ -35,9 +35,9 @@ Aggregated from the events of every interval below.
   - from `control_point.controller_changed/control point:9@2032-07-01T00:00:00`
   - from `faction.nation_control_changed/nation:20/executive@2032-07-01T00:00:00`
   - from `nation.unrest_attempts_changed/nation:20/faction:16@2032-04-01T00:00:00`
-- `2032-01-01T00:00:00` to `2032-04-01T00:00:00`: Fixture Southland (nation:21) claimed regions of Fixture Northland (nation:20) (objective, confidence `high`, significance `major`)
-  - roles: actor: Fixture Southland (nation:21); target: Fixture Northland (nation:20)
-  - from `nation.claims_changed/nation:21@2032-04-01T00:00:00`
+- `2032-01-01T00:00:00` to `2032-04-01T00:00:00`: Fixture Westland (nation:25) claimed regions of Fixture Northland (nation:20) (objective, confidence `high`, significance `major`)
+  - roles: actor: Fixture Westland (nation:25); target: Fixture Northland (nation:20)
+  - from `nation.claims_changed/nation:25@2032-04-01T00:00:00`
 - `2032-04-01T00:00:00` to `2032-07-01T00:00:00`: Fixture Northland (nation:20) ceded 1 region to Fixture Southland (nation:21) (inferred, confidence `low`, significance `campaign_defining`)
   - roles: actor: Fixture Northland (nation:20); beneficiary: Fixture Southland (nation:21); location: Fixture South (region:42)
   - attributes: region_count: `1`

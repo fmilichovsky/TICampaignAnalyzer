@@ -148,8 +148,8 @@
       "format_assumption": "terra_invicta_json_v1",
       "format_documentation": "docs/game-data-notes/domain-field-map.md",
       "version_assumption": "Observed JSON envelope and observed field names.",
-      "sha256": "5898adb4be0b88301a058a01f725bfac5f4fca0e6c7c43bbc562164abada3ef7",
-      "purpose": "Earlier snapshot of a synthetic interval for the politics analyzers; pair with politics_after.json. Factions 15/16 with councilor and control-point rosters (faction 16 with an empty lostControlPoints record), nations 20..22 with regions, rivals, control points and an executive-change record on nation 20, control points 9..11, councilors 100..102 and a hab as a councilor location. Nations 20..22 carry empty claims and hostileClaims lists, and nation 20 a factionUnrestAttempts pair map with one attempt by faction 16."
+      "sha256": "81a461e907e487d911c26cef1f0d39848b82a575eb6c3f77307a29ed11b492a4",
+      "purpose": "Earlier snapshot of a synthetic interval for the politics analyzers; pair with politics_after.json. Factions 15/16 with councilor and control-point rosters (faction 16 with an empty lostControlPoints record), nations 20..22 with regions, rivals, control points and an executive-change record on nation 20, nation 25 holding region 45 in every politics snapshot, control points 9..11, councilors 100..102 and a hab as a councilor location. Nations 20..22 and 25 carry empty claims and hostileClaims lists, and nation 20 a factionUnrestAttempts pair map with one attempt by faction 16."
     },
     {
       "path": "politics_after.json",
@@ -159,8 +159,8 @@
       "format_assumption": "terra_invicta_json_v1",
       "format_documentation": "docs/game-data-notes/domain-field-map.md",
       "version_assumption": "Observed JSON envelope and observed field names.",
-      "sha256": "96d5055b3fbda63e66a958b6bff689ce732af083e575397d4100d69cd0d7d24b",
-      "purpose": "Later snapshot of the same synthetic interval: a control point whose controller changes faction (with both rosters and a dated lostControlPoints entry) and one that becomes uncontrolled; a control point and a region that move to another nation; a capital change; a breakaway link; a reciprocal war entry and a one-sided rival removal; a re-dated executive change; a councilor that changes faction, status and detaining faction; a councilor that moves from a region to a hab (priorLocation set); a councilor whose faction becomes null; a nation control-point list with an unmirrored member; a faction councilor list with a stale ID. Nation 21 gains a claim on region 40 and nation 22 a hostile claim on region 42 (both held by nation 20); nation 20's factionUnrestAttempts count for faction 16 rises and one for faction 15 is added."
+      "sha256": "8f43026fe2483f6c4446cd4307efe426d66b9a13e74cb1f0c7371a9f375ce0b6",
+      "purpose": "Later snapshot of the same synthetic interval: a control point whose controller changes faction (with both rosters and a dated lostControlPoints entry) and one that becomes uncontrolled; a control point and a region that move to another nation; a capital change; a breakaway link; a reciprocal war entry and a one-sided rival removal; a re-dated executive change; a councilor that changes faction, status and detaining faction; a councilor that moves from a region to a hab (priorLocation set); a councilor whose faction becomes null; a nation control-point list with an unmirrored member; a faction councilor list with a stale ID. Nation 25, which keeps region 45, gains a claim on region 40 and nation 22 a hostile claim on region 42 (both held by nation 20); nation 20's factionUnrestAttempts count for faction 16 rises and one for faction 15 is added."
     },
     {
       "path": "politics_reverted.json",
@@ -170,7 +170,7 @@
       "format_assumption": "terra_invicta_json_v1",
       "format_documentation": "docs/game-data-notes/domain-field-map.md",
       "version_assumption": "Observed JSON envelope and observed field names.",
-      "sha256": "f4fbc269521cc67212d4bf68dd9ecd93c34fb09ef3ce3cdd98e067d1e58f0e3c",
+      "sha256": "875e7fe38286a460c3e9cd08cef902cae343702801c73b1cb7669461d6c509e6",
       "purpose": "Third snapshot after politics_after.json for save-sequence tests: region 42 returns to nation 21 and control point 9 returns to faction 16 (with both nations' region lists and both factions' control-point rosters), so the same subjects change in two consecutive intervals. Claims, hostile claims and unrest attempts stay as in politics_after.json."
     },
     {

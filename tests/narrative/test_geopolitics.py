@@ -1857,11 +1857,11 @@ def test_a_breakaway_is_scaled_by_the_power_share_of_the_nation_that_broke_away(
 # --- nation.claims_declared --------------------------------------------------------------------------------------
 
 
-def claims(key: str, added: Sequence[EntityRef], owners: Sequence[EntityRef]) -> Event:
+def claims(key: str, added: Sequence[EntityRef], owners: Sequence[EntityRef], subject: EntityRef = SOUTH) -> Event:
     return event(
         "nation.claims_changed",
         key,
-        SOUTH,
+        subject,
         entities=[*added, *owners],
         attributes=(("added", tuple(added)), ("removed", ()), ("added_owners", tuple(owners))),
         significance=Significance.MAJOR,
@@ -1955,10 +1955,59 @@ def test_traceability_holds_and_the_result_does_not_depend_on_stream_order() -> 
     assert built(list(reversed(stream)), situations) == events
 
 
-def test_the_alien_administrations_claims_are_not_declared() -> None:
+def held(*regions: int, nation: EntityRef = SOUTH) -> list[SituationReport]:
+    """One save per count, K0 onwards, in which ``nation`` holds that many regions."""
+    keys = (K0, K1, K2, K3)
+    return [situation(keys[index], nations=[nation_row(nation, regions=count)]) for index, count in enumerate(regions)]
+
+
+def test_a_placeholder_nations_claims_are_not_declared() -> None:
+    assert of_type(built([claims(K1, [NORTH_REGION], [NORTH])], held(0, 0)), "nation.claims_declared") == []
+
+
+def test_a_nation_is_not_told_claiming_what_it_was_formed_with_but_its_later_claims_are() -> None:
+    stream = [claims(K1, [NORTH_REGION], [NORTH]), claims(K2, [EAST_REGION], [EAST])]
+
+    declared = only(built(stream, held(0, 1, 1)), "nation.claims_declared")
+
+    assert declared.constituents == (stream[1].id,)
+
+
+def test_a_nation_losing_its_last_region_is_not_told_claiming_more() -> None:
+    assert of_type(built([claims(K1, [NORTH_REGION], [NORTH])], held(3, 0)), "nation.claims_declared") == []
+
+
+def test_the_alien_administration_is_told_like_any_nation_holding_regions() -> None:
     stream = [claims(K1, [NORTH_REGION], [NORTH])]
 
-    alien = plain(K0, K1, nations=[nation_row(SOUTH, alien=True)])
-    assert of_type(built(stream, alien), "nation.claims_declared") == []
-    human = plain(K0, K1, nations=[nation_row(SOUTH)])
-    assert len(of_type(built(stream, human), "nation.claims_declared")) == 1
+    placeholder = plain(K0, K1, nations=[nation_row(SOUTH, alien=True, regions=0)])
+    assert of_type(built(stream, placeholder), "nation.claims_declared") == []
+    holding = plain(K0, K1, nations=[nation_row(SOUTH, alien=True, regions=2)])
+    assert len(of_type(built(stream, holding), "nation.claims_declared")) == 1
+
+
+def test_a_release_cites_the_claims_the_nation_was_formed_with_and_its_later_claims_are_declared() -> None:
+    founding = claims(K1, [NORTH_REGION], [NORTH], subject=EAST)
+    at_release = claims(K2, [SOUTH_REGION], [SOUTH], subject=EAST)
+    anchor = independence(K2, True)
+    later = claims(K3, [ref(EntityDomain.REGION, "44")], [WEST], subject=EAST)
+    situations = held(0, 0, 1, 1, nation=EAST)
+
+    events = built([founding, at_release, anchor, later], situations)
+
+    release = only(events, "nation.release")
+    assert set(release.constituents) == {anchor.id, founding.id, at_release.id}
+    assert release.attribute("claims") == (NORTH_REGION, SOUTH_REGION)
+    assert release.id == only(built([anchor], situations), "nation.release").id
+    assert describe_event(release) == "Northland (nation:20) released Eastland (nation:22), claiming 2 regions"
+    assert only(events, "nation.claims_declared").constituents == (later.id,)
+
+
+def test_a_nation_released_again_cites_only_the_claims_made_since_its_previous_release() -> None:
+    first = claims(K1, [NORTH_REGION], [NORTH], subject=EAST)
+    since = claims(K2, [SOUTH_REGION], [SOUTH], subject=EAST)
+    stream = [first, independence(K1, True), since, independence(K3, True)]
+
+    releases = of_type(built(stream, held(0, 0, 0, 1, nation=EAST)), "nation.release")
+
+    assert [release.attribute("claims") for release in releases] == [(NORTH_REGION,), (SOUTH_REGION,)]
