@@ -51,6 +51,7 @@ ROW_FIELDS = {
     "start_basis",
     "end",
     "cited",
+    "occurrence",
     "score",
     "level",
 }
@@ -121,7 +122,13 @@ def check_parity(
 
 SPLIT_OFF = frozenset(scaling.value for scaling in SCALINGS) - frozenset(measure.value for measure in Measure)
 """The code's scalings split off for one kind, which a hand-built index leaves out."""
-MAJOR_ON_POWER = {"base": "major", "reason": reason_entry(UNEXAMINED), "rule": None, "scaling": "power"}
+MAJOR_ON_POWER = {
+    "base": "major",
+    "reason": reason_entry(UNEXAMINED),
+    "rule": None,
+    "scaling": "power",
+    "novelty": None,
+}
 """The starting calibration of a major power-scaled stand-in."""
 TAKEOVER_STAND_IN = MAJOR_ON_POWER
 """What the takeover wave's member type is calibrated at in a hand-built index."""
@@ -196,6 +203,7 @@ def row(
     entities: tuple[str, ...] = (),
     rule: str | None = None,
     kind_shares: tuple[tuple[str, float], ...] | None = None,
+    occurrence: int | None = None,
 ) -> dict[str, Any]:
     return {
         "id": id,
@@ -219,6 +227,7 @@ def row(
         "start_basis": None,
         "end": None,
         "cited": list(cited),
+        "occurrence": occurrence,
         "score": base(level),
         "level": level,
     }
@@ -230,9 +239,27 @@ SECOND, THIRD = "nation.expansion", "campaign.first_milestone"
 their roles were written against these."""
 assert INDEX["layers"][FIRST] < INDEX["layers"][SECOND] < INDEX["layers"][THIRD]
 STAND_INS: dict[str, dict[str, Any]] = {
-    FIRST: {"base": "major", "reason": reason_entry(UNEXAMINED), "rule": None, "scaling": "population"},
-    SECOND: {"base": "major", "reason": reason_entry(UNEXAMINED), "rule": None, "scaling": "population"},
-    THIRD: {"base": "campaign_defining", "reason": reason_entry(UNEXAMINED), "rule": None, "scaling": None},
+    FIRST: {
+        "base": "major",
+        "reason": reason_entry(UNEXAMINED),
+        "rule": None,
+        "scaling": "population",
+        "novelty": None,
+    },
+    SECOND: {
+        "base": "major",
+        "reason": reason_entry(UNEXAMINED),
+        "rule": None,
+        "scaling": "population",
+        "novelty": None,
+    },
+    THIRD: {
+        "base": "campaign_defining",
+        "reason": reason_entry(UNEXAMINED),
+        "rule": None,
+        "scaling": None,
+        "novelty": None,
+    },
     MEMBER: TAKEOVER_STAND_IN,
     GROUP: MAJOR_ON_POWER,
     "war.arc": WAR_ARC_STAND_IN,
@@ -269,6 +296,7 @@ def synthetic_kinds(tables: Mapping[str, Sequence[dict[str, Any]]]) -> dict[str,
             "reason": reason_entry(UNEXAMINED),
             "rule": rule,
             "scaling": scaling,
+            "novelty": None,
         }
     return synthetic
 
@@ -516,6 +544,9 @@ def random_states(
             "types": rng.sample(types, k=rng.choice((0, 0, 1, 2))),
             "bases": {draft["name"]: rng.choice(levels) for draft in index["drafts"] if rng.random() < 0.5},
             "type_bases": {event_type: rng.choice(levels) for event_type in rng.sample(scaled, k=rng.randint(0, 2))},
+            "novelties": {
+                event_type: rng.choice((None, 1, 2, 5)) for event_type in rng.sample(types, k=rng.randint(0, 2))
+            },
         }
         bodies.append({"state": state})
     return bodies

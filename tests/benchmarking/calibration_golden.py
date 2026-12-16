@@ -104,9 +104,22 @@ def golden_tables() -> dict[str, dict[str, Any]]:
         row("quiet", "atomic.plain", level="trivial"),
         *spread(),
     ]
-    alpha = with_oracle(alpha)
+    alpha = with_occurrences(with_oracle(alpha))
     index = hand_built_index(["alpha"], key="", extracted_at="", kinds={}, drafts=DRAFTS)
     return {
         "alpha": {"events": alpha, "drafts": with_draft_oracle(index, alpha, shadows)},
-        "beta": {"events": with_oracle(beta), "drafts": []},
+        "beta": {"events": with_occurrences(with_oracle(beta)), "drafts": []},
     }
+
+
+def with_occurrences(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The rows with their occurrences as extraction would record them, in table order: each non-trivial row's place
+    among the non-trivial rows of its type, and none for a trivial one."""
+    counts: dict[str, int] = {}
+    found = []
+    for item in rows:
+        occurrence = None
+        if item["level"] != "trivial":
+            occurrence = counts[item["type"]] = counts.get(item["type"], 0) + 1
+        found.append({**item, "occurrence": occurrence})
+    return found

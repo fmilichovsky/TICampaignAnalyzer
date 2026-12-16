@@ -113,6 +113,19 @@ def test_values_left_out_keep_the_code_and_a_switch_to_the_code_level_is_dropped
     assert answer["state"]["type_bases"] == {}
 
 
+def test_a_tried_novelty_answers_the_replay_the_report_gives_and_reads_back_through_its_hash(
+    calibration: server.Calibration,
+) -> None:
+    _, answer = ask(calibration, {"state": {"novelties": {"atomic.thing": 2}}})
+    _, by_hash = ask(calibration, {"hash": answer["hash"]})
+
+    state = readout.override_state(default_state(INDEX), INDEX, novelties=["atomic.thing=2"])
+    assert (answer["hash"], answer["is_code"]) == ("novelty=atomic.thing:2", False)
+    assert answer["state"]["novelties"] == {"atomic.thing": 2}
+    assert answer["replay"] == projected(replay(INDEX, TABLES, state, DRAFTS))
+    assert by_hash == answer
+
+
 def test_the_compact_columns_read_back_to_the_replay(calibration: server.Calibration) -> None:
     _, answer = ask(calibration, {"hash": LOWER})
 
@@ -160,6 +173,13 @@ def test_a_type_filter_also_answers_the_replay_without_it(calibration: server.Ca
         {"state": {"campaigns": ["gamma"]}},
         {"state": {"bases": {"nope": "major"}}},
         {"state": {"type_bases": {"no.such.type": "major"}}},
+        {"state": {"novelties": {"no.such.type": 3}}},
+        {"state": {"novelties": {"atomic.thing": 0}}},
+        {"state": {"novelties": {"atomic.thing": 2.5}}},
+        {"state": {"novelties": {"atomic.thing": True}}},
+        {"state": {"novelties": {"atomic.thing": "none"}}},
+        {"state": {"novelties": []}},
+        {"hash": "novelty=atomic.thing:0"},
         {"state": {"focus": "nope"}},
         {"state": {"colour": "red"}},
         {"state": []},

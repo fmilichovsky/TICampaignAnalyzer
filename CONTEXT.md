@@ -431,9 +431,10 @@ empty cache and a rebuild of an outdated table are the same work.
 _Avoid_: calibration cache (the cache is where the table is kept), dataset, build
 
 **Calibration state**:
-What a replay of the calibration table is asked: the rise share and any drop share of each scaling, a scaling and
-a base level per event type, the enabled campaigns and a type filter. Each is either the code's or one being tried;
-a tried base level stands where the kind's own would, so a context rule that decides still overrides it.
+What a replay of the calibration table is asked: the rise share and any drop share of each scaling, a scaling, a
+base level and a **Novelty** per event type, the enabled campaigns and a type filter. Each is either the code's or
+one being tried; a tried base level stands where the kind's own would, so a context rule that decides still
+overrides it. A novelty can be tried on any event type, or none on one that declares it.
 _Avoid_: scenario, what-if, trial base level
 
 ### Narration

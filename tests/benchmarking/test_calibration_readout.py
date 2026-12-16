@@ -41,6 +41,7 @@ STATES: dict[str, ReplayState] = {
     "lower": replace(CODE, rises={**CODE.rises, "power": POWER * 10**-0.2, "faction": 1e-7}),
     "free": replace(CODE, campaigns=("beta",), types=("atomic.thing",)),
     "switched": replace(CODE, type_bases={"atomic.thing": "major", "atomic.far": "trivial"}),
+    "novel": replace(CODE, novelties={"atomic.thing": 2}),
     "split": replace(
         with_scalings(CODE, INDEX, {"atomic.near": "atomic.near", "atomic.far": "atomic.near"}),
         rises={**CODE.rises, "atomic.near": POWER * 10**0.5},
@@ -48,7 +49,8 @@ STATES: dict[str, ReplayState] = {
     ),
 }
 """The golden states: the code's, members falling apart under a lower power rise share, a campaign and type
-filter, two switched base levels, and a split-off scaling that a second type joins."""
+filter, two switched base levels, a novelty tried on a type without one, and a split-off scaling that a second type
+joins."""
 SECTIONS = [
     "Calibration state",
     "Summary",
@@ -273,6 +275,11 @@ def test_flags_override_the_state_and_accumulate() -> None:
         ({"bases": ["atomic.none=major"]}, "unknown event type 'atomic.none'"),
         ({"bases": ["atomic.thing=huge"]}, "must be a level"),
         ({"bases": ["atomic.thing=major", "atomic.thing=minor"]}, "'atomic.thing' is given twice"),
+        ({"novelties": ["atomic.thing"]}, "TYPE=OCCURRENCES"),
+        ({"novelties": ["atomic.none=3"]}, "unknown event type 'atomic.none'"),
+        ({"novelties": ["atomic.thing=0"]}, "positive whole number"),
+        ({"novelties": ["atomic.thing=2.5"]}, "positive whole number"),
+        ({"novelties": ["atomic.thing=3", "atomic.thing=none"]}, "'atomic.thing' is given twice"),
     ],
 )
 def test_invalid_flags_fail_with_a_clear_error(flags: dict[str, Any], message: str) -> None:
@@ -369,3 +376,49 @@ def test_moved_events_cutoff_and_draft_rows_carry_labels_and_the_text_prints_the
     assert "`" not in section
     assert all(f"| Label of {item['id']} |" in section for item in neighbours)
     assert all(f"| Label of {item['decided_by']} |" in section for item in neighbours if not item["decisive"])
+
+
+def declared_index(lasts: int) -> dict[str, Any]:
+    """The golden index with ``atomic.near`` declaring a novelty that lasts ``lasts``."""
+    kinds = {**INDEX["kinds"], "atomic.near": {**INDEX["kinds"]["atomic.near"], "novelty": lasts}}
+    return {**INDEX, "kinds": kinds}
+
+
+def test_novelty_flags_try_a_count_or_none_and_one_at_the_declared_novelty_clears_it() -> None:
+    index = declared_index(3)
+
+    state = override_state(CODE, index, novelties=["atomic.thing=2,atomic.near=none"])
+
+    assert state.novelties == {"atomic.near": None, "atomic.thing": 2}
+    assert override_state(state, index, novelties=["atomic.near=3", "atomic.thing=none"]) == CODE
+    assert encode_state(state, index) == "novelty=atomic.near:none,atomic.thing:2"
+
+
+def test_the_state_section_marks_each_novelty_declared_or_tried_beside_its_base_level() -> None:
+    index = declared_index(3)
+    state = replace(CODE, novelties={"atomic.thing": 2}, type_bases={"atomic.thing": "major"})
+    text = render_text(index, TABLES, replay(index, TABLES, state, DRAFTS), state_hash="", drafts=DRAFTS)
+    rows = {line.split(" | ")[0].strip("| "): line for line in section_of(text, "Calibration state").splitlines()}
+
+    assert "declared" in rows["atomic.near"] and "tried" not in rows["atomic.near"]
+    assert "tried" in rows["atomic.thing"] and "| major |" in rows["atomic.thing"]
+
+
+def test_a_tried_novelty_moves_the_level_counts_and_what_moves_and_the_summary_and_snippet_name_it() -> None:
+    index = declared_index(3)
+    state = replace(CODE, novelties={"atomic.thing": 2, "atomic.near": None})
+    result = replay(index, TABLES, state, DRAFTS)
+    code = replay(index, TABLES, CODE, DRAFTS)
+
+    assert any(move["type"] == "atomic.thing" for move in result["moves"])
+    assert (
+        result["campaigns"]["beta"]["level_counts"]["atomic.thing"]
+        != code["campaigns"]["beta"]["level_counts"]["atomic.thing"]
+    )
+    assert shared_paragraph(index, result) != shared_paragraph(index, code)
+    assert {line.split(":")[0] for line in snippet(index, result).splitlines()} == {"# atomic.near", "# atomic.thing"}
+
+
+def section_of(text: str, heading: str) -> str:
+    """The body of the ``## heading`` section of a text readout."""
+    return text.split(f"## {heading}\n", 1)[1].split("\n## ", 1)[0]

@@ -46,6 +46,9 @@ from tinarrative.benchmarking.calibration.replay import (
     with_scalings,
 )
 from tinarrative.benchmarking.calibration.table import extract_campaign
+from tinarrative.model.events import Significance
+from tinarrative.narrative.novelty import lift_points
+from tinarrative.narrative.scalings import LEVEL_POINTS
 
 
 def run(rows: list[dict[str, Any]], **changes: Any) -> Replay:
@@ -629,3 +632,159 @@ def test_a_switched_off_rule_is_in_the_state_the_hash_and_refused_for_an_unruled
     for refused in (("atomic.plain",), ("no.such",), ("atomic.judged", "atomic.judged")):
         with pytest.raises(ReplayStateError):
             replay(index, {"one": rows}, replace(default_state(index), rules_off=refused))
+
+
+# --- Novelties ---------------------------------------------------------------------------------------------
+
+NOVEL = "atomic.novel"
+"""A synthetic type the novelty tests declare a novelty on, or leave without one, in their index."""
+
+
+def novel_rows() -> list[dict[str, Any]]:
+    """Four non-trivial rows of ``NOVEL`` in occurrence order, a trivial one that takes no occurrence and a narrative
+    row citing the first, all at the code's replay without a novelty."""
+    return with_oracle(
+        [
+            row("first", NOVEL, shares=power(2), occurrence=1),
+            row("second", NOVEL, occurrence=2),
+            row("quiet", NOVEL, level="trivial"),
+            row("third", NOVEL, level="major", occurrence=3),
+            row("fourth", NOVEL, occurrence=4),
+            row("deal", FIRST, tier="narrative", level="trivial", cited=("first",)),
+        ]
+    )
+
+
+def novel_index(rows: list[dict[str, Any]], lasts: int | None) -> dict[str, Any]:
+    index = based_index(rows)
+    index["kinds"][NOVEL] = {**index["kinds"][NOVEL], "novelty": lasts}
+    return index
+
+
+def run_novel(rows: list[dict[str, Any]], lasts: int | None, **changes: Any) -> Replay:
+    index = novel_index(rows, lasts)
+    return replay(index, {"one": rows}, replace(default_state(index), **changes))
+
+
+def lifted_oracle(rows: list[dict[str, Any]], lasts: int) -> list[dict[str, Any]]:
+    """The rows as the pipeline scores them when ``NOVEL`` declares a novelty lasting ``lasts``: each non-trivial row
+    of the type lifted at its occurrence, and the narrative row at least its cited row."""
+    scores = {
+        item["id"]: min(CONSTANTS["score_max"], item["score"] + lift_points(lasts, item["occurrence"]))
+        if item["occurrence"] is not None
+        else item["score"]
+        for item in rows
+    }
+    scores["deal"] = max(scores["deal"], scores["first"])
+    return [{**item, "score": scores[item["id"]], "level": Significance.of(scores[item["id"]]).value} for item in rows]
+
+
+def test_at_the_codes_state_a_declared_novelty_replays_to_the_lifted_scores() -> None:
+    rows = lifted_oracle(novel_rows(), 3)
+
+    result = run_novel(rows, 3)
+
+    assert {event["id"]: event["score"] for event in based_events(result).values()} == {
+        item["id"]: item["score"] for item in rows
+    }
+    assert result["totals"]["events_moved"] == 0
+    assert result["moves"] == []
+    assert result["state"]["novelties"] == {}
+
+
+def test_a_novelty_tried_on_a_type_without_one_lifts_its_early_occurrences_and_what_cites_them() -> None:
+    rows = novel_rows()
+    code = based_events(run_novel(rows, None))
+
+    result = run_novel(rows, None, novelties={NOVEL: 3})
+    tried = based_events(result)
+
+    assert tried["first"]["score"] == code["first"]["score"] + LEVEL_POINTS
+    assert code["second"]["score"] < tried["second"]["score"] < code["second"]["score"] + LEVEL_POINTS
+    assert tried["third"]["score"] > code["third"]["score"]
+    assert tried["fourth"] == code["fourth"]
+    assert tried["quiet"] == code["quiet"]
+    assert tried["deal"]["score"] >= tried["first"]["score"]
+    assert result["state"]["novelties"] == {NOVEL: 3}
+    assert any(move["type"] == NOVEL for move in result["moves"])
+    counts = result["campaigns"]["one"]["level_counts"][NOVEL]
+    assert counts["replay"] != counts["baseline"]
+
+
+def test_trying_no_novelty_on_a_type_that_declares_one_takes_its_lifts_away() -> None:
+    plain = novel_rows()
+    rows = lifted_oracle(plain, 3)
+
+    result = run_novel(rows, 3, novelties={NOVEL: None})
+
+    assert {event["id"]: event["score"] for event in based_events(result).values()} == {
+        item["id"]: item["score"] for item in plain
+    }
+    assert result["state"]["novelties"] == {NOVEL: None}
+    assert result["totals"]["events_moved"] > 0
+
+
+def test_a_lift_never_passes_100() -> None:
+    rows = with_oracle([row("huge", NOVEL, level="campaign_defining", shares=power(30), occurrence=1)])
+
+    tried = based_events(run_novel(rows, None, novelties={NOVEL: 1}))
+
+    assert tried["huge"]["score"] == CONSTANTS["score_max"]
+
+
+def test_a_member_gate_judges_a_member_at_its_lifted_level() -> None:
+    rows = [
+        {**item, "occurrence": number + 1} if item["type"] == MEMBER else item
+        for number, item in enumerate(members("kept", [0.0] * GATE["minimum"]))
+    ]
+    index = based_index(rows)
+    index["kinds"][MEMBER] = {**index["kinds"][MEMBER], "novelty": None}
+
+    result = replay(index, {"one": rows}, replace(default_state(index), novelties={MEMBER: 1}))
+
+    [group] = result["campaigns"]["one"]["members"]
+    assert group["verdict"] == "falls_apart"
+
+
+def test_a_tried_novelty_round_trips_through_the_hash_and_the_codes_state_keeps_its_hash() -> None:
+    rows = novel_rows()
+    index = novel_index(rows, 3)
+    code = default_state(index)
+    other = replace(code, novelties={NOVEL: 5, FIRST: 2})
+    none = replace(code, novelties={NOVEL: None})
+
+    assert encode_state(code, index) == ""
+    assert encode_state(other, index) == f"novelty=atomic.novel:5,{FIRST}:2"
+    assert decode_state(encode_state(other, index), index) == other
+    assert encode_state(none, index) == "novelty=atomic.novel:none"
+    assert decode_state("novelty=atomic.novel:none", index) == none
+    assert decode_state("novelty=atomic.novel:3", index) == code
+    assert encode_state(replace(code, novelties={NOVEL: 3}), index) == ""
+
+
+@pytest.mark.parametrize(
+    "text, message",
+    [
+        ("novelty=", "lists no novelty"),
+        ("novelty=atomic.novel", "type:occurrences"),
+        ("novelty=atomic.novel:0", "positive whole number"),
+        ("novelty=atomic.novel:-1", "positive whole number"),
+        ("novelty=atomic.novel:1.5", "positive whole number"),
+        ("novelty=atomic.novel:2,atomic.novel:3", "repeated"),
+        ("novelty=nobody:3", "unknown event type 'nobody'"),
+    ],
+)
+def test_an_invalid_tried_novelty_in_the_hash_is_refused(text: str, message: str) -> None:
+    with pytest.raises(ReplayStateError, match=message):
+        decode_state(text, novel_index(novel_rows(), None))
+
+
+@pytest.mark.parametrize("lasts", [0, -2, 1.5, True, "3"])
+def test_an_invalid_tried_novelty_in_a_state_is_refused(lasts: Any) -> None:
+    with pytest.raises(ReplayStateError, match="positive whole number"):
+        run_novel(novel_rows(), None, novelties={NOVEL: lasts})
+
+
+def test_a_novelty_tried_on_an_unknown_type_is_refused() -> None:
+    with pytest.raises(ReplayStateError, match="unknown event type"):
+        run_novel(novel_rows(), None, novelties={"no.such": 3})

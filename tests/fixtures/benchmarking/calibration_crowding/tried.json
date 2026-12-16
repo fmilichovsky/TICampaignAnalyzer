@@ -1,5 +1,5 @@
 {
-  "schema_version": 13,
+  "schema_version": 14,
   "key": "must-tell",
   "hash": "tried",
   "code_state": false,
@@ -27,6 +27,7 @@
       "nation.cession": "campaign_defining"
     },
     "rules_off": [],
+    "novelties": {},
     "focus": null
   },
   "periods": [],

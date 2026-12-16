@@ -1,5 +1,5 @@
 {
-  "schema_version": 13,
+  "schema_version": 14,
   "key": "must-tell",
   "hash": "names",
   "code_state": true,
@@ -24,6 +24,7 @@
     "bases": {},
     "type_bases": {},
     "rules_off": [],
+    "novelties": {},
     "focus": null
   },
   "periods": [],

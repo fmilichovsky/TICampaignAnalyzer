@@ -1,5 +1,5 @@
 {
-  "schema_version": 13,
+  "schema_version": 14,
   "key": "golden",
   "hash": "rise=power:0.11220184543019635,faction:0.0000001",
   "state": {
@@ -27,6 +27,7 @@
     },
     "type_bases": {},
     "rules_off": [],
+    "novelties": {},
     "focus": null
   },
   "totals": {

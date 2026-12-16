@@ -42,6 +42,7 @@ from tinarrative.narrative.chronology import interval_of
 from tinarrative.narrative.geopolitics import TERRITORY_GAINED, readings
 from tinarrative.narrative.measures import MEASURES
 from tinarrative.narrative.nation_metrics import BAND_CROSSED, band_explainers, explainer_of
+from tinarrative.narrative.novelty import lifted_score, occurrences
 from tinarrative.narrative.scalings import DEFAULT_WIDTH, SCALINGS, ScalingSpec
 from tinarrative.narrative.shares import SaveShares
 from tinarrative.narrative.significance import IntervalShares, decide, score_event
@@ -60,7 +61,7 @@ from tinarrative.sequence import (
 )
 from tinarrative.workers import default_jobs
 
-SCHEMA_VERSION: Final = 13
+SCHEMA_VERSION: Final = 14
 CAMPAIGN_PREFIX: Final = 'window.TI_CALIBRATION.campaigns["'
 NATIONS_PREFIX: Final = 'window.TI_CALIBRATION.nations["'
 INDEX_PREFIX: Final = "window.TI_CALIBRATION.index = "
@@ -119,7 +120,9 @@ def extract_campaign(
         *(("reconstructed", event) for interval in intervals for event in interval.inferred or ()),
         *(("narrative", event) for event in narrative),
     ]
-    rows = [_row(event, tier, dates, explainers) for tier, event in found]
+    # One count per kind over the whole line, every type's whether or not its kind declares a novelty (ADR-0031).
+    places = occurrences(event for _, event in found)
+    rows = [_row(event, tier, dates, explainers, places) for tier, event in found]
     by_id = {event.id: event for interval in intervals for event in interval.events()}
     by_id.update((event.id, event) for event in narrative)
     shares = interval_shares(situations(intervals), save_shares(intervals))
@@ -127,7 +130,7 @@ def extract_campaign(
         if event.context_rule is not None:
             row["kind_shares"] = _kind_shares(event, tier == "narrative", by_id, shares)
     shadows = [
-        _draft_row(draft, event, by_id, shares, dates)
+        _draft_row(draft, event, by_id, shares, dates, places.get(event.id))
         for draft in chosen
         for event in narrative
         if event.event_type in draft.event_types
@@ -214,9 +217,11 @@ def _draft_row(
     by_id: Mapping[str, Event],
     shares: Mapping[str, IntervalShares],
     dates: Mapping[str, tuple[str, str]],
+    occurrence: int | None,
 ) -> dict[str, Any]:
     """The event scored by the draft's candidates, each as the pipeline would score it; the score is the highest
-    of the candidates with a share, as the replay takes it."""
+    of the candidates with a share, as the replay takes it, lifted at the event's ``occurrence`` where its kind
+    declares a novelty and the score is not trivial."""
     kind = kind_for(event.event_type)
     if kind is None:
         raise CalibrationTableError(f"event type {event.event_type} is declared by no kind")
@@ -239,9 +244,11 @@ def _draft_row(
     ]
     scored = [result for result in results if result.basis is not None]
     score = max(result.score for result in scored) if scored else results[0].score
+    if kind.novelty is not None and occurrence is not None and Significance.of(score) is not Significance.TRIVIAL:
+        score = lifted_score(score, kind.novelty.lasts, occurrence)
     unruled = _unruled_draft_shares(replace(kind, rule=None), draft, event, cited, first, last)
     return {
-        **_row(event, "narrative", dates, {}),
+        **_row(event, "narrative", dates, {}, {} if occurrence is None else {event.id: occurrence}),
         "id": draft_row_id(draft.name, event.id),
         "base": results[0].level.base,
         "shares": [
@@ -315,6 +322,7 @@ def _row(
     tier: str,
     dates: Mapping[str, tuple[str, str]] | None = None,
     explainers: Mapping[str, str] | None = None,
+    places: Mapping[str, int] | None = None,
 ) -> dict[str, Any]:
     """One row of a campaign file. Beside the id, type, tier, scores and citations, it carries:
 
@@ -328,7 +336,10 @@ def _row(
       event nothing explains (the rules' own tests, see ``explained_by`` above);
     - ``intervals``: the key, start and end date (the dates of its two saves) of each interval the event spans;
     - ``start``, ``start_basis`` and ``end``: a narrative event's start, how the start is known (``record``, ...) and
-      end, by which the views place it in a period; all ``None`` for an atomic or reconstructed event.
+      end, by which the views place it in a period; all ``None`` for an atomic or reconstructed event;
+    - ``occurrence``: the event's place among the non-trivial events of its kind in the campaign (``places``, as
+      ``narrative.novelty.occurrences`` counts them), whether or not its kind declares a novelty; ``None`` for a
+      trivial event, which takes none.
 
     A renamed entity's names are in the index (``name_history``), not repeated in the rows.
     """
@@ -363,6 +374,7 @@ def _row(
         "start_basis": None if not narrative or event.start_basis is None else event.start_basis.value,
         "end": _date_text(event.end) if narrative else None,
         "cited": list(event.constituents) if narrative else [],
+        "occurrence": (places or {}).get(event.id),
         "score": event.score,
         "level": event.significance.value,
     }
@@ -455,8 +467,9 @@ def layers() -> dict[str, int]:
 
 
 def type_kinds(types: Iterable[str]) -> dict[str, dict[str, Any]]:
-    """The ``kinds`` map of the index: each distinct type's code base level, its reason, context rule and scaling
-    (``None`` for none), sorted by type; ``CalibrationTableError`` for a type no kind declares."""
+    """The ``kinds`` map of the index: each distinct type's code base level, its reason, context rule, scaling and
+    the occurrences its novelty lasts (``None`` for none), sorted by type; ``CalibrationTableError`` for a type no
+    kind declares."""
     kinds: dict[str, dict[str, Any]] = {}
     for event_type in sorted(set(types)):
         kind = kind_for(event_type)
@@ -467,6 +480,7 @@ def type_kinds(types: Iterable[str]) -> dict[str, dict[str, Any]]:
             "reason": reason_entry(kind.reason),
             "rule": None if kind.rule is None else kind.rule.value,
             "scaling": None if kind.scaling is None else kind.scaling.value,
+            "novelty": None if kind.novelty is None else kind.novelty.lasts,
         }
     return kinds
 

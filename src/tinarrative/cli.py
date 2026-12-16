@@ -1248,6 +1248,7 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
             types=cast("list[str] | None", args.type) or [],
             bases=cast("list[str] | None", args.base) or [],
             rules_off=cast("list[str] | None", args.rule_off) or [],
+            novelties=cast("list[str] | None", args.novelty) or [],
         )
         views = calibration_views.parse_views(cast("list[str] | None", args.view) or [])
         themes = _named_themes(samples, cast("list[str] | None", args.theme) or [])
@@ -3004,6 +3005,15 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
         help=(
             "Switch an event type's context rule off, so its events score by the type's base level and shares; "
             "comma-separated, repeatable (default: every rule on)."
+        ),
+    )
+    report.add_argument(
+        "--novelty",
+        action="append",
+        metavar="TYPE=OCCURRENCES",
+        help=(
+            "Try a novelty on an event type: how many of its occurrences are lifted, or none to try none on a type "
+            "that declares one; comma-separated, repeatable (default: the code's)."
         ),
     )
     report.add_argument(

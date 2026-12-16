@@ -21,10 +21,11 @@ from tinarrative.benchmarking.calibration.table import SCHEMA_VERSION as SCHEMA_
 from tinarrative.benchmarking.calibration.table import read_campaign, read_index, reason_entry
 from tinarrative.model.events import SIGNIFICANCE_ORDER, Significance
 from tinarrative.model.kinds import UNEXAMINED, ReasonStatus
+from tinarrative.narrative.novelty import lifted_score
 from tinarrative.narrative.scalings import check_shares, cut_off, decided_outright, midpoint, own_score, scale
 from tinarrative.narrative.significance import settled_score
 
-STATE_KEYS: Final = ("rise", "drop", "scaling", "campaigns", "types", "base", "rule", "focus")
+STATE_KEYS: Final = ("rise", "drop", "scaling", "campaigns", "types", "base", "rule", "novelty", "focus")
 """The hash keys, in the order ``encode_state`` writes them."""
 
 LEVELS: Final = [level.value for level in SIGNIFICANCE_ORDER]
@@ -57,8 +58,11 @@ class ReplayState:
     own base. ``type_bases`` holds the switched types; a type absent, or at the code's base level (the index's
     ``kinds``), keeps the code's. ``rules_off`` holds the sorted types whose context rule is switched off: each of
     their events scores as though its kind had no rule, by the type's base level (the code's, or the one tried in
-    ``type_bases``) and its own shares. ``focus`` is the page's focused scaling, one of ``rises`` (a starting scaling is
-    named after its measure); the output does not depend on it.
+    ``type_bases``) and its own shares. ``novelties`` holds the tried novelties (ADR-0031): the occurrences a type's
+    novelty lasts, or ``None`` for none on a type that declares one; a type absent, or at the novelty its kind
+    declares (the index's ``kinds``), keeps the declared one. Each row keeps the occurrence the table recorded, so a
+    state that moves rows into or out of trivial lifts them approximately. ``focus`` is the page's focused scaling,
+    one of ``rises`` (a starting scaling is named after its measure); the output does not depend on it.
     """
 
     rises: Mapping[str, float]
@@ -70,6 +74,7 @@ class ReplayState:
     drops: Mapping[str, float] = field(default_factory=dict)
     scalings: Mapping[str, str] = field(default_factory=dict)
     rules_off: tuple[str, ...] = ()
+    novelties: Mapping[str, int | None] = field(default_factory=dict)
 
 
 class EventResult(TypedDict):
@@ -188,6 +193,8 @@ class StateResult(TypedDict):
     """The switched types only, sorted."""
     rules_off: list[str]
     """The types whose context rule is switched off, sorted."""
+    novelties: dict[str, int | None]
+    """The types whose novelty is tried away from the declared one, sorted; ``None`` for none."""
     focus: str | None
 
 
@@ -527,7 +534,7 @@ class Prepared:
     fixed_types: frozenset[str]
     """The event types of the rows no share reaches: only their switched base levels change those rows."""
     _scaled: dict[tuple[tuple[str, str], ...], _Scaled] = field(default_factory=dict, repr=False)
-    _fixed: dict[tuple[str, tuple[tuple[str, str], ...]], _Fixed] = field(default_factory=dict, repr=False)
+    _fixed: dict[tuple[Any, ...], _Fixed] = field(default_factory=dict, repr=False)
     _parts: dict[tuple[Any, ...], _Part] = field(default_factory=dict, repr=False)
     _cuts: dict[tuple[Any, ...], list[_Pick]] = field(default_factory=dict, repr=False)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
@@ -629,6 +636,7 @@ class Prepared:
         key = (
             campaign,
             tuple((event_type, level) for event_type, level in switched.items() if event_type in self.fixed_types),
+            tuple(switched_novelties(state, self.index).items()),
         )
         with self._lock:
             found = self._fixed.pop(key, None)
@@ -659,7 +667,8 @@ class Prepared:
         in, since a group cites only rows of groups whose scalings it shares."""
         plan = self.plans[campaign]
         switched = tuple(switched_types(state, self.index).items())
-        common = (campaign, tuple(sorted(state.scalings.items())), switched)
+        novelties = tuple(switched_novelties(state, self.index).items())
+        common = (campaign, tuple(sorted(state.scalings.items())), switched, novelties)
         keys = [
             (*common, group.scalings, tuple((state.rises[name], state.drops.get(name)) for name in group.scalings))
             for group in scaled.groups[campaign]
@@ -791,6 +800,7 @@ def _result(
             "bases": {draft["name"]: state.bases[draft["name"]] for draft in index["drafts"]},
             "type_bases": switched_types(state, index),
             "rules_off": sorted(state.rules_off),
+            "novelties": switched_novelties(state, index),
             "focus": state.focus,
         },
         "campaigns": {
@@ -819,6 +829,26 @@ def switched_types(state: ReplayState, index: Mapping[str, Any]) -> dict[str, st
         for event_type, level in sorted(state.type_bases.items())
         if event_type not in kinds or level != kinds[event_type]["base"]
     }
+
+
+def switched_novelties(state: ReplayState, index: Mapping[str, Any]) -> dict[str, int | None]:
+    """The types of ``state.novelties`` away from the novelty their kind declares, sorted by type."""
+    kinds = index["kinds"]
+    return {
+        event_type: lasts
+        for event_type, lasts in sorted(state.novelties.items())
+        if event_type not in kinds or lasts != kinds[event_type].get("novelty")
+    }
+
+
+def novelties_of(state: ReplayState, index: Mapping[str, Any]) -> dict[str, int]:
+    """The occurrences each type's novelty lasts in ``state``: its tried one, else its kind's; a type without one is
+    left out."""
+    declared = {
+        event_type: kind["novelty"] for event_type, kind in index["kinds"].items() if kind.get("novelty") is not None
+    }
+    merged: dict[str, int | None] = {**declared, **state.novelties}
+    return {event_type: lasts for event_type, lasts in merged.items() if lasts is not None}
 
 
 def switched_scalings(state: ReplayState, index: Mapping[str, Any]) -> dict[str, str]:
@@ -877,6 +907,20 @@ def _validate(index: Mapping[str, Any], campaigns: Collection[str], known: froze
         if level not in LEVELS:
             raise ReplayStateError(f"the base level of {event_type} must be a level, not {level!r}")
     validate_rules_off(index, state.rules_off)
+    validate_novelties(index, state.novelties)
+
+
+def validate_novelties(index: Mapping[str, Any], novelties: Mapping[str, Any]) -> None:
+    """``ReplayStateError`` for a novelty tried on a type the index's ``kinds`` do not hold, or one that is neither a
+    positive whole number of occurrences nor ``None``."""
+    unknown = sorted(set(novelties) - set(index["kinds"]))
+    if unknown:
+        raise ReplayStateError(f"unknown event type(s) among the novelties: {', '.join(unknown)}")
+    for event_type, lasts in novelties.items():
+        if lasts is not None and (isinstance(lasts, bool) or not isinstance(lasts, int) or lasts < 1):
+            raise ReplayStateError(
+                f"the novelty of {event_type} lasts a positive whole number of occurrences or none, not {lasts!r}"
+            )
 
 
 def validate_rules_off(index: Mapping[str, Any], event_types: Sequence[str]) -> None:
@@ -1030,12 +1074,21 @@ def _derive_scaled(plans: Mapping[str, _Plan], state: ReplayState) -> _Scaled:
 
 
 _Settle = Callable[[Row, int, list[_Scored], _Gate | None, tuple[str, ...]], _Scored]
+_TRIVIAL: Final = Significance.TRIVIAL.value
 
 
-def _settler(state: ReplayState) -> _Settle:
-    """Score one row from its base, the rows it cites (already scored), its member gate and its shares' scalings."""
+def _settler(state: ReplayState, novelties: Mapping[str, int]) -> _Settle:
+    """Score one row from its base, the rows it cites (already scored), its member gate and its shares' scalings; a
+    non-trivial row of a type with a novelty (``novelties``, as ``novelties_of`` gives them) is then lifted at the
+    occurrence the table recorded for it, never past 100."""
     rises, drops = state.rises, state.drops
     level_of: dict[int, str] = {}
+
+    def level_named(score: int) -> str:
+        level = level_of.get(score)
+        if level is None:
+            level = level_of[score] = Significance.of(score).value
+        return level
 
     def settle(
         row: Row, base: int, cited_rows: list[_Scored], gate: _Gate | None, row_scalings: tuple[str, ...]
@@ -1061,9 +1114,14 @@ def _settler(state: ReplayState) -> _Settle:
         best = max(cited_rows, key=lambda item: item.score, default=None)
         score = settled_score(own, (item.score for item in cited_rows))
         decided_by = row["id"] if best is None or own > best.score else best.decided_by
-        level = level_of.get(score)
-        if level is None:
-            level = level_of[score] = Significance.of(score).value
+        level = level_named(score)
+        lasts = novelties.get(row["type"])
+        occurrence = row.get("occurrence")
+        if lasts is not None and occurrence is not None and level != _TRIVIAL:
+            lifted = lifted_score(score, lasts, occurrence)
+            if lifted != score:
+                # The lift is the row's own: no cited row set the score it ends at.
+                score, decided_by, level = lifted, row["id"], level_named(lifted)
         item = _Scored(row, score, level, decided_by, base)
         if gate is not None:
             item.member = _group_verdict(row, gate, cited_rows, lost)
@@ -1084,7 +1142,7 @@ def _score(
     before."""
     switched = switched_types(state, index)
     switched_bases = {event_type: Significance(level).base for event_type, level in switched.items()}
-    settle = _settler(state)
+    settle = _settler(state, novelties_of(state, index))
     rows = plan.rows
     for position in positions:
         row = rows[position]
@@ -1116,7 +1174,7 @@ def _score_drafts(index: Mapping[str, Any], plan: _Plan, done: Sequence[_Scored]
     """The draft rows scored, in table order, against the scored real rows ``done``."""
     switched = switched_types(state, index)
     own_bases = {draft["name"]: draft["base"] for draft in index["drafts"]}
-    settle = _settler(state)
+    settle = _settler(state, novelties_of(state, index))
     drafted: list[_Scored] = []
     for position, row in enumerate(plan.shadows):
         name = plan.shadow_drafts[position]
@@ -1412,8 +1470,9 @@ def encode_state(state: ReplayState, index: Mapping[str, Any]) -> str:
     ``STATE_KEYS``: ``rise=<scaling>:<number>,...`` and ``drop=<scaling>:<number>,...`` (``scaling_order``; a split
     scaling's against the code scaling it copies), ``scaling=<type>:<scaling>,...`` (sorted; a type named as its own
     scaling is split off), ``campaigns=<name>,...`` (index order; empty for none), ``types=<type>,...`` (sorted),
-    ``base=<name>:<level>,...`` (the switched drafts in index order, then the switched event types sorted) and
-    ``focus=<scaling>``. A draft name is a slug and an event type holds a dot, so the two never meet. A number is
+    ``base=<name>:<level>,...`` (the switched drafts in index order, then the switched event types sorted),
+    ``rule=<type>,...`` (sorted), ``novelty=<type>:<occurrences>,...`` (the tried novelties sorted, ``none`` for none)
+    and ``focus=<scaling>``. A draft name is a slug and an event type holds a dot, so the two never meet. A number is
     written by ``number_text``.
     """
     default = default_state(index)
@@ -1451,6 +1510,14 @@ def encode_state(state: ReplayState, index: Mapping[str, Any]) -> str:
         fields.append("base=" + ",".join(bases))
     if state.rules_off:
         fields.append("rule=" + ",".join(sorted(state.rules_off)))
+    novelties = switched_novelties(state, index)
+    if novelties:
+        fields.append(
+            "novelty="
+            + ",".join(
+                f"{event_type}:{NO_NOVELTY if lasts is None else lasts}" for event_type, lasts in novelties.items()
+            )
+        )
     if state.focus is not None:
         fields.append(f"focus={state.focus}")
     return "&".join(fields)
@@ -1469,8 +1536,9 @@ def decode_state(text: str, index: Mapping[str, Any]) -> ReplayState:
     Raises ``ReplayStateError`` for an unknown or repeated key, an unknown or repeated scaling, measure, campaign,
     type or draft, a base naming no draft or event type of the index's ``kinds``, a share that is not a positive
     number, a drop share not below its rise share, a type reassigned to a scaling on another measure, a base that is
-    not a level, and a state from before scalings (``ref=``). The filter's type names are checked against the rows
-    by ``replay``. A type switched to its code's base level or scaling is dropped.
+    not a level, a novelty naming no event type of the index's ``kinds`` or neither a positive whole number nor
+    ``none``, and a state from before scalings (``ref=``). The filter's type names are checked against the rows by
+    ``replay``. A type switched to its code's base level, scaling or novelty is dropped.
     """
     default = default_state(index)
     campaigns = default.campaigns
@@ -1481,6 +1549,7 @@ def decode_state(text: str, index: Mapping[str, Any]) -> ReplayState:
     rises: dict[str, float] = {}
     drops: dict[str, float] = {}
     rules_off: list[str] = []
+    novelties: dict[str, int | None] = {}
     focus: str | None = None
     body = text[1:] if text.startswith("#") else text
     seen: set[str] = set()
@@ -1515,6 +1584,8 @@ def decode_state(text: str, index: Mapping[str, Any]) -> ReplayState:
             bases.update(drafts)
         elif key == "rule":
             rules_off = _names(value, "type", allow_empty=False)
+        elif key == "novelty":
+            novelties = _decode_novelties(value, index)
         else:
             focus = value
     state = ReplayState(rises=default.rises, drops=default.drops, campaigns=campaigns, types=types, bases=bases)
@@ -1523,6 +1594,7 @@ def decode_state(text: str, index: Mapping[str, Any]) -> ReplayState:
         raise ReplayStateError(f"unknown focus scaling {focus!r} in the state hash (known: {', '.join(state.rises)})")
     validate_rules_off(index, rules_off)
     state = replace(state, focus=focus, rules_off=tuple(sorted(rules_off)))
+    state = replace(state, novelties=switched_novelties(replace(state, novelties=novelties), index))
     return replace(state, type_bases=switched_types(replace(state, type_bases=type_bases), index))
 
 
@@ -1617,6 +1689,41 @@ def _decode_bases(value: str, index: Mapping[str, Any]) -> tuple[dict[str, str],
                 f"(drafts: {', '.join(names) or '(none)'}; types: the index's kinds)"
             )
     return bases, type_bases
+
+
+NO_NOVELTY: Final = "none"
+"""How the state hash writes a novelty tried as none."""
+_COUNT = re.compile(r"[1-9][0-9]*", re.ASCII)
+
+
+def _decode_novelties(value: str, index: Mapping[str, Any]) -> dict[str, int | None]:
+    """The tried novelties of a ``novelty`` value."""
+    novelties: dict[str, int | None] = {}
+    if not value:
+        raise ReplayStateError("state hash key 'novelty' lists no novelty")
+    for item in value.split(","):
+        event_type, separator, count = item.partition(":")
+        if not separator:
+            raise ReplayStateError(f"state hash novelty {item!r} is not type:occurrences")
+        if event_type in novelties:
+            raise ReplayStateError(f"{event_type!r} is repeated in the state hash's novelties")
+        novelties[event_type] = parse_novelty(event_type, count, index)
+    return novelties
+
+
+def parse_novelty(event_type: str, count: str, index: Mapping[str, Any]) -> int | None:
+    """The novelty ``count`` tries on ``event_type``, as the hash and the report's flag write it: a positive whole
+    number of occurrences, or ``NO_NOVELTY``. ``ReplayStateError`` for a type the index's ``kinds`` do not hold or
+    any other count."""
+    if event_type not in index["kinds"]:
+        raise ReplayStateError(f"unknown event type {event_type!r} among the novelties")
+    if count == NO_NOVELTY:
+        return None
+    if not _COUNT.fullmatch(count):
+        raise ReplayStateError(
+            f"the novelty of {event_type} lasts a positive whole number of occurrences or none, not {count!r}"
+        )
+    return int(count)
 
 
 def _names(value: str, what: str, *, allow_empty: bool) -> list[str]:

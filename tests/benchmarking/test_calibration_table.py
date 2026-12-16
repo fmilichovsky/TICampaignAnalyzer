@@ -12,6 +12,7 @@ import pytest
 from tests.benchmark_support import synthetic_samples
 from tests.benchmarking.calibration_support import SEQUENCE, check_rows, saves
 from tests.narrative.support import atomic, faction, nation, situation, unification
+from tinarrative.benchmarking.calibration import table
 from tinarrative.benchmarking.calibration.progress import ProgressSnapshot
 from tinarrative.benchmarking.calibration.table import (
     SCHEMA_VERSION,
@@ -34,10 +35,11 @@ from tinarrative.benchmarking.manifest import MANIFEST, extractable_campaigns, p
 from tinarrative.kinds import KINDS
 from tinarrative.kinds.registry import kind_for
 from tinarrative.model.events import SIGNIFICANCE_ORDER, Role
-from tinarrative.model.kinds import Reason
+from tinarrative.model.kinds import Novelty, Reason
 from tinarrative.model.principles import Principle
 from tinarrative.narrative import NARRATIVE_RULES, default_member_gates
 from tinarrative.narrative.measures import MEASURES
+from tinarrative.narrative.novelty import occurrences
 from tinarrative.narrative.scalings import DEFAULT_WIDTH, SCALINGS, UNEXAMINED
 from tinarrative.narrative.significance import decide
 from tinarrative.sequence import narrative_events, plan_sequence, run_sequence, survey
@@ -58,6 +60,25 @@ def test_every_event_becomes_a_row_with_its_own_score_and_level(rows: list[dict]
     assert {row["id"]: (row["score"], row["level"]) for row in rows} == expected
     assert {row["id"]: row["rule"] for row in rows} == {event.id: event.context_rule for event in events}
     check_rows(rows)
+
+
+def test_every_row_carries_its_occurrence_as_the_code_counts_it_and_a_trivial_one_none(rows: list[dict]) -> None:
+    intervals = list(run_sequence(plan_sequence([survey(path) for path in saves()]), inferred=True))
+    events = [event for interval in intervals for event in interval.events()] + narrative_events(intervals)
+    places = occurrences(events)
+
+    assert {row["id"]: row["occurrence"] for row in rows} == {event.id: places.get(event.id) for event in events}
+    assert all((row["occurrence"] is None) is (row["level"] == "trivial") for row in rows)
+    assert any(row["occurrence"] == 2 for row in rows)
+
+
+def test_the_kinds_map_holds_a_declared_novelty_as_its_occurrences(monkeypatch: pytest.MonkeyPatch) -> None:
+    plain = next(kind for kind in KINDS.values() if not kind.is_prefix)
+    novel = replace(plain, novelty=Novelty(4, UNEXAMINED))
+    # No real kind declares a novelty, and the registry the table reads has no public seam to declare one.
+    monkeypatch.setattr(table, "kind_for", lambda event_type: novel if event_type == plain.event_type else None)
+
+    assert type_kinds([plain.event_type])[plain.event_type]["novelty"] == 4
 
 
 def test_a_share_row_keeps_the_unrounded_share(rows: list[dict]) -> None:
@@ -192,6 +213,7 @@ def test_the_kinds_map_holds_each_types_code_base_level_rule_and_scaling() -> No
             "reason": reason_entry(kind.reason),
             "rule": None if kind.rule is None else kind.rule.value,
             "scaling": None if kind.scaling is None else kind.scaling.value,
+            "novelty": None if kind.novelty is None else kind.novelty.lasts,
         }
         for kind in sorted((ruled, plain, scaled), key=lambda kind: kind.event_type)
     }
