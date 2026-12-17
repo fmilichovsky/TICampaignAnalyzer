@@ -155,12 +155,14 @@
           <button type="button" class="order-option" data-show="switched" aria-pressed="false" aria-controls="bases">Switched <span class="view-count" id="bases-switched"></span></button>
         </span>
       </div>
+      <p class="share-error" id="novelty-error" aria-live="polite"></p>
       <div class="bases-scroll">
         <table class="reference-table base-table">
           <thead><tr>
             <th scope="col">Type</th>
             <th scope="col">Base level</th>
             <th scope="col">Code's</th>
+            <th scope="col" title="How many of the type's occurrences its novelty lifts, counted per campaign; empty for none">Novelty</th>
             <th scope="col" class="num" title="The type's events in the campaigns shown">Events</th>
             <th scope="col" class="num" title="Events whose level the kind's context rule decided; a switched base does not apply to them">Ruled</th>
             <th scope="col" class="num" title="Events of the type at another level than the code's, at this state">Moving</th>

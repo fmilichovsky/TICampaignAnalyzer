@@ -322,9 +322,11 @@ default width. Drag the band between the two thumbs, or press Shift with an arro
 cut-offs together: the window keeps its width. Scalings, under the cut-offs, lists a row per scaling with its measure, rise and drop shares, the
 code's, and how many kinds read it; under it, each kind on the focused scaling's measure has a select that splits it
 off into a scaling of its own (a copy of the one it reads), joins it back, or joins it to another scaling on that
-measure, as `report --scaling` does. Base levels switches an event type's base level, as `report --base` does; the
-event inspector switches the type of the event it shows, and says when a context rule decided the event's level, so
-the switch passes it by. The page's URL hash holds the explored state, which `report --state` reads.
+measure, as `report --scaling` does. Base levels switches an event type's base level, as `report --base` does, and
+tries how many occurrences its novelty lasts, or none, as `report --novelty` does; the server counts the occurrences
+and lifts the scores. The event inspector switches the type of the event it shows, and says when a context rule
+decided the event's level, so the switch passes it by. The page's URL hash holds the explored state, which
+`report --state` reads.
 
 The command replays the table in Python for every change on the page; the page only draws the answer
 ([ADR-0022](../adr/0022-the-calibration-table-is-replayed-once-in-python.md)). It keeps serving until it is
