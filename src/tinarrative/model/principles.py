@@ -32,15 +32,15 @@ class Principle(Enum):
     NO_COMPROMISE_LEVEL = (
         "no-compromise-level",
         "No compromise level",
-        1,
-        "79164fea8a4ebbd5",
+        2,
+        "13fee08020446c48",
     )
 
     THREE_SOURCES_OF_VARIATION = (
         "three-sources-of-variation",
         "Three sources of variation",
-        1,
-        "7d4636ffe06e13b4",
+        2,
+        "0719b389f9d98814",
     )
 
     ATOMIC_KINDS_ARE_JUDGED_ALONE = (
@@ -106,6 +106,13 @@ class Principle(Enum):
         "be7bcff0350d3ac1",
     )
 
+    HOW_LONG_A_NOVELTY_LASTS = (
+        "how-long-a-novelty-lasts",
+        "How long a novelty lasts",
+        1,
+        "e240953c4ef87a88",
+    )
+
     NO_DENSITY = (
         "no-density",
         "No density",
@@ -159,5 +166,5 @@ class Principle(Enum):
         "one-reason-per-kind-and-scaling",
         "One reason per kind and scaling",
         1,
-        "7f51d02b71733590",
+        "e96225ce7676b4c9",
     )

@@ -136,8 +136,10 @@ Take the rows one by one:
    ```
 
    Add `--concern <name>` for a repeats smell and `--tier all` for evidence; `--one-line` to scan, without it to see
-   what decided each level. A concern is a name the entity held (`United States of America`, not `USA`); look it up
-   with `--view names --name <name> --campaign <campaign>`.
+   what decided each level. Where the row turns on a first (an entry names one, or a kind's early instances deserve more
+   than its later ones) or the kind declares a novelty, read `--view novelty --type <type>` too: it gives each
+   campaign's count of occurrences and the level each lifted one reached. A concern is a name the entity held (`United
+   States of America`, not `USA`); look it up with `--view names --name <name> --campaign <campaign>`.
 2. **Name the judge**: for each event, what decided its level, from its `decided by`: its own share, a context rule,
    or a cited event. When another item in review is working that deciding kind, the row is theirs: comment your
    reading on that item and mark the row left to it. **Stop** and ask the dev only when you both mean to change it. A wrapper, or a reading pinned by its evidence, is judged at the deciding kind; a change to the
@@ -145,7 +147,9 @@ Take the rows one by one:
 3. **Write why** they landed there, about the class of events, not the instances.
 4. **Classify** against the direction's level meanings:
    - **Value proposal**: the deciding kind's measure orders the instances right; only a base level or a share sits
-     wrong, or a context rule overrides them that should be retired.
+     wrong, or a context rule overrides them that should be retired. A first that deserves more than its repeats is
+     one too: a novelty for the kind, or a different length for the one it declares ("Three sources of
+     variation"), never a structural finding.
    - **Scoring proposal**: nothing the deciding kind reads tells the instances apart, or it reads the wrong quantity,
      or a context rule decides them that should be reshaped.
    - **Structural finding**: what exists to be scored is wrong: an event kind, a narrative rule, a catalog line,
@@ -154,7 +158,8 @@ Take the rows one by one:
      [Narrative events: arcs wider than one war or merger](https://github.com/fmilichovsky/TICampaignAnalyzer/issues/573).
    - **Left alone**: it fits the direction.
 5. **Write the reason** about the class before trying any state. A `--base` try that tests the class (does lowering
-   the evidence move any reading?) is yours; the values are `kind-calibration`'s. A class a context rule decides is
+   the evidence move any reading?) is yours, and so is a `--novelty <type>=<occurrences>` try that tests whether
+   lifting the firsts settles the entry; the values are `kind-calibration`'s. A class a context rule decides is
    tested with `--rule-off <type>`. A reshaped rule is a test that state cannot express: for it alone, edit the
    rule's code (`src/tinarrative/narrative/significance.py` and what it reads) on a clean `src/`, read the views on
    a cache of their own, then revert every file and delete the cache:
