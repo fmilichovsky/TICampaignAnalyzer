@@ -2282,7 +2282,7 @@
       }
       if (!/^[1-9][0-9]*$/.test(text)) {
         input.setAttribute("aria-invalid", "true");
-        $("novelty-error").textContent = `The novelty of ${type} lasts a whole number of occurrences from 1, such as 3; leave it empty for none.`;
+        $("novelty-error").textContent = `The novelty of ${type} must be a positive whole number; leave it empty for none.`;
         return;
       }
       this.showNovelty(input, Number(text));
