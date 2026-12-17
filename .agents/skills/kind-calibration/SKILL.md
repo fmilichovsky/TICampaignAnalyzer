@@ -196,9 +196,9 @@ below.
 
   ```sh
   # before changing the code
-  tinarrative benchmark calibrate report --view narrative,must-tell,smells,distribution --format json > base.json
+  tinarrative benchmark calibrate report --view narrative,must-tell,smells,distribution,novelty --format json > base.json
   # after changing it
-  tinarrative benchmark calibrate report --view narrative,must-tell,smells,distribution --format json > head.json
+  tinarrative benchmark calibrate report --view narrative,must-tell,smells,distribution,novelty --format json > head.json
   tinarrative benchmark calibrate compare base.json head.json --out compare.md
   ```
 

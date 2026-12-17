@@ -133,7 +133,7 @@ Target: the [narrator package](commands/events.md#narrator-package).
   - [x] Design.
   - [x] A kind's early occurrences are lifted (#939).
   - [x] A novelty tried in a calibration state (#940).
-  - [ ] Novelty view in the calibration report (#941).
+  - [x] Novelty view in the calibration report (#941).
   - [ ] Novelty on the calibration page (#942).
   - [ ] Calibration principles and skills judge a novelty (#943).
 

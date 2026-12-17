@@ -14,13 +14,14 @@ from typing import Any, Final
 from tinarrative.benchmarking.calibration.crowding import CROWD_CAP, MOVED_CAP, level_name
 from tinarrative.benchmarking.calibration.distribution import render_distribution
 from tinarrative.benchmarking.calibration.must_tell import VERDICTS, meets
+from tinarrative.benchmarking.calibration.novelty_view import novelty_changes
 from tinarrative.benchmarking.calibration.periods import period_bounds
 from tinarrative.benchmarking.calibration.replay import LEVELS
 from tinarrative.benchmarking.calibration.smells import SMELLS, smell_text
 
 MARKER: Final = "<!-- calibration-evidence -->"
 """The first line of the comment, by which the workflow finds it to update in place."""
-COMPARED_VIEWS: Final = ("narrative", "must-tell", "smells", "distribution")
+COMPARED_VIEWS: Final = ("narrative", "must-tell", "smells", "distribution", "novelty")
 """The views each side's report prints for the compare: ``--view`` takes them comma-separated."""
 CATEGORIES: Final = (
     ("entered", "entered", "head"),
@@ -82,6 +83,7 @@ def compare(
         _crowding(old["narrative"], new["narrative"], sides),
         _smells(old["smells"], new["smells"], sides),
         _distribution(old["distribution"], new["distribution"], sides),
+        _novelty(old["novelty"], new["novelty"], sides),
     ]
     return _fit(lines, blocks)
 
@@ -547,6 +549,15 @@ def _distribution(old: Mapping[str, Any], new: Mapping[str, Any], sides: _Sides)
     if not block.body[-1]:
         block.body.pop()
     block.children = fulls
+    return block
+
+
+def _novelty(old: Mapping[str, Any], new: Mapping[str, Any], sides: _Sides) -> _Block:
+    """Per event type with a novelty, the occurrences it lasts and the level of each lifted occurrence where base and
+    head differ."""
+    lines = list(novelty_changes(old, new))
+    block = _section("Novelty", f"{len(lines)} type(s) changed" if lines else "no change", "novelty", sides)
+    block.body += ["", *(lines or ["No novelty changes."])]
     return block
 
 

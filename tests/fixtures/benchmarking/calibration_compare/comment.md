@@ -9,9 +9,9 @@ Base `main abc1234` against head `branch def5678`, each at its own code's state.
 
 ```sh
 # at main abc1234
-tinarrative benchmark calibrate report --view narrative,must-tell,smells,distribution --format json > base.json
+tinarrative benchmark calibrate report --view narrative,must-tell,smells,distribution,novelty --format json > base.json
 # at branch def5678
-tinarrative benchmark calibrate report --view narrative,must-tell,smells,distribution --format json > head.json
+tinarrative benchmark calibrate report --view narrative,must-tell,smells,distribution,novelty --format json > head.json
 tinarrative benchmark calibrate compare base.json head.json
 ```
 
@@ -167,5 +167,17 @@ scaling power - Nation power - rise 0.178 - drop 0.000562
 ```
 
 </details>
+
+</details>
+
+<details><summary><strong>Novelty</strong>: no change</summary>
+
+```sh
+tinarrative benchmark calibrate report --view novelty
+```
+
+At `branch def5678`; run it at `main abc1234` too for the other side.
+
+No novelty changes.
 
 </details>

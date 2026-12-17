@@ -1,0 +1,91 @@
+{
+  "schema_version": 14,
+  "key": "",
+  "hash": "novelty",
+  "code_state": false,
+  "state": {
+    "rises": {
+      "power": 0.1778279410038923,
+      "population": 0.1778279410038923,
+      "organization": 0.1778279410038923,
+      "hab": 0.2667419115058384,
+      "fleet": 0.1778279410038923,
+      "battle": 0.058683220531284455,
+      "space_loss": 0.1778279410038923,
+      "faction": 2.540399157198461,
+      "nuclear": 0.1778279410038923
+    },
+    "drops": {},
+    "scalings": {},
+    "campaigns": [
+      "one",
+      "two"
+    ],
+    "types": [],
+    "bases": {},
+    "type_bases": {},
+    "rules_off": [],
+    "novelties": {
+      "atomic.novel": 4
+    },
+    "focus": null
+  },
+  "periods": [],
+  "views": {
+    "novelty": {
+      "campaigns": [
+        "one",
+        "two"
+      ],
+      "types": {
+        "atomic.novel": {
+          "novelty": 4,
+          "code": 3,
+          "outlasting": false,
+          "campaigns": {
+            "one": {
+              "count": 5,
+              "lifted": [
+                {
+                  "occurrence": 1,
+                  "level": "major",
+                  "code": "major"
+                },
+                {
+                  "occurrence": 2,
+                  "level": "major",
+                  "code": "major"
+                },
+                {
+                  "occurrence": 3,
+                  "level": "major",
+                  "code": "minor"
+                },
+                {
+                  "occurrence": 4,
+                  "level": "minor",
+                  "code": "minor"
+                }
+              ]
+            },
+            "two": {
+              "count": 2,
+              "lifted": [
+                {
+                  "occurrence": 1,
+                  "level": "major",
+                  "code": "major"
+                },
+                {
+                  "occurrence": 2,
+                  "level": "major",
+                  "code": "major"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}
