@@ -498,10 +498,11 @@ tinarrative benchmark calibrate report [--samples PATH] [--out PATH] [--rebuild]
                                        [--rise SCALING=VALUE] [--drop SCALING=VALUE]
                                        [--scaling TYPE=SCALING] [--campaign NAME]
                                        [--type EVENT_TYPE] [--theme NAME] [--base TYPE=LEVEL]
-                                       [--rule-off TYPE] [--state HASH] [--view VIEW] [--name NAME]
-                                       [--field FIELD] [--entry TITLE] [--concern NAME]
-                                       [--tier TIER] [--one-line] [--period {year,half,quarter}]
-                                       [--periods KEY] [--include-non-standard] [--principle ID]
+                                       [--rule-off TYPE] [--novelty TYPE=OCCURRENCES] [--state HASH]
+                                       [--view VIEW] [--name NAME] [--field FIELD] [--entry TITLE]
+                                       [--concern NAME] [--tier TIER] [--one-line]
+                                       [--period {year,half,quarter}] [--periods KEY]
+                                       [--include-non-standard] [--principle ID]
                                        [--format {text,json,markdown}]
 ```
 <!-- end generated -->
@@ -545,6 +546,13 @@ type (exit code 2). The readout's state lists the types whose rule is off, its s
 says to remove the kind's rule; the state hash carries them as `rule=`, and the evidence block's `Touches:` line
 names the type under `types=`. A table built before this asks for `--rebuild`.
 
+`--novelty TYPE=OCCURRENCES` shows what lifting the first occurrences of an event type would do, as a
+[novelty](../adr/0031-novelty-lifts-a-kinds-early-occurrences-apart-from-its-share.md) lasting that many occurrences.
+It works on any event type, including one whose kind declares no novelty, so a novelty can be tried before any code
+changes; `TYPE=none` tries none on a type that declares one. A count that is not a positive whole number, or an
+unknown type, is refused (exit code 2). The readout's state lists each type's novelty, declared or tried, beside its
+base level; its level counts, What moves, summary and snippet follow it, and the state hash carries it as `novelty=`.
+
 The table also scores any [draft shares](#draft-shares) beside the real events, without changing their levels; the
 state holds a base level for each draft, and its own section of the readout reports each one. A draft that cannot be
 scored fails the rebuild.
@@ -561,6 +569,9 @@ tinarrative benchmark calibrate report --scaling war.arc=war.arc --rise war.arc=
 
 # What if nation changes were minor events?
 tinarrative benchmark calibrate report --base region.nation_changed=minor
+
+# What if the first three nuclear strikes stood out?
+tinarrative benchmark calibrate report --novelty nation.nuclear_strike=3
 
 # A state copied from the calibration page.
 tinarrative benchmark calibrate report --state 'rise=power:0.05'
@@ -581,6 +592,7 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | `--theme NAME` | Count only the event types of these themes of themes.toml, beside --type; comma-separated, repeatable (default: every theme). Refused where --type is. |
 | `--base TYPE=LEVEL` | Try a base level on an event type; comma-separated, repeatable (default: the code's). |
 | `--rule-off TYPE` | Switch an event type's context rule off, so its events score by the type's base level and shares; comma-separated, repeatable (default: every rule on). |
+| `--novelty TYPE=OCCURRENCES` | Try a novelty on an event type: how many of its occurrences are lifted, or none to try none on a type that declares one; comma-separated, repeatable (default: the code's). |
 | `--state HASH` | A calibration page's URL hash; the other flags override what it sets. |
 | `--view VIEW` | Print these views of the narrator package instead of the readout (period, tiers, must-tell, blind-spots, names, nation-field, theme, crowding, smells, events, deciders, distribution, narrative); comma-separated, repeatable. |
 | `--name NAME` | Look these nation or faction names up in the names view, or name the nations of the nation-field view; comma-separated, repeatable (names view default: list the renamed entities). |

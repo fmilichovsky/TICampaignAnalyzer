@@ -1,5 +1,5 @@
 {
-  "schema_version": 13,
+  "schema_version": 14,
   "key": "golden",
   "hash": "base=atomic.far:trivial,atomic.thing:major",
   "state": {
@@ -30,6 +30,7 @@
       "atomic.thing": "major"
     },
     "rules_off": [],
+    "novelties": {},
     "focus": null
   },
   "totals": {

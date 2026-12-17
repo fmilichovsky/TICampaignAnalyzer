@@ -1,5 +1,5 @@
 {
-  "schema_version": 13,
+  "schema_version": 14,
   "key": "views",
   "hash": "lowered",
   "code_state": false,
@@ -26,6 +26,7 @@
       "nation.expansion": "minor"
     },
     "rules_off": [],
+    "novelties": {},
     "focus": null
   },
   "periods": [],

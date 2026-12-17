@@ -201,3 +201,23 @@ def test_a_context_rule_switched_off_touches_its_type_and_the_snippet_says_to_re
     assert "rules=" not in text.split("\n", 4)[3]
     assert f"# {ruled}: remove" in section(text, "### Change")
     assert f"rule={ruled}" in section(text, "### State")
+
+
+def test_a_tried_novelty_touches_its_type_and_the_snippet_states_it() -> None:
+    found = rows()
+    index = index_of(found)
+    novel = next(iter(index["kinds"]))
+    state = override_state(default_state(index), index, novelties=[f"{novel}=3"])
+    text = evidence_block(
+        index,
+        {"c": found},
+        {"c": []},
+        state,
+        state_hash=encode_state(state, index),
+        must_tell=inputs(LIST),
+        principles=(),
+    )
+
+    assert novel in touches(text)["types"]
+    assert f"# {novel}: novelty=Novelty(3, ...)" in section(text, "### Change")
+    assert f"novelty={novel}:3" in section(text, "### State")

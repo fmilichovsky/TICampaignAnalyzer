@@ -228,13 +228,25 @@ def state_from_values(values: Any, index: Mapping[str, Any]) -> ReplayState:
 
     Raises ``ReplayStateError`` for a value of the wrong shape, an unknown scaling, campaign, draft or type, a focus
     naming no scaling of the state, a share that is not a positive number, a drop share not below its rise share, a
-    type reassigned across measures or a base that is not a level. The filter's types are checked by ``replay``.
+    type reassigned across measures, a base that is not a level or a novelty that is neither a positive whole number of
+    occurrences nor null. The filter's types are checked by ``replay``.
     """
     if not isinstance(values, dict):
         raise ReplayStateError("the state is not an object")
     if "references" in values:
         raise ReplayStateError(calibration.REFERENCE_RETIRED)
-    known = {"rises", "drops", "scalings", "campaigns", "types", "bases", "type_bases", "rules_off", "focus"}
+    known = {
+        "rises",
+        "drops",
+        "scalings",
+        "campaigns",
+        "types",
+        "bases",
+        "type_bases",
+        "rules_off",
+        "novelties",
+        "focus",
+    }
     unknown = sorted(set(values) - known)
     if unknown:
         raise ReplayStateError(f"unknown state key(s): {', '.join(unknown)}")
@@ -274,6 +286,8 @@ def state_from_values(values: Any, index: Mapping[str, Any]) -> ReplayState:
         type_bases[event_type] = level
     rules_off = _names(values.get("rules_off", []), "rules_off")
     calibration.validate_rules_off(index, rules_off)
+    novelties = _mapping(values.get("novelties", {}), "novelties")
+    calibration.validate_novelties(index, novelties)
     focus = values.get("focus")
     if focus is not None and not isinstance(focus, str):
         raise ReplayStateError(f"the focus names a scaling, not {focus!r}")
@@ -293,6 +307,7 @@ def state_from_values(values: Any, index: Mapping[str, Any]) -> ReplayState:
         focus=focus,
         rules_off=tuple(sorted(rules_off)),
         type_bases=calibration.switched_types(replace(state, type_bases=type_bases), index),
+        novelties=calibration.switched_novelties(replace(state, novelties=novelties), index),
     )
 
 

@@ -19,12 +19,23 @@ Kinds = Callable[[str], EventKind | None]
 
 
 def lift(novelty: Novelty, occurrence: int) -> int:
-    """The points ``novelty`` adds at the ``occurrence``-th (from 1): a level at the first, an even step less at each
-    repeat, each rounded to whole points with a half rounded up, and none once the novelty has lasted."""
-    remaining = novelty.lasts - occurrence + 1
+    """The points ``novelty`` adds at the ``occurrence``-th (from 1), as ``lift_points`` gives them."""
+    return lift_points(novelty.lasts, occurrence)
+
+
+def lift_points(lasts: int, occurrence: int) -> int:
+    """The points a novelty that ``lasts`` occurrences adds at the ``occurrence``-th (from 1): a level at the first,
+    an even step less at each repeat, each rounded to whole points with a half rounded up, and none once the novelty
+    has lasted. The calibration replay tries a novelty by its count alone."""
+    remaining = lasts - occurrence + 1
     if remaining <= 0:
         return 0
-    return (2 * LEVEL_POINTS * remaining + novelty.lasts) // (2 * novelty.lasts)
+    return (2 * LEVEL_POINTS * remaining + lasts) // (2 * lasts)
+
+
+def lifted_score(score: int, lasts: int, occurrence: int) -> int:
+    """``score`` lifted by a novelty that ``lasts`` occurrences at the ``occurrence``-th, never past 100."""
+    return min(SCORE_MAX, score + lift_points(lasts, occurrence))
 
 
 def _count_key(event: Event, kinds: Kinds) -> str:
@@ -66,5 +77,5 @@ def _novelty(event: Event, kinds: Kinds) -> Novelty | None:
 
 def _with_lift(event: Event, novelty: Novelty, occurrence: int) -> Event:
     points = lift(novelty, occurrence)
-    score = min(SCORE_MAX, event.score + points)
+    score = lifted_score(event.score, novelty.lasts, occurrence)
     return replace(event, score=score, significance=Significance.of(score), occurrence=occurrence, lift=points)

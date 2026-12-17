@@ -23,7 +23,9 @@ from tinarrative.benchmarking.calibration.replay import (
     ReplayStateError,
     code_scaling,
     number_text,
+    parse_novelty,
     replayed_reason,
+    switched_novelties,
     switched_types,
     validate_rules_off,
     with_scalings,
@@ -47,6 +49,7 @@ def override_state(
     types: Sequence[str] = (),
     bases: Sequence[str] = (),
     rules_off: Sequence[str] = (),
+    novelties: Sequence[str] = (),
 ) -> ReplayState:
     """``state`` with the report's flags applied; each flag value is a comma-separated list, and repeats accumulate.
 
@@ -56,8 +59,9 @@ def override_state(
     one at the code's base level clears its switch. Raises ``ReplayStateError`` for an unknown or repeated scaling,
     campaign or switched type, a share that is not a positive number, a drop share not below its rise share, a type
     reassigned across measures, a base level that is not a level and a ``rules_off`` type (``TYPE``, each switching
-    its context rule off) that is unknown, repeated or without a rule; ``replay`` checks the filter's types against
-    the rows.
+    its context rule off) that is unknown, repeated or without a rule, and a ``novelties`` type (``TYPE=OCCURRENCES``,
+    or ``TYPE=none`` to try none on a type that declares one) that is unknown or repeated, or tries no positive whole
+    number; one at the type's declared novelty clears its try. ``replay`` checks the filter's types against the rows.
     """
     reassigned: dict[str, str] = {}
     for item in _items(scalings):
@@ -110,7 +114,23 @@ def override_state(
         names = _items(rules_off)
         validate_rules_off(index, names)
         state = replace(state, rules_off=tuple(sorted({*state.rules_off, *names})))
+    novel = _novelties(novelties, index)
+    if novel:
+        merged = replace(state, novelties={**state.novelties, **novel})
+        state = replace(state, novelties=switched_novelties(merged, index))
     return state
+
+
+def _novelties(values: Sequence[str], index: Mapping[str, Any]) -> dict[str, int | None]:
+    tried: dict[str, int | None] = {}
+    for item in _items(values):
+        event_type, separator, count = item.partition("=")
+        if not separator:
+            raise ReplayStateError(f"--novelty {item!r} is not TYPE=OCCURRENCES")
+        if event_type in tried:
+            raise ReplayStateError(f"event type {event_type!r} is given twice")
+        tried[event_type] = parse_novelty(event_type, count, index)
+    return tried
 
 
 def _shares(values: Sequence[str], what: str) -> dict[str, float]:
@@ -161,6 +181,11 @@ def shared_paragraph(index: Mapping[str, Any], result: Replay) -> str:
         bases = ", ".join(switched)
     else:
         bases = ", ".join(switched) + "; every other type at the code's"
+    novel = [
+        f"{event_type} {_lasts(lasts)} (code {_lasts(index['kinds'][event_type].get('novelty'))})"
+        for event_type, lasts in state["novelties"].items()
+    ]
+    novelties = ", ".join(novel) + "; every other type at the code's" if novel else "every type at the code's"
     totals = result["totals"]
     package = totals["package"]
     moves = "; ".join(_move(move) for move in result["moves"][:TOP_MOVES]) or "nothing"
@@ -169,6 +194,7 @@ def shared_paragraph(index: Mapping[str, Any], result: Replay) -> str:
         f"Kinds: {kinds}. "
         f"Base levels: {bases}. "
         f"Context rules: {'off for ' + off if off else 'every rule on'}. "
+        f"Novelties: {novelties}. "
         f"Campaigns: {', '.join(state['campaigns']) or 'none'}. "
         f"Types: {', '.join(state['types']) or 'all'}. "
         f"{_events(totals['events_moved'])} move level; "
@@ -240,6 +266,12 @@ def snippet(index: Mapping[str, Any], result: Replay) -> str:
         f"# {event_type}: remove rule=Rule.{index['kinds'][event_type]['rule'].upper()} from the kind"
         for event_type in state["rules_off"]
     ]
+    lines += [
+        f"# {event_type}: remove novelty=Novelty({index['kinds'][event_type]['novelty']}, ...) from the kind"
+        if lasts is None
+        else f"# {event_type}: novelty=Novelty({lasts}, ...)"
+        for event_type, lasts in state["novelties"].items()
+    ]
     return "\n".join(lines) if lines else "# Every scaling, kind's scaling and base level is the code's."
 
 
@@ -287,6 +319,33 @@ def _scaling_change(index: Mapping[str, Any], result: Replay, name: str) -> str:
         rise += f", drop {shown} (code {coded})"
     own = " (split off)" if name not in index["scalings"] else ""
     return f"{name}{own} {rise}"
+
+
+def _lasts(lasts: int | None) -> str:
+    return "none" if lasts is None else str(lasts)
+
+
+def _occurrences(lasts: int | None) -> str:
+    return "none" if lasts is None else f"{lasts} {'occurrence' if lasts == 1 else 'occurrences'}"
+
+
+def novelty_rows(index: Mapping[str, Any], result: Replay) -> list[str]:
+    """One table row per type with a novelty, declared or tried, sorted by type: its base level in the state, its
+    novelty marked declared or tried, and the kind's."""
+    state = result["state"]
+    kinds = index["kinds"]
+    declared = {event_type for event_type, kind in kinds.items() if kind.get("novelty") is not None}
+    rows = []
+    for event_type in sorted(declared | set(state["novelties"])):
+        code = kinds[event_type].get("novelty")
+        tried = event_type in state["novelties"]
+        lasts = state["novelties"][event_type] if tried else code
+        level = state["type_bases"].get(event_type, kinds[event_type]["base"])
+        rows.append(
+            f"| {event_type} | {level} | {_occurrences(lasts)} ({'tried' if tried else 'declared'}) "
+            f"| {_occurrences(code)} |"
+        )
+    return rows
 
 
 def _assignment(event_type: str, name: str) -> str:
@@ -354,6 +413,11 @@ def render_text(
         ]
     else:
         lines += ["", "Every event type keeps its context rule."]
+    novel = novelty_rows(index, result)
+    if novel:
+        lines += ["", "| Event type | Base level | Novelty | Code's |", "| --- | --- | --- | ---: |", *novel]
+    else:
+        lines += ["", "No event type has a novelty."]
     lines += [
         "",
         f"- Campaigns: {', '.join(state['campaigns']) or 'none'}",
