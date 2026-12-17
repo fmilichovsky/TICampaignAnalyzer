@@ -26,7 +26,7 @@
     "type_bases": {},
     "rules_off": [],
     "novelties": {
-      "atomic.novel": 4
+      "atomic.novel": 6
     },
     "focus": null
   },
@@ -39,9 +39,9 @@
       ],
       "types": {
         "atomic.novel": {
-          "novelty": 4,
+          "novelty": 6,
           "code": 3,
-          "outlasting": false,
+          "outlasting": true,
           "campaigns": {
             "one": {
               "count": 5,
@@ -63,6 +63,11 @@
                 },
                 {
                   "occurrence": 4,
+                  "level": "major",
+                  "code": "minor"
+                },
+                {
+                  "occurrence": 5,
                   "level": "minor",
                   "code": "minor"
                 }

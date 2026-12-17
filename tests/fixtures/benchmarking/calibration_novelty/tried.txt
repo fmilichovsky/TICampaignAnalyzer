@@ -2,6 +2,7 @@ state  #novelty (delta against the code's state)
 
 novelty view - the level of each lifted occurrence
 
-atomic.novel - novelty 4 occurrences (code 3 occurrences)
-  one: 5 occurrences - 1:major 2:major 3:major (code minor) 4:minor
+atomic.novel - novelty 6 occurrences (code 3 occurrences)
+  outlasts every campaign: every event of it is lifted
+  one: 5 occurrences - 1:major 2:major 3:major (code minor) 4:major (code minor) 5:minor
   two: 2 occurrences - 1:major 2:major

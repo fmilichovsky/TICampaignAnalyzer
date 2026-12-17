@@ -61,8 +61,12 @@ def _lasts(lasts: int | None) -> str:
     return "none" if lasts is None else f"{lasts} occurrences"
 
 
+def _lifted_only(item: Mapping[str, Any]) -> str:
+    return f"{item['occurrence']}:{item['level']}"
+
+
 def _lifted(item: Mapping[str, Any]) -> str:
-    text = f"{item['occurrence']}:{item['level']}"
+    text = _lifted_only(item)
     return text if item["level"] == item["code"] else f"{text} (code {item['code']})"
 
 
@@ -97,7 +101,8 @@ def novelty_changes(old: Mapping[str, Any], new: Mapping[str, Any]) -> Sequence[
             f"{name}: {' '.join(_lifted_only(item) for item in then['lifted']) or 'none'}"
             f" → {' '.join(_lifted_only(item) for item in found['lifted']) or 'none'}"
             for name, found in entry["campaigns"].items()
-            if (then := before["campaigns"].get(name)) is not None and then["lifted"] != found["lifted"]
+            if (then := before["campaigns"].get(name)) is not None
+            and [_lifted_only(item) for item in then["lifted"]] != [_lifted_only(item) for item in found["lifted"]]
         ]
         if before["novelty"] != entry["novelty"] or shown:
             lines.append(
@@ -108,7 +113,3 @@ def novelty_changes(old: Mapping[str, Any], new: Mapping[str, Any]) -> Sequence[
         f"- `{event_type}`: novelty gone at head" for event_type in old["types"] if event_type not in new["types"]
     ]
     return lines
-
-
-def _lifted_only(item: Mapping[str, Any]) -> str:
-    return f"{item['occurrence']}:{item['level']}"

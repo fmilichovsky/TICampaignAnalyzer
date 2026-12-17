@@ -11,7 +11,7 @@ from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
 from tinarrative.benchmarking.calibration.readout import override_state
 from tinarrative.benchmarking.calibration.replay import default_state
-from tinarrative.benchmarking.calibration.views import VIEWS, render_views, views_document
+from tinarrative.benchmarking.calibration.views import render_views, views_document
 
 GOLDEN = FIXTURES_ROOT / "benchmarking" / "calibration_novelty"
 NOVEL = "atomic.novel"
@@ -37,10 +37,6 @@ def view(index: dict[str, Any], tables: dict[str, Any], **changes: Any) -> dict[
     document = views_document(index, tables, None, state, views=("novelty",), state_hash="novelty")
     found: dict[str, Any] = document["views"]["novelty"]
     return found
-
-
-def test_the_view_is_one_of_the_views() -> None:
-    assert "novelty" in VIEWS
 
 
 def test_each_campaign_lists_its_count_and_the_level_of_every_lifted_occurrence() -> None:
@@ -74,7 +70,7 @@ def test_a_tried_novelty_shows_beside_the_code_and_a_tried_none_lifts_nothing() 
     none = view(index, tables, novelties={NOVEL: None})["types"][NOVEL]
 
     assert tried["novelty"] == 4 and tried["code"] == 2
-    assert [item["level"] for item in tried["campaigns"]["one"]["lifted"]][2:] != []
+    assert len(tried["campaigns"]["one"]["lifted"]) == 4
     assert none["novelty"] is None and none["campaigns"]["one"]["lifted"] == []
     assert none["campaigns"]["one"]["count"] == 4
 
@@ -97,8 +93,21 @@ def test_the_type_filter_narrows_the_view() -> None:
 
 def test_the_text_and_json_views_are_current(assert_golden: AssertGolden) -> None:
     index, tables = build({"one": 5, "two": 2}, 3)
-    state = override_state(default_state(index), index, novelties=[f"{NOVEL}=4"])
+    state = override_state(default_state(index), index, novelties=[f"{NOVEL}=6"])
     document = views_document(index, tables, None, state, views=("novelty",), state_hash="novelty")
 
     assert_golden(render_views(document), GOLDEN / "tried.txt")
     assert_golden(json.dumps(document, indent=2) + "\n", GOLDEN / "tried.json")
+
+
+def test_the_comparison_names_a_novelty_that_moved_a_level_and_one_that_is_gone() -> None:
+    from tinarrative.benchmarking.calibration.novelty_view import novelty_changes
+
+    old_index, tables = build({"one": 4}, 2)
+    new_index, _ = build({"one": 4}, 3)
+    old, new = view(old_index, tables), view(new_index, tables)
+
+    moved = novelty_changes(old, new)
+    assert len(moved) == 1 and NOVEL in moved[0] and "→" in moved[0]
+    assert novelty_changes(old, old) == []
+    assert "gone at head" in novelty_changes(old, {"types": {}})[0]
