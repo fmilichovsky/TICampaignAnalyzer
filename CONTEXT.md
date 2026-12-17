@@ -382,9 +382,9 @@ raises none. It decides only when a review looks and describes no healthy packag
 _Avoid_: bound, limit, target, guard rail
 
 **Value proposal**:
-A proposed change to a base level, a rise or drop share, or the scaling an event kind uses: anything a
-calibration state can try before any code changes. It covers one shift, or a group of related shifts, under one
-reason stated about a class of events.
+A proposed change to a base level, a rise or drop share, the scaling an event kind uses, or its novelty (how
+many occurrences it lasts, or none): anything a calibration state can try before any code changes. It covers one
+shift, or a group of related shifts, under one reason stated about a class of events.
 _Avoid_: tier (a) proposal, tuning change, tweak
 
 **Scoring proposal**:

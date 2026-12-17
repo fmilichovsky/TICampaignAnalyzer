@@ -117,6 +117,11 @@ outcomes take no deciding kind:
 - **Data limit**: the episode falls before the first save, or inside a gap between saves too long for them to show
   it.
 
+An entry that names a first (the first landing on Earth, the first battle in space) whose event sits no higher than
+the kind's later instances is neither: its deciding kind is the first event's type, and its request says the question
+may be the kind's novelty, a value proposal its review judges ("Three sources of variation"), not a structural
+finding.
+
 A verdict a matcher limit gets wrong is friction (`command-misled`), with the verdict the events support.
 
 Done when every row names its deciding kind, absent content, a data limit or the no-effect note.

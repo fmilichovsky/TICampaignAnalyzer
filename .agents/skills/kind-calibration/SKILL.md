@@ -1,20 +1,21 @@
 ---
 name: kind-calibration
-description: Calibrate one event kind's measure, base level, rise and drop shares, and reason against the sample campaigns. Use when a calibration review hands over a kind, on an open calibration item about one kind, in the feature PR that adds an event kind, or when a kind's reason is stale; not for ordinary scoring or code work.
+description: Calibrate one event kind's measure, base level, rise and drop shares, novelty, and reasons against the sample campaigns. Use when a calibration review hands over a kind, on an open calibration item about one kind, in the feature PR that adds an event kind, or when a kind's reason is stale; not for ordinary scoring or code work.
 argument-hint: "<event type> [review or issue number]"
 ---
 
 # Kind calibration
 
-Judge **one event kind**: what separates its instances, its measure, its base level with its rise and drop shares,
-and its reason. The result is a **value proposal** (a PR), a **scoring proposal** (an issue, then a draft share),
-or the kind's reason itself.
+Judge **one event kind**: what separates its instances, its measure, its base level with its rise and drop shares, its
+novelty, and their reasons. The result is a **value proposal** (a PR), a **scoring proposal** (an issue, then a draft
+share), or the kind's reason itself.
 
 Read first, every run: [the editorial direction](../../../docs/editorial-direction.md) (what each level means to a
-reader), then [the calibration principles](../../../docs/calibration-principles.md) (how a base level and a scaling
-are judged), then [skill friction](../../../docs/agents/skill-friction.md) (noting what slows the run). `CONTEXT.md` and ADR-0011 are for lookup. The views are documented on
-[the command page](../../../docs/commands/benchmark.md#benchmark-calibrate-report); read a view's section there
-before acting on what it prints.
+reader), then [the calibration principles](../../../docs/calibration-principles.md) (how a base level, a scaling and a
+novelty are judged), then [skill friction](../../../docs/agents/skill-friction.md) (noting what slows the run).
+`CONTEXT.md`, ADR-0011 and ADR-0031 are for lookup. The views are documented on [the command
+page](../../../docs/commands/benchmark.md#benchmark-calibrate-report); read a view's section there before acting on what
+it prints.
 
 Every PR description, issue and comment you post ends with this line, in italics and on a line of its own:
 
@@ -47,10 +48,11 @@ python scripts/calibration_registry.py --type <type>
 
 `<type>` is the kind's event type. A **tried state** is the flags you are trying, given to every command of step 4:
 `--base <type>=<level>` for a base level; `--scaling <type>=<type>` to split the kind off its shared scaling, then
-`--rise <type>=<share>` and `--drop <type>=<share>` on it; `--rule-off <type>` to retire the kind's context rule, so
-its events score by the base level and shares. A shared scaling's shares move every kind on it, so a kind's own
-shares are tried on a split-off scaling ("A scaling belongs to the kind"). An unscaled kind skips step 2 and the
-shares of step 3.
+`--rise <type>=<share>` and `--drop <type>=<share>` on it; `--rule-off <type>` to retire the kind's context rule, so its
+events score by the base level and shares; `--novelty <type>=<occurrences>` to lift the kind's first occurrences, or
+`--novelty <type>=none` to try none on a kind that declares one. A shared scaling's shares move every kind on it, so a
+kind's own shares are tried on a split-off scaling ("A scaling belongs to the kind"). An unscaled kind skips step 2 and
+the shares of step 3.
 
 ### 1. The instances and what separates them
 
@@ -70,7 +72,9 @@ that event already tells.
 
 Done when that difference is one sentence a game quantity could test, or you can say that nothing separates the
 instances. Instances that deserve different levels with nothing in the event to tell them apart are "No compromise
-level": a scoring proposal or a structural finding, and the base stays where it is.
+level": a scoring proposal or a structural finding, and the base stays where it is. Where what separates them is
+being first (the first landing is recalled, the fifth is not), that is novelty, a value: step 3 gives the kind one
+("Three sources of variation") and judges the base on its late repeats.
 
 ### 2. The measure
 
@@ -97,7 +101,7 @@ Does a measure the kind reads, or could read, test step 1's sentence?
 
 Done when the measure is named and, for a scoring question, the quantity sentence is written.
 
-### 3. Base level, rise and drop shares, reason
+### 3. Base level, rise and drop shares, novelty, reasons
 
 ```sh
 tinarrative benchmark calibrate report --view distribution --type <type>
@@ -111,18 +115,30 @@ minor base nothing drops, so the drop share only sets how far apart the levels a
 the quantity at the size you state it (a nation's total on a measure the view spreads per region), say where the
 fraction came from; that is an open question for the proposal.
 
+**Novelty.** Where step 1 found that a first deserves more than its repeats, or the kind already declares a
+novelty, judge how many occurrences it lasts ("How long a novelty lasts"): name, in game terms, how many of the
+thing stay news, and take the number from that. A novelty counts every occurrence of the kind alike, so a length that
+depends on who the thing happens to or where cannot be declared; state the count it comes to. The evidence is a must-tell entry that names a first, or the plain sense
+that the world met the thing as new only so many times. The base level is then judged again as the level of a late
+repeat, not of the first: a novelty only lifts, so where the repeats should rest lower the base moves. A first that
+is a fact of its own (a campaign milestone, a first presence on a body) has a kind of its own; its kind declares no
+novelty, and neither does a kind whose every event is a first by nature.
+
 Draft the reasons now as text; they go into the code in step 5, after the evidence block. Each names one principle
 at its current revision (the marker on the principles page):
 
 - the kind's `reason=Reason(Principle.<NAME>, "<what applies it>", revision=<n>)`, under "The ordinary instance" or
   "No compromise level";
 - the scaling's `reason=` on its `ScalingSpec`, under "A share is a game quantity": the quantity the shares stand
-  for. A split-off scaling becomes a `Scaling` member with its `SCALINGS` entry, as the readout's snippet writes it.
+  for. A split-off scaling becomes a `Scaling` member with its `SCALINGS` entry, as the readout's snippet writes it;
+- the novelty's `novelty=Novelty(<occurrences>, Reason(Principle.HOW_LONG_A_NOVELTY_LASTS, "<how many stay
+  news>", revision=<n>))`, beside the kind's base, under "How long a novelty lasts".
 
 `because` says what applies the principle in game terms: one line, no digit, no issue number, never the
 principle's name or the level.
 
-Done when every share has a game-quantity reason and the base has its reason.
+Done when every share has a game-quantity reason, the base has its reason, and a novelty, if any, has its length
+and reason.
 
 ### 4. The check
 
@@ -148,6 +164,18 @@ Everything else you read as counts: the readout's level counts per campaign. A w
 first, never hidden; it may mean the entry is wrong rather than the state. Repeat steps 3 and 4 until the check
 holds, recording each rejected try with its reason.
 
+For a tried or declared novelty, read the novelty view too:
+
+```sh
+tinarrative benchmark calibrate report --view novelty --type <type> <tried state>
+```
+
+It gives, per campaign, the count of the kind's occurrences and the level each lifted occurrence reached. Read the
+first of each campaign against any must-tell entry that names it, and the last lifted one against the level of a
+repeat. A novelty marked **outlasts** lifts every event of the kind in every campaign: the samples cannot show where
+it ends, and if you meant to lift them all, it is the base level that is wrong. Shorten the novelty or raise the
+base instead. A novelty that outlasts only some campaigns is fine where its reason holds there.
+
 Done when each event read sits at the level it deserves, or is listed with why not.
 
 ### 5. The proposal
@@ -163,8 +191,9 @@ below.
   ```
 
   `--principle` names each principle your reasons apply, comma-separated. Then apply the readout's snippet and the
-  reasons to the code; the snippet leaves a new scaling's `reason=` to you, and for a retired rule says to remove the
-  kind's `rule=`. Regenerate the goldens and read their diff, then run `make check`:
+  reasons to the code; the snippet leaves a new scaling's `reason=` and a novelty's reason to you, for a retired rule
+  says to remove the kind's `rule=`, and for a novelty tried as none says to remove the kind's `novelty=`. Regenerate
+  the goldens and read their diff, then run `make check`:
 
   ```sh
   python -m pytest --update-goldens
@@ -213,7 +242,9 @@ below.
 
 ## Stale reason
 
-The principle's revision rose, so its text may now say something the reason was not judged against. Read the
+The principle's revision rose, so its text may now say something the reason was not judged against. A kind's
+base, a scaling's shares and a novelty's length each have a reason of their own and go stale apart; the list a
+raised revision prints names each as `kind`, `scaling` or `novelty`. Read the
 principle's current text and the change that raised it (`git log -p docs/calibration-principles.md`), then
 re-judge the kind under the new text:
 
