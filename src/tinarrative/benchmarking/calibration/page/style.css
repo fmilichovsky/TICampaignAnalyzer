@@ -780,6 +780,36 @@ section + section, .control + .chart, .dial + section { margin-top: 22px; }
 .base-table tr.changed .type-button { color: var(--rise-ink); font-weight: 600; }
 .base-table tr.changed .base-option[aria-pressed="true"] { border-color: var(--rise); }
 .base-table tr.focused .type-button { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+/* A type's novelty: a short whole-number field, and a way back to the code's that keeps its place while hidden, so
+   trying a novelty never widens the column. */
+.novelty-value {
+  width: 6ch;
+  height: 20px;
+  padding: 0 4px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 3px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.novelty-value::placeholder { color: var(--ink-3); }
+.novelty-value.tried { border-color: var(--rise); color: var(--ink); font-weight: 600; }
+.novelty-value[aria-invalid="true"] { border-color: var(--rise); border-style: dashed; color: var(--rise-ink); }
+.novelty-code {
+  visibility: hidden;
+  margin-left: 4px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 11.5px;
+}
+.novelty-code.shown { visibility: visible; }
+.novelty-code:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+#novelty-error:empty { display: none; }
+.count-base .count-base-label + .count-base-label, .count-base .gauge + .count-base-label { margin-left: 3px; }
 .base-row-flash { animation: base-flash 1200ms cubic-bezier(0.16, 1, 0.3, 1); }
 @keyframes base-flash { from { background: var(--row-hover); } to { background: transparent; } }
 .bases-empty { padding: 0 0 4px; }

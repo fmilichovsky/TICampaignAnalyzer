@@ -1115,6 +1115,32 @@
       this.update({ resort: true });
     },
 
+    // The occurrences a type's novelty lasts in the state: its tried one, else its kind's; null for none. The page
+    // only passes the count on: the server counts the occurrences and lifts the scores (ADR-0022, ADR-0031).
+    typeNovelty(type) {
+      const tried = this.state.novelties || {};
+      return Object.hasOwn(tried, type) ? tried[type] : this.index.kinds[type].novelty;
+    },
+
+    isNoveltyTried(type) {
+      return Boolean(this.index.kinds[type]) && this.typeNovelty(type) !== this.index.kinds[type].novelty;
+    },
+
+    // A type tried away from the code's in Base levels: its base level, its novelty or both.
+    isTried(type) {
+      return this.isSwitched(type) || this.isNoveltyTried(type);
+    },
+
+    // Setting the code's novelty clears the switch, as for a base level.
+    setNovelty(type, lasts) {
+      const next = Object.assign({}, this.state.novelties);
+      if (lasts === this.index.kinds[type].novelty) delete next[type];
+      else next[type] = lasts;
+      this.state.novelties = next;
+      $("novelty-error").textContent = "";
+      this.update({ resort: true });
+    },
+
     setType(type) {
       const only = this.state.types.length === 1 && this.state.types[0] === type;
       this.state.types = only ? [] : [type];
@@ -1873,7 +1899,7 @@
       );
       const total = el("span", { class: "count-total num" });
       const changes = el("span", { class: "count-changes" });
-      // A switched type shows its tried base level after its name; the mark leads to its row in Base levels.
+      // A switched type shows its tried base level and novelty after its name; the mark leads to its row in Base levels.
       const switched = el("button", { type: "button", class: "count-base", hidden: true, onclick: () => this.revealBase(type) });
       const row = el(
         "div",
@@ -1894,15 +1920,26 @@
     },
 
     fillSwitched(type, mark) {
-      const on = this.isSwitched(type);
-      mark.hidden = !on;
-      if (!on) return;
+      const base = this.isSwitched(type);
+      const novel = this.isNoveltyTried(type);
+      mark.hidden = !base && !novel;
+      if (mark.hidden) return;
+      const kind = this.index.kinds[type];
       const tried = this.typeBase(type);
-      if (mark.dataset.level !== tried) {
-        mark.dataset.level = tried;
-        mark.replaceChildren(el("span", { class: "count-base-label", text: "base" }), levelGauge(tried));
+      const lasts = this.typeNovelty(type);
+      const key = `${base ? tried : ""}|${novel ? String(lasts) : ""}`;
+      if (mark.dataset.key !== key) {
+        mark.dataset.key = key;
+        const children = [];
+        if (base) children.push(el("span", { class: "count-base-label", text: "base" }), levelGauge(tried));
+        if (novel) children.push(el("span", { class: "count-base-label", text: lasts === null ? "no novelty" : `novelty ${lasts}` }));
+        mark.replaceChildren(...children);
       }
-      const text = `${type}: base level ${levelName(tried)}, the code's is ${levelName(this.index.kinds[type].base)}. Show it in Base levels.`;
+      const occurrences = (count) => (count === null ? "none" : plural(count, "occurrence"));
+      const said = [];
+      if (base) said.push(`base level ${levelName(tried)}, the code's is ${levelName(kind.base)}`);
+      if (novel) said.push(`novelty ${occurrences(lasts)}, the code's is ${occurrences(kind.novelty)}`);
+      const text = `${type}: ${said.join("; ")}. Show it in Base levels.`;
       mark.title = text;
       mark.setAttribute("aria-label", text);
     },
@@ -2198,11 +2235,76 @@
       for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.level === tried));
     },
 
+    // A type's novelty field: the occurrences its novelty lasts, empty for none, and a button back to the code's that
+    // keeps its place when hidden, so trying a novelty never widens the column. A value is tried once it is committed
+    // (Enter or leaving the field); Escape puts the state's back.
+    noveltyField(type) {
+      const declared = this.index.kinds[type].novelty;
+      const code = declared === null ? "none" : plural(declared, "occurrence");
+      const input = el("input", {
+        class: "novelty-value",
+        type: "text",
+        inputmode: "numeric",
+        spellcheck: "false",
+        autocomplete: "off",
+        placeholder: "none",
+        "aria-label": `Novelty of ${type}, in occurrences; empty for none`,
+        "aria-describedby": "novelty-error",
+      });
+      const reset = el("button", {
+        type: "button",
+        class: "novelty-code",
+        text: "code's",
+        title: `Back to the code's novelty of ${type}: ${code}`,
+        "aria-label": `Back to the code's novelty of ${type}, ${code}`,
+        onclick: () => {
+          this.showNovelty(input, declared);
+          this.setNovelty(type, declared);
+          input.focus();
+        },
+      });
+      input.addEventListener("change", () => this.commitNovelty(type, input));
+      input.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape") return;
+        event.stopPropagation();
+        $("novelty-error").textContent = "";
+        this.fillNovelty(type, input, true);
+      });
+      return { input, reset };
+    },
+
+    commitNovelty(type, input) {
+      const text = input.value.trim();
+      if (text === "" || text.toLowerCase() === "none") {
+        this.showNovelty(input, null);
+        this.setNovelty(type, null);
+        return;
+      }
+      if (!/^[1-9][0-9]*$/.test(text)) {
+        input.setAttribute("aria-invalid", "true");
+        $("novelty-error").textContent = `The novelty of ${type} lasts a whole number of occurrences from 1, such as 3; leave it empty for none.`;
+        return;
+      }
+      this.showNovelty(input, Number(text));
+      this.setNovelty(type, Number(text));
+    },
+
+    // The field shows the state's novelty; while it has focus, what is typed there stays unless forced.
+    fillNovelty(type, input, force) {
+      if (force || document.activeElement !== input) this.showNovelty(input, this.typeNovelty(type));
+    },
+
+    showNovelty(input, lasts) {
+      input.removeAttribute("aria-invalid");
+      input.value = lasts === null ? "" : String(lasts);
+    },
+
     buildBases() {
       const body = $("bases");
       for (const type of this.baseOrder) {
         const kind = this.index.kinds[type];
         const options = this.baseOptions(type, `Base level of ${type}`);
+        const novelty = this.noveltyField(type);
         const name = el("button", { type: "button", class: "type-button", text: type, onclick: () => this.setType(type) });
         const cell = (title) => el("td", { class: "num", title });
         const events = cell(null);
@@ -2214,11 +2316,12 @@
           el("th", { scope: "row" }, name),
           el("td", { class: "base-cell" }, options.node),
           el("td", { class: "base-code-cell" }, levelGauge(kind.base), el("span", { text: levelName(kind.base) })),
+          el("td", { class: "novelty-cell" }, novelty.input, novelty.reset),
           events,
           ruled,
           moving,
         );
-        this.baseRows.set(type, { row, name, buttons: options.buttons, events, ruled, moving });
+        this.baseRows.set(type, { row, name, buttons: options.buttons, novelty, events, ruled, moving });
         body.append(row);
       }
       $("bases-all").textContent = String(this.baseOrder.length);
@@ -2246,10 +2349,16 @@
       for (const move of this.full.moves) moving.set(move.type, (moving.get(move.type) || 0) + move.count);
       let switched = 0;
       let shown = 0;
+      let novelties = 0;
       for (const [type, parts] of this.baseRows) {
-        const on = this.isSwitched(type);
+        const on = this.isTried(type);
+        const novel = this.isNoveltyTried(type);
         if (on) switched += 1;
+        if (novel) novelties += 1;
         this.syncBaseOptions(parts.buttons, type);
+        this.fillNovelty(type, parts.novelty.input, false);
+        parts.novelty.input.classList.toggle("tried", novel);
+        parts.novelty.reset.classList.toggle("shown", novel);
         const counts = { events: 0, ruled: 0 };
         for (const name of this.state.campaigns) {
           const entry = this.typeCounts[name].get(type);
@@ -2276,13 +2385,14 @@
       for (const button of document.querySelectorAll("#bases-show .order-option")) {
         button.setAttribute("aria-pressed", String(button.dataset.show === this.basesShow));
       }
-      $("bases-note").textContent = switched ? `${switched} of ${plural(this.baseOrder.length, "type")} switched` : "Every type at the code's";
+      const tried = novelties ? ` · ${plural(novelties, "novelty", "novelties")} tried` : "";
+      $("bases-note").textContent = switched ? `${switched} of ${plural(this.baseOrder.length, "type")} switched${tried}` : "Every type at the code's";
       const empty = $("bases-empty");
       empty.hidden = shown > 0;
       if (shown === 0) {
         empty.textContent =
           this.basesShow === "switched" && switched === 0
-            ? "No type is switched; every type has the code's base level."
+            ? "No type is switched; every type has the code's base level and novelty."
             : `No ${this.basesShow === "switched" ? "switched " : ""}type matches “${this.basesFind}”.`;
       }
     },
@@ -2295,7 +2405,7 @@
         this.basesFind = "";
         $("bases-find").value = "";
       }
-      if (this.basesShow === "switched" && !this.isSwitched(type)) this.basesShow = "all";
+      if (this.basesShow === "switched" && !this.isTried(type)) this.basesShow = "all";
       this.renderBases();
       parts.row.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
       const chosen = parts.buttons.find((button) => button.getAttribute("aria-pressed") === "true") || parts.buttons[0];
