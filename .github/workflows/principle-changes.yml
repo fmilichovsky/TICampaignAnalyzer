@@ -2,8 +2,9 @@ name: Principle changes
 
 # On a pull request that changes the calibration principles page, compares the principles generated at base with
 # those at head and keeps one comment up to date: each principle whose revision rose, with the kinds and scalings it
-# made stale; each whose text changed while its revision did not; each added or removed. No table is built.
-# Informational: a stale reason never fails the check (ADR-0024).
+# made stale and the open calibration issues standing on it; each whose text changed while its revision did not, with
+# the reasons citing it; each added or removed; the documentation still naming a removed principle or an old title;
+# and what to re-judge next. No table is built. Informational: a stale reason never fails the check (ADR-0024).
 
 on:
   pull_request:
@@ -22,6 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      issues: read
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
@@ -33,6 +35,12 @@ jobs:
           python-version: "3.11"
       - name: Install head
         run: python -m pip install --quiet .
+      # The open calibration issues, for those standing on a changed principle; when gh fails the file is left out and
+      # the comment says the issues could not be read.
+      - name: Calibration issues
+        run: python scripts/calibration_registry.py --json > .bench/issues.json || rm -f .bench/issues.json
+        env:
+          GH_TOKEN: ${{ github.token }}
       # The base module is imported from its file, apart from the installed head package; a base without one has no
       # principles, so every head principle is listed as added.
       - name: Compare
@@ -41,6 +49,7 @@ jobs:
           --base .bench/base-src/src/tinarrative/model/principles.py
           --base-label "$BASE_REF ${BASE_SHA::7}"
           --head-label "$HEAD_REF ${HEAD_SHA::7}"
+          --issues .bench/issues.json
           --out .bench/principles.md
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
