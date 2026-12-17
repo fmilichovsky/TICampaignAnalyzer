@@ -141,6 +141,12 @@ Administration before it takes territory) or one left behind after it was absorb
 would be, not something it did, and are never told.
 _Avoid_: unreleased nation, dormant nation, formable nation
 
+**World area**:
+A fixed part of the Earth's map, about a continent in size, that every region belongs to, such as Africa or Russia
+and Central Asia. A nation is in the world area of its capital, so a nation that spans several areas still has one,
+and a nation without a capital has none. A takeover wave is one faction's takeovers within one world area.
+_Avoid_: region (a province of a nation), continent (the Middle East is not one), bloc (a federation)
+
 ### Control of nations
 
 **Takeover**:

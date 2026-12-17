@@ -730,6 +730,29 @@ trade, transfers, `Effect.*`, org trades, rewards and hashed labels are counted 
       `Project_AntimatterFarm`) are spelled as the saves would carry them; none has a close match in the
       saves.
 
+## World geography
+
+Observed on 2026-12-17 in the first and last saves of the `protectorate` (2026-02 to 2037-09) and `resist-long`
+(2026-08 to 2046-10) sample campaigns, for grouping takeovers by part of the world (ADR-0032).
+
+- **No save field places a nation or region in a part of the world.** Neither `TINationState` nor
+  `TIRegionState` carries a continent, area, map group or coordinates. The program reads no game template
+  files, so nothing outside the save supplies them either.
+- **The only geographic structure is adjacency.** `TINationState.adjacentNations` (`ui_cache`) and
+  `TIRegionState.adjacencies` (`derived_cache`) are pair maps to `FullAdjacency` or `FriendlyCrossingOnly`.
+  Neither names its group, and a sea gap separates nations a reader groups together.
+- **Region templates are fixed.** Every save holds 363 `TIRegionState` entries, and the set of their
+  `templateName`s (`2026_Tirana`, `2026_Algeria`) is the same in all four saves, across both campaigns and
+  eleven to twenty game years. Regions change hands; none appears or disappears.
+- **Every nation that holds regions has a capital among them.** 174 of 295 nations hold regions at game start in
+  both campaigns, each with `capital` set to one of its own regions; at the end 146 and 53 do, again all with
+  their capital in their own regions. A nation without regions has `capital` null at game start; one absorbed
+  later keeps the reference (41 and 173 at the end). Whether a capital moves while its nation keeps regions was
+  not checked.
+- **Nation templates are political.** `TINationState.templateName` is the game's code (`2026_BGM`, the Alien
+  Administration's `ALN`). Some placeholder nations are unions that can form later and then hold regions in
+  more than one part of the world, such as the Caliphate or the United Nations.
+
 ## Structures looked at and set aside
 
 - `TIHistoricalData` (one entry, `Data`: pair map faction → object of resource-use series): graph data,

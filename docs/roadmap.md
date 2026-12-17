@@ -136,6 +136,10 @@ Target: the [narrator package](commands/events.md#narrator-package).
   - [x] Novelty view in the calibration report (#941).
   - [x] Novelty on the calibration page (#942).
   - [x] Calibration principles and skills judge a novelty (#943).
+- [ ] Takeover waves by world area
+  ([ADR-0032](adr/0032-takeover-waves-group-by-world-area-from-a-curated-region-table.md)):
+  - [x] Design (#920).
+  - [ ] Waves grouped by a curated region table (#960).
 
 ## Agent calibration framework
 
