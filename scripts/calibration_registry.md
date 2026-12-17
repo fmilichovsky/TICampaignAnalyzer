@@ -44,8 +44,8 @@ Touches: types=war.arc,war.declared; measures=power; scalings=power; themes=Wars
   - `scalings=`: scalings, including a split-off one named only in the calibration state;
   - `themes=`: theme names, exactly as `benchmarks/themes.toml` spells them (`Wars`);
   - `principles=`: [calibration principle](../docs/calibration-principles.md) identifiers, as the marker beside each
-    principle spells them, without a revision (`trivial-is-a-role`). A change to a principle lists the open items
-    standing on it with `--principle`.
+    principle spells them, without a revision (`trivial-is-a-role`). A pull request that changes a principle lists
+    the open items standing on it in its `Principle changes` comment; `--principle` lists them at any time.
 
   Any group may be absent, but a Touches line has at least one. Values may be wrapped in backticks. A review's
   Touches line is its scope. A request whose subject nobody has named yet says `Touches: unknown`; no other kind
