@@ -39,6 +39,7 @@ from tinarrative.benchmarking.calibration.nation_field_view import (
     nation_field_view,
     render_nation_field,
 )
+from tinarrative.benchmarking.calibration.novelty_view import novelty_view, render_novelty
 from tinarrative.benchmarking.calibration.periods import (
     PERIODS,
     SpanSettings,
@@ -80,6 +81,7 @@ VIEWS: Final = (
     "events",
     "deciders",
     "distribution",
+    "novelty",
     "narrative",
 )
 """The views ``--view`` takes, in the order they print."""
@@ -518,6 +520,8 @@ def views_document(
             non_standard=non_standard or {},
             include_non_standard=include_non_standard,
         )
+    if "novelty" in views:
+        document["views"]["novelty"] = novelty_view(index, tables, state, result, baseline)
     return document
 
 
@@ -923,6 +927,8 @@ def render_views(document: Mapping[str, Any], *, one_line: bool = False) -> str:
         lines += ["", *_deciders_text(views["deciders"]["types"])]
     if "distribution" in views:
         lines += ["", *render_distribution(views["distribution"])]
+    if "novelty" in views:
+        lines += ["", *render_novelty(views["novelty"])]
     if "narrative" in views:
         lines += ["", *render_narrative(views["narrative"])]
     return "\n".join(lines) + "\n"

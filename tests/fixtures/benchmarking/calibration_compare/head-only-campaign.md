@@ -7,9 +7,9 @@ Base `base` against head `head`, each at its own code's state.
 
 ```sh
 # at base
-tinarrative benchmark calibrate report --view narrative,must-tell,smells,distribution --format json > base.json
+tinarrative benchmark calibrate report --view narrative,must-tell,smells,distribution,novelty --format json > base.json
 # at head
-tinarrative benchmark calibrate report --view narrative,must-tell,smells,distribution --format json > head.json
+tinarrative benchmark calibrate report --view narrative,must-tell,smells,distribution,novelty --format json > head.json
 tinarrative benchmark calibrate compare base.json head.json
 ```
 
@@ -142,5 +142,17 @@ tinarrative benchmark calibrate report --view distribution
 At `head`; run it at `base` too for the other side.
 
 No share distribution changes.
+
+</details>
+
+<details><summary><strong>Novelty</strong>: no change</summary>
+
+```sh
+tinarrative benchmark calibrate report --view novelty
+```
+
+At `head`; run it at `base` too for the other side.
+
+No novelty changes.
 
 </details>
