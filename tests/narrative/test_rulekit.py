@@ -57,9 +57,9 @@ LONG_RUNS = (
 
 @pytest.mark.parametrize("runs_of", [anchored, chained])
 def test_a_later_run_starting_in_the_same_interval_is_numbered_and_the_first_is_not(
-    runs_of: Callable[[Sequence[Event], int], Sequence[Run]],
+    runs_of: Callable[[Sequence[Event], int, EventStream], Sequence[Run]],
 ) -> None:
-    runs = runs_of(LONG_RUNS, 30)
+    runs = runs_of(LONG_RUNS, 30, EventStream(LONG_RUNS))
 
     assert [[event.id.split("@")[0] for event in run] for run in runs] == [
         ["habs/1", "habs/2"],
@@ -71,15 +71,16 @@ def test_a_later_run_starting_in_the_same_interval_is_numbered_and_the_first_is_
 
 @pytest.mark.parametrize("runs_of", [anchored, chained])
 def test_undated_members_each_start_a_run_and_are_numbered_apart(
-    runs_of: Callable[[Sequence[Event], int], Sequence[Run]],
+    runs_of: Callable[[Sequence[Event], int, EventStream], Sequence[Run]],
 ) -> None:
-    runs = runs_of([_on("habs/1", K1, Unknown()), _on("habs/2", K1, Unknown())], 30)
+    undated = [_on("habs/1", K1, Unknown()), _on("habs/2", K1, Unknown())]
+    runs = runs_of(undated, 30, EventStream(undated))
 
     assert [run.discriminator for run in runs] == [(), ("run2",)]
 
 
 def test_a_run_reads_as_the_sequence_of_its_members() -> None:
-    [run] = anchored(LONG_RUNS[:2], 30)
+    [run] = anchored(LONG_RUNS[:2], 30, EventStream(LONG_RUNS))
 
     assert (len(run), run[0], run[-1], [*run]) == (2, LONG_RUNS[0], LONG_RUNS[1], list(LONG_RUNS[:2]))
 
@@ -106,7 +107,7 @@ CONSECUTIVE = (
 def test_consecutive_interval_dated_events_are_measured_between_their_interval_midpoints(
     days: int, expected: list[list[str]]
 ) -> None:
-    assert _ids(chained(CONSECUTIVE, days)) == expected
+    assert _ids(chained(CONSECUTIVE, days, EventStream(CONSECUTIVE))) == expected
 
 
 MIXED = (
@@ -118,7 +119,7 @@ MIXED = (
 
 @pytest.mark.parametrize(("days", "expected"), [(160, [["gain/1", "gain/2"]]), (150, [["gain/1"], ["gain/2"]])])
 def test_a_record_dated_event_is_measured_at_its_record_date(days: int, expected: list[list[str]]) -> None:
-    assert _ids(chained(MIXED, days)) == expected
+    assert _ids(chained(MIXED, days, EventStream(MIXED))) == expected
 
 
 ANCHORED = (
@@ -130,8 +131,8 @@ ANCHORED = (
 
 
 def test_anchored_measures_from_the_gap_date_of_the_runs_first_member() -> None:
-    assert _ids(anchored(ANCHORED, 60)) == [["wave/1", "wave/2"], ["wave/3"]]
-    assert _ids(chained(ANCHORED, 60)) == [["wave/1", "wave/2", "wave/3"]]
+    assert _ids(anchored(ANCHORED, 60, EventStream(ANCHORED))) == [["wave/1", "wave/2"], ["wave/3"]]
+    assert _ids(chained(ANCHORED, 60, EventStream(ANCHORED))) == [["wave/1", "wave/2", "wave/3"]]
 
 
 LIFECYCLE_PARTS = (
@@ -165,6 +166,7 @@ def test_a_narrative_member_is_measured_by_its_constituents_gap_dates(days: int,
     assert _ids(chained([LIFECYCLE, ANNEXATION], days, stream)) == expected
 
 
-def test_a_narrative_member_needs_the_stream_its_constituents_are_in() -> None:
-    with pytest.raises(ValueError, match="federation.lifecycle/1"):
-        chained([LIFECYCLE, ANNEXATION], 300)
+def test_a_narrative_member_whose_constituents_the_stream_does_not_show_is_undated_and_starts_its_own_run() -> None:
+    stream = EventStream((LIFECYCLE, ANNEXATION))
+
+    assert _ids(chained([LIFECYCLE, ANNEXATION], 3650, stream)) == [["federation.lifecycle/1"], ["nation.annexation/1"]]

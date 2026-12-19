@@ -629,7 +629,7 @@ def test_a_wave_of_many_nations_outranks_one_of_few_with_members_of_the_same_siz
 def test_a_takeover_after_the_window_starts_a_new_run() -> None:
     stream = [_seized(K1, NORTH), _seized(K1, SOUTH), _seized(K2, EAST), _seized(K3, WEST)]
 
-    # Interval midpoints: K2's takeover is 91 days after K1's, K3's 182.
+    # Interval midpoints: K2's takeover is 91 days after K1's, K3's 181.5.
     settings = GeopoliticsSettings(takeover_wave_window_days=100)
 
     wave = only(
@@ -1322,7 +1322,7 @@ def test_gains_chained_within_the_gap_are_one_expansion_with_cessions_nested() -
     assert expansion.attribute("regions") == (EAST_REGION, SOUTH_REGION)
     assert (expansion.status, expansion.significance) == (EventStatus.INFERRED, Significance.CAMPAIGN_DEFINING)
     assert expansion.open
-    # Interval midpoints: K1's and K2's gains are 91 days apart, K1's and K3's 182; K2 to the last save is 92.
+    # Interval midpoints: K1's and K2's gains are 91 days apart, K1's and K3's 181.5; K2 to the last save is 92.
     short = GeopoliticsSettings(expansion_gap_days=91)
     assert not only(built([*ceded, *taken], situations, short), "nation.expansion").open  # the last save is too late
     far = [*ceded, *annexation(K3, NORTH, EAST, EAST_REGION)]
@@ -1933,7 +1933,7 @@ def test_an_expansion_holds_a_federation_that_told_its_mergers_in_place_of_them(
 
 @pytest.mark.parametrize(("days", "expanded"), [(92, True), (91, False)])
 def test_an_expansion_measures_a_federation_it_holds_by_the_federations_constituents(days: int, expanded: bool) -> None:
-    # The federation's constituents end in the K1-K2 interval (midpoint 2032-05-16T12:00), 92 days before the later
+    # The federation's constituents end in the K1-K2 interval (midpoint 2032-05-16T12:00), 91.5 days before the later
     # merger's midpoint; the federation's own end, K2, is only 46 days before it.
     situations, stream = unifying_federation()
     situations.append(situation(K3))
