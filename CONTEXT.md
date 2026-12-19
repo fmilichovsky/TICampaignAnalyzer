@@ -51,6 +51,11 @@ A higher-level event that groups related atomic events into one episode a reader
 takeover or a war's arc.
 _Avoid_: aggregate, summary event, development
 
+**Episode gap**:
+How long an episode can go quiet before it is over. When an actor's next event of that kind comes later than this,
+it starts a new episode instead of continuing the last one.
+_Avoid_: window (that is a fixed span counted from an episode's start)
+
 **Reading**:
 A narrative event kind that judges something its constituents do not, such as the combined share of several
 nations, and so declares a base level and a scaling of its own.

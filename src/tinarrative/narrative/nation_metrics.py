@@ -396,7 +396,7 @@ class NuclearArcRule:
         summarize = partial(self._arsenal, reports, absorptions, spent)
         built = []
         for nation_id in sorted_keys(grouped):
-            for run in chained(grouped[nation_id], days):
+            for run in chained(grouped[nation_id], days, stream):
                 first, last = run[0], run[-1]
                 start, end = number(first.attribute("before")), number(last.attribute("after"))
                 if subject(first) is None or start is None or end is None or intervals_of(run)[-1] not in reports:

@@ -134,7 +134,7 @@ class SpaceCampaignRule:
                 pairs.setdefault((first, second), []).append(combat)
         built = []
         for pair in sorted(pairs, key=lambda item: (item[0].sort_key, item[1].sort_key)):
-            for run in chained(pairs[pair], self.settings.campaign_gap_days):
+            for run in chained(pairs[pair], self.settings.campaign_gap_days, stream):
                 built.append(self._campaign(stream, build, pair, run, refs))
         return built
 
@@ -347,7 +347,7 @@ class ColonisationWaveRule:
         days = self.settings.colonisation_window_days
         built = []
         for faction_id in sorted(by_faction, key=lambda item: item.sort_key):
-            for run in anchored(by_faction[faction_id], days):
+            for run in anchored(by_faction[faction_id], days, stream):
                 body_refs = [ref for ref in (ref_attribute(event, "body") for event in run) if ref is not None]
                 if len({ref.entity_id for ref in body_refs}) < 2:
                     continue

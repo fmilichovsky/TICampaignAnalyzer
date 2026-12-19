@@ -130,26 +130,72 @@ class Run(Sequence[Event]):
         return iter(self.members)
 
 
-def anchored(events: Iterable[Event], days: int) -> tuple[Run, ...]:
-    """Bounded runs: each member within ``days`` of the run's first date."""
+def anchored(events: Iterable[Event], days: int, stream: EventStream | None = None) -> tuple[Run, ...]:
+    """Bounded runs: each member's gap date within ``days`` of the run's first member's (ADR-0033).
+
+    ``stream`` holds the constituents of any narrative member."""
     runs: list[list[Event]] = []
+    first_end: datetime | None = None
     for event in sorted(events, key=event_order):
-        if runs and within(latest(runs[-1][0]), earliest(event), days):
+        low, high = gap_span(event, stream)
+        if runs and _close(first_end, low, days):
             runs[-1].append(event)
         else:
             runs.append([event])
+            first_end = high
     return _numbered(runs)
 
 
-def chained(events: Iterable[Event], days: int) -> tuple[Run, ...]:
-    """Unbounded runs: each member within ``days`` of the run's latest date, so a run can last years."""
+def chained(events: Iterable[Event], days: int, stream: EventStream | None = None) -> tuple[Run, ...]:
+    """Unbounded runs: each member's gap date within ``days`` of the run's latest one, so a run can last years
+    (ADR-0033).
+
+    ``stream`` holds the constituents of any narrative member."""
     runs: list[list[Event]] = []
+    run_end: datetime | None = None
     for event in sorted(events, key=event_order):
-        if runs and within(max((latest(item) or "" for item in runs[-1]), default=None), earliest(event), days):
+        low, high = gap_span(event, stream)
+        if runs and _close(run_end, low, days):
             runs[-1].append(event)
+            run_end = high if run_end is None or (high is not None and high > run_end) else run_end
         else:
             runs.append([event])
+            run_end = high
     return _numbered(runs)
+
+
+def gap_span(event: Event, stream: EventStream | None = None) -> tuple[datetime | None, datetime | None]:
+    """The earliest and latest gap date of ``event``, which an episode gap is measured between (ADR-0033).
+
+    An interval-dated event stands at the midpoint of its interval (at its ``date`` when ``not_before`` is unknown),
+    a record-dated one at its record date. A narrative event spans its constituents' gap dates; those of its
+    constituents missing from ``stream`` are left out. The gap date is never stored on any event.
+    """
+    if not event.is_narrative:
+        moment = _gap_date(event)
+        return moment, moment
+    if stream is None:
+        raise ValueError(f"event {event.id}: a narrative member needs the stream holding its constituents")
+    moments = [
+        moment
+        for part in (stream.get(event_id) for event_id in event.constituents)
+        if part is not None
+        for moment in gap_span(part, stream)
+        if moment is not None
+    ]
+    return (min(moments), max(moments)) if moments else (None, None)
+
+
+def _gap_date(event: Event) -> datetime | None:
+    date = _moment(latest(event))
+    if date is None or event.date_basis is DateBasis.RECORD:
+        return date
+    opening = _moment(event.not_before) if isinstance(event.not_before, str) else None
+    return date if opening is None else opening + (date - opening) / 2
+
+
+def _close(earlier: datetime | None, later: datetime | None, days: int) -> bool:
+    return earlier is not None and later is not None and (later - earlier) <= timedelta(days=days)
 
 
 def _numbered(runs: Sequence[Sequence[Event]]) -> tuple[Run, ...]:
