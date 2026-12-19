@@ -536,6 +536,12 @@ def random_states(
             for name in index["scalings"]
             if rng.random() < 0.2
         }
+        # A rise given alone keeps the code's drop, which a rise at or below it makes invalid: give such a scaling a
+        # drop below its new rise.
+        for name, rise in rises.items():
+            code = index["scalings"][index["kinds"][name]["scaling"] if name in split else name]
+            if name not in drops and code["drop"] is not None and rise <= float(code["drop"]):
+                drops[name] = rise / 10 ** rng.uniform(0.5, 3)
         state: dict[str, Any] = {
             "rises": rises,
             "drops": drops,
@@ -560,4 +566,4 @@ def check_cached_answers(out: Path, bodies: Sequence[dict[str, Any]]) -> None:
         cached = lasting.handle(request)
         fresh = server.Calibration(out).handle(request)
         assert (cached.status, json.loads(cached.body)) == (fresh.status, json.loads(fresh.body)), body
-        assert "error" not in json.loads(cached.body), body
+        assert "error" not in json.loads(cached.body), f"{json.loads(cached.body).get('error')}\nrequest body: {body}"
