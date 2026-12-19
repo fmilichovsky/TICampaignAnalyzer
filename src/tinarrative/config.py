@@ -77,11 +77,11 @@ class GeopoliticsSettings:
     ledger_window_days: int = _int(28, 0)
     """A mission charge is attached when dated this long before the effect at most (the assignment-to-outcome bound
     of ADR-0010)."""
-    expansion_gap_days: int = _int(365, 0)
+    expansion_gap_days: int = _int(270, 0)
     """Gains of one nation chain into one expansion while each follows the previous one this soon."""
     release_window_days: int = _int(180, 0)
     """A released or breakaway nation's own events this soon after its independence are attached."""
-    realignment_window_days: int = _int(365, 0)
+    realignment_window_days: int = _int(270, 0)
     """Alliance and rivalry changes of one nation chain into one diplomatic realignment while each follows the
     previous one this soon."""
     realignment_min_partners: int = _int(3, 1)
@@ -96,7 +96,7 @@ class GeopoliticsSettings:
 class SpaceSettings:
     """Thresholds and windows of the space narrative rules (``narrative.space``); windows in game days."""
 
-    campaign_gap_days: int = _int(365, 0)
+    campaign_gap_days: int = _int(270, 0)
     """Battle outcomes of one killer and victim pair chain into one space campaign while each follows the previous
     one this soon."""
     colonisation_window_days: int = _int(180, 0)
@@ -114,14 +114,14 @@ class NationMetricsSettings:
     report cannot refute it."""
     buildup_min_armies: int = _int(2, 1)
     """A military buildup or demobilization needs a nation's standard armies to move by at least this many."""
-    space_assets_window_days: int = _int(365, 0)
+    space_assets_window_days: int = _int(270, 0)
     """Growth of one nation's boost or mission control chains into one space program while each follows the previous
     one this soon."""
-    nuclear_window_days: int = _int(365, 0)
+    nuclear_window_days: int = _int(270, 0)
     """Nuclear arsenal shifts of one nation chain into one arc while each follows the previous one this soon."""
     nuclear_buildup_min: int = _int(5, 1)
     """A nuclear buildup gains at least this many weapons, or half the arsenal it started from."""
-    pollution_window_days: int = _int(365, 0)
+    pollution_window_days: int = _int(270, 0)
     """Falls of one nation's pollution multiplier chain into one decline while each follows the previous one this
     soon."""
     pollution_decline_min: float = _float(0.3, 0.0)
