@@ -561,7 +561,7 @@ def test_takeovers_in_two_world_areas_within_one_window_make_two_waves() -> None
     assert set(waves) == {"europe", "africa"}
     assert waves["europe"].attribute("nations") == tuple(europeans)
     assert waves["africa"].attribute("nations") == tuple(africans)
-    assert waves["africa"].id != waves["europe"].id
+    assert "/africa@" in waves["africa"].id and "/europe@" in waves["europe"].id
     assert describe_event(waves["africa"]).startswith(f"{SERVANTS.label()} took control across Africa in quick ")
 
 

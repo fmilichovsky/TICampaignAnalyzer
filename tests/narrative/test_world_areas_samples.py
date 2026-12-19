@@ -16,8 +16,14 @@ pytestmark = pytest.mark.samples
 
 @pytest.fixture(scope="module")
 def sample_templates(sample_campaign: Path) -> set[str]:
-    snapshot = normalize(load_raw_save(save_paths(sample_campaign)[0]))
-    return {name for state in snapshot.regions if isinstance(name := state.get("templateName"), str)}
+    paths = save_paths(sample_campaign)
+    snapshots = [normalize(load_raw_save(path)) for path in (paths[0], paths[-1])]
+    return {
+        name
+        for snapshot in snapshots
+        for state in snapshot.regions
+        if isinstance(name := state.get("templateName"), str)
+    }
 
 
 def test_the_region_table_names_exactly_the_region_templates_of_the_samples(sample_templates: set[str]) -> None:
