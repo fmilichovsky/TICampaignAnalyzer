@@ -44,8 +44,9 @@ class Progress:
     fields each event fills are:
 
     - ``start``: ``rounds``, and ``total`` the requests of one round.
-    - ``warm_up``: nothing; the untimed requests before the first round. The base sends one of each request first,
-      to find the types it cannot answer, so its ``warm_up`` comes before its ``start``.
+    - ``warm_up``: nothing; the untimed requests before the first round, every body of every request once on both
+      sides, so no timing pays a cache's first use. The base also learns from them which types it cannot answer, so
+      its ``warm_up`` comes before its ``start``.
     - ``skipped``: ``kind``, a request type the base cannot answer and does not time.
     - ``round``: ``round`` and ``rounds``; a round begins.
     - ``request``: ``kind`` and its ``done`` of ``total`` requests in this round (sent and timed already).
@@ -92,12 +93,13 @@ def measure(
 ) -> dict[str, Any]:
     """Each request of ``requests`` sent ``repeats`` times through ``calibration.handle``, timed one by one.
 
-    The table is loaded, and one answer given, first, so the load is not in any timing. With ``base_python`` (and
-    the ``base_samples`` it extracts from with ``base_jobs`` workers) the same requests are also timed on that revision
-    (``measure_revision``) and its report is under ``base``. ``on_progress`` is told each step (``Progress``) of both
-    sides after the timer of the request that caused it has stopped, so reporting is never inside a timing;
-    ``on_extraction`` is told the base's extraction as it goes. Raises ``TimingError`` when the table cannot be read
-    or a request is not answered.
+    The table is loaded, and every body answered once, first, as the other revision's script does, so neither the
+    load nor a cache's first use (such as a new choice of switched base levels) is in any timing. With
+    ``base_python`` (and the ``base_samples`` it extracts from with ``base_jobs`` workers) the same requests are also
+    timed on that revision (``measure_revision``) and its report is under ``base``. ``on_progress`` is told each step
+    (``Progress``) of both sides after the timer of the request that caused it has stopped, so reporting is never
+    inside a timing; ``on_extraction`` is told the base's extraction as it goes. Raises ``TimingError`` when the table
+    cannot be read or a request is not answered.
     """
     tell = on_progress or (lambda _: None)
     try:
@@ -107,7 +109,9 @@ def measure(
     asked = requests(index, tables)
     tell(Progress("start", rounds=repeats, total=sum(len(bodies) for bodies in asked.values())))
     tell(Progress("warm_up"))
-    _answer(calibration, asked[FULL][0])
+    for bodies in asked.values():
+        for body in bodies:
+            _answer(calibration, body)
     seconds, sizes = collect(lambda body: _answer(calibration, body), asked, repeats=repeats, on_progress=tell)
     tell(Progress("measured", seconds=sum(sum(values) for values in seconds.values())))
     measured = report(key, tables, asked, seconds, sizes, repeats=repeats)
