@@ -143,6 +143,16 @@ SCALINGS: Mapping[Scaling, ScalingSpec] = {
             revision=1,
         ),
     ),
+    Scaling.FACTION_TAKEOVER_WAVE: ScalingSpec(
+        Measure.POWER,
+        rise=0.01,
+        reason=Reason(
+            Principle.A_SHARE_IS_A_GAME_QUANTITY,
+            "it rises once the nations a sweep takes weigh together as much as one nation of global weight, such as "
+            "Germany or Nigeria, the smallest a takeover alone lifts",
+            revision=1,
+        ),
+    ),
 }
 """Every declared scaling, one entry each: one starting scaling per measure, each unexamined. The measures that
 share a starting rise share are not merged: the equal numbers may be a coincidence."""

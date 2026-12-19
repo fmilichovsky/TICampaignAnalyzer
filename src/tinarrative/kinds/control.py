@@ -9,6 +9,7 @@ from ..model.events import Event, Role, Significance
 from ..model.kinds import UNEXAMINED, EventKind, Reason, Scaling, ShareOf
 from ..model.principles import Principle
 from ..model.values import Unknown
+from ..model.world_areas import WorldArea
 from .narrative import count, has_role, narrative_kind, role
 from .text import (
     TRANSITION,
@@ -18,6 +19,7 @@ from .text import (
     name,
     plain,
     refs,
+    render_event_value,
     subject_label,
     transition_label,
 )
@@ -316,9 +318,14 @@ def _consolidation(event: Event) -> str:
     )
 
 
+def _area_label(event: Event) -> str:
+    key = event.attribute("area")
+    return WorldArea(key).label if key in set(WorldArea) else render_event_value(key)
+
+
 def _takeover_wave(event: Event) -> str:
     return (
-        f"{role(event, Role.ACTOR)} took control in quick succession "
+        f"{role(event, Role.ACTOR)} took control across {_area_label(event)} in quick succession "
         f"({count(event.attribute('count'), 'takeover')}): {refs(event, 'nations')}"
     )
 
@@ -362,11 +369,16 @@ CONSOLIDATION = narrative_kind(
 TAKEOVER_WAVE = narrative_kind(
     "faction.takeover_wave",
     _takeover_wave,
-    required=frozenset({"nations", "count"}),
-    base=Significance.MAJOR,
-    reason=UNEXAMINED,
+    required=frozenset({"nations", "count", "area"}),
+    base=Significance.MINOR,
+    reason=Reason(
+        Principle.THE_ORDINARY_INSTANCE,
+        "a faction takes a handful of small nations in one part of the world, together weighing less than one great "
+        "power",
+        revision=1,
+    ),
     share=ShareOf.TARGETS,
-    scaling=Scaling.POWER,
+    scaling=Scaling.FACTION_TAKEOVER_WAVE,
     digests_members=True,
     split_roles=frozenset({Role.TARGET}),
 )

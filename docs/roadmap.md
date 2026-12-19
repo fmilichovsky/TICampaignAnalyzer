@@ -139,7 +139,7 @@ Target: the [narrator package](commands/events.md#narrator-package).
 - [ ] Takeover waves by world area
   ([ADR-0032](adr/0032-takeover-waves-group-by-world-area-from-a-curated-region-table.md)):
   - [x] Design (#920).
-  - [ ] Waves grouped by a curated region table (#960).
+  - [x] Waves grouped by a curated region table (#960).
 
 ## Agent calibration framework
 

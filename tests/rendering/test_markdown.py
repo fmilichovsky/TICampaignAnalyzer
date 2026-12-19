@@ -12,6 +12,7 @@ from tinarrative.model.entities import EntityDomain, EntityId, EntityRef, Identi
 from tinarrative.model.events import Confidence, DateBasis, Event, EventSource, EventStatus, Role, Significance
 from tinarrative.model.evidence import Evidence, SourceLocation
 from tinarrative.model.values import FrozenMap, Observed, Unknown
+from tinarrative.model.world_areas import WorldArea
 from tinarrative.rendering.markdown import render_sequence
 from tinarrative.sequence import IntervalResult, SaveRef, SequencePlan
 
@@ -361,7 +362,7 @@ def test_a_wave_member_shows_its_headline_and_wave_without_its_constituents() ->
         id=f"{TAKEOVER_WAVE.event_type}/nation:9@{AFTER.date}",
         event_type=TAKEOVER_WAVE.event_type,
         constituents=(member.id,),
-        attributes=kind_attributes(TAKEOVER_WAVE, nations=(_nation(),), count=1),
+        attributes=kind_attributes(TAKEOVER_WAVE, nations=(_nation(),), count=1, area=WorldArea.EUROPE.value),
     )
 
     rendered = _narrative_render([member, wave])

@@ -26,6 +26,7 @@ from tests.narrative.support import (
 from tinarrative.config import GeopoliticsSettings, NarrativeSettings
 from tinarrative.kinds import KINDS, describe_event
 from tinarrative.kinds import attributes as kind_attributes
+from tinarrative.kinds import control as control_kinds
 from tinarrative.model.entities import EntityDomain, EntityRef
 from tinarrative.model.events import (
     Confidence,
@@ -207,6 +208,27 @@ def built(
     """``regions`` are the region populations (millions) every save shares."""
     rules = NARRATIVE_RULES if settings is None else narrative_rules(NarrativeSettings(settings))
     return aggregated(stream, situations, rules, regions=regions)
+
+
+EUROPE = "2026_Poland"
+AFRICA = "2026_Kenya"
+"""Capital region templates of two world areas."""
+
+
+def placed(
+    reports: SituationReport | Sequence[SituationReport], *nations: EntityRef, capital: str | None = EUROPE
+) -> list[SituationReport]:
+    """The reports with each of ``nations`` listed, its capital region the template ``capital``."""
+    listed = [reports] if isinstance(reports, SituationReport) else list(reports)
+    found = []
+    for report in listed:
+        rows = [replace(row, capital_template=capital) if row.nation in nations else row for row in report.nations] + [
+            nation_row(item, capital_template=capital)
+            for item in nations
+            if item not in {r.nation for r in report.nations}
+        ]
+        found.append(replace(report, nations=tuple(rows)))
+    return found
 
 
 def of_type(events: Sequence[Event], event_type: str) -> list[Event]:
@@ -444,22 +466,24 @@ def _seized(key: str, subject: EntityRef, actor: EntityRef = SERVANTS) -> Event:
 def test_takeovers_of_several_small_nations_by_one_faction_form_a_wave() -> None:
     stream = [_seized(K1, NORTH), _seized(K1, SOUTH), _seized(K2, EAST), _seized(K2, WEST, actor=ACADEMY)]
 
-    events = built(stream, plain(K0, K1, K2))
+    events = built(stream, placed(plain(K0, K1, K2), NORTH, SOUTH, EAST, WEST))
 
     wave = only(events, "faction.takeover_wave")
     members = [item for item in of_type(events, "faction.takeover") if item.roles[0][1] == SERVANTS]
     assert set(wave.constituents) == {item.id for item in members}
     assert wave.attribute("nations") == (NORTH, SOUTH, EAST) and wave.attribute("count") == 3
     assert wave.roles == ((Role.ACTOR, SERVANTS), (Role.TARGET, NORTH), (Role.TARGET, SOUTH), (Role.TARGET, EAST))
-    assert (wave.significance, wave.significance_basis) == (Significance.MAJOR, None)
-    assert describe_event(wave).startswith(f"{SERVANTS.label()} took control in quick succession ")
+    assert (wave.significance, wave.significance_basis) == (control_kinds.TAKEOVER_WAVE.base, None)
+    assert wave.attribute("area") == "europe"
+    assert describe_event(wave).startswith(f"{SERVANTS.label()} took control across Europe in quick succession (3 ")
 
 
 def test_fewer_takeovers_than_the_minimum_are_no_wave() -> None:
     stream = [_seized(K1, NORTH), _seized(K2, SOUTH)]
 
-    assert not of_type(built(stream, plain(K0, K1, K2)), "faction.takeover_wave")
-    loose = built(stream, plain(K0, K1, K2), GeopoliticsSettings(takeover_wave_min_nations=2))
+    reports = placed(plain(K0, K1, K2), NORTH, SOUTH)
+    assert not of_type(built(stream, reports), "faction.takeover_wave")
+    loose = built(stream, reports, GeopoliticsSettings(takeover_wave_min_nations=2))
     assert only(loose, "faction.takeover_wave").attribute("count") == 2
 
 
@@ -474,7 +498,7 @@ def test_a_takeover_above_minor_stays_out_of_the_wave_while_minor_ones_join_it(
     stream = [_seized(K1, nation_ref) for nation_ref in (NORTH, SOUTH, EAST, WEST)]
     before = powers(K0, (NORTH, power), (SOUTH, 1.0), (EAST, 1.0), (WEST, 1.0))
 
-    events = built(stream, [before, powers(K1)])
+    events = built(stream, placed([before, powers(K1)], NORTH, SOUTH, EAST, WEST))
 
     assert by_target(of_type(events, TAKEOVER))[NORTH].significance is level
     wave = only(events, "faction.takeover_wave")
@@ -488,7 +512,7 @@ def test_major_takeovers_stand_alone_and_form_no_wave() -> None:
     # Each a tenth of the world's power: a nation of global weight, short of a superstate.
     situations = [powers(K0, *((item, 100.0) for item in (NORTH, SOUTH, EAST, WEST))), powers(K1)]
 
-    events = built(stream, situations)
+    events = built(stream, placed(situations, NORTH, SOUTH, EAST, WEST))
 
     assert {item.significance for item in of_type(events, TAKEOVER)} == {Significance.MAJOR}
     assert not of_type(events, "faction.takeover_wave")
@@ -504,7 +528,8 @@ def test_a_gate_widened_to_major_admits_a_major_takeover_as_a_member() -> None:
         for rule in NARRATIVE_RULES
     )
 
-    assert only(aggregated(stream, situations, up_to_major), "faction.takeover_wave").attribute("count") == 4
+    placed_situations = placed(situations, NORTH, SOUTH, EAST, WEST)
+    assert only(aggregated(stream, placed_situations, up_to_major), "faction.takeover_wave").attribute("count") == 4
 
 
 def test_every_declared_member_gate_is_listed_for_the_default_rules() -> None:
@@ -522,13 +547,79 @@ def test_the_public_rule_layers_put_the_wave_after_the_takeovers_it_reads() -> N
     assert position["faction.takeover_wave"] > position["faction.takeover"]
 
 
+def _nations(count: int, first: int) -> list[EntityRef]:
+    return [nation(str(first + index)) for index in range(count)]
+
+
+def test_takeovers_in_two_world_areas_within_one_window_make_two_waves() -> None:
+    europeans, africans = _nations(3, 100), _nations(3, 200)
+    stream = [_seized(K1, item) for item in (*europeans, *africans)]
+    reports = placed(placed(plain(K0, K1), *europeans), *africans, capital=AFRICA)
+
+    waves = {wave.attribute("area"): wave for wave in of_type(built(stream, reports), "faction.takeover_wave")}
+
+    assert set(waves) == {"europe", "africa"}
+    assert waves["europe"].attribute("nations") == tuple(europeans)
+    assert waves["africa"].attribute("nations") == tuple(africans)
+    assert "/africa@" in waves["africa"].id and "/europe@" in waves["europe"].id
+    assert describe_event(waves["africa"]).startswith(f"{SERVANTS.label()} took control across Africa in quick ")
+
+
+def test_an_area_under_the_minimum_makes_no_wave_and_its_takeovers_stand_alone() -> None:
+    europeans, africans = _nations(3, 100), _nations(2, 200)
+    stream = [_seized(K1, item) for item in (*europeans, *africans)]
+    reports = placed(placed(plain(K0, K1), *europeans), *africans, capital=AFRICA)
+
+    events = built(stream, reports)
+
+    assert [wave.attribute("area") for wave in of_type(events, "faction.takeover_wave")] == ["europe"]
+    assert {ref for item in of_type(events, TAKEOVER) for role, ref in item.roles if role is Role.TARGET} >= set(
+        africans
+    )
+
+
+@pytest.mark.parametrize("capital", [None, "2026_NoSuchRegion"], ids=["no-capital", "region-not-in-the-table"])
+def test_a_takeover_of_a_nation_with_no_area_joins_no_wave(capital: str | None) -> None:
+    europeans, lost = _nations(2, 100), nation("300")
+    stream = [_seized(K1, item) for item in (*europeans, lost)]
+    reports = placed(placed(plain(K0, K1), *europeans), lost, capital=capital)
+
+    assert not of_type(built(stream, reports), "faction.takeover_wave")
+
+
+def test_a_nation_takes_the_area_of_its_capital_in_the_save_ending_the_takeover() -> None:
+    items = _nations(3, 100)
+    stream = [_seized(K1, item) for item in items]
+    before, after = placed(plain(K0), *items, capital=AFRICA), placed(plain(K1), *items)
+
+    assert only(built(stream, [*before, *after]), "faction.takeover_wave").attribute("area") == "europe"
+
+
+def test_one_areas_quiet_spell_does_not_end_another_areas_run() -> None:
+    europeans, africans = _nations(3, 100), _nations(3, 200)
+    # A run spans the window from its first takeover: the African takeover between two European ones is no gap.
+    stream = [
+        _seized(K1, europeans[0]),
+        _seized(K1, africans[0]),
+        _seized(K1, europeans[1]),
+        _seized(K1, africans[1]),
+        _seized(K1, europeans[2]),
+        _seized(K1, africans[2]),
+    ]
+    reports = placed(placed(plain(K0, K1), *europeans), *africans, capital=AFRICA)
+
+    waves = of_type(built(stream, reports), "faction.takeover_wave")
+
+    assert sorted(wave.attribute("count") for wave in waves) == [3, 3]
+
+
 def test_a_wave_of_many_nations_outranks_one_of_few_with_members_of_the_same_size() -> None:
     many = [nation(str(100 + index)) for index in range(20)]
     few = [nation(str(200 + index)) for index in range(2)]
     stream = [*(_seized(K1, item) for item in many), *(_seized(K1, item, actor=ACADEMY) for item in few)]
     before = powers(K0, *((item, 10.0) for item in (*many, *few)))
 
-    events = built(stream, [before, powers(K1)], GeopoliticsSettings(takeover_wave_min_nations=2))
+    events = built(stream, placed([before, powers(K1)], *many, *few), GeopoliticsSettings(takeover_wave_min_nations=2))
 
     waves = {wave.roles[0][1]: wave for wave in of_type(events, "faction.takeover_wave")}
     largest_member = max(item.score for item in of_type(events, TAKEOVER))
@@ -540,7 +631,9 @@ def test_a_takeover_after_the_window_starts_a_new_run() -> None:
 
     settings = GeopoliticsSettings(takeover_wave_window_days=60)
 
-    wave = only(built(stream, plain(K0, K1, K2, K3), settings), "faction.takeover_wave")
+    wave = only(
+        built(stream, placed(plain(K0, K1, K2, K3), NORTH, SOUTH, EAST, WEST), settings), "faction.takeover_wave"
+    )
 
     assert wave.attribute("nations") == (NORTH, SOUTH, EAST)
 
@@ -554,12 +647,12 @@ def test_two_waves_starting_in_one_interval_get_distinct_ids_and_the_first_keeps
     late = [on(target, f"2032-03-2{day}T00:00:00") for day, target in enumerate(targets[3:], start=2)]
 
     settings = GeopoliticsSettings(takeover_wave_window_days=30)
-    waves = of_type(built([*early, *late], plain(K0, K1), settings), "faction.takeover_wave")
+    waves = of_type(built([*early, *late], placed(plain(K0, K1), *targets), settings), "faction.takeover_wave")
 
     assert [wave.attribute("nations") for wave in waves] == [tuple(targets[:3]), tuple(targets[3:])]
     assert [wave.id for wave in waves] == [
-        f"faction.takeover_wave/{SERVANTS.entity_id}@{K1}",
-        f"faction.takeover_wave/{SERVANTS.entity_id}/run2@{K1}",
+        f"faction.takeover_wave/{SERVANTS.entity_id}/europe@{K1}",
+        f"faction.takeover_wave/{SERVANTS.entity_id}/europe/run2@{K1}",
     ]
 
 
