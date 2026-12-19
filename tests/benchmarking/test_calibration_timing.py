@@ -232,6 +232,29 @@ def test_progress_is_told_in_order_with_each_group_and_round_summed_from_the_tim
     assert [step.done for step in sweep_requests] == list(range(1, sizes[timing.SWEEP] + 1))
 
 
+def test_the_head_warms_up_every_body_once_before_the_first_round_as_the_base_does(
+    calibration: server.Calibration, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent: list[object] = []
+    handle = calibration.handle
+
+    def recording(request: server.Request) -> server.Response:
+        if request.method == "POST":
+            sent.append(json.loads(request.body))
+        return handle(request)
+
+    monkeypatch.setattr(calibration, "handle", recording)
+    warmed: list[object] = []
+
+    def told(step: timing.Progress) -> None:
+        if step.event == "round" and step.round == 1:
+            warmed.extend(sent)
+
+    timing.measure(calibration, repeats=1, on_progress=told)
+
+    assert warmed == [body for bodies in timing.requests(INDEX, TABLES).values() for body in bodies]
+
+
 def test_a_report_without_a_listener_is_the_same_shape(calibration: server.Calibration) -> None:
     quiet = timing.measure(calibration, repeats=1)
     heard = timing.measure(calibration, repeats=1, on_progress=lambda _: None)

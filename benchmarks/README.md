@@ -177,7 +177,9 @@ the same request list through its own server handler, so a
 change to the replay or the server, or to a sample, shows its effect. (The request list is built from head's table; a
 request the base's table cannot answer is `n/a`.) An answer type the base cannot give, such as the summary answer
 before it exists, is reported as `n/a`. The comment has its own marker and lists, per request type, base and head
-median and p95 seconds and answer bytes, with each table's row count.
+median and p95 seconds and answer bytes, with each table's row count. Both sides answer every request once, untimed,
+before the first round, so the figures are warm: no timing pays a cache's first use, such as a new choice of switched
+base levels.
 
 [`.github/workflows/calibration-evidence.yml`](../.github/workflows/calibration-evidence.yml) is the independent check
 of a calibration pull request's [evidence block](../docs/commands/benchmark.md#the-evidence-block). It runs on any pull
