@@ -744,10 +744,14 @@ class FederationLifecycleRule:
         ]
         initial = unique_refs(_refs(listed[0].members)) if listed else ()
         final = unique_refs(_refs(listed[-1].members)) if listed else ()
-        changes = tuple(
-            _member_change(event, parties)
-            for event in events
-            if event.event_type == FEDERATION_MEMBERS_CHANGED.event_type and ref_attribute(event, "member") is not None
+        changes = (
+            *(
+                _member_change(event, parties)
+                for event in events
+                if event.event_type == FEDERATION_MEMBERS_CHANGED.event_type
+                and ref_attribute(event, "member") is not None
+            ),
+            *_dissolution_changes(events, final, parties),
         )
         held = unique_refs(
             (
@@ -781,6 +785,33 @@ def _last_members(situations: Sequence[SituationReport], federation_id: EntityId
     return unique_refs(_refs(listed[-1].members)) if listed else ()
 
 
+def _dissolution(events: Sequence[Event]) -> Event | None:
+    return next((event for event in events if event.event_type == FEDERATION_DISAPPEARED.event_type), None)
+
+
+def _left_at_dissolution(
+    events: Sequence[Event], final: Sequence[EntityRef], parties: MergerParties, key: str
+) -> tuple[list[tuple[EntityRef, EntityRef]], list[EntityRef]]:
+    """The members still in a federation when it dissolved in interval ``key``, split into those that merged into
+    another nation in that interval (with their absorber) and those that stayed. ``final`` are the members of its last
+    listing; a member that joined after it is still in it at dissolution."""
+    joined: dict[EntityRef, bool] = {}
+    for event in events:
+        member, transition = ref_attribute(event, "member"), event.attribute("transition")
+        if event.event_type == FEDERATION_MEMBERS_CHANGED.event_type and member is not None:
+            joined[member] = transition == "added"
+    listed = unique_refs((*final, *(member for member, added in joined.items() if added)))
+    left: list[tuple[EntityRef, EntityRef]] = []
+    stayed: list[EntityRef] = []
+    for member in listed:
+        gainer = parties.gainer(member, key)
+        if gainer is None:
+            stayed.append(member)
+        else:
+            left.append((member, gainer))
+    return left, stayed
+
+
 def _mergers_to_tell(
     events: Sequence[Event],
     final: Sequence[EntityRef],
@@ -789,31 +820,59 @@ def _mergers_to_tell(
 ) -> list[Event]:
     """The mergers a federation that ended in one nation's mergers tells, in date order; none for any other (ADR-0030).
     ``final`` are the members of its last listing."""
-    dissolved = next((event for event in events if event.event_type == FEDERATION_DISAPPEARED.event_type), None)
+    dissolved = _dissolution(events)
     if dissolved is None:
         return []
     absorbed: list[tuple[EntityRef | None, str]] = []
-    joined: dict[EntityRef, bool] = {}
     for event in events:
         if event.event_type != FEDERATION_MEMBERS_CHANGED.event_type:
             continue
         member, transition = ref_attribute(event, "member"), event.attribute("transition")
         if transition not in ("added", "removed") or member is None:
             return []
-        joined[member] = transition == "added"
         if transition == "removed":
             absorbed.append((parties.gainer(member, interval_of(event.id)), interval_of(event.id)))
     key = interval_of(dissolved.id)
-    # A member that joined after the last listing is still in it at dissolution.
-    listed = unique_refs((*final, *(member for member, added in joined.items() if added)))
-    stayed = [member for member in listed if parties.gainer(member, key) is None]
-    absorbed.extend((parties.gainer(member, key), key) for member in listed if member not in stayed)
+    left, stayed = _left_at_dissolution(events, final, parties, key)
+    absorbed.extend((gainer, key) for _, gainer in left)
     absorbers = {entity_id(gainer) for gainer, _ in absorbed}
     if len(absorbers) != 1 or None in absorbers or any(member.entity_id not in absorbers for member in stayed):
         return []
     (absorber,) = absorbers
     told = {mergers.get((absorber, interval)) for _, interval in absorbed}
     return [] if None in told else sorted((merger for merger in told if merger is not None), key=event_order)
+
+
+def _dissolution_changes(
+    events: Sequence[Event], final: Sequence[EntityRef], parties: MergerParties
+) -> list[FrozenMap]:
+    """A ``removed`` change for each member that merged into another nation in the interval the federation dissolved:
+    the game removes the federation then, not the member, so no change event names it. A member already removed in
+    that interval has its own change."""
+    dissolved = _dissolution(events)
+    if dissolved is None:
+        return []
+    key = interval_of(dissolved.id)
+    removed = {
+        ref_attribute(event, "member")
+        for event in events
+        if event.event_type == FEDERATION_MEMBERS_CHANGED.event_type
+        and event.attribute("transition") == "removed"
+        and interval_of(event.id) == key
+    }
+    left, _ = _left_at_dissolution(events, final, parties, key)
+    return [
+        FrozenMap(
+            (
+                ("date", literal(dissolved.date)),
+                ("nation", member),
+                ("transition", "removed"),
+                ("merged_into", gainer),
+            )
+        )
+        for member, gainer in left
+        if member not in removed
+    ]
 
 
 def _member_change(event: Event, parties: MergerParties) -> FrozenMap:

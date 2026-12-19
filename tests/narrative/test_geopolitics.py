@@ -1820,6 +1820,60 @@ def test_a_federation_ended_by_one_nations_mergers_tells_them_and_no_expansion_r
     assert sides == {NORTH.entity_id, SOUTH.entity_id, EAST.entity_id}  # its mergers add no member
 
 
+def absorptions(events: Sequence[Event]) -> list[tuple[object, object, object]]:
+    changes = only(events, "federation.lifecycle").attribute("member_changes")
+    return [
+        (dict(change.items)["date"], dict(change.items)["nation"], dict(change.items).get("merged_into"))
+        for change in changes  # type: ignore[union-attr]
+    ]
+
+
+def test_a_federation_tells_the_members_absorbed_in_the_interval_it_dissolves() -> None:
+    situations, stream = unifying_federation()
+
+    changes = only(built(stream, situations), "federation.lifecycle").attribute("member_changes")
+
+    rows = [dict(change.items) for change in changes]  # type: ignore[union-attr]
+    assert [(row["nation"], row["transition"], row["merged_into"]) for row in rows] == [
+        (SOUTH, "removed", NORTH),
+        (EAST, "removed", NORTH),
+    ]
+
+
+def test_a_two_member_federation_dissolving_by_one_member_merging_into_the_other_tells_that_absorption() -> None:
+    situations = [
+        situation(K0, federations=[federation_row(UNION, [NORTH, EAST])]),
+        situation(K1, federations=[federation_row(UNION, [NORTH, EAST])]),
+        situation(K2),
+    ]
+    stream = [*merged(K2, NORTH, EAST, EAST_REGION), federation_event("federation.disappeared", K2)]
+
+    events = built(stream, situations)
+
+    assert [(nation, merged_into) for _, nation, merged_into in absorptions(events)] == [(EAST, NORTH)]
+
+
+def test_a_member_still_in_the_federation_at_dissolution_that_did_not_merge_gets_no_change() -> None:
+    situations, stream = unifying_federation(final=(NORTH, EAST, WEST))
+
+    assert [nation for _, nation, _ in absorptions(built(stream, situations))] == [SOUTH, EAST]
+
+
+def test_an_open_federation_tells_no_dissolution_absorption() -> None:
+    situations, stream = unifying_federation()
+    situations[-1] = situation(K2, federations=[federation_row(UNION, [NORTH])])
+    still_open = [item for item in stream if item.event_type != "federation.disappeared"]
+
+    assert [nation for _, nation, _ in absorptions(built(still_open, situations))] == [SOUTH]
+
+
+def test_a_member_removed_in_the_dissolution_interval_is_not_listed_twice() -> None:
+    situations, stream = unifying_federation()
+    stream.append(federation_event("federation.members_changed", K2, EAST, "removed"))
+
+    assert [nation for _, nation, _ in absorptions(built(stream, situations))] == [SOUTH, EAST]
+
+
 def tells_no_merger(events: Sequence[Event]) -> bool:
     lifecycle = only(events, "federation.lifecycle")
     return not set(lifecycle.constituents) & {merger.id for merger in of_type(events, "nation.merger")}
