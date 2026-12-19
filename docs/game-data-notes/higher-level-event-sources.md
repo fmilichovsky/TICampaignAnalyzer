@@ -673,6 +673,9 @@ trade, transfers, `Effect.*`, org trades, rewards and hashed labels are counted 
     United States breakaways (2043-03-16, 2044-11 to 2045-08). Four more claims came in an interval in which the
     nation's region count crossed zero: Borneo, Sumatra and England from 0 to 1, Tanzania from 3 to 0. Resist's
     earlier *hypothesis* under *Independence* holds: a released nation existed before, without regions.
+    The founding claims are cited by the release or breakaway and their regions carried in its `claims`, but they do
+    not date it: a nation and its claims only matter once it exists, so the event starts at its own interval's start.
+    In `resist-long` the Caliphate's release runs 2033-11-01 to 2034-01-11, not from its claims of 2033-06-23.
   - *Transformations.* In Resist, 4 nation-intervals had 2 or more distinct statistics among
     democracy, GDP, inequality, cohesion and unrest. Three of those 4 belong to a nation with a
     release, cession or takeover in the same interval, which already carries the shifts. The

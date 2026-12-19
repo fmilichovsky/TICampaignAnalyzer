@@ -290,6 +290,7 @@ class NarrativeBuilder:
         corroborating: Sequence[Event] = (),
         id_interval: str | None = None,
         standing: Summarize | None = None,
+        undating: Sequence[Event] = (),
     ) -> Event:
         """The ID is qualified by ``id_interval``, else by the first interval.
 
@@ -299,7 +300,8 @@ class NarrativeBuilder:
 
         A rule that overrides ``confidence``, ``open`` or ``starts_on`` documents why. ``corroborating`` events date
         only a start and never lower confidence: they precede the effect they corroborate. A kind's attributes are
-        checked by its constructor.
+        checked by its constructor. ``undating`` constituents are content, not timing: they are cited but never
+        decide the start.
 
         ``standing`` is the rule's own summary, the one that gave ``roles``, ``attributes`` and ``open``: with it, the
         event carries its standing at each of its intervals but the last (ADR-0025). A standing applies no minimum and
@@ -314,7 +316,8 @@ class NarrativeBuilder:
         supporting = [event for event in corroborating if event not in constituents]
         cited = [*constituents, *supporting]
         intervals = tuple(sorted({key for event in cited for key in _intervals(event)}, key=interval_sort_key))
-        starts = [dated for dated in map(_start, cited) if dated is not None]
+        skip = {item.id for item in undating}
+        starts = [dated for dated in (_start(e) for e in cited if e.id not in skip) if dated is not None]
         start = min(starts, key=lambda dated: dated.key) if starts else None
         if starts_on is not None:
             start = _Dated(starts_on, DateBasis.RECORD)
