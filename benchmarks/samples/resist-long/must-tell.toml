@@ -914,7 +914,7 @@ note = "Australia and New Zealand rejoin England. See recollection/terra_invicta
 [[entries]]
 title = "England reunifies with the European Union"
 concerns = ["England", "European Union"]
-types = ["nation.cession", "nation.expansion"]
+types = ["nation.merger"]
 period = [2044-06-16, 2045-08-01]
 floor = "major"
 source = "added"
@@ -923,7 +923,7 @@ note = "All 18 of England's regions and its 2 warheads pass to the EU (EU 35 -> 
 [[entries]]
 title = "England takes Canada"
 concerns = ["England", "Canada"]
-types = ["war.arc", "nation.merger", "nation.cession"]
+types = ["war.arc", "nation.expansion"]
 period = [2041-10-12, 2044-02-01]
 floor = "major"
 source = "recalled"
