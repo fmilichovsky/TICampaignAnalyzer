@@ -54,6 +54,7 @@ def crossing(
     after: float,
     *,
     rest: float | None = None,
+    causes: FrozenMap | None = None,
     subject: object = NORTH,
 ) -> Event:
     move = crossed(statistic, before, after)
@@ -71,6 +72,8 @@ def crossing(
     if rest is not None:
         reason = f"{statistic.capitalize()}Reason_MovementToRestValue"
         attributes.append(("causes", FrozenMap(((reason, rest),))))
+    elif causes is not None:
+        attributes.append(("causes", causes))
     return atomic(
         f"{BAND_CROSSED.event_type}/{subject.entity_id}/{statistic}",  # type: ignore[attr-defined]
         key,
@@ -233,8 +236,9 @@ def test_a_shift_scales_with_its_nations_power_share_and_a_landless_nation_dilut
     assert micro.significance.rank == max(level.rank - 1, Significance.MINOR.rank)
 
 
-def test_an_event_naming_the_nation_in_the_interval_explains_the_shift() -> None:
-    control = atomic(
+def takeover_anchor(cause: str) -> Event:
+    """RESISTANCE taking NORTH's executive in K1, with executive-change ``cause``."""
+    return atomic(
         f"faction.nation_control_changed/{NORTH.entity_id}/executive",
         K1,
         not_before=K0,
@@ -249,7 +253,7 @@ def test_an_event_naming_the_nation_in_the_interval_explains_the_shift() -> None
             point_count_before=0,
             point_count_after=0,
             points_moved=0,
-            cause="Politics",
+            cause=cause,
             recorded_on=None,
             new_executive=None,
             seat=None,
@@ -257,12 +261,37 @@ def test_an_event_naming_the_nation_in_the_interval_explains_the_shift() -> None
         ),
         status=EventStatus.INFERRED,
     )
-    event = crossing(K1, "democracy", 5.5, 6.5)
-    situations = reports(5.5, 6.5, 6.5, statistic="democracy")
+
+
+def democracy_fall(reason: str, delta: float) -> Event:
+    """NORTH's democracy 4.5 to 3.25, ``delta`` of it under ``reason`` and the rest under another reason."""
+    rest = round(3.25 - 4.5 - delta, 6)
+    return crossing(K1, "democracy", 4.5, 3.25, causes=FrozenMap(((reason, delta), ("DemReason_Effect", rest))))
+
+
+@pytest.mark.parametrize("cause", ["Coup", "RegimeChange"])
+def test_a_coup_takeover_explains_the_crossing_its_coup_drove(cause: str) -> None:
+    event = democracy_fall(f"DemReason_{cause}", -2.61)
+    situations = reports(4.5, 3.25, 3.25, statistic="democracy")
     assert built([event], situations) != []
-    assert built([control, event], situations) == []
+    assert built([takeover_anchor(cause), event], situations) == []
     elsewhere = crossing(K1, "democracy", 5.5, 6.5, subject=SOUTH)
-    assert [shift.event_type for shift in built([control, elsewhere], plain_reports())] == ["nation.government_shift"]
+    shifts = built([takeover_anchor(cause), elsewhere], plain_reports())
+    assert [shift.event_type for shift in shifts] == ["nation.government_shift"]
+
+
+def test_a_takeover_without_a_coup_explains_no_crossing() -> None:
+    event = democracy_fall("DemReason_Revolution", -2.61)
+    situations = reports(4.5, 3.25, 3.25, statistic="democracy")
+    (shift,) = built([takeover_anchor("Politics"), event], situations)
+    assert shift.event_type == "nation.government_shift"
+
+
+def test_a_coup_takeover_explains_no_crossing_that_happens_without_the_coup() -> None:
+    event = democracy_fall("DemReason_Coup", -0.25)
+    situations = reports(4.5, 3.25, 3.25, statistic="democracy")
+    (shift,) = built([takeover_anchor("Coup"), event], situations)
+    assert shift.event_type == "nation.government_shift"
 
 
 def test_a_merger_explains_the_band_shifts_of_both_nations() -> None:

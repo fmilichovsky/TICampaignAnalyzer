@@ -8,7 +8,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
 
-from ..analyzers.politics.bands import BANDS, COHESION_EXTREMES, crossed, crosses, rest_value_delta
+from ..analyzers.politics.bands import BANDS, COHESION_EXTREMES, coup_drove_crossing, crossed, crosses, rest_value_delta
 from ..analyzers.politics.nation_assets import GDP, STRENGTH
 from ..analyzers.politics.nation_economy import MONTHS_PER_QUARTER, TREND_QUARTERS
 from ..analyzers.politics.nation_population import DROP
@@ -32,6 +32,7 @@ from .geopolitics import (
     TAKEOVER,
     WAR_ARC,
     Absorptions,
+    is_coup_cause,
 )
 from .rulekit import (
     bounded_shifts,
@@ -201,15 +202,34 @@ def band_explainers(statistic: str) -> frozenset[str]:
 
 
 def explainer_of(crossing: Event, nation_id: EntityId, explainers: Sequence[Event]) -> Event | None:
-    """The first of ``explainers`` by ID that covers the crossing's interval with the nation in a role, if any."""
+    """The first of ``explainers`` by ID that covers the crossing's interval with the nation in a role, if any.
+
+    A takeover explains only a crossing its coup drove: it rests on a coup or regime change, and without the
+    crossing's coup deltas the crossing would not happen.
+    """
     key = interval_of(crossing.id)
     return next(
         (
             explainer
             for explainer in sorted(explainers, key=lambda item: item.id)
-            if key in explainer.intervals and any(ref.entity_id == nation_id for _, ref in explainer.roles)
+            if key in explainer.intervals
+            and any(ref.entity_id == nation_id for _, ref in explainer.roles)
+            and (explainer.event_type != TAKEOVER or _coup_drove(crossing, explainer))
         ),
         None,
+    )
+
+
+def _coup_drove(crossing: Event, takeover: Event) -> bool:
+    """Whether ``takeover`` rests on a coup or regime change and that coup drove ``crossing``."""
+    statistic = crossing.attribute("statistic")
+    before, after = number(crossing.attribute("before")), number(crossing.attribute("after"))
+    return (
+        is_coup_cause(takeover.attribute("cause"))
+        and isinstance(statistic, str)
+        and before is not None
+        and after is not None
+        and coup_drove_crossing(statistic, before, after, crossing.attribute("causes"))
     )
 
 

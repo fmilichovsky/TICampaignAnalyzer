@@ -85,6 +85,22 @@ Reasons seen in the maps beyond the ones already listed in the
 `DemReason_GovernmentPriority`, `DemReason_AtWar`, `UnrestReason_StabilizeMission`, `UnrestReason_OppressionPriority`,
 `UnrestReason_EventEffect`.
 
+### Coup, regime-change and revolution reasons
+
+Observed in resist-long (saves of 2033-01-01 and 2033-05-16, 2026-12-19). The trackers carry `GDPReason_Coup`,
+`CohesionReason_Coup`, `UnrestReason_Coup`, `DemReason_Coup`, the same three non-GDP statistics under
+`*Reason_RegimeChange` and `*Reason_Revolution`, and `InqReason_Revolution`; the keys are present at 0 on nations
+that never had the event. Nations with a non-zero `AllTime` entry: Coup 15 → 16, RegimeChange 3 → 3, Revolution
+1 → 3 (of the nations of each save).
+
+India, 2033-01-01 → 2033-05-16: democracy 6.04 → 3.25, with `DemReason_Revolution` 0 → -2.61 in the `AllTime` map;
+`UnrestReason_Revolution` 0 → -3.0 and `CohesionReason_Revolution` 0 → -1.33 in the same interval. Its
+`lastExecutiveChange` moved to 2033-02-26 with cause `Politics`. The same maps held `DemReason_Coup` -0.91,
+`UnrestReason_Coup` -0.40 and `CohesionReason_Coup` 0.35 from an earlier coup, unchanged across the interval. So a
+revolution moves the statistics under its own reason, and the executive change it brings has cause `Politics`, not
+`Coup`. *Hypothesis:* `*Reason_Coup` and `*Reason_RegimeChange` move only in an interval whose executive change has
+cause `Coup` or `RegimeChange`; not checked across every interval.
+
 ### The `history*` arrays
 
 All twenty `history*` arrays hold exactly 32 entries on every nation of every save, with values that differ from
