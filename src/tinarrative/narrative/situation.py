@@ -94,6 +94,10 @@ class NationSituation:
     statistics: tuple[tuple[str, Observed], ...]
     region_refs: Observed = field(default_factory=Unknown)
     """Read by the glossary; not part of ``to_dict``."""
+    capital: Observed = field(default_factory=Unknown)
+    """The capital region as the save names it; ``None`` for a nation without one. Not part of ``to_dict``."""
+    capital_template: str | None = None
+    """The capital region's ``templateName``; ``None`` when there is no capital or the region is not in the save."""
     alien: bool = False
     """The alien administration, which holds implicit claims on every region."""
     armies: Count = field(default_factory=Unknown)
@@ -394,6 +398,14 @@ def _count(value: Observed) -> Count:
     return value if isinstance(value, Unknown) else Unknown(UnknownReason.UNPARSEABLE)
 
 
+def _template(reader: _Reader, region: Observed) -> str | None:
+    if not isinstance(region, EntityRef):
+        return None
+    found = reader.state(region.entity_id)
+    name = found.get("templateName") if found is not None else None
+    return name if isinstance(name, str) else None
+
+
 def _war_parties(snapshot: SaveSnapshot) -> dict[EntityId, list[WarParty]]:
     parties: dict[EntityId, list[WarParty]] = defaultdict(list)
     for war in snapshot.wars:
@@ -434,6 +446,7 @@ def _nation(reader: _Reader, state: EntityState, wars: list[WarParty]) -> Nation
         unresolved = sum(isinstance(controller, Unknown) for controller in controllers)
 
     regions = state.get("regions")
+    capital = reader.resolved(state.get("capital"))
     owned = assets(reader.lookup, state, Side.AFTER)
     population = (
         reader.population(ref.entity_id for ref in regions if isinstance(ref, EntityRef))
@@ -454,6 +467,8 @@ def _nation(reader: _Reader, state: EntityState, wars: list[WarParty]) -> Nation
         population=population,
         statistics=tuple((name, state.get(name)) for name in STATISTICS),
         region_refs=reader.resolved(regions),
+        capital=capital,
+        capital_template=_template(reader, capital),
         alien=state.get("alienNation") is True,
         armies=owned.armies,
         navies=owned.navies,

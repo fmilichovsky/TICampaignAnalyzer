@@ -69,6 +69,7 @@ def campaign() -> SaveSnapshot:
             federation=federation_ref("60"),
             allies=(nation_ref("21"),),
             regions=(region_ref("40"), region_ref("41")),
+            capital=region_ref("41"),
             democracy=6.5,
             cohesion=5.0,
             unrest=1.5,
@@ -89,7 +90,7 @@ def campaign() -> SaveSnapshot:
         state(NATION, "24", AFTER, controlPoints=(point_ref("105"),)),
         point("105", "24", 1, faction_ref("2")),
         state(EntityDomain.REGION, "40", AFTER, populationInMillions=10.5),
-        state(EntityDomain.REGION, "41", AFTER, populationInMillions=4.5),
+        state(EntityDomain.REGION, "41", AFTER, populationInMillions=4.5, templateName="2026_Fixture"),
         state(EntityDomain.REGION, "42", AFTER, populationInMillions=1.0),
         state(
             EntityDomain.WAR,
@@ -182,6 +183,22 @@ def test_a_nation_reports_its_executive_holder_and_point_shares() -> None:
         "GDP": 900.0,
         "spaceFunding_year": Unknown(),
     }
+
+
+def test_a_nation_reports_its_capital_region_and_that_regions_template() -> None:
+    report = build_situation(campaign())
+
+    assert nation(report, "20").capital == named(region_ref("41"))
+    assert nation(report, "20").capital_template == "2026_Fixture"
+    assert nation(report, "21").capital == Unknown() and nation(report, "21").capital_template is None
+
+
+def test_a_nation_without_a_capital_has_no_capital_template() -> None:
+    states = [state(NATION, "30", AFTER, capital=None), state(NATION, "31", AFTER, capital=region_ref("99"))]
+    report = build_situation(snapshot(AFTER, *states))
+
+    assert (nation(report, "30").capital, nation(report, "30").capital_template) == (None, None)
+    assert nation(report, "31").capital_template is None
 
 
 def test_the_full_report_carries_allies_and_default_values() -> None:

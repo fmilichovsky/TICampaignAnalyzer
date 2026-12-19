@@ -32,6 +32,7 @@ from ..kinds.wars import DISAPPEARED as WAR_DISAPPEARED
 from ..model.entities import EntityDomain, EntityId, EntityRef
 from ..model.events import DateBasis, Event, Role, Significance
 from ..model.values import FieldValue, FrozenMap, Observed, number
+from ..model.world_areas import WorldArea
 from ..reconstruction.territorial import CONQUEST_LOG
 from .aggregation import AsOf, Join, MemberGate, NarrativeBuilder, Summary, days_between, interval_reports, present_in
 from .chronology import TIE_SEPARATOR, interval_of, interval_sort_key
@@ -66,6 +67,7 @@ from .rulekit import (
 )
 from .situation import NationSituation, SituationReport
 from .stream import EventStream
+from .world_areas import area_of
 
 TAKEOVER = control_kinds.TAKEOVER.event_type
 CONSOLIDATION = control_kinds.CONSOLIDATION.event_type
@@ -583,6 +585,9 @@ class TakeoverWaveRule:
     A wave is a run of routine turnovers: only trivial and minor takeovers join it. A major or campaign-defining
     takeover, such as a great power's government changing hands, stays a narrative event of its own and never joins a
     wave. ``member_gate`` declares that.
+
+    A wave is one faction's takeovers within one world area (ADR-0032): the area of the target's capital in the save
+    that ends the takeover's interval. A takeover with no area joins no wave.
     """
 
     settings: GeopoliticsSettings
@@ -603,22 +608,24 @@ class TakeoverWaveRule:
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         days = self.settings.takeover_wave_window_days
         gate = self.member_gate
-        by_actor: dict[EntityId, list[Event]] = defaultdict(list)
+        reports = interval_reports(situations)
+        by_group: dict[tuple[EntityId, WorldArea], list[Event]] = defaultdict(list)
         for takeover in by_type(stream, TAKEOVER):
             actor = _role(takeover, Role.ACTOR)
-            if actor is not None and gate.admits(takeover):
-                by_actor[actor].append(takeover)
+            area = _area_of(takeover, reports)
+            if actor is not None and area is not None and gate.admits(takeover):
+                by_group[(actor, area)].append(takeover)
         built = []
-        for faction_id in sorted_keys(by_actor):
-            for run in anchored(by_actor[faction_id], days):
+        for faction_id, area in sorted(by_group, key=lambda group: (group[0].sort_key, group[1].value)):
+            for run in anchored(by_group[(faction_id, area)], days):
                 nations = unique_refs(ref for event in run for role, ref in event.roles if role is Role.TARGET)
                 if len(nations) < gate.minimum:
                     continue
                 built.append(
                     build.summarized(
                         control_kinds.TAKEOVER_WAVE,
-                        self._summary,
-                        id_parts=[faction_id, *run.discriminator],
+                        partial(self._summary, area),
+                        id_parts=[faction_id, area.value, *run.discriminator],
                         id_interval=interval_of(run[0].id),
                         constituents=run,
                         join=Join.ENTITY,
@@ -626,16 +633,26 @@ class TakeoverWaveRule:
                 )
         return built
 
-    def _summary(self, as_of: AsOf) -> Summary:
+    def _summary(self, area: WorldArea, as_of: AsOf) -> Summary:
         """Each takeover as it stood by then."""
         run = as_of.constituents
         nations = unique_refs(ref for event in run for role, ref in event.roles if role is Role.TARGET)
         faction = next(ref for role, ref in run[0].roles if role is Role.ACTOR)
         return Summary(
             roles=((Role.ACTOR, faction), *((Role.TARGET, nation) for nation in nations)),
-            attributes=(("nations", nations), ("count", len(run))),
+            attributes=(("nations", nations), ("count", len(run)), ("area", area.value)),
             open=within(latest(run[0]), last_date(as_of.situations), self.settings.takeover_wave_window_days),
         )
+
+
+def _area_of(takeover: Event, reports: Mapping[str, tuple[SituationReport, SituationReport]]) -> WorldArea | None:
+    """The area of the target's capital in the save that shows the new executive."""
+    target = _role(takeover, Role.TARGET)
+    pair = reports.get(interval_of(takeover.id))
+    if target is None or pair is None:
+        return None
+    row = next((item for item in pair[1].nations if item.nation.entity_id == target), None)
+    return area_of(row.capital_template) if row is not None else None
 
 
 def _membership_windows(

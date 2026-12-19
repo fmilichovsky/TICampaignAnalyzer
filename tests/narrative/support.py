@@ -246,9 +246,10 @@ def nation_row(
     space_defence_regions: Observed = UNKNOWN,
     sto_fighters: Observed = UNKNOWN,
     nuclear_weapons: Observed = UNKNOWN,
+    capital_template: str | None = None,
 ) -> NationSituation:
     """A nation row; ``shares`` are points held per faction, ``statistics`` the values besides ``GDP``, the rest the
-    region count, the population and the asset fields."""
+    region count, the population, the asset fields and the template of the capital region."""
     return NationSituation(
         nation=item,
         executive=executive,  # type: ignore[arg-type]
@@ -273,6 +274,7 @@ def nation_row(
         space_defence_regions=space_defence_regions,  # type: ignore[arg-type]
         sto_fighters=sto_fighters,
         nuclear_weapons=nuclear_weapons,
+        capital_template=capital_template,
     )
 
 
