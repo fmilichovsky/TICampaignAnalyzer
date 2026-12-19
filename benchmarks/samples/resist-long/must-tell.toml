@@ -443,13 +443,13 @@ source = "recalled"
 note = "The EU and Japan step in to defend their ally; China stays neutral for fear of escalation on its land border. See recollection/terra_invicta_narrative_transcript.md#2-india-pakistan-southeast-asia-and-brunei-2030--2033: 'India declares war on Brunei'."
 
 [[entries]]
-title = "The Caliphate splits from Saudi Arabia"
+title = "The Caliphate splits from Saudi Arabia, claiming the Middle East and North Africa"
 concerns = ["Caliphate", "Saudi Arabia"]
 types = ["nation.release"]
-period = [2033-11-01, 2034-07-01]
+period = [2033-08-16, 2034-07-01]
 floor = "major"
 source = "recalled"
-note = "A new state around Mecca and Jeddah, aligned with and backed by the Security Bloc. See recollection/terra_invicta_narrative_transcript.md#3-caliphate-and-indonesia-2034: 'peacefully splits off from Saudi Arabia'."
+note = "A new state around Mecca and Jeddah, aligned with and backed by the Security Bloc. See recollection/terra_invicta_narrative_transcript.md#3-caliphate-and-indonesia-2034: 'peacefully splits off from Saudi Arabia'. Its initial ambitions: one nation 'by any means necessary'. See recollection/terra_invicta_narrative_transcript.md#6-india-coup-and-caliphate-expansion-2034: 'unify most of the Middle East and Muslim North Africa'."
 
 [[entries]]
 title = "The Resistance takes Indonesia from Exodus"
@@ -515,15 +515,6 @@ source = "recalled"
 note = "The Caliphate unifies Arabia's core. See recollection/terra_invicta_narrative_transcript.md#6-india-coup-and-caliphate-expansion-2034: 'absorbs the rest of former Saudi Arabia'."
 
 [[entries]]
-title = "The Caliphate claims the Middle East and North Africa"
-concerns = ["Caliphate"]
-types = ["nation.claims_declared"]
-period = [2033-08-16, 2033-08-16]
-floor = "major"
-source = "recalled"
-note = "Its ambitions disclosed: one nation 'by any means necessary'. See recollection/terra_invicta_narrative_transcript.md#6-india-coup-and-caliphate-expansion-2034: 'unify most of the Middle East and Muslim North Africa'."
-
-[[entries]]
 title = "The Caliphate conquers Yemen, the UAE and Oman, then the Levant and Uzbekistan"
 concerns = [{ name = "Caliphate", role = "actor" }]
 series = [
@@ -539,6 +530,15 @@ period = [2034-11-21, 2037-10-01]
 floor = "major"
 source = "recalled"
 note = "Swift invasions, assisted mainly by Japanese forces and backed by the EU, each ending in annexation. See recollection/terra_invicta_narrative_transcript.md#7-space-profitability-and-caliphate-wars-2035: 'military operations into Yemen'."
+
+[[entries]]
+title = "The Caliphate claims a Greater Caliphate"
+concerns = ["Caliphate"]
+types = ["nation.claims_declared"]
+period = [2036-05-01, 2036-07-23]
+floor = "major"
+source = "added"
+note = "A further expansion of its ambitions beyond its initial claims on the Middle East and North Africa: +33 then +24 regions."
 
 [[entries]]
 title = "Iran goes to war with the Security Bloc"
@@ -894,22 +894,13 @@ source = "added"
 note = "Tunisia absorbed (2044-11), then Israel's last region and a region of Nigeria taken (2045-08). Israel's two warheads go to zero in that save, but the Caliphate's count stays at 5: where they went is unclear."
 
 [[entries]]
-title = "The European Union releases England"
+title = "The European Union releases England, which claims the Commonwealth"
 concerns = ["European Union", "England"]
 types = ["nation.release"]
 period = [2041-10-12, 2044-02-01]
 floor = "major"
 source = "recalled"
-note = "England reborn. See recollection/terra_invicta_narrative_transcript.md#14-england-southern-cross-canada-and-the-united-states-2043: 'releases England as an independent nation'."
-
-[[entries]]
-title = "England claims the Commonwealth"
-concerns = ["England"]
-types = ["nation.claims_declared"]
-period = [2043-03-16, 2043-03-16]
-floor = "major"
-source = "recalled"
-note = "England's ambitions announced. See recollection/terra_invicta_narrative_transcript.md#14-england-southern-cross-canada-and-the-united-states-2043: 'reclaim its Commonwealth holdings'."
+note = "England reborn, its ambitions announced. See recollection/terra_invicta_narrative_transcript.md#14-england-southern-cross-canada-and-the-united-states-2043: 'releases England as an independent nation' and 'reclaim its Commonwealth holdings'."
 
 [[entries]]
 title = "The Southern Cross unifies with England"
