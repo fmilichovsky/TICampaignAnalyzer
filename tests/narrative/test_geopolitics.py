@@ -136,7 +136,15 @@ def point(key: str, after: EntityRef, subject: EntityRef = NORTH, point_ref: Ent
     )
 
 
-def shift(key: str, statistic: str, subject: EntityRef = NORTH, before: float = 1.0, after: float = 2.0) -> Event:
+def shift(
+    key: str,
+    statistic: str,
+    subject: EntityRef = NORTH,
+    before: float = 1.0,
+    after: float = 2.0,
+    reason: str | None = None,
+) -> Event:
+    """``reason`` names the tracker reason of the whole move; ``<statistic>Reason_Test`` by default."""
     return event(
         "nation.statistic_shifted",
         key,
@@ -147,7 +155,7 @@ def shift(key: str, statistic: str, subject: EntityRef = NORTH, before: float = 
             ("before", before),
             ("after", after),
             ("relative_change", abs(after - before) / before),
-            ("causes", FrozenMap(((f"{statistic}Reason_Test", after - before),))),
+            ("causes", FrozenMap(((reason or f"{statistic}Reason_Test", after - before),))),
         ),
     )
 
@@ -751,9 +759,11 @@ def test_precursors_are_the_factions_unrest_attempts_and_the_nations_unrest_shif
 
 
 def test_metric_shifts_are_attributes_citing_the_shift_events_and_never_constituents() -> None:
-    anchor = control(K1, "executive", RESISTANCE, SERVANTS, date="2032-03-01T00:00:00", date_basis=DateBasis.RECORD)
-    first = shift(K1, "democracy", before=5.0, after=3.0)
-    second = shift(K2, "democracy", before=3.0, after=2.0)
+    anchor = control(
+        K1, "executive", RESISTANCE, SERVANTS, cause="Coup", date="2032-03-01T00:00:00", date_basis=DateBasis.RECORD
+    )
+    first = shift(K1, "democracy", before=5.0, after=3.0, reason="DemReason_Coup")
+    second = shift(K2, "democracy", before=3.0, after=2.0, reason="DemReason_Coup")
     other = shift(K1, "GDP", subject=SOUTH)
     takeover = only(built([anchor, first, second, other], plain(K0, K1, K2)), "faction.takeover")
 
@@ -769,11 +779,32 @@ def test_metric_shifts_are_attributes_citing_the_shift_events_and_never_constitu
         "not_before": K0,
         "date": K1,
         "date_basis": "interval",
-        "causes": FrozenMap((("democracyReason_Test", -2.0),)),
+        "causes": FrozenMap((("DemReason_Coup", -2.0),)),
         "from_band": "Anocracy",
         "to_band": "Authoritarian",
         "events": (first.id,),
     }
+
+
+@pytest.mark.parametrize("cause", ["Coup", "RegimeChange"])
+def test_a_coup_takeover_carries_only_the_shifts_its_coup_drove(cause: str) -> None:
+    anchor = control(K1, "executive", RESISTANCE, SERVANTS, cause=cause)
+    driven = shift(K1, "democracy", before=5.0, after=3.0, reason=f"DemReason_{cause}")
+    other = shift(K1, "unrest", before=1.0, after=4.0)
+
+    takeover = only(built([anchor, driven, other], plain(K0, K1)), "faction.takeover")
+
+    assert shift_ids(takeover) == [driven.id]
+
+
+def test_a_takeover_without_a_coup_carries_no_metric_shifts() -> None:
+    anchor = control(K1, "executive", RESISTANCE, SERVANTS, cause="Politics")
+    stream = [anchor, shift(K1, "democracy", before=6.0, after=3.0, reason="DemReason_Revolution")]
+
+    takeover = only(built(stream, plain(K0, K1), GeopoliticsSettings(metric_shifts_max=0)), "faction.takeover")
+
+    assert takeover.attribute("metric_shifts") == ()
+    assert "metric_shifts_omitted" not in dict(takeover.attributes)
 
 
 # --- faction.consolidation ---------------------------------------------------------------------------------------
@@ -2064,8 +2095,8 @@ def scenario() -> tuple[list[Event], list[SituationReport]]:
         situation(K3, federations=[federation_row(UNION, [NORTH, WEST])]),
     ]
     stream = [
-        control(K1, "executive", RESISTANCE, SERVANTS, subject=WEST),
-        shift(K1, "democracy", WEST),
+        control(K1, "executive", RESISTANCE, SERVANTS, subject=WEST, cause="Coup"),
+        shift(K1, "democracy", WEST, reason="DemReason_Coup"),
         *annexation(K1, NORTH, SOUTH, SOUTH_REGION),
         *annexation(K2, NORTH, EAST, EAST_REGION),
         shift(K2, "GDP", NORTH),

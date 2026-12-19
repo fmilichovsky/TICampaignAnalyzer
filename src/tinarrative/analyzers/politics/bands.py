@@ -77,6 +77,9 @@ TOLERANCE = 1e-9
 REST_VALUE_SUFFIX = "_MovementToRestValue"
 """The cause reason of the game converging a statistic towards its rest value (``UnrestReason_MovementToRestValue``)."""
 
+COUP_SUFFIXES = ("Reason_Coup", "Reason_RegimeChange")
+"""The cause reasons of a coup and of a regime change (``DemReason_Coup``, ``UnrestReason_RegimeChange``)."""
+
 
 @dataclass(frozen=True)
 class Crossing:
@@ -129,10 +132,29 @@ def margin_crossing(statistic: str, before: float, after: float) -> Crossing | N
     return crossing if crossing is not None and crossing.margin >= MARGINS[statistic] - TOLERANCE else None
 
 
-def rest_value_delta(causes: FrozenMap) -> float:
-    """The delta under the rest-value reason of a cause-delta map (0 when absent)."""
+def _delta_under(causes: FrozenMap, suffixes: str | tuple[str, ...]) -> float:
+    """The summed numeric deltas of the reasons ending in ``suffixes`` (0 when absent)."""
     return sum(
         value
         for reason, value in causes.items
-        if reason.endswith(REST_VALUE_SUFFIX) and isinstance(value, int | float) and not isinstance(value, bool)
+        if reason.endswith(suffixes) and isinstance(value, int | float) and not isinstance(value, bool)
     )
+
+
+def rest_value_delta(causes: FrozenMap) -> float:
+    """The delta under the rest-value reason of a cause-delta map (0 when absent)."""
+    return _delta_under(causes, REST_VALUE_SUFFIX)
+
+
+def coup_delta(causes: FrozenMap) -> float:
+    """The delta under the coup and regime-change reasons of a cause-delta map (0 when absent)."""
+    return _delta_under(causes, COUP_SUFFIXES)
+
+
+def coup_drove_crossing(statistic: str, before: float, after: float, causes: object) -> bool:
+    """Whether the crossing from ``before`` to ``after`` would not happen without the coup deltas of ``causes``."""
+    coup = coup_delta(causes) if isinstance(causes, FrozenMap) else 0.0
+    if coup == 0 or crossed(statistic, before, after) is None:
+        return False
+    without_coup = after - coup
+    return crossed(statistic, before, without_coup) is None or (after > before) != (without_coup > before)

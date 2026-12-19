@@ -87,8 +87,8 @@ _Avoid_: child, sub-event, wave member ("wave" is part of some event type names,
 
 **Explained event**:
 An event that is not reported as a narrative event of its own because another event already accounts for it,
-without citing it: a nation's unrest crossing a band in the interval of its takeover, or a transfer of regions
-between the two nations of an annexation reading.
+without citing it: a nation's democracy crossing a band because of the coup that redistributed its government, or a
+transfer of regions between the two nations of an annexation reading.
 _Avoid_: carried event, absorbed event, consumed event (the event that explains it is read, never consumed)
 
 **Ambiguous**:
@@ -164,6 +164,12 @@ A faction gaining the remaining control points of a nation whose executive it al
 still does, so no government changed. Every point gained within a takeover's window belongs to that takeover
 instead.
 _Avoid_: takeover, tightening
+
+**Coup**:
+A councilor mission that redistributes a nation's control points to the factions that raised its unrest most, with a
+bonus point for the faction that ran it. A takeover it causes, and only that takeover, accounts for the coup's effect
+on the nation's statistics. A regime change, the government a war's winner installs in the loser, is handled the same
+way.
 
 ### Space warfare
 

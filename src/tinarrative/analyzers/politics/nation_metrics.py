@@ -22,6 +22,7 @@ from ...model.events import Event, EventSource, SourceRole
 from ...model.snapshot import SaveSnapshot
 from ...model.values import FrozenMap, Observed, Unknown
 from ..common import EventBuilder, Lookup, Side, primary
+from .bands import coup_delta
 
 PUBLIC_OPINION = "publicOpinion"
 SUSTAINABILITY_FIELD = "sustainability"
@@ -143,6 +144,20 @@ def is_shift(before: float, after: float, threshold: StatisticThreshold, days: f
     else:
         measured = abs(after - before)
     return measured >= threshold.limit(days)
+
+
+def coup_drove_shift(shift: Event) -> bool:
+    """Whether a ``nation.statistic_shifted`` would fall short of its threshold without its coup deltas."""
+    statistic, causes = shift.attribute("statistic"), shift.attribute("causes")
+    before, after = number(shift.attribute("before")), number(shift.attribute("after"))
+    threshold = STATISTIC_THRESHOLDS.get(statistic) if isinstance(statistic, str) else None
+    if threshold is None or before is None or after is None or not isinstance(causes, FrozenMap):
+        return False
+    coup = coup_delta(causes)
+    if coup == 0:
+        return False
+    days = number(shift.attribute("interval_days"))
+    return is_shift(before, after, threshold, days) and not is_shift(before, after - coup, threshold, days)
 
 
 class NationMetricAnalyzer:

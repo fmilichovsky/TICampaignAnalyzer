@@ -37,6 +37,7 @@ from tinarrative.kinds.registry import kind_for
 from tinarrative.model.events import SIGNIFICANCE_ORDER, Role
 from tinarrative.model.kinds import Novelty, Reason
 from tinarrative.model.principles import Principle
+from tinarrative.model.values import FrozenMap
 from tinarrative.narrative import NARRATIVE_RULES, default_member_gates
 from tinarrative.narrative.measures import MEASURES
 from tinarrative.narrative.novelty import occurrences
@@ -304,10 +305,17 @@ def test_an_event_a_reading_or_a_shift_covers_is_explained_by_it() -> None:
         "nation.band_crossed/nation:20",
         key,
         entities=(north,),
-        attributes=(("statistic", "unrest"),),
+        attributes=(
+            ("statistic", "unrest"),
+            ("before", 2.5),
+            ("after", 3.5),
+            ("causes", FrozenMap((("UnrestReason_Coup", 1.0),))),
+        ),
     )
     takeover = replace(
-        atomic("faction.takeover/nation:20/faction:15", key, entities=(resistance, north)),
+        atomic(
+            "faction.takeover/nation:20/faction:15", key, entities=(resistance, north), attributes=(("cause", "Coup"),)
+        ),
         intervals=(key,),
         roles=((Role.ACTOR, resistance), (Role.TARGET, north)),
     )

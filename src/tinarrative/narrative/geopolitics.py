@@ -16,6 +16,7 @@ from ..analyzers.military.armies import DISAPPEARED as ARMY_DISAPPEARED
 from ..analyzers.politics.control_points import DISAPPEARED as POINT_DISAPPEARED
 from ..analyzers.politics.control_points import LOSS_RECORDED as POINT_LOSS_RECORDED
 from ..analyzers.politics.nation_assets import GDP
+from ..analyzers.politics.nation_metrics import coup_drove_shift
 from ..config import GeopoliticsSettings
 from ..kinds import control as control_kinds
 from ..kinds import nations as nation_kinds
@@ -107,6 +108,8 @@ INDEPENDENCE_CAUSE = "Independence"
 PRECURSOR_STATISTICS = frozenset({"unrest", "publicOpinion"})
 TAKEOVER_LEDGER_LABELS = frozenset({"Coup", "Purge", "Crackdown"})
 """Mission charges that corroborate a takeover under the bounds of ADR-0010."""
+COUP_CAUSES = frozenset({"Coup", "RegimeChange"})
+"""The executive-change causes of a coup takeover: only its takeover accounts for its effect on the statistics."""
 READINGS = (UNIFICATION, ANNEXATION, INDEPENDENCE)
 """A gain without one of these readings is a cession candidate."""
 MERGED_TERRITORY = frozenset({TERRITORY_GAINED, TERRITORY_LOST})
@@ -427,9 +430,8 @@ class TakeoverRule:
         recorded = {} if record is None else dict(record.attributes)
         first_after = reports.get(intervals_of(anchors[:1])[0]) if anchors else None
         rank = first_after[1].rank(nation.entity_id, GDP) if first_after is not None else None
-        cause = next(
-            (value for value in (anchor.attribute("cause") for anchor in anchors) if isinstance(value, str)), None
-        )
+        causes = [value for value in (anchor.attribute("cause") for anchor in anchors) if isinstance(value, str)]
+        cause = next((value for value in causes if is_coup_cause(value)), next(iter(causes), None))
         roles = [(Role.ACTOR, actor), (Role.TARGET, nation)]
         if loser is not None:
             roles.append((Role.LOSER, loser))
@@ -444,7 +446,9 @@ class TakeoverRule:
                 ("consolidated", any(anchor.attribute("scope") == "sole" for anchor in anchors)),
                 ("gdp_rank", rank),
                 *bounded_shifts(
-                    metric_shifts(stream, [nation.entity_id], intervals), roles, self.settings.metric_shifts_max
+                    metric_shifts(_coup_shifts(stream, nation.entity_id, cause), [nation.entity_id], intervals),
+                    roles,
+                    self.settings.metric_shifts_max,
                 ),
             ),
             open=_holds_executive_only(as_of.situations, nation.entity_id, actor.entity_id),
@@ -462,6 +466,18 @@ class TakeoverRule:
                 if candidates == {actor.entity_id}:
                     found.update((charge.id, charge) for charge in labelled)
         return list(found.values())
+
+
+def is_coup_cause(cause: Observed) -> bool:
+    """Whether a takeover's executive cause is a coup or a regime change."""
+    return cause in COUP_CAUSES
+
+
+def _coup_shifts(stream: EventStream, nation_id: EntityId, cause: Observed) -> list[Event]:
+    """The nation's statistic shifts a coup takeover's coup drove; none for any other takeover."""
+    if not is_coup_cause(cause):
+        return []
+    return [event for event in stream.of_subject(nation_id, STATISTIC_SHIFTED) if coup_drove_shift(event)]
 
 
 def _gained_by(point: Event, nation: EntityRef, actor: EntityRef) -> bool:
