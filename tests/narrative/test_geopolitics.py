@@ -2092,6 +2092,8 @@ def test_a_release_cites_the_claims_the_nation_was_formed_with_and_its_later_cla
     assert set(release.constituents) == {anchor.id, founding.id, at_release.id}
     assert release.attribute("claims") == (NORTH_REGION, SOUTH_REGION)
     assert release.id == only(built([anchor], situations), "nation.release").id
+    alone = only(built([anchor], situations), "nation.release")
+    assert (release.start, release.start_basis) == (alone.start, alone.start_basis)
     assert describe_event(release) == "Northland (nation:20) released Eastland (nation:22), claiming 2 regions"
     assert only(events, "nation.claims_declared").constituents == (later.id,)
 

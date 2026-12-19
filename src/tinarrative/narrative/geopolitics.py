@@ -1045,9 +1045,10 @@ class IndependenceRule:
     """``nation.release`` / ``nation.breakaway``: a nation became independent, with its own events that follow.
 
     ``executive_faction`` is context, never a claim that the faction acted. The claims the nation was formed with are
-    cited and their regions lifted into ``claims``: every claims change of its while it held no regions, from its
-    previous independence (else the first save) through this one's interval, whatever the window. They are what the
-    nation would be, which ``ClaimsDeclaredRule`` never tells on its own.
+    cited and their regions lifted into ``claims``, but they never date it: a nation and its claims only matter once it
+    exists, so the start is its own interval's. The claims are every claims change of the nation while it held no
+    regions, from its previous independence (else the first save) through this one's interval, whatever the window.
+    They are what the nation would be, which ``ClaimsDeclaredRule`` never tells on its own.
     """
 
     settings: GeopoliticsSettings
@@ -1097,6 +1098,7 @@ class IndependenceRule:
                     nation_kinds.RELEASE if released else nation_kinds.BREAKAWAY,
                     id_parts=[nation.entity_id],
                     constituents=[*constituents, *founding],
+                    undating=founding,
                     roles=roles,
                     join=Join.ENTITY,
                     id_interval=interval,
