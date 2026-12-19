@@ -81,7 +81,7 @@ class DiplomaticRealignmentRule:
         built = []
         for nation_id in sorted_keys(by_nation):
             summarize = partial(self._realignment, stream, reports, nation_id)
-            for run in chained(by_nation[nation_id], days):
+            for run in chained(by_nation[nation_id], days, stream):
                 partners = unique_refs(_partner(nation_id, event) for event in run)
                 if len(partners) < self.settings.realignment_min_partners:
                     continue

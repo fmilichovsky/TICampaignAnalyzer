@@ -617,7 +617,7 @@ class TakeoverWaveRule:
                 by_group[(actor, area)].append(takeover)
         built = []
         for faction_id, area in sorted(by_group, key=lambda group: (group[0].sort_key, group[1].value)):
-            for run in anchored(by_group[(faction_id, area)], days):
+            for run in anchored(by_group[(faction_id, area)], days, stream):
                 nations = unique_refs(ref for event in run for role, ref in event.roles if role is Role.TARGET)
                 if len(nations) < gate.minimum:
                     continue
@@ -1308,7 +1308,7 @@ class ExpansionRule:
         days = self.settings.expansion_gap_days
         built = []
         for gainer_id in sorted_keys(gains):
-            for run in chained(gains[gainer_id], days):
+            for run in chained(gains[gainer_id], days, stream):
                 if len(run) >= 2:
                     built.append(self._expansion(stream, build, run, aggregates.get(gainer_id, [])))
         return built

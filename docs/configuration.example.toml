@@ -1,7 +1,8 @@
 # Copy this file and keep only the settings you change.
 
 [events] # events --narrative, narrate and councilors
-# Larger gaps combine changes into longer episodes; smaller gaps split them sooner.
+# How long an episode can go quiet before it is over: a later event starts a new episode. An event known only by
+# its save interval counts from the interval's middle. Larger gaps make longer episodes; smaller gaps split them sooner.
 episode_gap_days = 365
 # Larger lists show more nations in rankings and economy summaries (1-20).
 top_nations = 10

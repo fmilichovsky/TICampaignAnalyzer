@@ -99,7 +99,7 @@ class MilitaryBuildupRule:
         built = []
         minimum = self.settings.buildup_min_armies
         for nation_id in sorted_keys(grouped):
-            for run in chained(grouped[nation_id], BUILDUP_WINDOW_DAYS):
+            for run in chained(grouped[nation_id], BUILDUP_WINDOW_DAYS, stream):
                 before, after = _army_counts(reports, nation_id, run)
                 if before is None or after is None:
                     continue
@@ -254,7 +254,7 @@ class SpaceProgramGrowthRule:
         grouped = by_subject(growth)
         built = []
         for nation_id in sorted_keys(grouped):
-            for run in chained(grouped[nation_id], self.settings.space_assets_window_days):
+            for run in chained(grouped[nation_id], self.settings.space_assets_window_days, stream):
                 keys = intervals_of(run)
                 if subject(run[0]) is None or keys[0] not in reports or keys[-1] not in reports:
                     continue
