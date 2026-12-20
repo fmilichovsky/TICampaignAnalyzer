@@ -97,8 +97,8 @@ class SpaceSettings:
     """Thresholds and windows of the space narrative rules (``narrative.space``); windows in game days."""
 
     campaign_gap_days: int = _int(270, 0)
-    """Battle outcomes of one killer and victim pair chain into one space campaign while each follows the previous
-    one this soon."""
+    """Space losses between one pair of factions extend a space campaign while each comes this soon after the
+    campaign's latest one and shares a theatre or a ship with it (ADR-0034)."""
     colonisation_window_days: int = _int(180, 0)
     """First habs on new bodies of one faction this soon after the first form one colonisation wave."""
     buildup_min_ships: int = _int(5, 2)

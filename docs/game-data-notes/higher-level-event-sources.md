@@ -703,10 +703,10 @@ trade, transfers, `Effect.*`, org trades, rewards and hashed labels are counted 
 - **Narrative rules (space)** (observed 2026-10-20 for the template names, from the latest older save;
   the other counts are the space observations of 2026-10-18 above; evidence for the space narrative
   rules and the defaults of `config.SpaceSettings`).
-  - *Space campaign.* `faction.space_losses` of either direction and `faction.combat_recorded` of both
-    factions anchor one campaign per unordered faction pair. The older saves had few events per pair, so the
-    campaign gap (365 days) is a *hypothesis* sized to the longest observed save interval, not a measured
-    distribution.
+  - *Space campaign.* `faction.space_losses` of either direction between one unordered faction pair form its
+    campaigns, held together by theatre or by the ships that fought (ADR-0034); a `faction.combat_recorded`
+    joins only the one campaign of its pair covering its interval. The campaign gap is the shared episode gap
+    (270 days, ADR-0033); the older saves had few events per pair, so it is not a measured distribution.
   - *Colonisation wave.* `faction.first_hab_on_body` occurred 0, 0, 2 and 5 times per interval in
     the older saves and 0 and 2 in the newer ones, so a wave of two or more needs a window longer
     than one short interval; 180 days is a *hypothesis*.

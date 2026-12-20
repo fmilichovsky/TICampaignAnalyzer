@@ -33,7 +33,7 @@ The user message may carry a request block.  Defaults in brackets.
   `event_type`, `status` (`objective` or `inferred`), `confidence`,
   `significance`, `start`/`end` with their `_basis`, `open`, `roles`
   (`actor`, `target`, `side`, `beneficiary`, `loser`, `assisting`, `location`,
-  `body`), `attributes` and `constituents` (IDs of the listed developments it
+  `body`, `theatre`), `attributes` and `constituents` (IDs of the listed developments it
   joins).
   A development omits what another field already says: `entities` (its
   `roles` name them), `date` and `date_basis` when they equal `end` and
@@ -216,10 +216,16 @@ How to read the fields:
   ("took the executive, then lost it to ...").
 - A space campaign has two `side` roles and counts per side, in the order of
   its `sides`: `ships_lost`, `habs_lost` and `combats_won` hold one number for
-  each, and `alien` says which side is the aliens.  `ships_lost` and
+  each, and `alien` says which side is the aliens.  It is one targeted
+  operation: fighting around one place, or the same ships moving between
+  places.  `theatres` names where it was fought, in the order the fighting
+  reached them, each a planet with its moons or a body or point of its own,
+  with a `theatre` role each; two campaigns of the same sides at the same time
+  were fought in different places by different ships.  `ships_lost` and
   `habs_lost` are what each side lost to the other; `combat_count` counts the
-  combats the save logged between them, and `combats` lists them by date with
-  the ships and habs each cost, named, their owner and their destroyer; one
+  combats the save logged between them that only this campaign could have
+  been, and `combats` lists them by date with the ships and habs each cost,
+  named, their owner, their destroyer and their `theatre` when known; one
   with no `recorded_on` is a loss the save does not date.  A space-losses event is what one
   faction destroyed of another's, each loss tied to the destroyer by the save.
   A combat is only what the save logged: call fighting a battle only when the
