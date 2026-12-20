@@ -3060,7 +3060,8 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
         metavar="NAME",
         help=(
             "Keep only the events view's events that link every one of these nation, faction or federation names "
-            "under the role rule, in every tier; comma-separated, repeatable."
+            "under the role rule, in every tier, atomic and reconstructed rows too (a must-tell draft reads narrative "
+            "events only); comma-separated, repeatable."
         ),
     )
     report.add_argument(

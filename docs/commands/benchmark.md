@@ -602,7 +602,7 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | `--name NAME` | Look these nation or faction names up in the names view, or name the nations of the nation-field view; comma-separated, repeatable (names view default: list the renamed entities). |
 | `--field FIELD` | The parsed nation field the nation-field view gives per save, by its save spelling, or controlPointHolders for who holds the nation (one per call). |
 | `--entry TITLE` | Print only the must-tell view's entry or draft of this exact title, its lists uncut. |
-| `--concern NAME` | Keep only the events view's events that link every one of these nation, faction or federation names under the role rule, in every tier; comma-separated, repeatable. |
+| `--concern NAME` | Keep only the events view's events that link every one of these nation, faction or federation names under the role rule, in every tier, atomic and reconstructed rows too (a must-tell draft reads narrative events only); comma-separated, repeatable. |
 | `--text WORD` | Keep only the events view's events whose label or any entity's name contains one of these words, in any case, in every tier; comma-separated, repeatable. |
 | `--tier TIER` | List the events view's events in these tiers, as the tiers view counts them, atomic and reconstructed rows included (top-level, member, cited-only, explained, below, or all); comma-separated, repeatable (default: top-level). |
 | `--one-line` | Print the events view as one line per event, uncut, for scanning (default: three lines and a cap). |
@@ -714,7 +714,8 @@ tinarrative benchmark calibrate report --view events --type nation.cession --tie
 ```
 
 `--concern NAME` (comma-separated, repeatable) keeps only the events that link **every** named entity by the
-[role rule](#the-role-rule), or mention a lone one, in every tier, atomic and reconstructed rows included.
+[role rule](#the-role-rule), or mention a lone one, in every tier, atomic and reconstructed rows included. Must-tell
+candidates and drafts read narrative events only, so a row listed here may be no candidate.
 A name resolves through the [names view's](#drafting-a-must-tell-list) resolver, by any name the entity ever held, so
 an old and a new name find the same events; a name that stands for no entity stops the report with exit code 2. In
 a campaign without that entity no event is kept. `--one-line` prints the events view as one line per event, uncut and without the reasons, for scanning:
@@ -988,6 +989,9 @@ row holds no role. The readers:
 | The must-tell view's crowd and blind spots, the crowding view, the smells view's repeats, the compare comment's stable key | centers on |
 | A must-tell entry about the whole world | mentions nobody |
 
+The first row's readers share the rule but not the rows: the must-tell view's candidates and drafts read narrative
+events only, while `--concern` also reads atomic and reconstructed rows.
+
 ### The must-tell view
 
 `--view must-tell` matches each campaign's [must-tell list](../../benchmarks/README.md#must-tell-lists) against the
@@ -1105,7 +1109,9 @@ afresh, like the must-tell view, and `--campaign` picks the campaigns.
 window ([report settings](#report-settings)) on each side and snapped outward to the saves, concerning every concern
 that resolves, in its role, by the [role rule](#the-role-rule); with a series, with each part that resolves in turn.
 They print best first, each with its id and the first and last save
-showing it; the text caps them at 15. The draft's **period**:
+showing it; the text caps them at 15. An atomic or reconstructed event that `--concern` lists is never a draft
+candidate, only a narrative one is; the narrative event that cites it states it, and the events view shows that event
+beside it. A cited-only narrative event is a candidate: a draft does not filter by package tier. The draft's **period**:
 
 | Status | Period |
 | --- | --- |
