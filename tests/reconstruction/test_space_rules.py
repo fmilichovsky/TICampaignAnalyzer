@@ -861,7 +861,7 @@ def test_a_ship_loss_is_placed_only_in_the_one_theatre_both_sides_were_in(
     _, inferred = run(skirmish(victim, destroyer))
     event = only(inferred, SPACE_LOSSES)
     assert theatre_of(event) == theatre
-    assert event.id.endswith("faction:16") is not bool(theatre)
+    assert event.id == "/".join(("faction.space_losses/faction:15/faction:16", *theatre))
 
 
 @pytest.mark.parametrize(

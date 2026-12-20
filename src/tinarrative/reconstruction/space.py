@@ -474,10 +474,6 @@ def _names(value: tuple[Observed, ...]) -> list[str]:
     return [item for item in value if isinstance(item, str)]
 
 
-Place = frozenset[EntityId]
-"""One side's candidate theatres for a loss."""
-
-
 @dataclass(frozen=True)
 class _HullGains:
     """The hull classes one ship's own ``kills`` gained in the interval (``TISpaceShipState.kills`` names hulls)."""
@@ -507,7 +503,6 @@ class _Battlefield:
     def __init__(self, context: SpaceContext) -> None:
         self.context = context
         self.theatres = {Side.BEFORE: Theatres(context.before), Side.AFTER: Theatres(context.after)}
-        self.refs: dict[EntityId, EntityRef] = {}
         self.gains: dict[EntityId, list[_HullGains]] = defaultdict(list)
         changes = {change.entity_id: change for change in context.index.fields(EntityDomain.SHIP, SHIP_KILLS_FIELD)}
         for ship in context.after.ships:
@@ -526,24 +521,23 @@ class _Battlefield:
         fleet = self._fleet(ship_id, side)
         return self.context.faction_of(fleet.entity_id, side) if fleet is not None else None
 
-    def _theatre(self, fleet: EntityRef | None, side: Side) -> set[EntityId]:
-        if fleet is None:
-            return set()
-        state = self.context.lookup.state(fleet.entity_id, side)
-        theatre = self.theatres[side].of(state.get("barycenter")) if state is not None else None
-        if theatre is None:
-            return set()
-        self.refs[theatre.entity_id] = self.context.ref(theatre.entity_id, theatre) or theatre
-        return {theatre.entity_id}
+    def _own(self, ref: EntityRef) -> EntityRef:
+        """``ref`` with its entity's display name when the entity is normalized."""
+        return self.context.ref(ref.entity_id, ref) or ref
 
-    def _fleets_place(self, ships: Iterable[EntityId]) -> set[EntityId]:
-        """The theatres of the fleets ``ships`` were in at either save."""
-        return {
-            theatre
-            for ship_id in ships
-            for side in (Side.BEFORE, Side.AFTER)
-            for theatre in self._theatre(self._fleet(ship_id, side), side)
-        }
+    def _fleet_theatre(self, fleet: EntityRef | None, side: Side) -> dict[EntityId, EntityRef]:
+        """The theatre ``fleet`` was in at ``side``, by ID; empty at Sol or when unknown."""
+        state = self.context.lookup.state(fleet.entity_id, side) if fleet is not None else None
+        theatre = self.theatres[side].of(state.get("barycenter")) if state is not None else None
+        return {theatre.entity_id: self._own(theatre)} if theatre is not None else {}
+
+    def _ships_theatres(self, ships: Iterable[EntityId]) -> dict[EntityId, EntityRef]:
+        """The theatres of the fleets ``ships`` were in at either save, by ID."""
+        found: dict[EntityId, EntityRef] = {}
+        for ship_id in ships:
+            for side in (Side.BEFORE, Side.AFTER):
+                found.update(self._fleet_theatre(self._fleet(ship_id, side), side))
+        return found
 
     def destroyer_ships(self, destroyer: EntityId, lost: Event) -> list[_HullGains]:
         """The destroyer's ships whose own ``kills`` gained the lost ship's hull class."""
@@ -560,7 +554,7 @@ class _Battlefield:
             for ref in (members if isinstance(members, tuple) else ())
             if isinstance(ref, EntityRef) and self.context.lookup.state(ref.entity_id, Side.AFTER) is not None
         ]
-        return fleet, [self.context.ref(ref.entity_id, ref) or ref for ref in mates]
+        return fleet, [self._own(ref) for ref in mates]
 
     def docked_ships(self, victim: EntityId, hab: EntityRef) -> list[EntityRef]:
         """The ships of the victim's fleets docked at ``hab`` in the earlier save."""
@@ -573,9 +567,7 @@ class _Battlefield:
                 continue
             members = fleet.get("ships")
             found.extend(
-                self.context.ref(ref.entity_id, ref) or ref
-                for ref in (members if isinstance(members, tuple) else ())
-                if isinstance(ref, EntityRef)
+                self._own(ref) for ref in (members if isinstance(members, tuple) else ()) if isinstance(ref, EntityRef)
             )
         return found
 
@@ -585,18 +577,20 @@ class _Battlefield:
         """The one theatre both sides' fleets were in at either save; one side's alone when the other is unknown.
 
         The victim's side counts its lost ship's fleet in the earlier save, so a fleet wiped out is still placed."""
-        sides: list[Place] = []
+        sides: list[dict[EntityId, EntityRef]] = []
         if fleet is not None or mates:
-            sides.append(frozenset(self._theatre(fleet, Side.BEFORE) | self._fleets_place(r.entity_id for r in mates)))
+            sides.append(
+                {**self._fleet_theatre(fleet, Side.BEFORE), **self._ships_theatres(ref.entity_id for ref in mates)}
+            )
         if destroyers:
-            sides.append(frozenset(self._fleets_place(gain.ship.entity_id for gain in destroyers)))
-        candidates = frozenset.intersection(*sides) if sides else frozenset()
-        return self.refs[next(iter(candidates))] if len(candidates) == 1 else None
+            sides.append(self._ships_theatres(gain.ship.entity_id for gain in destroyers))
+        shared = set.intersection(*(set(side) for side in sides)) if sides else set()
+        return sides[0][next(iter(shared))] if len(shared) == 1 else None
 
     def hab_theatre(self, hab: Event) -> EntityRef | None:
         body = hab.attribute("body")
         theatre = self.theatres[Side.BEFORE].of(body) or self.theatres[Side.AFTER].of(body)
-        return self.context.ref(theatre.entity_id, theatre) if theatre is not None else None
+        return self._own(theatre) if theatre is not None else None
 
 
 def _hulls(value: Observed) -> list[str]:
