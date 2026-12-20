@@ -13,17 +13,19 @@ from tests.analyzers.support import (
     by_type,
     faction_ref,
     fleet_ref,
+    hab_ref,
     named,
     pair,
     ranked,
     record_set,
+    ship_ref,
     snapshot,
     state,
 )
 from tests.reconstruction.support import Scenario, assert_traceable, lines_of, only, run
 from tinarrative.kinds import describe_event
 from tinarrative.model.entities import EntityDomain, EntityId, EntityRef, IdentityConfidence
-from tinarrative.model.events import Confidence, DateBasis, Significance, SourceRole
+from tinarrative.model.events import Confidence, DateBasis, Event, Significance, SourceRole
 from tinarrative.model.records import (
     CombatEntry,
     DestructionEntry,
@@ -352,6 +354,114 @@ def vanished_ships(*names: str) -> dict[str, Ship]:
     return {str(61 + index): ("90", name) for index, name in enumerate(names)}
 
 
+# --- Scenarios: where a space loss was fought, and by which ships -----------------------------------------------
+
+SOL, EARTH, LUNA, MERCURY, MARS = "1", "2", "3", "4", "5"
+BODIES = {SOL: None, EARTH: SOL, LUNA: EARTH, MERCURY: SOL, MARS: SOL}
+"""Space bodies by their parent: Sol, Earth and its moon, and two other planets."""
+FRIGATE, CORVETTE = "Frigate", "Corvette"
+DESIGNS = FrozenMap(
+    (
+        ("FixtureFrigate", FrozenMap((("hullName", FRIGATE),))),
+        ("FixtureCorvette", FrozenMap((("hullName", CORVETTE),))),
+    )
+)
+"""Every faction's ship designs, by ``dataName``."""
+
+Fleet = tuple[str, str, str | None]
+"""A fleet's faction key, the body it is at, and the hab it is docked at (``None`` when not docked)."""
+Vessel = tuple[str, str, str, tuple[str, ...]]
+"""A ship's fleet key, display name, design (``FixtureFrigate`` or ``FixtureCorvette``) and the hulls it killed."""
+
+
+def battle(
+    fleets: tuple[Mapping[str, Fleet], Mapping[str, Fleet]],
+    ships: tuple[Mapping[str, Vessel], Mapping[str, Vessel]],
+    *,
+    gained: tuple[str, ...] = (),
+    habs: tuple[Mapping[str, Hab], Mapping[str, Hab]] = ({}, {}),
+    destroyed: tuple[str, str] | None = None,
+) -> Scenario:
+    """Factions 15 and 16 with ``DESIGNS``, the bodies of ``BODIES`` and the given fleets, ships and habs (each
+    before, after); faction 15's ``Kills`` against 16 gains ``gained``, and ``destroyed`` (hab type, body) is a hab
+    faction 15 destroyed according to faction 16's destruction log."""
+
+    def states(save: str, side: int) -> list[EntityState]:
+        found = [
+            state(FACTION, "15", save, shipDesigns=DESIGNS),
+            state(FACTION, "16", save, shipDesigns=DESIGNS),
+            *(
+                state(EntityDomain.SPACE_BODY, key, save, barycenter=body(parent) if parent else None)
+                for key, parent in BODIES.items()
+            ),
+        ]
+        for key, (faction, hab_type, place, *_) in sorted(habs[side].items()):
+            where = place if isinstance(place, EntityRef) else body(place)
+            found.append(
+                state(HAB, key, save, faction=faction_ref(faction), habType=hab_type, barycenter=where, **WORKING)
+            )
+        for key, (faction, place, docked) in sorted(fleets[side].items()):
+            members = tuple(ship_ref(ship) for ship, vessel in sorted(ships[side].items()) if vessel[0] == key)
+            found.append(
+                state(
+                    EntityDomain.FLEET,
+                    key,
+                    save,
+                    faction=faction_ref(faction),
+                    barycenter=body(place),
+                    dockedLocation=hab_ref(docked) if docked else None,
+                    ships=members,
+                )
+            )
+        for key, (fleet, name, design, hulls) in sorted(ships[side].items()):
+            ship = state(EntityDomain.SHIP, key, save, fleet=fleet_ref(fleet), templateName=design, kills=hulls)
+            found.append(replace(ship, ref=replace(ship.ref, name=name)))
+        return found
+
+    log = (destruction(0, destroyed[0], destroyed[1], IN_INTERVAL),) if destroyed else ()
+    return pair(
+        snapshot(
+            BEFORE,
+            *states(BEFORE, 0),
+            records=(kills(BEFORE, PLAYER, (ENEMY, (OLD_KILL,))), destruction_log(BEFORE, ENEMY)),
+        ),
+        snapshot(
+            AFTER,
+            *states(AFTER, 1),
+            records=(kills(AFTER, PLAYER, (ENEMY, (OLD_KILL, *gained))), destruction_log(AFTER, ENEMY, *log)),
+        ),
+    )
+
+
+def skirmish(
+    victim: tuple[str, str], destroyer: tuple[str, str], *, credited: bool = True, survivor: bool = True
+) -> Scenario:
+    """Faction 15's ship 50 (fleet 80) destroys faction 16's frigate 61 ``Alpha`` of fleet 90 (with ship 60, which
+    survives unless not ``survivor``). Each fleet is at the bodies given (before, after); ship 50's kills gain the
+    frigate's hull when ``credited``."""
+    hunter: Vessel = ("80", "Hunter", "FixtureCorvette", ())
+    return battle(
+        (
+            {"80": ("15", destroyer[0], None), "90": ("16", victim[0], None)},
+            {"80": ("15", destroyer[1], None), **({"90": ("16", victim[1], None)} if survivor else {})},
+        ),
+        (
+            {"50": hunter, "60": ("90", "Mate", "FixtureFrigate", ()), "61": ("90", "Alpha", "FixtureFrigate", ())},
+            {
+                "50": (*hunter[:3], (FRIGATE,) if credited else ()),
+                **({"60": ("90", "Mate", "FixtureFrigate", ())} if survivor else {}),
+            },
+        ),
+        gained=("Alpha",),
+    )
+
+
+def theatre_of(event: Event) -> list[str]:
+    """The ID of the event's theatre, or nothing when it has none."""
+    theatre = event.attribute("theatre")
+    return [str(theatre.entity_id)] if isinstance(theatre, EntityRef) else []
+
+
 SCENARIOS: dict[str, Callable[[], Scenario]] = {
     "landed": landed,
     "upgraded": lambda: landed(built(IN_INTERVAL, upgrade=AFTER_INTERVAL)),
@@ -367,6 +477,7 @@ SCENARIOS: dict[str, Callable[[], Scenario]] = {
     "ship_and_hab_losses": lambda: losses(
         vanished=vanished_ships("Alpha"), gained={PLAYER: ("Alpha",)}, hab_destroyed=True
     ),
+    "placed_ship_losses": lambda: skirmish((LUNA, LUNA), (EARTH, EARTH)),
 }
 
 
@@ -723,6 +834,121 @@ def test_a_space_loss_names_the_victim_in_its_entities_and_attribute() -> None:
     assert isinstance(victim, EntityRef) and victim.entity_id == ENEMY.entity_id and victim.name is not None
     assert all(ref.name is not None for ref in event.entities)
     assert len({ref.entity_id for ref in event.entities}) == len(event.entities)
+
+
+def test_a_ship_loss_where_both_sides_were_is_in_that_theatre_with_the_ships_that_fought_it() -> None:
+    _, inferred = run(skirmish((LUNA, LUNA), (EARTH, EARTH)))
+    event = only(inferred, SPACE_LOSSES)
+    assert event.id == "faction.space_losses/faction:15/faction:16/space body:2"
+    assert theatre_of(event) == ["space body:2"]
+    assert ids(event.attribute("destroyer_ships")) == ["ship:50"]
+    assert ids(event.attribute("victim_ships")) == ["ship:60"]
+    assert any(source.change.field == "kills" and str(source.change.entity_id) == "ship:50" for source in event.sources)
+
+
+@pytest.mark.parametrize(
+    ("victim", "destroyer", "theatre"),
+    [
+        pytest.param((MARS, MARS), (MERCURY, MERCURY), [], id="interceptors from a fortress elsewhere"),
+        pytest.param((MARS, MARS), (MERCURY, MARS), ["space body:5"], id="a destroyer that went to the victim"),
+        pytest.param((SOL, SOL), (SOL, MERCURY), [], id="a victim in transit"),
+        pytest.param((EARTH, MARS), (EARTH, MARS), [], id="both sides in the same two theatres"),
+    ],
+)
+def test_a_ship_loss_is_placed_only_in_the_one_theatre_both_sides_were_in(
+    victim: tuple[str, str], destroyer: tuple[str, str], theatre: list[str]
+) -> None:
+    _, inferred = run(skirmish(victim, destroyer))
+    event = only(inferred, SPACE_LOSSES)
+    assert theatre_of(event) == theatre
+    assert event.id == "/".join(("faction.space_losses/faction:15/faction:16", *theatre))
+
+
+@pytest.mark.parametrize(
+    ("victim", "theatre"),
+    [((LUNA, EARTH), ["space body:2"]), ((EARTH, MARS), []), ((SOL, SOL), [])],
+)
+def test_without_the_destroyers_ships_the_victims_one_theatre_places_the_loss(
+    victim: tuple[str, str], theatre: list[str]
+) -> None:
+    _, inferred = run(skirmish(victim, (MERCURY, MERCURY), credited=False))
+    event = only(inferred, SPACE_LOSSES)
+    assert theatre_of(event) == theatre
+    assert event.attribute("destroyer_ships") == ()
+
+
+def test_a_wiped_out_fleet_is_still_placed_by_where_it_was() -> None:
+    _, inferred = run(skirmish((MARS, MARS), (MERCURY, MERCURY), survivor=False))
+    event = only(inferred, SPACE_LOSSES)
+    assert theatre_of(event) == [] and event.attribute("victim_ships") == ()
+
+
+def test_fleet_mates_destroyed_in_the_same_interval_are_not_participants() -> None:
+    hunter: Vessel = ("80", "Hunter", "FixtureCorvette", ())
+    mates = {key: ("90", name, "FixtureFrigate", ()) for key, name in (("60", "Mate"), ("61", "Alpha"), ("62", "Beta"))}
+    scenario = battle(
+        ({"80": ("15", EARTH, None), "90": ("16", EARTH, None)},) * 2,
+        ({"50": hunter, **mates}, {"50": (*hunter[:3], (FRIGATE, FRIGATE)), "60": mates["60"]}),
+        gained=("Alpha", "Beta"),
+    )
+    _, inferred = run(scenario)
+    event = only(inferred, SPACE_LOSSES)
+    assert event.attribute("ships_lost") == 2
+    assert ids(event.attribute("victim_ships")) == ["ship:60"]
+
+
+def test_losses_in_two_theatres_in_one_interval_are_two_events() -> None:
+    fleets = {"80": ("15", EARTH, None), "81": ("15", MARS, None), "90": ("16", EARTH, None), "91": ("16", MARS, None)}
+    survivors: dict[str, Vessel] = {
+        "60": ("90", "Mate", "FixtureFrigate", ()),
+        "64": ("91", "Other mate", "FixtureCorvette", ()),
+    }
+    lost: dict[str, Vessel] = {
+        "61": ("90", "Alpha", "FixtureFrigate", ()),
+        "63": ("91", "Gamma", "FixtureCorvette", ()),
+    }
+    scenario = battle(
+        (fleets, fleets),
+        (
+            {
+                "50": ("80", "Hunter", "FixtureCorvette", ()),
+                "51": ("81", "Hound", "FixtureCorvette", ()),
+                **survivors,
+                **lost,
+            },
+            {
+                "50": ("80", "Hunter", "FixtureCorvette", (FRIGATE,)),
+                "51": ("81", "Hound", "FixtureCorvette", (CORVETTE,)),
+                **survivors,
+            },
+        ),
+        gained=("Alpha", "Gamma"),
+    )
+    _, inferred = run(scenario)
+    found = {tuple(theatre_of(event)): event for event in by_type(inferred, SPACE_LOSSES)}
+    assert sorted(found) == [("space body:2",), ("space body:5",)]
+    assert ids(found[("space body:2",)].attribute("ships")) == ["ship:61"]
+    assert ids(found[("space body:5",)].attribute("destroyer_ships")) == ["ship:51"]
+    assert ids(found[("space body:5",)].attribute("victim_ships")) == ["ship:64"]
+
+
+def test_a_hab_loss_is_in_its_bodys_theatre_with_the_victims_ships_docked_at_it() -> None:
+    fleets = {"90": ("16", LUNA, "70"), "91": ("16", LUNA, None)}
+    ships: dict[str, Vessel] = {
+        "60": ("90", "Docked", "FixtureFrigate", ()),
+        "61": ("91", "Nearby", "FixtureFrigate", ()),
+    }
+    scenario = battle(
+        (fleets, fleets),
+        (ships, ships),
+        habs=({"70": ("16", "Base", LUNA)}, {}),
+        destroyed=("Base", LUNA),
+    )
+    _, inferred = run(scenario)
+    event = only(inferred, SPACE_LOSSES)
+    assert theatre_of(event) == ["space body:2"]
+    assert ids(event.attribute("victim_ships")) == ["ship:60"]
+    assert event.attribute("destroyer_ships") == ()
 
 
 # --- Invariants and presentation --------------------------------------------------------------------------------

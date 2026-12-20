@@ -440,7 +440,8 @@ HAB_DESTROYED = EventKind(
 FACTION_SPACE_LOSSES = EventKind(
     "faction.space_losses",
     _space_losses,
-    frozenset({"victim", "ships_lost", "habs_lost", "ships", "habs"}),
+    frozenset({"victim", "ships_lost", "habs_lost", "ships", "habs", "destroyer_ships", "victim_ships"}),
+    frozenset({"theatre"}),
     share=ShareOf.SPACE_LOSSES,
     scaling=Scaling.SPACE_LOSS,
     base=Significance.MAJOR,

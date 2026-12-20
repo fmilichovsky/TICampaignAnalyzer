@@ -12,7 +12,7 @@ evidence are in ``docs/game-data-notes/higher-level-event-sources.md`` (space jo
   ``LogHabDestroyed`` dated like an entry is only cited. A hab whose core never completed was never established
   and is dropped once the entries are matched.
 - ``faction.space_losses``: the victim's vanished ships whose names its destroyer's ``Kills`` gained, and the habs
-  of non-ambiguous ``hab.destroyed``; high (ADR-0023).
+  of non-ambiguous ``hab.destroyed``; high (ADR-0023). One per theatre, with the ships that fought (ADR-0034).
 """
 
 from __future__ import annotations
@@ -25,11 +25,12 @@ from ..analyzers.campaign.global_values import MILESTONE_RECORDED
 from ..analyzers.campaign.notifications import PREFIX as NOTIFICATION_PREFIX
 from ..analyzers.common import EventBuilder, Lookup, Side
 from ..kinds import space
-from ..model.changes import ChangeKind, RecordsDetail, StateDiff
+from ..model.changes import ChangeKind, RecordsDetail, StateChange, StateDiff
 from ..model.entities import EntityDomain, EntityId, EntityRef
 from ..model.events import Confidence, Event, EventSource, SourceRole
 from ..model.records import KeyedEntry
 from ..model.snapshot import SaveSnapshot, is_established
+from ..model.theatres import Theatres
 from ..model.values import Observed
 from .common import ObjectiveIndex, Support, inferred
 
@@ -46,6 +47,8 @@ CORE_DATES = ("corePriorCompletionDate", "coreCompletionDate")
 HAB_DESTROYED_NOTIFICATION = NOTIFICATION_PREFIX + "LogHabDestroyed"
 KILLS_FIELD = "Kills"
 """``TIFactionState.Kills``: victim faction -> display names of destroyed assets (compared, never copied)."""
+SHIP_KILLS_FIELD = "kills"
+"""``TISpaceShipState.kills``: the hull classes of the ships it destroyed."""
 MILESTONE_PREFIX = "First"
 MILESTONE_BASE = "Base"
 """First-base milestone labels start with ``First`` and contain ``Base`` (``FirstBaseOnLuna``, ``FirstMercuryBase``)."""
@@ -63,6 +66,7 @@ class SpaceContext:
         self.lookup = Lookup(before, after)
         self.build = EventBuilder(before, after, self.lookup)
         self.before = before
+        self.after = after
 
     def of_type(self, event_type: str) -> tuple[Event, ...]:
         return self.objective.of_type(event_type)
@@ -470,18 +474,138 @@ def _names(value: tuple[Observed, ...]) -> list[str]:
     return [item for item in value if isinstance(item, str)]
 
 
+@dataclass(frozen=True)
+class _HullGains:
+    """The hull classes one ship's own ``kills`` gained in the interval (``TISpaceShipState.kills`` names hulls)."""
+
+    ship: EntityRef
+    hulls: Counter[str]
+    change: StateChange | None
+    """The ``kills`` change to cite; ``None`` for a ship that appeared in the interval."""
+
+
 @dataclass
 class _Losses:
-    """What one destroyer took from one victim: tied ships, tied habs and the ``Kills`` entries that tied the ships."""
+    """What one destroyer took from one victim in one theatre, the ships that fought it and what ties them."""
 
+    theatre: EntityRef | None
     ships: list[Event] = field(default_factory=list)
     habs: list[Event] = field(default_factory=list)
     kills: list[EventSource] = field(default_factory=list)
+    destroyer_ships: dict[EntityId, EntityRef] = field(default_factory=dict)
+    victim_ships: dict[EntityId, EntityRef] = field(default_factory=dict)
+    ship_kills: list[StateChange] = field(default_factory=list)
+
+
+class _Battlefield:
+    """Where each side of a loss was and which of its ships fought it (ADR-0034)."""
+
+    def __init__(self, context: SpaceContext) -> None:
+        self.context = context
+        self.theatres = {Side.BEFORE: Theatres(context.before), Side.AFTER: Theatres(context.after)}
+        self.gains: dict[EntityId, list[_HullGains]] = defaultdict(list)
+        changes = {change.entity_id: change for change in context.index.fields(EntityDomain.SHIP, SHIP_KILLS_FIELD)}
+        for ship in context.after.ships:
+            ship_id = ship.ref.entity_id
+            earlier = context.lookup.state(ship_id, Side.BEFORE)
+            hulls = Counter(_hulls(ship.get(SHIP_KILLS_FIELD)))
+            hulls -= Counter(_hulls(earlier.get(SHIP_KILLS_FIELD) if earlier is not None else None))
+            faction = self._faction_of_ship(ship_id, Side.AFTER)
+            if hulls and faction is not None:
+                self.gains[faction].append(_HullGains(ship.ref, hulls, changes.get(ship_id)))
+
+    def _fleet(self, ship_id: EntityId, side: Side) -> EntityRef | None:
+        return self.context.lookup.ref_field(ship_id, "fleet", side)
+
+    def _faction_of_ship(self, ship_id: EntityId, side: Side) -> EntityId | None:
+        fleet = self._fleet(ship_id, side)
+        return self.context.faction_of(fleet.entity_id, side) if fleet is not None else None
+
+    def _own(self, ref: EntityRef) -> EntityRef:
+        """``ref`` with its entity's display name when the entity is normalized."""
+        return self.context.ref(ref.entity_id, ref) or ref
+
+    def _fleet_theatre(self, fleet: EntityRef | None, side: Side) -> dict[EntityId, EntityRef]:
+        """The theatre ``fleet`` was in at ``side``, by ID; empty at Sol or when unknown."""
+        state = self.context.lookup.state(fleet.entity_id, side) if fleet is not None else None
+        theatre = self.theatres[side].of(state.get("barycenter")) if state is not None else None
+        return {theatre.entity_id: self._own(theatre)} if theatre is not None else {}
+
+    def _ships_theatres(self, ships: Iterable[EntityId]) -> dict[EntityId, EntityRef]:
+        """The theatres of the fleets ``ships`` were in at either save, by ID."""
+        found: dict[EntityId, EntityRef] = {}
+        for ship_id in ships:
+            for side in (Side.BEFORE, Side.AFTER):
+                found.update(self._fleet_theatre(self._fleet(ship_id, side), side))
+        return found
+
+    def destroyer_ships(self, destroyer: EntityId, lost: Event) -> list[_HullGains]:
+        """The destroyer's ships whose own ``kills`` gained the lost ship's hull class."""
+        hull = lost.attribute("hull")
+        return [gain for gain in self.gains.get(destroyer, ()) if isinstance(hull, str) and gain.hulls[hull]]
+
+    def victim_ships(self, lost: Event) -> tuple[EntityRef | None, list[EntityRef]]:
+        """The lost ship's fleet in the earlier save and its ships that survive into the later one."""
+        fleet = lost.entities[1] if len(lost.entities) > 1 else None
+        state = self.context.lookup.state(fleet.entity_id, Side.BEFORE) if fleet is not None else None
+        members = state.get("ships") if state is not None else None
+        mates = [
+            ref
+            for ref in (members if isinstance(members, tuple) else ())
+            if isinstance(ref, EntityRef) and self.context.lookup.state(ref.entity_id, Side.AFTER) is not None
+        ]
+        return fleet, [self._own(ref) for ref in mates]
+
+    def docked_ships(self, victim: EntityId, hab: EntityRef) -> list[EntityRef]:
+        """The ships of the victim's fleets docked at ``hab`` in the earlier save."""
+        found: list[EntityRef] = []
+        for fleet in self.context.before.fleets:
+            docked = fleet.get("dockedLocation")
+            if not isinstance(docked, EntityRef) or docked.entity_id != hab.entity_id:
+                continue
+            if self.context.faction_of(fleet.ref.entity_id, Side.BEFORE) != victim:
+                continue
+            members = fleet.get("ships")
+            found.extend(
+                self._own(ref) for ref in (members if isinstance(members, tuple) else ()) if isinstance(ref, EntityRef)
+            )
+        return found
+
+    def ship_theatre(
+        self, fleet: EntityRef | None, mates: Sequence[EntityRef], destroyers: Sequence[_HullGains]
+    ) -> EntityRef | None:
+        """The one theatre both sides' fleets were in at either save; one side's alone when the other is unknown.
+
+        The victim's side counts its lost ship's fleet in the earlier save, so a fleet wiped out is still placed."""
+        sides: list[dict[EntityId, EntityRef]] = []
+        if fleet is not None or mates:
+            sides.append(
+                {**self._fleet_theatre(fleet, Side.BEFORE), **self._ships_theatres(ref.entity_id for ref in mates)}
+            )
+        if destroyers:
+            sides.append(self._ships_theatres(gain.ship.entity_id for gain in destroyers))
+        shared = set.intersection(*(set(side) for side in sides)) if sides else set()
+        return sides[0][next(iter(shared))] if len(shared) == 1 else None
+
+    def hab_theatre(self, hab: Event) -> EntityRef | None:
+        body = hab.attribute("body")
+        theatre = self.theatres[Side.BEFORE].of(body) or self.theatres[Side.AFTER].of(body)
+        return self._own(theatre) if theatre is not None else None
+
+
+def _hulls(value: Observed) -> list[str]:
+    return _names(value) if isinstance(value, tuple) else []
 
 
 def _space_losses(context: SpaceContext, destroyed: Sequence[Event], gained: Sequence[_Gained]) -> list[Event]:
-    pairs: dict[tuple[EntityId, EntityId], _Losses] = defaultdict(_Losses)
+    """One event per destroyer, victim and theatre, and one for the losses of the pair no theatre holds."""
+    battlefield = _Battlefield(context)
+    groups: dict[tuple[EntityId, EntityId, EntityId | None], _Losses] = {}
     victims: dict[EntityId, EntityRef] = {}
+
+    def losses(destroyer: EntityId, victim: EntityId, theatre: EntityRef | None) -> _Losses:
+        key = (destroyer, victim, theatre.entity_id if theatre is not None else None)
+        return groups.setdefault(key, _Losses(theatre))
 
     vanished: dict[tuple[EntityId, str], list[Event]] = defaultdict(list)
     for event in context.of_type(space.SHIP_DISAPPEARED.event_type):
@@ -501,11 +625,18 @@ def _space_losses(context: SpaceContext, destroyed: Sequence[Event], gained: Seq
             ships = vanished.get((victim, name))
             if not ships or destroyers[(victim, name)] != {entry.destroyer}:
                 continue  # nothing vanished under that name, or several destroyers gained it: none is credited
-            tied = sorted(ships, key=lambda event: event.id)[:count]
-            losses = pairs[(entry.destroyer, victim)]
-            losses.ships.extend(tied)
-            if entry.source not in losses.kills:
-                losses.kills.append(entry.source)
+            for ship in sorted(ships, key=lambda event: event.id)[:count]:
+                fleet, mates = battlefield.victim_ships(ship)
+                hunters = battlefield.destroyer_ships(entry.destroyer, ship)
+                group = losses(entry.destroyer, victim, battlefield.ship_theatre(fleet, mates, hunters))
+                group.ships.append(ship)
+                group.victim_ships.update((ref.entity_id, ref) for ref in mates)
+                for hunter in hunters:
+                    group.destroyer_ships[hunter.ship.entity_id] = hunter.ship
+                    if hunter.change is not None and hunter.change not in group.ship_kills:
+                        group.ship_kills.append(hunter.change)
+                if entry.source not in group.kills:
+                    group.kills.append(entry.source)
 
     for hab in destroyed:
         by, owner = hab.attribute("destroyer"), hab.entities[1] if len(hab.entities) > 1 else None
@@ -513,15 +644,24 @@ def _space_losses(context: SpaceContext, destroyed: Sequence[Event], gained: Seq
             continue
         if by.entity_id == owner.entity_id:
             continue  # a faction's own hab is no one's loss to credit, as with self-keyed Kills
-        pairs[(by.entity_id, owner.entity_id)].habs.append(hab)
+        group = losses(by.entity_id, owner.entity_id, battlefield.hab_theatre(hab))
+        group.habs.append(hab)
+        group.victim_ships.update(
+            (ref.entity_id, ref) for ref in battlefield.docked_ships(owner.entity_id, _subject(hab))
+        )
         victims.setdefault(owner.entity_id, owner)
 
-    inferred_events: list[Event] = []
-    for (destroyer, victim), losses in sorted(pairs.items(), key=lambda item: tuple(k.sort_key for k in item[0])):
-        if not (losses.ships or losses.habs):
-            continue
-        inferred_events.append(_losses_event(context, destroyer, victims[victim], losses))
-    return inferred_events
+    def order(key: tuple[EntityId, EntityId, EntityId | None]) -> tuple[object, ...]:
+        return (key[0].sort_key, key[1].sort_key, key[2] is not None, key[2].sort_key if key[2] else ())
+
+    return [
+        _losses_event(context, destroyer, victims[victim], groups[(destroyer, victim, theatre)])
+        for destroyer, victim, theatre in sorted(groups, key=order)
+    ]
+
+
+def _refs_by_id(refs: Mapping[EntityId, EntityRef]) -> tuple[EntityRef, ...]:
+    return tuple(refs[key] for key in sorted(refs, key=lambda entity_id: entity_id.sort_key))
 
 
 def _losses_event(context: SpaceContext, destroyer: EntityId, victim: EntityRef, losses: _Losses) -> Event:
@@ -537,20 +677,24 @@ def _losses_event(context: SpaceContext, destroyer: EntityId, victim: EntityRef,
     disappeared = [event for event in hab_events if event.event_type == space.HAB_DISAPPEARED.event_type]
     entries = [event for event in hab_events if event.event_type != space.HAB_DISAPPEARED.event_type]
     hab_refs = tuple(sorted((_subject(event) for event in disappeared), key=lambda ref: ref.entity_id.sort_key))
+    theatre = losses.theatre
     return inferred(
         context.build,
         space.FACTION_SPACE_LOSSES,
-        id_parts=(destroyer, victim.entity_id),
+        id_parts=(destroyer, victim.entity_id, *((theatre.entity_id,) if theatre is not None else ())),
         primary=(*ships, *disappeared),
         primary_changes=tuple(losses.kills),
-        support=Support(events=tuple(entries)),
-        entities=(context.ref(destroyer), victim_ref, *ship_refs, *hab_refs),
+        support=Support(events=tuple(entries), changes=tuple(losses.ship_kills)),
+        entities=(context.ref(destroyer), victim_ref, *ship_refs, *hab_refs, theatre),
         attributes=(
             ("victim", victim_ref),
             ("ships_lost", len(ship_refs)),
             ("habs_lost", len(hab_refs)),
             ("ships", ship_refs),
             ("habs", hab_refs),
+            *((("theatre", theatre),) if theatre is not None else ()),
+            ("destroyer_ships", _refs_by_id(losses.destroyer_ships)),
+            ("victim_ships", _refs_by_id(losses.victim_ships)),
         ),
         confidence=Confidence.HIGH,
     )
