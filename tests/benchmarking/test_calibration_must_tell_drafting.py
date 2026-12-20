@@ -10,7 +10,15 @@ from typing import Any
 import pytest
 
 from tests.benchmarking.calibration_support import MEMBER, SECOND
-from tests.benchmarking.test_calibration_must_tell import LIST, SAVES, event, index_of, table
+from tests.benchmarking.test_calibration_must_tell import (
+    LIST,
+    RESISTANCE,
+    SAVES,
+    event,
+    events_listed,
+    index_of,
+    table,
+)
 from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
 from tinarrative.benchmarking.calibration.must_tell import (
@@ -25,7 +33,7 @@ from tinarrative.benchmarking.calibration.must_tell import (
 from tinarrative.benchmarking.calibration.readout import override_state
 from tinarrative.benchmarking.calibration.replay import default_state
 from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS
-from tinarrative.benchmarking.calibration.views import ViewError, render_views, views_document
+from tinarrative.benchmarking.calibration.views import TIERS, ViewError, render_views, views_document
 
 GOLDEN = FIXTURES_ROOT / "benchmarking" / "calibration_must_tell_drafting"
 
@@ -139,6 +147,42 @@ def test_a_draft_lists_its_candidates_in_the_widened_window_and_waits_for_judgem
         ("take-3", "2030-10-01", "2030-10-01"),
     ]
     assert (japan["status"], japan["period"], japan["flags"]) == ("unjudged", None, [])
+
+
+def test_a_draft_reads_narrative_rows_only_while_the_events_concern_filter_also_lists_the_others() -> None:
+    japan = ("nation:3", "Japan", "target")
+    reconstructed = {**event("annexed", MEMBER, "major", 3, RESISTANCE, japan), "tier": "reconstructed"}
+    atomic = {**event("seized", "atomic.thing", "minor", 3, RESISTANCE, japan), "tier": "atomic"}
+    atomic["roles"] = atomic["declared_roles"] = None
+    extra = [reconstructed, atomic]
+
+    candidates = {
+        item["id"] for item in drafts(document(extra=extra))["The Resistance takes Japan, recalled"]["candidates"]
+    }
+    assert {"annexed", "seized"}.isdisjoint(candidates)
+
+    # Both rows link the draft's concerns inside its window; only narrative rows are candidates.
+    assert candidates == {"wave", "take-3"}
+    # The wave cites both, as an expansion cites the annexation behind it, so the events view reaches them.
+    rows = [
+        {**item, "cited": [*item["cited"], "annexed", "seized"]} if item["id"] == "wave" else item for item in table()
+    ]
+    rows += extra
+    index = index_of(rows)
+    state = override_state(default_state(index), index, bases=["nation.expansion=major"])
+    found = views_document(
+        index, {"c": rows}, None, state, views=("events",), concerns=["the Resistance", "Japan"], tiers=TIERS
+    )
+    assert {"annexed", "seized", "wave", "take-3"} <= events_listed(found)
+
+
+def test_a_cited_only_narrative_row_is_a_draft_candidate() -> None:
+    cited = {item for row in table() for item in row["cited"]}
+
+    # take-3 is cited by the wave and is a narrative row: drafts do not filter by package tier.
+    assert "take-3" in cited
+    found = drafts(document())["The Resistance takes Japan, recalled"]
+    assert "take-3" in {item["id"] for item in found["candidates"]}
 
 
 def test_the_window_snaps_outward_to_the_saves() -> None:
