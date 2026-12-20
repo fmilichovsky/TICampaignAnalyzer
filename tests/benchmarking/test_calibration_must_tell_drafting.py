@@ -526,6 +526,7 @@ def test_group_adds_types_and_parties_per_block_and_leaves_the_flat_lists() -> N
     within = found["grouped"]["within"]
     assert [(entry["type"], entry["count"]) for entry in within] == [("faction.takeover", 1), ("nation.expansion", 1)]
     assert [(party["name"], party["count"]) for party in within[0]["parties"]] == [("Japan", 1), ("the Academy", 1)]
+    assert [[event["id"] for event in party["events"]] for party in within[0]["parties"]] == [["academy"], ["academy"]]
     # The blocks group apart.
     assert [(entry["type"], entry["count"]) for entry in found["grouped"]["past"]] == [("nation.expansion", 1)]
     assert [party["name"] for party in found["grouped"]["past"][0]["parties"]] == ["Greater Germany"]
