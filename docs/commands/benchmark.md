@@ -505,7 +505,7 @@ tinarrative benchmark calibrate report [--samples PATH] [--out PATH] [--rebuild]
                                        [--rule-off TYPE] [--novelty TYPE=OCCURRENCES] [--state HASH]
                                        [--view VIEW] [--name NAME] [--field FIELD] [--entry TITLE]
                                        [--concern NAME] [--text WORD] [--tier TIER] [--one-line]
-                                       [--period {year,half,quarter}] [--periods KEY]
+                                       [--group] [--period {year,half,quarter}] [--periods KEY]
                                        [--include-non-standard] [--principle ID]
                                        [--format {text,json,markdown}]
 ```
@@ -606,6 +606,7 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | `--text WORD` | Keep only the events view's events whose label or any entity's name contains one of these words, in any case, in every tier; comma-separated, repeatable. |
 | `--tier TIER` | List the events view's events in these tiers, as the tiers view counts them, atomic and reconstructed rows included (top-level, member, cited-only, explained, below, or all); comma-separated, repeatable (default: top-level). |
 | `--one-line` | Print the events view as one line per event, uncut, for scanning (default: three lines and a cap). |
+| `--group` | Print the blind-spots view nested by event type, then by the party each event centers on, with a count at both levels (default: one line per event). |
 | `--period year\|half\|quarter` | The periods a view counts by (default: from each campaign's span). |
 | `--periods KEY` | Print only these periods of a view, such as 2031 or 2031-H1; comma-separated, repeatable (default: all). |
 | `--include-non-standard` | Keep the samples whose profile is marked non-standard in the distribution view (default: left out). |
@@ -617,7 +618,7 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | Code | When |
 | --- | --- |
 | 0 | The readout, the views or the evidence block were printed. |
-| 2 | Usage error, a sample that does not match samples.json, an unknown scaling, campaign or type, a share that is not a positive number or a drop share at or above its rise share, a scaling on another measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown period or tier, --period or --periods without --view, --name without the names or nation-field view, --field without the nation-field view, the nation-field view without --field or --name, an unknown or map field, a name that is no nation, --entry without the must-tell view or naming no entry or draft, --tier, --concern, --text or --one-line without the events view, an empty --text word, --type or --theme with a view that reads every type, --format markdown with --view, an unknown or repeated principle, --principle without --format markdown, a table at another schema version (run with --rebuild), an invalid must-tell list (the entry named), or a failed extraction (status.js says failed; the old table stays). |
+| 2 | Usage error, a sample that does not match samples.json, an unknown scaling, campaign or type, a share that is not a positive number or a drop share at or above its rise share, a scaling on another measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown period or tier, --period or --periods without --view, --name without the names or nation-field view, --field without the nation-field view, the nation-field view without --field or --name, an unknown or map field, a name that is no nation, --entry without the must-tell view or naming no entry or draft, --tier, --concern, --text or --one-line without the events view, --group without the blind-spots view, an empty --text word, --type or --theme with a view that reads every type, --format markdown with --view, an unknown or repeated principle, --principle without --format markdown, a table at another schema version (run with --rebuild), an invalid must-tell list (the entry named), or a failed extraction (status.js says failed; the old table stays). |
 | 4 | --samples is not a directory or its samples.json cannot be read. |
 | 9 | --out cannot be written. |
 <!-- end generated -->
@@ -1100,7 +1101,7 @@ afresh, like the must-tell view, and `--campaign` picks the campaigns.
 3. Run `--view must-tell` and read each draft's candidates, one draft at a time with `--entry TITLE` when the text
    cuts them. Write the ones that state the episode as the draft's `judged` list, each by its event id or its exact
    label, and run it again: the draft prints the **period** they span.
-4. Run `--view blind-spots` and group what it lists by theme into candidate episodes, one outcome each, citing their
+4. Run `--view blind-spots --group` and read its groups into candidate episodes, one outcome each, citing their
    events; those past the cut-off refresh the dev's memory.
 5. Run [`benchmark calibrate must-tell finalize`](#benchmark-calibrate-must-tell-finalize) to make the drafts
    entries.
@@ -1175,6 +1176,14 @@ each with its event themes from `themes.toml`, the names it centers on by the [r
 and last save showing it. Every event the must-tell view's JSON prints carries the same `first` beside `at`. Those starting past the
 cut-off are a block of their own. A campaign without a list says so.
 
+`--group` replaces each block's flat list with a summary: one line per event type with its event count, most events
+first and ties by type name, and under each type one line per party its events center on (the names the flat list
+prints) with its count, most first and ties by name. An event that centers on several parties counts once under each,
+so a type's parties can add up to more than the type; an event that centers on none counts under `nobody`; a type's
+count is always its distinct events. `--format json` with `--group` keeps the flat `within` and `past` lists and adds,
+per campaign, `grouped.within` and `grouped.past`: a list of types, each with `type`, `count` and `parties`, each party
+with `name`, `count` and its `events` (`id` and `label`), to cite. `--group` belongs to the blind-spots view.
+
 ```sh
 # Who has been called Russia, and when?
 tinarrative benchmark calibrate report --view names --name Russia --campaign protectorate
@@ -1182,6 +1191,9 @@ tinarrative benchmark calibrate report --view names --name Russia --campaign pro
 # The drafts' candidates and periods, then what no entry tells.
 tinarrative benchmark calibrate report --view must-tell --campaign protectorate
 tinarrative benchmark calibrate report --view blind-spots --campaign protectorate
+
+# The same blind spots by event type, then by the party each centers on.
+tinarrative benchmark calibrate report --view blind-spots --group --campaign protectorate
 ```
 
 ### The evidence block

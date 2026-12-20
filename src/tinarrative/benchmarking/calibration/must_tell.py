@@ -1420,7 +1420,41 @@ def render_blind_spots(view: Mapping[str, Any]) -> list[str]:
             levels = Counter(spot["level"] for spot in spots)
             counts = ", ".join(f"{_level(level)} {levels[level]}" for level in reversed(FLOORS))
             lines.append(f"  {title}: {len(spots)} ({counts})")
-            lines += [_spot_text(spot) for spot in spots]
+            if "grouped" in campaign:
+                lines += _grouped_text(campaign["grouped"][block])
+            else:
+                lines += [_spot_text(spot) for spot in spots]
+    return lines
+
+
+NOBODY: Final = "nobody"
+
+
+def group_blind_spots(spots: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """The blind spots of one block nested by event type, then by the party each centers on (its ``concerns``, the
+    names the flat list prints), most events first, ties by name. An event on several parties counts under each, so a
+    type's parties can add up to more than its count; an event on none goes under ``nobody``."""
+    by_type: dict[str, list[Mapping[str, Any]]] = {}
+    for spot in spots:
+        by_type.setdefault(spot["type"], []).append(spot)
+    grouped: list[dict[str, Any]] = []
+    for event_type, events in by_type.items():
+        by_party: dict[str, list[dict[str, str]]] = {}
+        for spot in events:
+            for party in spot["concerns"] or [NOBODY]:
+                by_party.setdefault(party, []).append({"id": spot["id"], "label": spot["label"]})
+        counted = sorted(by_party.items(), key=lambda item: (-len(item[1]), item[0]))
+        parties = [{"name": name, "count": len(found), "events": found} for name, found in counted]
+        grouped.append({"type": event_type, "count": len(events), "parties": parties})
+    grouped.sort(key=lambda found: (-found["count"], found["type"]))
+    return grouped
+
+
+def _grouped_text(grouped: Sequence[Mapping[str, Any]]) -> list[str]:
+    lines: list[str] = []
+    for found in grouped:
+        lines.append(f"    {found['type']} {found['count']}")
+        lines += [f"      {party['name']} {party['count']}" for party in found["parties"]]
     return lines
 
 
