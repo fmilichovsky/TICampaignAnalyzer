@@ -286,7 +286,8 @@ EXIT_CODES: dict[str, ExitCodes] = {
             "--field without the nation-field view, the nation-field view without --field or --name, "
             "an unknown or map field, a name that is no nation, --entry without "
             "the must-tell view or naming no entry or draft, --tier, "
-            "--concern or --one-line without the events view, --type or --theme with a view that reads every type, "
+            "--concern, --text or --one-line without the events view, an empty --text word, "
+            "--type or --theme with a view that reads every type, "
             "--format markdown with --view, an unknown or repeated principle, --principle without --format "
             "markdown, a table at another schema version (run with --rebuild), an invalid must-tell list (the entry "
             "named), or a failed extraction (status.js says failed; the old table stays).",
@@ -1269,6 +1270,8 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
         concerns = cast("list[str] | None", args.concern) or []
         if args.tier and not views:
             raise calibration_views.ViewError("--tier belongs to the events view")
+        if args.text and "events" not in views:
+            raise calibration_views.ViewError("--text belongs to the events view")
         if args.one_line and "events" not in views:
             raise calibration_views.ViewError("--one-line belongs to the events view")
         if args.include_non_standard and "distribution" not in views:
@@ -1312,6 +1315,7 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
                 themes=themes,
                 names=names,
                 concerns=concerns,
+                text=cast("list[str] | None", args.text) or [],
                 entry=cast("str | None", args.entry),
                 tiers=tiers,
                 field=cast("str | None", args.field),
@@ -3057,6 +3061,15 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
         help=(
             "Keep only the events view's events that link every one of these nation, faction or federation names "
             "under the role rule, in every tier; comma-separated, repeatable."
+        ),
+    )
+    report.add_argument(
+        "--text",
+        action="append",
+        metavar="WORD",
+        help=(
+            "Keep only the events view's events whose label or any entity's name contains one of these words, "
+            "in any case, in every tier; comma-separated, repeatable."
         ),
     )
     report.add_argument(

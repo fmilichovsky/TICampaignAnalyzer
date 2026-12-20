@@ -504,7 +504,7 @@ tinarrative benchmark calibrate report [--samples PATH] [--out PATH] [--rebuild]
                                        [--type EVENT_TYPE] [--theme NAME] [--base TYPE=LEVEL]
                                        [--rule-off TYPE] [--novelty TYPE=OCCURRENCES] [--state HASH]
                                        [--view VIEW] [--name NAME] [--field FIELD] [--entry TITLE]
-                                       [--concern NAME] [--tier TIER] [--one-line]
+                                       [--concern NAME] [--text WORD] [--tier TIER] [--one-line]
                                        [--period {year,half,quarter}] [--periods KEY]
                                        [--include-non-standard] [--principle ID]
                                        [--format {text,json,markdown}]
@@ -603,6 +603,7 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | `--field FIELD` | The parsed nation field the nation-field view gives per save, by its save spelling, or controlPointHolders for who holds the nation (one per call). |
 | `--entry TITLE` | Print only the must-tell view's entry or draft of this exact title, its lists uncut. |
 | `--concern NAME` | Keep only the events view's events that link every one of these nation, faction or federation names under the role rule, in every tier; comma-separated, repeatable. |
+| `--text WORD` | Keep only the events view's events whose label or any entity's name contains one of these words, in any case, in every tier; comma-separated, repeatable. |
 | `--tier TIER` | List the events view's events in these tiers, as the tiers view counts them, atomic and reconstructed rows included (top-level, member, cited-only, explained, below, or all); comma-separated, repeatable (default: top-level). |
 | `--one-line` | Print the events view as one line per event, uncut, for scanning (default: three lines and a cap). |
 | `--period year\|half\|quarter` | The periods a view counts by (default: from each campaign's span). |
@@ -616,7 +617,7 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | Code | When |
 | --- | --- |
 | 0 | The readout, the views or the evidence block were printed. |
-| 2 | Usage error, a sample that does not match samples.json, an unknown scaling, campaign or type, a share that is not a positive number or a drop share at or above its rise share, a scaling on another measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown period or tier, --period or --periods without --view, --name without the names or nation-field view, --field without the nation-field view, the nation-field view without --field or --name, an unknown or map field, a name that is no nation, --entry without the must-tell view or naming no entry or draft, --tier, --concern or --one-line without the events view, --type or --theme with a view that reads every type, --format markdown with --view, an unknown or repeated principle, --principle without --format markdown, a table at another schema version (run with --rebuild), an invalid must-tell list (the entry named), or a failed extraction (status.js says failed; the old table stays). |
+| 2 | Usage error, a sample that does not match samples.json, an unknown scaling, campaign or type, a share that is not a positive number or a drop share at or above its rise share, a scaling on another measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown period or tier, --period or --periods without --view, --name without the names or nation-field view, --field without the nation-field view, the nation-field view without --field or --name, an unknown or map field, a name that is no nation, --entry without the must-tell view or naming no entry or draft, --tier, --concern, --text or --one-line without the events view, an empty --text word, --type or --theme with a view that reads every type, --format markdown with --view, an unknown or repeated principle, --principle without --format markdown, a table at another schema version (run with --rebuild), an invalid must-tell list (the entry named), or a failed extraction (status.js says failed; the old table stays). |
 | 4 | --samples is not a directory or its samples.json cannot be read. |
 | 9 | --out cannot be written. |
 <!-- end generated -->
@@ -667,7 +668,7 @@ both only the types in each count. The must-tell, blind-spots, names and narrati
 | `theme` | Per theme named by `--theme`, its event types, its events per level per period and the must-tell entries that name or match it: see [The theme view](#the-theme-view). |
 | `crowding` | Per campaign and period, the events the tried state moves across major and what each crowds out: see [The crowding view](#the-crowding-view). |
 | `smells` | One line per calibration smell raised, with where, its numbers and its threshold; raised and cleared at a tried state: see [The smells view](#the-smells-view). |
-| `events` | The events behind a count, top-level or in the tiers `--tier` names, per campaign and period, filtered by `--campaign`, `--type`, `--theme`, `--periods` and `--concern`; `--one-line` prints one line each. |
+| `events` | The events behind a count, top-level or in the tiers `--tier` names, per campaign and period, filtered by `--campaign`, `--type`, `--theme`, `--periods`, `--concern` and `--text`; `--one-line` prints one line each. |
 | `deciders` | Per event type and campaign, how many events the type decides as its own and as cited evidence, members included, and its events by deciding kind, uncut: see [The deciders view](#the-deciders-view). |
 | `distribution` | Per scaling, how each kind's shares are spread, per campaign: see [The distribution view](#the-distribution-view). |
 | `novelty` | Per event type with a declared or tried novelty, and per campaign, the count of its occurrences and the level each lifted occurrence reached: see [The novelty view](#the-novelty-view). |
@@ -721,6 +722,16 @@ label, `@date`, type, level, tier and score.
 
 ```sh
 tinarrative benchmark calibrate report --view events --campaign resist-long --concern Russia,Germany --one-line
+```
+
+`--text WORD` (comma-separated, repeatable) keeps only the events whose label or the name of **any** of their
+entities (nations, factions, federations, regions, units, projects, whatever the row carries) contains one of the
+words, in any case, as a substring. It reads rows in every tier like `--concern`, so a fact that lives only in an
+entity's name, such as a region, is found; `--tier` still chooses which tiers print, and `--text` combines with every
+other events-view filter. A word that matches nothing lists no event; an empty word exits with code 2.
+
+```sh
+tinarrative benchmark calibrate report --view events --tier all --one-line --text Istanbul
 ```
 
 The `moved` list of the JSON readout, the cut-off rows and the draft share rows carry the labels of their events

@@ -364,6 +364,7 @@ def views_document(
     tiers: Sequence[str] = ("top-level",),
     field: str | None = None,
     nations: NationSaves | None = None,
+    text: Sequence[str] = (),
 ) -> dict[str, Any]:
     """The JSON document of ``views`` at ``state`` against the code's state on the same campaigns and types.
 
@@ -380,8 +381,13 @@ def views_document(
     ``entry`` keeps only the must-tell view's entry or draft of that title, from ``--entry``; ``ViewError`` without
     that view. ``field`` is the nation field the nation-field view gives, from ``--field``, and ``nations`` the saves'
     nation values it reads (``table.read_nation_fields``); ``ViewError`` for a field without that view, or that view
-    without a field, a name or the values, or for a field or name it cannot answer.
+    without a field, a name or the values, or for a field or name it cannot answer. ``text`` are the words the events
+    view keeps the events of, from ``--text``: an event is kept when any occurs, in any case, in its label or the
+    name of any of its entities; ``ViewError`` when they come without that view or one is empty.
     """
+    words = _words(text)
+    if text and "events" not in views:
+        raise ViewError("--text belongs to the events view")
     if "theme" in views and not themes:
         raise ViewError("the theme view needs --theme")
     if names and "names" not in views and "nation-field" not in views:
@@ -505,7 +511,7 @@ def views_document(
             raise ViewError(str(error)) from error
     if "events" in views:
         document["views"]["events"] = _events_view(
-            index, tables, state, result, baseline, counted, types, chosen, concerns, frozenset(tiers)
+            index, tables, state, result, baseline, counted, types, chosen, concerns, frozenset(tiers), words
         )
     if "deciders" in views:
         document["views"]["deciders"] = {
@@ -799,10 +805,12 @@ def _events_view(
     chosen: frozenset[str],
     concerns: Sequence[str] = (),
     tiers: frozenset[str] = frozenset({"top-level"}),
+    words: Sequence[str] = (),
 ) -> dict[str, Any]:
     """The events in one of ``tiers`` at the replayed or the code's state, per campaign and period, each with its
     tier at both and what set its level; the reason of every type listed. With ``concerns``, only the events that
-    concern every name under the role rule; ``ViewError`` for a name no campaign has."""
+    concern every name under the role rule; ``ViewError`` for a name no campaign has. With ``words``, only those whose
+    label or an entity's name holds one."""
     tried = replace(state, types=(), focus=None)
     campaigns: dict[str, Any] = {}
     listed: set[str] = set()
@@ -829,6 +837,8 @@ def _events_view(
                 continue
             row, event = rows[item.id], now[item.id]
             if wanted is not None and not links(row, wanted[name]):
+                continue
+            if words and not text_matches(row, words):
                 continue
             group = members.get(item.id)
             kept = [named.ref(each, item.period) for each in (group["kept"] if group else ())]
@@ -859,6 +869,23 @@ def _events_view(
         "reasons": {event_type: _reason(index, event_type) for event_type in sorted(listed)},
         "campaigns": campaigns,
     }
+
+
+def _words(values: Sequence[str]) -> list[str]:
+    """The words of ``--text``: comma-separated and repeatable; ``ViewError`` for an empty one."""
+    words: list[str] = []
+    for value in values:
+        for word in value.split(","):
+            if not word.strip():
+                raise ViewError("--text needs a word; an empty one matches nothing")
+            words.append(word.strip())
+    return words
+
+
+def text_matches(row: Mapping[str, Any], words: Sequence[str]) -> bool:
+    """Whether any of ``words`` occurs, in any case, in the row's label or the name of any of its entities."""
+    haystacks = [row["label"], *(ref["name"] for ref in row["entities"] if ref["name"])]
+    return any(word.casefold() in haystack.casefold() for word in words for haystack in haystacks)
 
 
 def _concern_ids(
