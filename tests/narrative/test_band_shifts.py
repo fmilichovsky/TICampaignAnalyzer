@@ -191,6 +191,13 @@ def test_only_a_report_within_the_hold_can_refute_a_crossing() -> None:
     assert shift.open is False
 
 
+@pytest.mark.parametrize(("days", "kept"), [(140, False), (130, True)])
+def test_the_hold_counts_from_the_midpoint_of_the_crossings_interval(days: int, kept: bool) -> None:
+    # The next report comes 91 days after the crossing's closing save and 136.5 after its interval's midpoint.
+    event = crossing(K1, "democracy", 5.5, 6.5)
+    assert bool(built([event], reports(5.5, 6.5, 5.9, statistic="democracy"), band_hold_days=days)) is kept
+
+
 def test_cohesion_needs_two_bands_or_an_extreme_after_the_rest_value() -> None:
     one = crossing(K1, "cohesion", 4.5, 5.5, rest=0.0)
     assert built([one], reports(4.5, 5.5, 5.5, statistic="cohesion")) == []

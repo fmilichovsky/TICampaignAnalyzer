@@ -261,3 +261,12 @@ def test_a_standing_keeps_the_entrys_type_where_its_prefix_moved_the_other_way()
     [standing] = arc.standings
     assert dict(standing.attributes)["after"] == 14.0
     assert arc.to_dict()["standings"][K1]["attributes"]["before"] == 10.0
+
+
+@pytest.mark.parametrize(("days", "is_open"), [(370, True), (360, False)])
+def test_an_arc_is_open_while_the_window_from_its_latest_midpoint_reaches_the_last_save(
+    days: int, is_open: bool
+) -> None:
+    # K3's long interval has its midpoint 364.5 days before the last save at K4, though K3 itself is 90 days before it.
+    (arc,) = built([weapons(K3, 20, 25)], nuclear_window_days=days)
+    assert arc.open is is_open

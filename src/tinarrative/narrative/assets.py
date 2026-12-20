@@ -35,7 +35,17 @@ from ..model.values import FrozenMap, Observed, number
 from .aggregation import AsOf, Join, NarrativeBuilder, Summary, interval_reports
 from .chronology import interval_of
 from .geopolitics import Absorptions, entity_id
-from .rulekit import NATION_ARMIES_CHANGED, army_home, by_subject, by_type, chained, intervals_of, sorted_keys, subject
+from .rulekit import (
+    NATION_ARMIES_CHANGED,
+    army_home,
+    by_subject,
+    by_type,
+    chained,
+    chained_open,
+    intervals_of,
+    sorted_keys,
+    subject,
+)
 from .situation import NationSituation, Place, SituationReport
 from .stream import EventStream
 
@@ -87,7 +97,7 @@ class MilitaryBuildupRule:
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         reports = interval_reports(situations)
         absorptions = Absorptions.of(stream, reports)
-        summarize = partial(_armies, reports, absorptions)
+        summarize = partial(_armies, stream, reports, absorptions)
         candidates = [
             event
             for event in by_type(stream, APPEARED, DISAPPEARED, DEPLOYMENT_TYPE_CHANGED, NATION_ARMIES_CHANGED)
@@ -150,7 +160,10 @@ def _standard_armies(row: NationSituation) -> Observed:
 
 
 def _armies(
-    reports: Mapping[str, tuple[SituationReport, SituationReport]], absorptions: Absorptions, as_of: AsOf
+    stream: EventStream,
+    reports: Mapping[str, tuple[SituationReport, SituationReport]],
+    absorptions: Absorptions,
+    as_of: AsOf,
 ) -> Summary:
     """The size of the move comes from the reports around the run, not from counting its events."""
     run = as_of.constituents
@@ -173,7 +186,7 @@ def _armies(
             ("strength_rank", report.rank(nation_id, STRENGTH) if report is not None else None),
             *((("transferred", transferred),) if transferred else ()),
         ),
-        open=keys[-1] == as_of.interval,
+        open=chained_open(run, BUILDUP_WINDOW_DAYS, stream, as_of.situations),
     )
 
 
@@ -242,7 +255,7 @@ class SpaceProgramGrowthRule:
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         reports = interval_reports(situations)
-        summarize = partial(self._growth, reports)
+        summarize = partial(self._growth, stream, reports)
         growth = [
             event
             for event in by_type(stream, SPACE_ASSETS_CHANGED.event_type)
@@ -269,7 +282,9 @@ class SpaceProgramGrowthRule:
                 )
         return built
 
-    def _growth(self, reports: Mapping[str, tuple[SituationReport, SituationReport]], as_of: AsOf) -> Summary:
+    def _growth(
+        self, stream: EventStream, reports: Mapping[str, tuple[SituationReport, SituationReport]], as_of: AsOf
+    ) -> Summary:
         run = as_of.constituents
         nation = subject(run[0])
         assert nation is not None
@@ -295,7 +310,7 @@ class SpaceProgramGrowthRule:
         return Summary(
             roles=((Role.ACTOR, nation),),
             attributes=(*attributes, ("entered_top", entered)),
-            open=keys[-1] == as_of.interval,
+            open=chained_open(run, self.settings.space_assets_window_days, stream, as_of.situations),
         )
 
 

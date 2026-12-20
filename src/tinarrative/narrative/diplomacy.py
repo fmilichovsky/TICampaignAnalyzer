@@ -22,10 +22,10 @@ from .rulekit import (
     bounded_shifts,
     by_type,
     chained,
+    chained_open,
     earliest,
     event_order,
     intervals_of,
-    last_date,
     latest,
     literal,
     metric_shifts,
@@ -33,7 +33,6 @@ from .rulekit import (
     shifted,
     sorted_keys,
     unique_refs,
-    within,
 )
 from .situation import SituationReport
 from .stream import EventStream
@@ -134,7 +133,7 @@ class DiplomaticRealignmentRule:
                 ("strength_rank", report.rank(nation_id, STRENGTH) if report is not None else None),
                 *bounded_shifts(shifts, roles, self.settings.metric_shifts_max),
             ),
-            open=within(latest(run[-1]), last_date(as_of.situations), self.settings.realignment_window_days),
+            open=chained_open(run, self.settings.realignment_window_days, stream, as_of.situations),
         )
 
 

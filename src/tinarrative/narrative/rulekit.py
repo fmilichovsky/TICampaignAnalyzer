@@ -43,11 +43,6 @@ def latest(event: Event) -> str | None:
     return value if isinstance(value, str) else None
 
 
-def within(earlier: str | None, later: str | None, days: int) -> bool:
-    gap = days_between(earlier, later)
-    return gap is not None and gap <= days
-
-
 def overlaps(event: Event, low: str | None, high: str | None) -> bool:
     """Inclusive; an unknown bound never matches."""
     after_low, before_high = days_between(low, latest(event)), days_between(earliest(event), high)
@@ -175,6 +170,36 @@ def gap_span(event: Event, stream: EventStream) -> tuple[datetime | None, dateti
         if moment is not None
     ]
     return (min(moments), max(moments)) if moments else (None, None)
+
+
+def joins(earlier: Event, later: Event, days: int, stream: EventStream) -> bool:
+    """Whether ``later``'s earliest gap date is within ``days`` of ``earlier``'s latest one (ADR-0033)."""
+    return _within_gap(gap_span(earlier, stream)[1], gap_span(later, stream)[0], days)
+
+
+def reaches(event: Event, date: str | None, days: int, stream: EventStream) -> bool:
+    """Whether ``date``, a save's, is within ``days`` of ``event``'s latest gap date (ADR-0033)."""
+    return _within_gap(gap_span(event, stream)[1], _moment(date), days)
+
+
+def window_end(event: Event, days: int, stream: EventStream) -> str | None:
+    """The date ``days`` after ``event``'s latest gap date, where a window that bounds an episode from it ends
+    (ADR-0033)."""
+    moment = gap_span(event, stream)[1]
+    return None if moment is None else (moment + timedelta(days=days)).isoformat()
+
+
+def chained_open(run: Sequence[Event], days: int, stream: EventStream, situations: Sequence[SituationReport]) -> bool:
+    """Whether a run ``chained`` joins could still go on: the last save is within ``days`` of its members' latest gap
+    date, so a later event could still join it."""
+    latest_gap = max((moment for event in run if (moment := gap_span(event, stream)[1]) is not None), default=None)
+    return _within_gap(latest_gap, _moment(last_date(situations)), days)
+
+
+def anchored_open(run: Sequence[Event], days: int, stream: EventStream, situations: Sequence[SituationReport]) -> bool:
+    """Whether a run ``anchored`` joins could still go on: the last save is within ``days`` of its first member's gap
+    date."""
+    return bool(run) and reaches(run[0], last_date(situations), days, stream)
 
 
 def _gap_date(event: Event) -> datetime | None:

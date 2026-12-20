@@ -6,6 +6,8 @@ import random
 from collections.abc import Sequence
 from dataclasses import replace
 
+import pytest
+
 from tests.narrative.support import aggregated, atomic, faction, ref, situation
 from tinarrative.config import NarrativeSettings, SpaceSettings
 from tinarrative.kinds import describe_event
@@ -227,6 +229,16 @@ def test_a_gap_beyond_the_campaign_window_splits_the_campaign() -> None:
     assert len(campaigns) == 2
 
 
+@pytest.mark.parametrize(("days", "is_open"), [(140, True), (120, False)])
+def test_a_campaign_is_open_while_the_gap_from_its_latest_midpoint_reaches_the_last_save(
+    days: int, is_open: bool
+) -> None:
+    # K1's losses stand at its interval's midpoint, 136.5 days before the last save at K2, though K1 is 91 before.
+    [campaign] = of_type(built([losses(K1)], plain(K0, K1, K2), campaign_gap_days=days), "faction.space_campaign")
+
+    assert campaign.open is is_open
+
+
 def test_other_pairs_and_raw_destructions_are_not_attached() -> None:
     other = make(
         "hab.destroyed/hab:8",
@@ -306,6 +318,18 @@ def test_a_wave_attaches_the_establishment_of_its_habs_not_their_launch() -> Non
         f"hab.established/space object:60@{K1}",
         f"hab.established/space object:61@{K2}",
     ]
+
+
+@pytest.mark.parametrize(("days", "is_open"), [(140, True), (120, False)])
+def test_a_wave_is_open_while_the_window_from_its_first_midpoint_reaches_the_last_save(
+    days: int, is_open: bool
+) -> None:
+    # K1's habs stand at its interval's midpoint, 136.5 days before the last save at K2, though K1 is 91 before.
+    stream = [first_hab(K1, LUNA), first_hab(K1, MARS)]
+
+    [wave] = of_type(built(stream, plain(K0, K1, K2), colonisation_window_days=days), "faction.colonisation_wave")
+
+    assert wave.open is is_open
 
 
 def test_a_single_body_or_a_distant_second_is_no_wave() -> None:

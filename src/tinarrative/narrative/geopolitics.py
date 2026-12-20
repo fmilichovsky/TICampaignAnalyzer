@@ -43,20 +43,24 @@ from .rulekit import (
     DatedEvents,
     Run,
     anchored,
+    anchored_open,
     army_home,
     bounded_shifts,
     by_subject,
     by_type,
     chained,
+    chained_open,
     earliest,
     entity_of,
     event_order,
     intervals_of,
+    joins,
     last_date,
     latest,
     literal,
     metric_shifts,
     overlaps,
+    reaches,
     ref_attribute,
     refs_attribute,
     shifted,
@@ -64,7 +68,7 @@ from .rulekit import (
     subject,
     subject_id,
     unique_refs,
-    within,
+    window_end,
 )
 from .situation import NationSituation, SituationReport
 from .stream import EventStream
@@ -299,7 +303,7 @@ class TakeoverRule:
         built: list[Event] = []
         for nation_id in sorted_keys(by_nation):
             nation_built = []
-            for run in self._runs(by_nation[nation_id]):
+            for run in self._runs(by_nation[nation_id], stream):
                 if _consolidates(run, reports):
                     built.append(self._consolidation(stream, build, run))
                 else:
@@ -307,7 +311,7 @@ class TakeoverRule:
             built.extend(_with_succession(nation_built))
         return built
 
-    def _runs(self, changes: Sequence[Event]) -> list[list[Event]]:
+    def _runs(self, changes: Sequence[Event], stream: EventStream) -> list[list[Event]]:
         runs: list[list[Event]] = []
         holder: EntityId | None = None
         for change in sorted(changes, key=event_order):
@@ -322,7 +326,7 @@ class TakeoverRule:
             if change.attribute("cause") == INDEPENDENCE_CAUSE:
                 continue
             window = self.settings.takeover_consolidation_days
-            if runs and holder == after.entity_id and within(latest(runs[-1][0]), earliest(change), window):
+            if runs and holder == after.entity_id and joins(runs[-1][0], change, window, stream):
                 runs[-1].append(change)
             else:
                 runs.append([change])
@@ -640,7 +644,7 @@ class TakeoverWaveRule:
                 built.append(
                     build.summarized(
                         control_kinds.TAKEOVER_WAVE,
-                        partial(self._summary, area),
+                        partial(self._summary, stream, area),
                         id_parts=[faction_id, area.value, *run.discriminator],
                         id_interval=interval_of(run[0].id),
                         constituents=run,
@@ -649,7 +653,7 @@ class TakeoverWaveRule:
                 )
         return built
 
-    def _summary(self, area: WorldArea, as_of: AsOf) -> Summary:
+    def _summary(self, stream: EventStream, area: WorldArea, as_of: AsOf) -> Summary:
         """Each takeover as it stood by then."""
         run = as_of.constituents
         nations = unique_refs(ref for event in run for role, ref in event.roles if role is Role.TARGET)
@@ -657,7 +661,7 @@ class TakeoverWaveRule:
         return Summary(
             roles=((Role.ACTOR, faction), *((Role.TARGET, nation) for nation in nations)),
             attributes=(("nations", nations), ("count", len(run)), ("area", area.value)),
-            open=within(latest(run[0]), last_date(as_of.situations), self.settings.takeover_wave_window_days),
+            open=anchored_open(run, self.settings.takeover_wave_window_days, stream, as_of.situations),
         )
 
 
@@ -1146,7 +1150,7 @@ class IndependenceRule:
         built = []
         for anchor in sorted(by_type(stream, INDEPENDENCE), key=event_order):
             nation = anchor.entities[0]
-            high = shifted(latest(anchor), days)
+            high = window_end(anchor, days, stream)
             attached = [
                 event
                 for event in own.get(nation.entity_id, [])
@@ -1190,7 +1194,7 @@ class IndependenceRule:
                             self.settings.metric_shifts_max,
                         ),
                     ),
-                    open=within(latest(anchor), last_date(situations), days),
+                    open=reaches(anchor, last_date(situations), days, stream),
                 )
             )
         return built
@@ -1389,7 +1393,6 @@ class ExpansionRule:
         roles = ((Role.ACTOR, gainer), *((Role.TARGET, loser) for loser in losers))
         loser_ids = [ref.entity_id for ref in losers]
         shifts = metric_shifts(stream, [gainer.entity_id, *loser_ids], intervals_of(constituents))
-        end = max((date for date in map(latest, run) if date is not None), default=None)
         return Summary(
             roles=roles,
             attributes=(
@@ -1400,7 +1403,7 @@ class ExpansionRule:
                 ("mode", mode),
                 *bounded_shifts(shifts, roles, self.settings.metric_shifts_max),
             ),
-            open=within(end, last_date(as_of.situations), self.settings.expansion_gap_days),
+            open=chained_open(run, self.settings.expansion_gap_days, stream, as_of.situations),
         )
 
 

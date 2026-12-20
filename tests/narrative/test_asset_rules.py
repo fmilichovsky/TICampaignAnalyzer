@@ -139,6 +139,15 @@ def test_standard_armies_growing_by_the_minimum_over_chained_appearances_are_a_b
     assert describe_event(buildup) == "Northland (nation:20) built up its standard armies: 2 -> 5"
 
 
+def test_a_buildup_in_the_previous_interval_stays_open_while_its_window_reaches_the_last_save() -> None:
+    # K1's armies stand at its interval's midpoint, 136.5 days before the last save at K2.
+    situations = reports({"armies": 2}, {"armies": 4}, {"armies": 4})
+
+    (buildup,) = built([army(K1, 110), army(K1, 111)], situations, MILITARY_BUILDUP)
+
+    assert buildup.open
+
+
 def test_one_army_is_no_buildup() -> None:
     assert built([army(K1, 110)], reports({"armies": 2}, {"armies": 3}), MILITARY_BUILDUP) == []
     assert built([army(K1, 110)], reports({"armies": 2}, {"armies": 4}), MILITARY_BUILDUP, buildup_min_armies=3) == []
@@ -286,6 +295,19 @@ def test_chained_boost_growth_is_a_space_program_major_when_the_nation_enters_th
     )
     (minor,) = built(stream, situations, SPACE_PROGRAM_GROWTH, ranking_top_n=2)
     assert minor.significance is Significance.MINOR
+
+
+@pytest.mark.parametrize(("days", "is_open"), [(140, True), (120, False)])
+def test_space_program_growth_is_open_while_the_window_from_its_latest_midpoint_reaches_the_last_save(
+    days: int, is_open: bool
+) -> None:
+    # K1's growth stands at its interval's midpoint, 136.5 days before the last save at K2.
+    situations = reports({"boost": 5.0}, {"boost": 8.0}, {"boost": 8.0}, south=[{"boost": 10.0}] * 3)
+    stream = [space(K1, "boost", 5.0, 8.0)]
+
+    (program,) = built(stream, situations, SPACE_PROGRAM_GROWTH, space_assets_window_days=days)
+
+    assert program.open is is_open
 
 
 def test_first_space_defences_are_established_and_later_ones_are_not() -> None:
