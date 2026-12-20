@@ -508,6 +508,12 @@ def test_concern_and_one_line_belong_to_the_events_view(paths: tuple[Path, Path]
     assert "decided by" not in stdout
 
 
+def test_group_belongs_to_the_blind_spots_view(paths: tuple[Path, Path]) -> None:
+    code, stdout, stderr = report(paths, "--view", "tiers", "--group")
+    assert (code, stdout) == (cli.EXIT_USAGE_ERROR, "")
+    assert "--group" in stderr
+
+
 def _labels(paths: tuple[Path, Path], *flags: str) -> list[str]:
     document = report_json(paths, "--view", "events", *flags)
     return sorted(

@@ -27,6 +27,7 @@ from tinarrative.benchmarking.calibration.must_tell import (
     FAR_DAYS,
     MustTellError,
     MustTellInputs,
+    group_blind_spots,
     parse_list,
     shift_months,
 )
@@ -78,13 +79,22 @@ def document(
     labels: dict[str, str] | None = None,
     entry: str | None = None,
     extra: list[dict[str, Any]] | None = None,
+    group: bool = False,
 ) -> dict[str, Any]:
     """The views of ``text`` over the must-tell table and ``extra`` rows, relabelled by id with ``labels``."""
     rows = [{**row, "label": (labels or {}).get(row["id"], row["label"])} for row in [*table(), *(extra or [])]]
     index = index_of(rows)
     state = override_state(default_state(index), index, bases=list(bases))
     return views_document(
-        index, {"c": rows}, None, state, views=views, must_tell=inputs(text), names=names, entry=entry
+        index,
+        {"c": rows},
+        None,
+        state,
+        views=views,
+        must_tell=inputs(text),
+        names=names,
+        entry=entry,
+        group=group,
     )
 
 
@@ -475,6 +485,66 @@ def test_a_campaign_without_a_list_has_no_blind_spots() -> None:
 
     assert blind(found) == {"list": False}
     render_views(found)
+
+
+def spot(identifier: str, event_type: str, *concerns: str) -> dict[str, Any]:
+    return {"id": identifier, "label": identifier.title(), "type": event_type, "concerns": list(concerns)}
+
+
+def test_grouping_counts_events_by_type_then_by_each_party_they_center_on() -> None:
+    spots = [
+        spot("a", "x.one", "France", "Spain"),
+        spot("b", "x.one"),
+        spot("c", "x.one", "France"),
+        spot("d", "y.two", "Spain"),
+    ]
+
+    grouped = group_blind_spots(spots)
+
+    assert [(found["type"], found["count"]) for found in grouped] == [("x.one", 3), ("y.two", 1)]
+    parties = [(party["name"], party["count"]) for party in grouped[0]["parties"]]
+    # An event on two parties counts under both, so the parties add up to more than the type; none goes to nobody.
+    assert parties == [("France", 2), ("Spain", 1), ("nobody", 1)]
+    assert [event["id"] for event in grouped[0]["parties"][0]["events"]] == ["a", "c"]
+    assert grouped[0]["parties"][0]["events"][0]["label"] == "A"
+
+
+def test_grouping_breaks_ties_by_name() -> None:
+    grouped = group_blind_spots([spot("a", "b.type", "Zed"), spot("b", "a.type", "Zed", "Amy")])
+
+    assert [found["type"] for found in grouped] == ["a.type", "b.type"]
+    assert [party["name"] for party in grouped[0]["parties"]] == ["Amy", "Zed"]
+
+
+def test_group_adds_types_and_parties_per_block_and_leaves_the_flat_lists() -> None:
+    plain = blind(document(views=("blind-spots",)))
+    found = blind(document(views=("blind-spots",), group=True))
+
+    assert "grouped" not in plain
+    assert found["within"] == plain["within"]
+    assert found["past"] == plain["past"]
+    within = found["grouped"]["within"]
+    assert [(entry["type"], entry["count"]) for entry in within] == [("faction.takeover", 1), ("nation.expansion", 1)]
+    assert [(party["name"], party["count"]) for party in within[0]["parties"]] == [("Japan", 1), ("the Academy", 1)]
+    # The blocks group apart.
+    assert [(entry["type"], entry["count"]) for entry in found["grouped"]["past"]] == [("nation.expansion", 1)]
+    assert [party["name"] for party in found["grouped"]["past"][0]["parties"]] == ["Greater Germany"]
+
+
+def test_group_prints_types_and_parties_in_place_of_the_flat_list() -> None:
+    plain = render_views(document(views=("blind-spots",)))
+    text = render_views(document(views=("blind-spots",), group=True))
+
+    assert "    academy academy" in plain
+    assert "    academy academy" not in text
+    assert "  up to the cut-off: 2 (defining 0, major 2)" in text
+    assert "    faction.takeover 1\n      Japan 1\n      the Academy 1\n" in text
+    assert "    nation.expansion 1\n      Korea 1\n" in text
+
+
+def test_group_belongs_to_the_blind_spots_view() -> None:
+    with pytest.raises(ViewError, match="--group"):
+        document(views=("must-tell",), group=True)
 
 
 # --- Goldens ------------------------------------------------------------------------------------------------------

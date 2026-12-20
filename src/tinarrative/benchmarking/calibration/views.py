@@ -25,6 +25,7 @@ from tinarrative.benchmarking.calibration.must_tell import (
     CampaignNames,
     MustTellInputs,
     event_date,
+    group_blind_spots,
     must_tell_reading,
     must_tell_view,
     names_view,
@@ -365,6 +366,7 @@ def views_document(
     field: str | None = None,
     nations: NationSaves | None = None,
     text: Sequence[str] = (),
+    group: bool = False,
 ) -> dict[str, Any]:
     """The JSON document of ``views`` at ``state`` against the code's state on the same campaigns and types.
 
@@ -383,11 +385,15 @@ def views_document(
     nation values it reads (``table.read_nation_fields``); ``ViewError`` for a field without that view, or that view
     without a field, a name or the values, or for a field or name it cannot answer. ``text`` are the words the events
     view keeps the events of, from ``--text``: an event is kept when any occurs, in any case, in its label or the
-    name of any of its entities; ``ViewError`` when they come without that view or one is empty.
+    name of any of its entities; ``ViewError`` when they come without that view or one is empty. ``group`` adds to
+    the blind-spots view each campaign's spots nested by type, then party, from ``--group``; ``ViewError`` without
+    that view.
     """
     words = _words(text)
     if text and "events" not in views:
         raise ViewError("--text belongs to the events view")
+    if group and "blind-spots" not in views:
+        raise ViewError("--group belongs to the blind-spots view")
     if "theme" in views and not themes:
         raise ViewError("the theme view needs --theme")
     if names and "names" not in views and "nation-field" not in views:
@@ -454,7 +460,7 @@ def views_document(
         if "must-tell" in views:
             document["views"]["must-tell"] = matched if entry is None else only_entry(matched, entry)
         if "blind-spots" in views:
-            document["views"]["blind-spots"] = reading.blind_spots
+            document["views"]["blind-spots"] = _grouped(reading.blind_spots) if group else reading.blind_spots
         if "theme" in views:
             document["views"]["theme"] = theme_view(
                 index,
@@ -920,6 +926,19 @@ def _reason(index: Mapping[str, Any], event_type: str) -> dict[str, Any]:
 
 
 # --- Text ------------------------------------------------------------------------------------------------------
+
+
+def _grouped(view: Mapping[str, Any]) -> dict[str, Any]:
+    """The blind-spots view with each campaign that has a list carrying its blocks nested by type, then party."""
+    campaigns = {
+        name: (
+            {**campaign, "grouped": {block: group_blind_spots(campaign[block]) for block in ("within", "past")}}
+            if campaign["list"]
+            else campaign
+        )
+        for name, campaign in view["campaigns"].items()
+    }
+    return {**view, "campaigns": campaigns}
 
 
 def render_views(document: Mapping[str, Any], *, one_line: bool = False) -> str:

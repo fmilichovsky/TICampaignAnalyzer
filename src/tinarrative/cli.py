@@ -286,7 +286,8 @@ EXIT_CODES: dict[str, ExitCodes] = {
             "--field without the nation-field view, the nation-field view without --field or --name, "
             "an unknown or map field, a name that is no nation, --entry without "
             "the must-tell view or naming no entry or draft, --tier, "
-            "--concern, --text or --one-line without the events view, an empty --text word, "
+            "--concern, --text or --one-line without the events view, --group without the blind-spots view, "
+            "an empty --text word, "
             "--type or --theme with a view that reads every type, "
             "--format markdown with --view, an unknown or repeated principle, --principle without --format "
             "markdown, a table at another schema version (run with --rebuild), an invalid must-tell list (the entry "
@@ -1274,6 +1275,8 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
             raise calibration_views.ViewError("--text belongs to the events view")
         if args.one_line and "events" not in views:
             raise calibration_views.ViewError("--one-line belongs to the events view")
+        if args.group and "blind-spots" not in views:
+            raise calibration_views.ViewError("--group belongs to the blind-spots view")
         if args.include_non_standard and "distribution" not in views:
             raise calibration_views.ViewError("--include-non-standard belongs to the distribution view")
         markdown = args.format == "markdown"
@@ -1316,6 +1319,7 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
                 names=names,
                 concerns=concerns,
                 text=cast("list[str] | None", args.text) or [],
+                group=bool(args.group),
                 entry=cast("str | None", args.entry),
                 tiers=tiers,
                 field=cast("str | None", args.field),
@@ -3087,6 +3091,14 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
         "--one-line",
         action="store_true",
         help="Print the events view as one line per event, uncut, for scanning (default: three lines and a cap).",
+    )
+    report.add_argument(
+        "--group",
+        action="store_true",
+        help=(
+            "Print the blind-spots view nested by event type, then by the party each event centers on, with a count "
+            "at both levels (default: one line per event)."
+        ),
     )
     report.add_argument(
         "--period",
