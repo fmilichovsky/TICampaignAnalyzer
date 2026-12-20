@@ -444,8 +444,12 @@ FACTION_SPACE_LOSSES = EventKind(
     frozenset({"theatre"}),
     share=ShareOf.SPACE_LOSSES,
     scaling=Scaling.SPACE_LOSS,
-    base=Significance.MAJOR,
-    reason=UNEXAMINED,
+    base=Significance.MINOR,
+    reason=Reason(
+        Principle.THE_ORDINARY_INSTANCE,
+        "what one faction destroyed of another's in one theatre over one interval, most often a hab or a ship or two",
+        revision=1,
+    ),
 )
 
 
@@ -518,9 +522,13 @@ SPACE_CAMPAIGN = narrative_kind(
         }
     ),
     base=Significance.MINOR,
-    reason=UNEXAMINED,
+    reason=Reason(
+        Principle.THE_ORDINARY_INSTANCE,
+        "a skirmish in one theatre that costs one side a hab or a ship or two",
+        revision=1,
+    ),
     share=ShareOf.SPACE_CAMPAIGN,
-    scaling=Scaling.SPACE_LOSS,
+    scaling=Scaling.FACTION_SPACE_CAMPAIGN,
     shared_roles=frozenset({Role.SIDE}),
 )
 COLONISATION_WAVE = narrative_kind(
