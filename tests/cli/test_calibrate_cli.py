@@ -508,6 +508,45 @@ def test_concern_and_one_line_belong_to_the_events_view(paths: tuple[Path, Path]
     assert "decided by" not in stdout
 
 
+def _labels(paths: tuple[Path, Path], *flags: str) -> list[str]:
+    document = report_json(paths, "--view", "events", *flags)
+    return sorted(
+        event["label"]
+        for campaign in document["views"]["events"]["campaigns"].values()
+        for period in campaign["periods"]
+        for event in period["events"]
+    )
+
+
+def test_text_keeps_events_whose_label_has_the_word_in_any_tier_whatever_its_case(paths: tuple[Path, Path]) -> None:
+    assert _labels(paths, "--text", "GDP RANK") == []
+    assert _labels(paths, "--tier", "all", "--text", "GDP RANK") == ["Fixture Southland GDP rank: unranked -> 2"]
+    assert _labels(paths, "--tier", "all", "--text", "no such word") == []
+
+
+def test_text_words_are_alternatives_and_combine_with_the_other_filters(paths: tuple[Path, Path]) -> None:
+    either = _labels(paths, "--tier", "all", "--text", "gdp rank,entered the top", "--text", "claims list")
+    assert either == [
+        "Fixture Southland GDP rank: unranked -> 2",
+        "Fixture Southland entered the top 10 by GDP",
+        "Fixture Westland claims list +1/-0: +[Fixture North]",
+    ]
+    assert _labels(paths, "--tier", "all", "--type", "world.ranking_changed", "--text", "gdp,claims list") == [
+        "Fixture Southland entered the top 10 by GDP"
+    ]
+
+
+def test_text_belongs_to_the_events_view_and_refuses_an_empty_word(paths: tuple[Path, Path]) -> None:
+    code, stdout, stderr = report(paths, "--view", "tiers", "--text", "GDP")
+    assert (code, stdout) == (cli.EXIT_USAGE_ERROR, "")
+    assert "--text" in stderr
+
+    for word in ("", "GDP,", " "):
+        code, stdout, stderr = report(paths, "--view", "events", "--text", word)
+        assert (code, stdout) == (cli.EXIT_USAGE_ERROR, "")
+        assert "--text" in stderr
+
+
 def test_tier_lists_the_events_below_top_level_and_a_view_that_ignores_types_refuses_them(
     paths: tuple[Path, Path],
 ) -> None:

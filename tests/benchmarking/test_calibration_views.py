@@ -429,3 +429,16 @@ def test_the_deciders_view_follows_the_type_filter_and_shows_deltas(assert_golde
     assert list(found) == ["atomic.strong"]
     assert found["atomic.strong"]["campaigns"]["c"]["cited"] == {"replay": 0, "code": 2}
     assert_golden(render_views(every), GOLDEN / "deciders.txt")
+
+
+def test_text_matches_reads_the_label_and_every_entity_name_case_insensitively() -> None:
+    from tinarrative.benchmarking.calibration.views import text_matches
+
+    row = {
+        "label": "Alien Administration annexed 1 region of Türkiye",
+        "entities": [{"id": "region:3212", "name": "Istanbul"}, {"id": "nation:1", "name": None}],
+    }
+
+    assert text_matches(row, ["ISTANBUL"])
+    assert text_matches(row, ["nowhere", "annexed"])
+    assert not text_matches(row, ["ankara"])
