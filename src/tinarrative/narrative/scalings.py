@@ -164,5 +164,6 @@ SCALINGS: Mapping[Scaling, ScalingSpec] = {
         ),
     ),
 }
-"""Every declared scaling, one entry each: one starting scaling per measure, each unexamined. The measures that
-share a starting rise share are not merged: the equal numbers may be a coincidence."""
+"""Every declared scaling, one entry each: one starting scaling per measure, unexamined until a calibration splits a
+kind off onto a scaling of its own with a reason. The measures that share a starting rise share are not merged: the
+equal numbers may be a coincidence."""

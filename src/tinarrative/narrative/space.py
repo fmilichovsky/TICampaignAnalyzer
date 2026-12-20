@@ -121,8 +121,7 @@ class _Forming:
 
     def take(self, event: Event, low: datetime | None, high: datetime | None) -> None:
         self.members.append(event)
-        self.start = min((moment for moment in (self.start, low) if moment is not None), default=None)
-        self.end = max((moment for moment in (self.end, high) if moment is not None), default=None)
+        self.widen(low, high)
         theatre = _theatre_id(event)
         if theatre is not None:
             self.theatres.add(theatre)
@@ -130,13 +129,17 @@ class _Forming:
 
     def absorb(self, other: _Forming) -> None:
         self.members.extend(other.members)
-        self.start = min((moment for moment in (self.start, other.start) if moment is not None), default=None)
-        self.end = max((moment for moment in (self.end, other.end) if moment is not None), default=None)
+        self.widen(other.start, other.end)
         self.theatres |= other.theatres
         self.ships |= other.ships
 
+    def widen(self, low: datetime | None, high: datetime | None) -> None:
+        """Stretch the gap dates to take in ``low`` and ``high``; an unknown one changes nothing."""
+        self.start = min((moment for moment in (self.start, low) if moment is not None), default=None)
+        self.end = max((moment for moment in (self.end, high) if moment is not None), default=None)
 
-def _in_order_of_first_loss(losses: Sequence[Event]) -> tuple[EntityRef, ...]:
+
+def _theatres_in_order_of_first_loss(losses: Sequence[Event]) -> tuple[EntityRef, ...]:
     """The theatres of ``losses``, in the order the losses are."""
     seen: dict[EntityId, EntityRef] = {}
     for theatre in (ref_attribute(event, "theatre") for event in losses):
@@ -155,7 +158,7 @@ def _ship_ids(event: Event) -> set[EntityId]:
     return {ref.entity_id for name in ("destroyer_ships", "victim_ships") for ref in refs_attribute(event, name)}
 
 
-def linked_campaigns(losses: Sequence[Event], days: int, stream: EventStream) -> tuple[Run, ...]:
+def _linked_campaigns(losses: Sequence[Event], days: int, stream: EventStream) -> tuple[Run, ...]:
     """One pair's losses grouped into campaigns (ADR-0034).
 
     A loss with a theatre or ships extends every campaign whose latest gap date is within ``days`` of its own and
@@ -225,7 +228,7 @@ class SpaceCampaignRule:
                 refs.update({victim.entity_id: victim, destroyer.entity_id: destroyer})
                 pairs.setdefault(_pair(destroyer.entity_id, victim.entity_id), []).append(losses)
         runs = {
-            pair: linked_campaigns(events, self.settings.campaign_gap_days, stream) for pair, events in pairs.items()
+            pair: _linked_campaigns(events, self.settings.campaign_gap_days, stream) for pair, events in pairs.items()
         }
         attached: dict[tuple[EntityId, EntityId], list[list[Event]]] = {pair: [[] for _ in runs[pair]] for pair in runs}
         for combat in by_type(stream, COMBAT_RECORDED):
@@ -270,7 +273,7 @@ class SpaceCampaignRule:
             if hab.attribute("ambiguous") is False and hab.entities and hab.entities[0].entity_id in tied
         ]
         bodies = unique_refs(ref for ref in located if ref is not None)
-        theatres = _in_order_of_first_loss(losses)
+        theatres = _theatres_in_order_of_first_loss(losses)
         start = earliest(losses[0]) if losses else None
         end = max((date for date in map(latest, losses) if date), default=None)
         return Summary(
