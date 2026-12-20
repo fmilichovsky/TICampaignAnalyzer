@@ -159,6 +159,15 @@ def test_a_change_beyond_the_window_starts_a_new_run() -> None:
     assert item.open is True
 
 
+@pytest.mark.parametrize(("days", "is_open"), [(370, True), (360, False)])
+def test_a_realignment_is_open_while_the_window_from_its_latest_midpoint_reaches_the_last_save(
+    days: int, is_open: bool
+) -> None:
+    # K3's long interval has its midpoint 364.5 days before the last save at K4, though K3 itself is 90 days before it.
+    [item] = built(three_partners(K3), realignment_window_days=days)
+    assert item.open is is_open
+
+
 def test_the_same_partner_counts_once_and_an_ally_turned_rival_is_reversed() -> None:
     stream = [
         relation(K1, NORTH, SOUTH, "allies", "removed"),

@@ -39,11 +39,12 @@ from .milestones import PROJECT_COMPLETED, TECHNOLOGY_COMPLETED, completed_templ
 from .rulekit import (
     Run,
     anchored,
+    anchored_open,
     by_type,
     chained,
+    chained_open,
     earliest,
     intervals_of,
-    last_date,
     latest,
     overlaps,
     ref_attribute,
@@ -51,7 +52,6 @@ from .rulekit import (
     subject,
     subject_id,
     unique_refs,
-    within,
 )
 from .situation import SituationReport
 from .stream import EventStream
@@ -183,7 +183,7 @@ class SpaceCampaignRule:
                 ("span_from", start),
                 ("span_to", end),
             ),
-            open=within(end, last_date(as_of.situations), self.settings.campaign_gap_days),
+            open=chained_open(run, self.settings.campaign_gap_days, stream, as_of.situations),
         )
 
 
@@ -373,7 +373,7 @@ class ColonisationWaveRule:
                                 tuple(event.attribute("first_of_any_faction") is True for event in run),
                             ),
                         ),
-                        open=within(latest(run[0]), last_date(situations), days),
+                        open=anchored_open(run, days, stream, situations),
                     )
                 )
         return built

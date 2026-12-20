@@ -330,10 +330,22 @@ def test_executive_then_every_point_is_one_takeover_and_a_late_one_is_a_second()
     assert consolidated.attribute("consolidated") is True
     assert describe_event(consolidated).endswith(" and holds every control point")
 
+    # The midpoints of K1 and K3 stand 182.5 days apart.
     late = [control(K1, "executive", RESISTANCE, SERVANTS), control(K3, "sole", None, SERVANTS)]
-    short = GeopoliticsSettings(takeover_consolidation_days=30)
+    short, long = (GeopoliticsSettings(takeover_consolidation_days=days) for days in (180, 190))
     assert len(of_type(built(late, plain(K0, K1, K2, K3), short), "faction.takeover")) == 2
-    assert len(of_type(built(late, plain(K0, K1, K2, K3)), "faction.takeover")) == 1
+    assert len(of_type(built(late, plain(K0, K1, K2, K3), long), "faction.takeover")) == 1
+
+
+@pytest.mark.parametrize(("days", "takeovers"), [(100, 1), (60, 2)])
+def test_a_point_gained_in_the_next_interval_consolidates_within_the_window_of_the_interval_midpoints(
+    days: int, takeovers: int
+) -> None:
+    # K1's closing save opens K2's interval, but their midpoints stand 91 days apart.
+    stream = [control(K1, "executive", RESISTANCE, SERVANTS), control(K2, "sole", None, SERVANTS)]
+    settings = GeopoliticsSettings(takeover_consolidation_days=days)
+
+    assert len(of_type(built(stream, plain(K0, K1, K2), settings), "faction.takeover")) == takeovers
 
 
 def test_takeovers_of_one_nation_in_one_interval_are_ordered_by_the_later_ones_loser() -> None:
@@ -379,9 +391,10 @@ def test_a_takeover_standing_names_no_takeover_that_starts_after_its_save() -> N
         control(K3, "sole", RESISTANCE, guild, tag="z"),
     ]
 
+    consolidating = GeopoliticsSettings(takeover_consolidation_days=190)  # past K1's and K3's 182.5 days apart
     found = {
         str(item.roles[0][1].entity_id): item
-        for item in of_type(built(stream, plain(K0, K1, K2, K3)), "faction.takeover")
+        for item in of_type(built(stream, plain(K0, K1, K2, K3), consolidating), "faction.takeover")
     }
 
     predecessor, wave, successor = found["faction:17"], found["faction:16"], found["faction:18"]
@@ -645,6 +658,19 @@ def test_a_takeover_after_the_window_starts_a_new_run() -> None:
     )
 
     assert wave.attribute("nations") == (NORTH, SOUTH, EAST)
+
+
+@pytest.mark.parametrize(("days", "is_open"), [(140, True), (120, False)])
+def test_a_wave_is_open_while_the_window_from_its_first_midpoint_reaches_the_last_save(
+    days: int, is_open: bool
+) -> None:
+    # K1's takeovers stand at its interval's midpoint, 136.5 days before the last save at K2, though K1 is 91 before.
+    stream = [_seized(K1, NORTH), _seized(K1, SOUTH), _seized(K1, EAST)]
+    settings = GeopoliticsSettings(takeover_wave_window_days=days)
+
+    wave = only(built(stream, placed(plain(K0, K1, K2), NORTH, SOUTH, EAST), settings), "faction.takeover_wave")
+
+    assert wave.open is is_open
 
 
 def test_two_waves_starting_in_one_interval_get_distinct_ids_and_the_first_keeps_its_own() -> None:
@@ -1353,7 +1379,7 @@ def test_gains_chained_within_the_gap_are_one_expansion_with_cessions_nested() -
     assert expansion.attribute("regions") == (EAST_REGION, SOUTH_REGION)
     assert (expansion.status, expansion.significance) == (EventStatus.INFERRED, Significance.CAMPAIGN_DEFINING)
     assert expansion.open
-    # Interval midpoints: K1's and K2's gains are 91 days apart, K1's and K3's 181.5; K2 to the last save is 92.
+    # Interval midpoints: K1's and K2's gains are 91 days apart, K1's and K3's 181.5; K2's to the last save is 137.5.
     short = GeopoliticsSettings(expansion_gap_days=91)
     assert not only(built([*ceded, *taken], situations, short), "nation.expansion").open  # the last save is too late
     far = [*ceded, *annexation(K3, NORTH, EAST, EAST_REGION)]
@@ -1361,6 +1387,16 @@ def test_gains_chained_within_the_gap_are_one_expansion_with_cessions_nested() -
     assert describe_event(expansion) == (
         "Northland (nation:20) expanded over Southland (nation:21), Eastland (nation:22): 2 regions (mixed)"
     )
+
+
+@pytest.mark.parametrize(("days", "is_open"), [(140, True), (120, False)])
+def test_an_expansion_is_open_while_the_gap_from_its_latest_midpoint_reaches_the_last_save(
+    days: int, is_open: bool
+) -> None:
+    # K2's gain stands at its interval's midpoint, 137.5 days before the last save at K3, though K2 is 92 days before.
+    stream = [*transfer(K1, NORTH, SOUTH, SOUTH_REGION), *annexation(K2, NORTH, EAST, EAST_REGION)]
+    settings = GeopoliticsSettings(expansion_gap_days=days)
+    assert only(built(stream, plain(K0, K1, K2, K3), settings), "nation.expansion").open is is_open
 
 
 def dated_conquest(key: str, gainer: EntityRef, loser: EntityRef, region: EntityRef, date: str) -> list[Event]:
@@ -2023,6 +2059,27 @@ def test_a_breakaway_names_the_parents_and_is_open_while_the_window_reaches_past
     assert breakaway.open
     assert not only(built([independence(K1, False)], plain(K0, K1, K2, K3)), "nation.breakaway").open
     assert describe_event(breakaway) == "Eastland (nation:22) broke away from Northland (nation:20)"
+
+
+@pytest.mark.parametrize(("days", "attached"), [(170, True), (120, False)])
+def test_a_release_attaches_events_up_to_its_window_from_the_independences_midpoint(days: int, attached: bool) -> None:
+    # K1's midpoint is 2032-02-15T12; K3's control change can lie as early as K2, 136.5 days later.
+    anchor = independence(K1, True)
+    later = control(K3, "executive", None, SERVANTS, subject=EAST, cause="Independence")
+    settings = GeopoliticsSettings(release_window_days=days)
+
+    release = only(built([anchor, later], plain(K0, K1, K2, K3), settings), "nation.release")
+
+    assert (later.id in release.constituents) is attached
+
+
+@pytest.mark.parametrize(("days", "is_open"), [(140, True), (120, False)])
+def test_a_breakaway_is_open_while_the_window_from_its_midpoint_reaches_the_last_save(days: int, is_open: bool) -> None:
+    # K1's independence stands at its interval's midpoint, 136.5 days before the last save at K2.
+    settings = GeopoliticsSettings(release_window_days=days)
+    breakaway = only(built([independence(K1, False)], plain(K0, K1, K2), settings), "nation.breakaway")
+
+    assert breakaway.open is is_open
 
 
 def test_a_release_is_scaled_by_the_new_nations_power_share_read_after_it_appeared() -> None:

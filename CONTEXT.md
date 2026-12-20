@@ -53,8 +53,14 @@ _Avoid_: aggregate, summary event, development
 
 **Episode gap**:
 How long an episode can go quiet before it is over. When an actor's next event of that kind comes later than this,
-it starts a new episode instead of continuing the last one.
+it starts a new episode instead of continuing the last one. The gap is measured between gap dates.
 _Avoid_: window (that is a fixed span counted from an episode's start)
+
+**Gap date**:
+The date an event stands at when judging an episode gap or a band hold. For an event dated by its save interval,
+the midpoint of that interval; for a record-dated event, its record date. A narrative member spans its constituents'
+gap dates.
+_Avoid_: event date (that is the closing save), midpoint date (a record-dated event's gap date is no midpoint)
 
 **Reading**:
 A narrative event kind that judges something its constituents do not, such as the combined share of several

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from tests.narrative.support import aggregated, atomic, nation, nation_row, situation
 from tinarrative.config import NarrativeSettings, NationMetricsSettings
 from tinarrative.kinds import attributes
@@ -18,7 +20,12 @@ K3 = "2040-04-01T00:00:00"
 K4 = "2040-07-01T00:00:00"
 K5 = "2040-10-01T00:00:00"
 KEYS = (K0, K1, K2, K3, K4, K5)
-PREVIOUS = dict(zip(KEYS[1:], KEYS, strict=False))
+LONG_KEYS = ("2041-01-01T00:00:00", "2043-01-01T00:00:00", "2045-01-01T00:00:00")
+"""Two-year save intervals after ``KEYS``: their midpoints stand two years apart, past the default pollution window."""
+PREVIOUS = {
+    **dict(zip(KEYS[1:], KEYS, strict=False)),
+    **dict(zip(LONG_KEYS[1:], LONG_KEYS, strict=False)),
+}
 NORTH = nation("20", "Northland")
 SOUTH = nation("21", "Southland")
 REGION = nation("40")
@@ -56,10 +63,10 @@ def regions_changed(key: str, subject: EntityRef = NORTH, gained: bool = True) -
     )
 
 
-def built(stream: list[Event], event_type: str) -> list[Event]:
+def built(stream: list[Event], event_type: str, keys: tuple[str, ...] = KEYS) -> list[Event]:
     reports = [
         situation(key, nations=[nation_row(NORTH, gdp=100.0, regions=1), nation_row(SOUTH, gdp=1.0, regions=1)])
-        for key in KEYS
+        for key in keys
     ]
     events = aggregated(stream, reports, narrative_rules(NarrativeSettings()))
     return [event for event in events if event.event_type == event_type]
@@ -85,6 +92,21 @@ def test_falls_over_consecutive_intervals_past_the_minimum_chain_into_one_declin
     assert decline.start == K0 and decline.end == K3
     assert decline.attribute("first_value") == 2 * MINIMUM
     assert decline.attribute("last_value") == 2 * MINIMUM - 3 * STEP
+
+
+def test_falls_in_consecutive_long_intervals_are_as_far_apart_as_their_interval_midpoints() -> None:
+    _, first, second = LONG_KEYS
+    stream = [moved(first, 4 * MINIMUM, 2 * MINIMUM), moved(second, 2 * MINIMUM, 0.0)]
+    declines = built(stream, POLLUTION_DECLINE, LONG_KEYS)
+    assert [decline.intervals for decline in declines] == [(first,), (second,)]
+
+
+@pytest.mark.parametrize(("keys", "is_open"), [(KEYS, True), (LONG_KEYS, False)])
+def test_a_decline_is_open_while_the_window_from_its_latest_midpoint_reaches_the_last_save(
+    keys: tuple[str, ...], is_open: bool
+) -> None:
+    (decline,) = built([moved(keys[-1], 2 * MINIMUM, 0.0)], POLLUTION_DECLINE, keys)
+    assert decline.open is is_open
 
 
 def test_a_fall_short_of_the_minimum_is_no_decline() -> None:

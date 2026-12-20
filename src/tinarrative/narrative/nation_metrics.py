@@ -39,13 +39,15 @@ from .rulekit import (
     by_subject,
     by_type,
     chained,
+    chained_open,
     earliest,
     event_order,
     intervals_of,
-    last_date,
+    joins,
     latest,
     metric_shifts,
     overlaps,
+    reaches,
     ref_attribute,
     refs_attribute,
     shifted,
@@ -53,7 +55,6 @@ from .rulekit import (
     subject,
     subject_id,
     unique_refs,
-    within,
 )
 from .situation import NationSituation, SituationReport, WarSituation
 from .stream import EventStream
@@ -131,7 +132,7 @@ class BandShiftRule:
             later = following.get(id(pair[1]))
             if (
                 later is not None
-                and within(latest(crossing), _date(later), self.settings.band_hold_days)
+                and reaches(crossing, _date(later), self.settings.band_hold_days, stream)
                 and not _holds(later, nation.entity_id, self.statistic, before, boundary)
             ):
                 continue
@@ -413,7 +414,7 @@ class NuclearArcRule:
         )
         grouped = by_subject(shifts)
         spent = _spent(stream)
-        summarize = partial(self._arsenal, reports, absorptions, spent)
+        summarize = partial(self._arsenal, stream, reports, absorptions, spent)
         built = []
         for nation_id in sorted_keys(grouped):
             for run in chained(grouped[nation_id], days, stream):
@@ -452,6 +453,7 @@ class NuclearArcRule:
 
     def _arsenal(
         self,
+        stream: EventStream,
         reports: Mapping[str, tuple[SituationReport, SituationReport]],
         absorptions: Absorptions,
         spent: Mapping[tuple[EntityId, str], float],
@@ -477,7 +479,7 @@ class NuclearArcRule:
                 *((("transferred", transferred),) if transferred else ()),
                 *((("spent", used),) if used else ()),
             ),
-            open=within(latest(run[-1]), last_date(as_of.situations), self.settings.nuclear_window_days),
+            open=chained_open(run, self.settings.nuclear_window_days, stream, as_of.situations),
         )
 
 
@@ -705,12 +707,12 @@ class PollutionDeclineRule:
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         changed = _territory_intervals(stream)
-        summarize = partial(self._decline, interval_reports(situations))
+        summarize = partial(self._decline, stream, interval_reports(situations))
         built = []
         grouped = _moves(stream)
         for nation_id in sorted_keys(grouped):
             moves, territory = grouped[nation_id], changed.get(nation_id, set())
-            for run in self._runs(moves, territory):
+            for run in self._runs(moves, territory, stream):
                 first, last = _values(run[0]), _values(run[-1])
                 if first is None or last is None or first[0] - last[1] < self.settings.pollution_decline_min:
                     continue
@@ -725,31 +727,35 @@ class PollutionDeclineRule:
                 )
         return built
 
-    def _runs(self, moves: Sequence[Event], territory: set[str]) -> list[list[Event]]:
+    def _runs(self, moves: Sequence[Event], territory: set[str], stream: EventStream) -> list[list[Event]]:
         runs: list[list[Event]] = []
         for event in moves:
             values = _values(event)
             if values is None or not values[1] < values[0] <= POLLUTION_CAP or interval_of(event.id) in territory:
                 continue
             previous = runs[-1][-1] if runs else None
-            if previous is not None and self._continues(previous, event, values[0], territory):
+            if previous is not None and self._continues(previous, event, values[0], territory, stream):
                 runs[-1].append(event)
             else:
                 runs.append([event])
         return runs
 
-    def _continues(self, previous: Event, event: Event, before: float, territory: set[str]) -> bool:
+    def _continues(
+        self, previous: Event, event: Event, before: float, territory: set[str], stream: EventStream
+    ) -> bool:
         """Whether the value held from ``previous`` to ``event``, soon enough and with the regions unchanged."""
         held = _values(previous)
         low, high = interval_sort_key(interval_of(previous.id)), interval_sort_key(interval_of(event.id))
         return (
             held is not None
             and held[1] == before
-            and within(latest(previous), earliest(event), self.settings.pollution_window_days)
+            and joins(previous, event, self.settings.pollution_window_days, stream)
             and not any(low < interval_sort_key(key) < high for key in territory)
         )
 
-    def _decline(self, reports: Mapping[str, tuple[SituationReport, SituationReport]], as_of: AsOf) -> Summary:
+    def _decline(
+        self, stream: EventStream, reports: Mapping[str, tuple[SituationReport, SituationReport]], as_of: AsOf
+    ) -> Summary:
         """The run's first ``before`` to its latest ``after``, ranked at its latest fall's save."""
         run = as_of.constituents
         nation = _actor(run[0])
@@ -761,7 +767,7 @@ class PollutionDeclineRule:
                 ("last_value", number(run[-1].attribute("after"))),
                 ("gdp_rank", pair[1].rank(nation.entity_id, GDP) if pair is not None else None),
             ),
-            open=within(latest(run[-1]), last_date(as_of.situations), self.settings.pollution_window_days),
+            open=chained_open(run, self.settings.pollution_window_days, stream, as_of.situations),
         )
 
 
