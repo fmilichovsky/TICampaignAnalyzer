@@ -210,6 +210,84 @@ def test_flat_scores_are_raised_when_a_tried_base_level_evens_the_scores() -> No
     assert [item["status"] for item in smells(document, "flat scores")] == ["raised"]
 
 
+# --- Atomic kinds ---------------------------------------------------------------------------------------------------
+
+ATOMIC = "nation.relation_changed"
+
+
+def atomic(row: dict[str, Any]) -> dict[str, Any]:
+    """``row`` as an atomic row of ``ATOMIC``, which has no roles."""
+    return {**row, "type": ATOMIC, "tier": "atomic", "roles": None, "declared_roles": None}
+
+
+def citing(identifier: str, cited: str, level: str, at: int, number: int) -> dict[str, Any]:
+    """A buildup on a nation of its own citing ``cited``: at a level below the cited row's, the cited row decides it."""
+    return event(identifier, BUILDUP, level, at, nation(number), cited=(cited,))
+
+
+def test_flood_counts_narrative_events_only() -> None:
+    rows = [
+        *(event(f"arc-{n}", ARC, "major", 1, nation(10 + n), cited=(f"a{n}",)) for n in range(FLOOD_AT)),
+        *(atomic(event(f"a{n}", ARC, "major", 1, nation(10 + n))) for n in range(SETTINGS.flood_minimum)),
+    ]
+
+    # The cited atomic rows are at major, yet the level the narrator tells holds the arcs alone.
+    assert not standing(views(rows), "flood")
+    many = [*rows, *(event(f"more-{n}", ARC, "major", 1, nation(40 + n)) for n in range(FLOOD_AT))]
+    (flood,) = standing(views(many), "flood")
+    assert (flood["type"], flood["count"], flood["of"]) == (ARC, 2 * FLOOD_AT, 2 * FLOOD_AT)
+
+
+def test_an_inverted_pyramid_counts_narrative_events_only() -> None:
+    major = SETTINGS.pyramid_minimum
+    rows = [
+        *({**item, "cited": [f"a{n}"]} for n, item in enumerate(PYRAMID[:major])),
+        *PYRAMID[major:],
+        *(atomic(event(f"a{n}", ARC, "minor", 4, nation(10 + n))) for n in range(major)),
+    ]
+
+    # The atomic rows the arcs cite fill minor past major, but no reader sees them.
+    assert standing(views(rows), "inverted pyramid")
+
+
+def relations(cited: bool) -> list[dict[str, Any]]:
+    """The repeats count of relation changes on France at major, each cited by a minor buildup when ``cited``."""
+    count = SETTINGS.repeats_count
+    rows = [atomic(dated(f"rel{n}", ARC, "major", n, FRANCE)) for n in range(count)]
+    if cited:
+        rows += [{**dated(f"b{n}", BUILDUP, "minor", n, nation(50 + n)), "cited": [f"rel{n}"]} for n in range(count)]
+    return rows
+
+
+def test_an_atomic_kind_repeats_only_by_the_instances_that_decide_a_narrative_level() -> None:
+    assert not standing(views(relations(cited=False)), "repeats")
+
+    (found,) = standing(views(relations(cited=True)), "repeats")
+    assert (found["type"], found["concern"]["name"], found["count"]) == (ATOMIC, "France", SETTINGS.repeats_count)
+
+
+def test_an_atomic_kinds_repeats_clear_at_a_state_where_it_decides_nothing() -> None:
+    # The buildups outscore what they cite: the relation changes stay at major and decide no level.
+    document = views(relations(cited=True), (f"{BUILDUP}=campaign_defining",))
+
+    assert [(item["type"], item["status"]) for item in smells(document, "repeats")] == [(ATOMIC, "cleared")]
+
+
+def test_an_atomic_kind_has_flat_scores_only_over_the_instances_that_decide_a_narrative_level() -> None:
+    flat = SETTINGS.flat_instances
+    deciding = [atomic({**event(f"a{n}", ARC, "minor", 1, nation(n)), "base": 37}) for n in range(flat)]
+    rows = [
+        *deciding,
+        *(citing(f"b{n}", f"a{n}", "trivial", 1, 30 + n) for n in range(flat)),
+        # Instances no narrative event cites would widen the spread.
+        *(atomic({**event(f"z{n}", ARC, "minor", 1, nation(70 + n)), "base": 90}) for n in range(flat)),
+    ]
+
+    (found,) = [item for item in standing(views(rows), "flat scores") if item["type"] == ATOMIC]
+    assert (found["instances"], found["span"]) == (flat, 0)
+    assert not [item for item in standing(views(deciding), "flat scores") if item["type"] == ATOMIC]
+
+
 # --- Inverted pyramid -----------------------------------------------------------------------------------------------
 
 

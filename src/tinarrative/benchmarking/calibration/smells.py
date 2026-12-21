@@ -56,12 +56,14 @@ class Placement:
 
 @dataclass(frozen=True)
 class Reading:
-    """One campaign at one state: each row's level and tier, the replayed events by id (level and score) and the
-    must-tell view's reading of the campaign at that state."""
+    """One campaign at one state: each row's level and tier, the replayed events by id (level and score), the
+    must-tell view's reading of the campaign at that state, and the atomic and reconstructed rows that decide a
+    narrative event's level there, as far as the deciders view reaches."""
 
     placed: Mapping[str, Tier]
     events: Mapping[str, Mapping[str, Any]]
     must_tell: Mapping[str, Any]
+    deciding: frozenset[str]
 
 
 def smells_view(
@@ -121,15 +123,32 @@ def _kept(event_type: str, types: frozenset[str]) -> bool:
     return not types or event_type in types
 
 
+def _read(row: Mapping[str, Any], reading: Reading) -> bool:
+    """Whether a smell on the row's kind reads it: a narrative row, or an atomic or reconstructed row that decides a
+    narrative event's level (ADR-0031: the narrator reads narrative events, and an atomic kind matters through the
+    levels it decides)."""
+    return row["tier"] == "narrative" or row["id"] in reading.deciding
+
+
+def _read_level(row: Mapping[str, Any], reading: Reading) -> str | None:
+    """The level a smell reads the row at: a narrative row's counted level, ``None`` when the package does not count
+    it; a deciding atomic or reconstructed row's replayed level, which the deciders view reaches beyond the tiers;
+    ``None`` for any other row."""
+    if row["tier"] == "narrative":
+        placed = reading.placed.get(row["id"])
+        return None if placed is None else placed[0]
+    return reading.events[row["id"]]["level"] if row["id"] in reading.deciding else None
+
+
 def _level_counts(
     rows: Sequence[Mapping[str, Any]], placement: Placement, reading: Reading, types: frozenset[str]
 ) -> dict[str, dict[str, Counter[str]]]:
-    """Per period and level, the counted events of each type ``types`` keeps (every type when empty), over every
-    tier, as the period view counts them."""
+    """Per period and level, the counted narrative events of each type ``types`` keeps (every type when empty), over
+    every tier, as the period view counts them: a level holds only what the narrator can tell."""
     counts: dict[str, dict[str, Counter[str]]] = {}
     for row in rows:
         placed = reading.placed.get(row["id"])
-        if placed is None or not _kept(row["type"], types):
+        if placed is None or row["tier"] != "narrative" or not _kept(row["type"], types):
             continue
         counts.setdefault(placement.periods[row["id"]], {}).setdefault(placed[0], Counter())[row["type"]] += 1
     return counts
@@ -173,12 +192,12 @@ def _repeats(
     rows: Sequence[Mapping[str, Any]], reading: Reading, types: frozenset[str], settings: ReportSettings
 ) -> Iterator[Raised]:
     """The most events of one type, at major or above, centering on one concern by the role rule, within the repeats
-    window, when they are at least the repeats count."""
+    window, when they are at least the repeats count. An atomic kind counts only its deciding rows, at their level."""
     on: dict[tuple[str, str], list[tuple[str, Mapping[str, Any]]]] = {}
     for row in rows:
-        placed = reading.placed.get(row["id"])
+        level = _read_level(row, reading)
         day = event_date(row)
-        if placed is None or day is None or LEVELS.index(placed[0]) < _MAJOR or not _kept(row["type"], types):
+        if level is None or day is None or LEVELS.index(level) < _MAJOR or not _kept(row["type"], types):
             continue
         for entity in sorted(centers_on(row)):
             on.setdefault((row["type"], entity), []).append((day, row))
@@ -257,10 +276,10 @@ def _flat(
     rows: Sequence[Mapping[str, Any]], reading: Reading, types: frozenset[str], settings: ReportSettings
 ) -> Iterator[Raised]:
     """A kind with at least the flat-scores instances whose 10th to 90th percentile scores span no more than the
-    flat-scores span."""
+    flat-scores span; an atomic kind's instances are its deciding rows."""
     scores: dict[str, list[int]] = {}
     for row in rows:
-        if _kept(row["type"], types):
+        if _read(row, reading) and _kept(row["type"], types):
             scores.setdefault(row["type"], []).append(reading.events[row["id"]]["score"])
     for event_type, values in sorted(scores.items()):
         spread = percentiles(values)

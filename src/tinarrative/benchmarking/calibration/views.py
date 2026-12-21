@@ -558,6 +558,7 @@ def _smells_view(
                 placed={row["id"]: tier for row, tier in zip(tables[name], tiers[name][at], strict=True)},
                 events={event["id"]: event for event in replayed["campaigns"][name]["events"]},
                 must_tell=read["campaigns"][name],
+                deciding=_atomic_deciders(tables[name], tiers[name][at], replayed["campaigns"][name]),
             )
             for name in campaigns
         }
@@ -765,6 +766,21 @@ def _deciding_rows(
         pending.extend(cited.get(identifier, ()))
     kept = counted | reached
     return [row for row in rows if row["id"] in kept]
+
+
+def _atomic_deciders(
+    rows: Sequence[Mapping[str, Any]], tiers: Sequence[tuple[str, str] | None], campaign: CampaignResult
+) -> frozenset[str]:
+    """The atomic and reconstructed rows that decide another row's level as cited evidence, over the rows the deciders
+    view reaches: the instances its ``as evidence`` column counts. Only a narrative row cites, so each decides a
+    narrative event's level."""
+    decided = {event["id"]: event["decided_by"] for event in campaign["events"]}
+    below_narrative = {row["id"] for row in rows if row["tier"] != "narrative"}
+    return frozenset(
+        decided[row["id"]]
+        for row in _deciding_rows(rows, tiers)
+        if decided[row["id"]] != row["id"] and decided[row["id"]] in below_narrative
+    )
 
 
 class _Named(NamedTuple):
