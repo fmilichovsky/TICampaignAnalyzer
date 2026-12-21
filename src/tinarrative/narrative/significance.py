@@ -20,12 +20,12 @@ from ..kinds.space import SHIP_APPEARED
 from ..log import fields as log_fields
 from ..log import get_logger
 from ..model.entities import EntityDomain, EntityId, EntityRef
-from ..model.events import SIGNIFICANCE_ORDER, Event, Role, Significance, SignificanceBasis
+from ..model.events import SCORE_MAX, SIGNIFICANCE_ORDER, Event, Role, Significance, SignificanceBasis
 from ..model.kinds import EventKind, Measure, Rule, Scaling, ShareOf
 from ..model.snapshot import SaveSnapshot, is_established
 from ..model.values import FrozenMap, Observed, number
 from .milestones import MILESTONE_TEMPLATES, milestone_of
-from .scalings import SCALINGS, ScalingSpec, decided_outright, own_score, scale
+from .scalings import LEVEL_POINTS, SCALINGS, ScalingSpec, decided_outright, own_score, scale
 from .shares import ALIEN_MASS_WEIGHT, FLEET_SATURATION, SaveShares, contested_mass, total
 
 __all__ = [
@@ -560,6 +560,8 @@ class EventScore:
     """The kind's context rule that decided ``level``; ``None`` when the base level stood."""
     level: Significance
     """The level the own score starts from, before the share moves it."""
+    body_lift: int = 0
+    """The points the body significance of the event's theatres lifted ``score`` by, up to 100."""
 
     @property
     def ruled(self) -> bool:
@@ -608,7 +610,30 @@ def score_event(
         else None
     )
     score, _ = arithmetic(level, basis, (item.score for item in cited) if floored else ())
-    return EventScore(score, basis, rule, level)
+    lifted = body_lifted(score, body_lift_levels(kind, event, shares))
+    return EventScore(lifted, basis, rule, level, lifted - score)
+
+
+def body_lift_levels(kind: EventKind, event: Event, shares: IntervalShares | None) -> int:
+    """The levels the kind lifts ``event`` by for the most significant theatre among its ``theatre`` role holders,
+    by the body significance of either save of its first interval; 0 without a body lift or shares."""
+    if kind.body_lift is None or shares is None:
+        return 0
+    tiers = [
+        tier
+        for role, ref in event.roles
+        if role is Role.THEATRE
+        for side in (Side.BEFORE, Side.AFTER)
+        if (tier := shares.save(side).theatres.get(ref.entity_id)) is not None
+    ]
+    return max((kind.body_lift.of(tier) for tier in tiers), default=0)
+
+
+def body_lifted(score: int, levels: int) -> int:
+    """``score`` lifted by ``levels`` whole levels, never past 100; a trivial score is never lifted."""
+    if levels <= 0 or Significance.of(score) is Significance.TRIVIAL:
+        return score
+    return min(SCORE_MAX, score + levels * LEVEL_POINTS)
 
 
 def assign_significance(

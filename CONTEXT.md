@@ -220,9 +220,9 @@ A named judgement that sets an event's level from what the event itself says, ov
 _Avoid_: override, special case
 
 **Body significance**:
-How much a body or theatre matters to a campaign history on its own account, apart from what happens there, such
-as Jupiter beyond the asteroid belt. One judgement of the body, shared by every event kind that reads it; each kind
-derives its own scaling from it.
+How much a theatre matters to a campaign history on its own account, apart from what happens there, such as Jupiter
+beyond the asteroid belt: ordinary, notable or frontier. One judgement of the theatre, shared by every event kind
+that reads it; each kind declares how many levels each tier lifts its events by.
 _Avoid_: body weight, location weight
 
 **Share**:

@@ -459,6 +459,64 @@ def test_fleets_keep_ship_composition_and_expose_stale_parent_ids(assets: SaveSn
     assert by_id(assets.factions, "11").get("fleets") == (ref(EntityDomain.FLEET, "121", "TISpaceFleetState"),)
 
 
+def segment(body: object) -> dict[str, object]:
+    return {"$type": "PavonisInteractive.TerraInvicta.Trajectory_Patched+BurnSegment", "barycenter": body}
+
+
+def test_a_fleets_destination_is_the_body_its_last_trajectory_segment_is_centred_on() -> None:
+    sol = {"value": 2, "$type": STATE_PREFIX + "TISpaceBodyState"}
+    io = {"value": 15, "$type": STATE_PREFIX + "TISpaceBodyState"}
+    gamestates: dict[str, object] = {
+        STATE_PREFIX + "TISpaceBodyState": [pair(2, displayName="Sol"), pair(15, displayName="Io")],
+        STATE_PREFIX + "TISpaceFleetState": [
+            pair(60, barycenter=sol, trajectory={"Segments": [segment(sol), segment(sol), segment(io)]}),
+            pair(61, barycenter=io, trajectory=None),
+            pair(62, barycenter=sol, trajectory={"Segments": []}),
+            pair(63, barycenter=sol),
+            pair(64, barycenter=sol, trajectory={"Segments": [segment({"value": 999})]}),
+            pair(65, barycenter=sol, trajectory={"launched": False, "duration": "0d", "boostDV_mps": 0.0}),
+        ],
+    }
+    snapshot, _ = collect(fragment_raw(gamestates))
+    assert DERIVED_FIELDS["TISpaceFleetState"] == ("destination",)
+    assert by_id(snapshot.fleets, "60").get("destination") == ref(EntityDomain.SPACE_BODY, "15", "TISpaceBodyState")
+    assert by_id(snapshot.fleets, "61").get("destination") is None
+    assert by_id(snapshot.fleets, "62").get("destination") is None
+    assert by_id(snapshot.fleets, "63").get("destination") == Unknown()
+    assert by_id(snapshot.fleets, "64").get("destination") == unresolved(999)
+    assert by_id(snapshot.fleets, "65").get("destination") is None
+
+
+def test_a_trajectory_that_is_not_a_list_of_segments_is_reported() -> None:
+    gamestates: dict[str, object] = {STATE_PREFIX + "TISpaceFleetState": [pair(60, trajectory={"Segments": 5})]}
+    snapshot, report = collect(fragment_raw(gamestates))
+    expected = Unknown(UnknownReason.UNPARSEABLE, FrozenMap((("Segments", 5),)))
+    assert by_id(snapshot.fleets, "60").get("destination") == expected
+    assert [key[1:3] for key in keys(report)] == [("TISpaceFleetState", "trajectory")]
+
+
+def test_a_theatre_the_body_significance_table_lacks_is_reported_by_its_template() -> None:
+    gamestates: dict[str, object] = {
+        STATE_PREFIX + "TISpaceBodyState": [
+            pair(2, templateName="Sol", barycenter=None),
+            pair(6, templateName="Jupiter", barycenter={"value": 2}),
+            pair(15, templateName="Io", barycenter={"value": 6}),
+            pair(40, templateName="FixtureRock", barycenter={"value": 2}),
+        ],
+        STATE_PREFIX + "TILagrangePointState": [
+            pair(370, templateName="SunJupiterL4", barycenter={"value": 2}, secondaryObject={"value": 6}),
+            pair(371, templateName="SunFixtureRockL5", barycenter={"value": 2}, secondaryObject={"value": 40}),
+            pair(372, templateName="SunFixtureRockL1", barycenter={"value": 2}, secondaryObject={"value": 40}),
+            pair(373, templateName="JupiterIoL4", barycenter={"value": 6}, secondaryObject={"value": 15}),
+        ],
+    }
+    _, report = collect(fragment_raw(gamestates))
+    assert keys(report) == [
+        ("untabled_value", "TILagrangePointState", "templateName", "SunFixtureRockL5"),
+        ("untabled_value", "TISpaceBodyState", "templateName", "FixtureRock"),
+    ]
+
+
 def test_lagrange_points_are_named_places_for_habs_and_fleets() -> None:
     point = {"value": 375}
     gamestates: dict[str, object] = {

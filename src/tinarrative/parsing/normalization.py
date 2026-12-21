@@ -25,6 +25,7 @@ from .dates import COMPONENTIZED_DATE, game_datetime, iso_date
 from .fields import (
     DATE_FIELDS,
     ENTITY_FIELDS,
+    FLEET_DESTINATION_FIELD,
     KEYED_LIST_FIELDS,
     METADATA_FIELDS,
     NORMALIZED_DOMAINS,
@@ -37,6 +38,8 @@ from .fields import (
 from .raw_save import RawSave
 from .records import decode_records
 from .references import ExpectedDomains, ReferenceIndex
+from .theatre_table import report_untabled_theatres
+from .trajectories import FLEET_STATE_TYPE, fleet_destination
 from .unknowns import PAIR_MAP, UnknownCollector, check_reference, scan_envelope, scan_fields
 
 __all__ = ["game_datetime", "normalize", "save_timestamp"]
@@ -152,6 +155,8 @@ def _entity_state(
             fields.append((name, freeze(raw)))
     if short_type == HAB_STATE_TYPE:
         fields.extend(cores.fields(entry.value, collector))
+    if short_type == FLEET_STATE_TYPE:
+        fields.append((FLEET_DESTINATION_FIELD, fleet_destination(entry.value, index, collector)))
     scan_fields(short_type, entry.value, collector)
     display_name = entry.value.get("displayName")
     ref = EntityRef(
@@ -354,5 +359,6 @@ def normalize(raw_save: RawSave, *, collector: UnknownCollector | None = None) -
         raw_metadata=raw_metadata,
         **collections,
     )
+    report_untabled_theatres(snapshot, collector)
     timing.info("normalize %s", log_fields(seconds=round(time.perf_counter() - started, 4)))
     return snapshot

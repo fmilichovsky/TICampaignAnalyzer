@@ -4,9 +4,10 @@ them."""
 from __future__ import annotations
 
 from ..diff.render import render_value
+from ..model.body_significance import BodySignificance
 from ..model.entities import EntityDomain, EntityId, EntityRef
 from ..model.events import Event, Role, Significance
-from ..model.kinds import UNEXAMINED, EventKind, Reason, Rule, Scaling, ShareOf, Template
+from ..model.kinds import UNEXAMINED, BodyLift, EventKind, Reason, Rule, Scaling, ShareOf, Template
 from ..model.principles import Principle
 from ..model.values import FrozenMap, Observed, Unknown
 from .narrative import count as _count
@@ -530,6 +531,15 @@ SPACE_CAMPAIGN = narrative_kind(
     share=ShareOf.SPACE_CAMPAIGN,
     scaling=Scaling.FACTION_SPACE_CAMPAIGN,
     shared_roles=frozenset({Role.SIDE}),
+    body_lift=BodyLift(
+        ((BodySignificance.FRONTIER, 1),),
+        Reason(
+            Principle.A_REASON_OF_ITS_OWN,
+            "a fight around a giant planet or a far dwarf planet is a fight over how far out humanity may reach, "
+            "however little it cost",
+            revision=1,
+        ),
+    ),
 )
 COLONISATION_WAVE = narrative_kind(
     "faction.colonisation_wave",

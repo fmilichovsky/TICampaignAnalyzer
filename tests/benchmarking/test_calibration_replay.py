@@ -20,6 +20,7 @@ from tests.benchmarking.calibration_support import (
     MEMBER,
     POPULATION,
     POWER,
+    SECOND,
     base,
     chain,
     check_parity,
@@ -678,6 +679,24 @@ def test_a_switched_off_rule_is_in_the_state_the_hash_and_refused_for_an_unruled
     for refused in (("atomic.plain",), ("no.such",), ("atomic.judged", "atomic.judged")):
         with pytest.raises(ReplayStateError):
             replay(index, {"one": rows}, replace(default_state(index), rules_off=refused))
+
+
+# --- Body lifts -------------------------------------------------------------------------------------------
+
+
+def test_a_rows_body_lift_raises_it_whole_levels_on_top_of_its_score_and_never_a_trivial_row() -> None:
+    plain = [
+        row("far", FIRST, tier="narrative", shares=power(-2)),
+        row("idle", FIRST, tier="narrative", level="trivial"),
+        row("arc", SECOND, tier="narrative", level="trivial", cited=("far",)),
+    ]
+    lifted = [{**item, "body_lift": 1} if item["id"] in {"far", "idle"} else item for item in plain]
+
+    code, raised = (based_events(run_based(rows)) for rows in (plain, lifted))
+
+    assert raised["far"]["score"] == code["far"]["score"] + LEVEL_POINTS
+    assert raised["idle"] == code["idle"]
+    assert raised["arc"]["score"] == raised["far"]["score"]
 
 
 # --- Novelties ---------------------------------------------------------------------------------------------

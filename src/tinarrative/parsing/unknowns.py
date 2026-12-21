@@ -16,6 +16,7 @@ from typing import Any
 from ..identity import ENTITY_DOMAINS, STATE_PREFIX, read_id_value
 from ..log import fields as log_fields
 from ..log import get_logger
+from ..model.body_significance import BODY_SIGNIFICANCE
 from ..model.entities import EntityDomain
 from .containers import decode_container
 from .errors import UnsupportedSaveShapeError
@@ -66,6 +67,8 @@ class UnknownKind(StrEnum):
     """A singleton state type with more than one entry; ``occurrences`` is the entry count."""
     CONTAINER_SHAPE = "unexpected_container_shape"
     """A pair-map violation in a domain container the reference index had to skip."""
+    UNTABLED_VALUE = "untabled_value"
+    """A value that the repository's hand-curated reference data has no row for; ``detail`` is the value."""
 
 
 def _type_label(value: Any) -> str:
@@ -301,6 +304,9 @@ class UnknownCollector:
     def reference_domain(self, state_type: str, name: str, target_state_type: str) -> None:
         self._entry(UnknownKind.REFERENCE_DOMAIN, state_type, name, target_state_type, shaped=False).add(1)
 
+    def untabled_value(self, state_type: str, name: str, value: str) -> None:
+        self._entry(UnknownKind.UNTABLED_VALUE, state_type, name, value, shaped=False).add(1)
+
     def singleton_count(self, state_type: str, entries: int) -> None:
         self._entry(UnknownKind.SINGLETON_COUNT, state_type, None, None, shaped=False).add(entries)
 
@@ -414,6 +420,8 @@ def is_known(key: FindingKey) -> bool:
     An unrecognized kind is never "known".
     """
     kind, state_type, field, detail = key
+    if kind == UnknownKind.UNTABLED_VALUE:
+        return field == "templateName" and detail in BODY_SIGNIFICANCE
     if kind == UnknownKind.STATE_TYPE:
         return state_type in KNOWN_STATE_TYPES or STATE_PREFIX + state_type in KNOWN_STATE_TYPES
     if kind == UnknownKind.ENVELOPE_KEY:

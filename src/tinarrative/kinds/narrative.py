@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from ..diff.render import render_value
 from ..model.events import Event, Role, Significance
-from ..model.kinds import EventKind, Novelty, Reason, Rule, Scaling, ShareOf, Template, Unexamined
+from ..model.kinds import BodyLift, EventKind, Novelty, Reason, Rule, Scaling, ShareOf, Template, Unexamined
 from ..model.values import Observed
 
 METRIC_SHIFTS_OMITTED = frozenset({"metric_shifts_omitted"})
@@ -30,9 +30,10 @@ def narrative_kind(
     split_roles: frozenset[Role] = frozenset(),
     shared_roles: frozenset[Role] = frozenset(),
     novelty: Novelty | None = None,
+    body_lift: BodyLift | None = None,
 ) -> EventKind:
     """A narrative-event kind, scored from its ``base`` and context ``rule``, scaled by its ``share`` through its
-    ``scaling`` and lifted by its ``novelty``; a kind with ``metric_shifts`` may also carry
+    ``scaling`` and lifted by its ``novelty`` and its ``body_lift``; a kind with ``metric_shifts`` may also carry
     ``metric_shifts_omitted``."""
     if "metric_shifts" in required:
         optional |= METRIC_SHIFTS_OMITTED
@@ -52,6 +53,7 @@ def narrative_kind(
         base=base,
         reason=reason,
         novelty=novelty,
+        body_lift=body_lift,
     )
 
 
