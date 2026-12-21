@@ -287,16 +287,6 @@ known_gap = "https://github.com/fmilichovsky/TICampaignAnalyzer/issues/379"
 note = "As Europe turns towards peace with the aliens, several chains of deaths strike high-profile people aligned with the hardline militant ideologies so far prevalent there. See recollection/protectorate_recollection.md#2032-2034-alien-administration-crisis: 'several chains of deaths of high-profile people'."
 
 [[entries]]
-title = "The aliens beat every faction in space"
-concerns = ["Aliens"]
-types = ["faction.space_campaign"]
-series = ["Resistance", "Humanity First", "Initiative", "Academy", "Project Exodus", "Protectorate"]
-period = [2031-06-01, 2037-09-16]
-floor = "major"
-source = "added"
-note = "Every faction that fights the aliens in space loses ships and habs, at Earth, Mars and Mercury among others, and the aliens lose nothing."
-
-[[entries]]
 title = "The Protectorate proclaims its coexistence pact with the aliens"
 concerns = ["Protectorate"]
 types = ["technology.milestone"]

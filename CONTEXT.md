@@ -219,6 +219,12 @@ _Avoid_: default level, ceiling, floor
 A named judgement that sets an event's level from what the event itself says, overriding its base level.
 _Avoid_: override, special case
 
+**Body significance**:
+How much a body or theatre matters to a campaign history on its own account, apart from what happens there, such
+as Jupiter beyond the asteroid belt. One judgement of the body, shared by every event kind that reads it; each kind
+derives its own scaling from it.
+_Avoid_: body weight, location weight
+
 **Share**:
 What an event's level scales with: the fraction of a measure held or moved by what the event concerns, in the same
 snapshot, such as the power of a war's sides or a battle's contested mass. A scaled event kind declares where its
