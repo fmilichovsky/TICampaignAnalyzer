@@ -27,9 +27,11 @@
     },
     "rules_off": [],
     "novelties": {},
+    "atomic": false,
     "focus": null
   },
   "periods": [],
+  "atomic_types": [],
   "views": {
     "period": {
       "campaigns": {
@@ -38,7 +40,7 @@
           "basis": "campaign_span",
           "span_days": 974,
           "coarsened": [],
-          "rows": 10,
+          "rows": 7,
           "top_level": {
             "replay": 1,
             "code": 2
@@ -54,10 +56,6 @@
               "grid": {
                 "minor": {
                   "cited only": {
-                    "replay": 0,
-                    "code": 2
-                  },
-                  "explained": {
                     "replay": 0,
                     "code": 1
                   },
@@ -115,58 +113,6 @@
     },
     "tiers": {
       "types": {
-        "atomic.band": {
-          "top_level": {
-            "replay": 0,
-            "code": 0
-          },
-          "grid": {
-            "minor": {
-              "explained": {
-                "replay": 0,
-                "code": 1
-              }
-            }
-          },
-          "campaigns": {
-            "c": {
-              "2030": {
-                "minor": {
-                  "explained": {
-                    "replay": 0,
-                    "code": 1
-                  }
-                }
-              }
-            }
-          }
-        },
-        "atomic.thing": {
-          "top_level": {
-            "replay": 0,
-            "code": 0
-          },
-          "grid": {
-            "minor": {
-              "cited only": {
-                "replay": 0,
-                "code": 1
-              }
-            }
-          },
-          "campaigns": {
-            "c": {
-              "2030": {
-                "minor": {
-                  "cited only": {
-                    "replay": 0,
-                    "code": 1
-                  }
-                }
-              }
-            }
-          }
-        },
         "faction.takeover": {
           "top_level": {
             "replay": 0,

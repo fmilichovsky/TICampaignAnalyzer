@@ -27,7 +27,7 @@ Every event type keeps its context rule.
 - Campaigns: alpha, beta
 - Types: all
 - Cache key: `golden`
-- State: `#novelty=atomic.thing:2`
+- State: `#novelty=atomic.thing:2&atomic=yes`
 
 ## Summary
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import fields
+from dataclasses import fields, replace
 from pathlib import Path
 from typing import Any
 
@@ -540,9 +540,10 @@ def events_listed(document: dict[str, Any]) -> set[str]:
     }
 
 
-def events_document(rows: list[dict[str, Any]], **flags: Any) -> dict[str, Any]:
+def events_document(rows: list[dict[str, Any]], *, atomic: bool = True, **flags: Any) -> dict[str, Any]:
+    """The events view of ``rows``, with the atomic rows asked for unless ``atomic`` is false."""
     index = index_of(rows)
-    state = override_state(default_state(index), index, bases=["nation.expansion=major"])
+    state = replace(override_state(default_state(index), index, bases=["nation.expansion=major"]), atomic=atomic)
     return views_document(index, {"c": rows}, None, state, views=("events",), **flags)
 
 

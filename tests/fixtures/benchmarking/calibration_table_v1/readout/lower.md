@@ -25,7 +25,7 @@ No event type has a novelty.
 - Campaigns: alpha, beta
 - Types: all
 - Cache key: `golden`
-- State: `#rise=power:0.11220184543019635,faction:0.0000001`
+- State: `#rise=power:0.11220184543019635,faction:0.0000001&atomic=yes`
 
 ## Summary
 

@@ -655,7 +655,12 @@
       $("reset").addEventListener("click", () => {
         // A state of the focus alone: every key left out is the code's. A split scaling goes, so its code one stays.
         const focus = this.isSplit(this.focus) ? this.index.kinds[this.focus].scaling : this.focus;
-        this.ask({ state: { focus: this.focusValue(focus) } }, { resort: true, layout: true });
+        this.ask({ state: { focus: this.focusValue(focus), atomic: this.state.atomic } }, { resort: true, layout: true });
+      });
+      // The narrator reads only narrative events, so the lists hold them unless the atomic rows are asked for.
+      $("atomic").addEventListener("click", () => {
+        this.state.atomic = !this.state.atomic;
+        this.update({ resort: true });
       });
       $("copy").addEventListener("click", () => this.copy());
 
@@ -1205,6 +1210,7 @@
         button.setAttribute("aria-pressed", String(this.state.campaigns.includes(button.dataset.campaign)));
       }
       $("reset").disabled = this.isCode;
+      $("atomic").setAttribute("aria-pressed", String(Boolean(this.state.atomic)));
       $("table-key").textContent = `Table ${this.index.key.slice(0, 8)} · ${this.index.extracted_at.slice(0, 16).replace("T", " ")}`;
       $("table-key").title = `Cache key ${this.index.key}, extracted ${this.index.extracted_at}`;
       if (this.hashError) {
@@ -1804,7 +1810,11 @@
     renderCounts({ resort } = {}) {
       const focus = this.focus;
       const list = $("counts");
-      const measured = this.focusTypes();
+      const counts = this.levelCounts(this.full);
+      // Without the atomic rows the answer counts the narrative types and the atomic ones that decide a level only.
+      const measured = this.state.atomic
+        ? this.focusTypes()
+        : new Map([...this.focusTypes()].filter(([type]) => counts.has(type)));
       const layout = `${focus}|${[...measured.keys()].join(",")}`;
       if (this.countsLayout !== layout) {
         this.countsLayout = layout;
@@ -1835,7 +1845,6 @@
         for (const type of extras) list.append(this.countRows.has(type) ? this.countRows.get(type).row : this.countRow(type));
       }
 
-      const counts = this.levelCounts(this.full);
       for (const [type, parts] of this.countRows) {
         const entry = counts.get(type);
         const replay = entry ? entry.replay : {};

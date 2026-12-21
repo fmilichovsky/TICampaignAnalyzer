@@ -1,7 +1,7 @@
 {
   "schema_version": 14,
   "key": "golden",
-  "hash": "campaigns=beta&types=atomic.thing",
+  "hash": "campaigns=beta&types=atomic.thing&atomic=yes",
   "state": {
     "rises": {
       "power": 0.1778279410038923,
@@ -29,6 +29,7 @@
     "type_bases": {},
     "rules_off": [],
     "novelties": {},
+    "atomic": true,
     "focus": null
   },
   "totals": {

@@ -28,9 +28,11 @@
     "novelties": {
       "atomic.novel": 6
     },
+    "atomic": false,
     "focus": null
   },
   "periods": [],
+  "atomic_types": [],
   "views": {
     "novelty": {
       "campaigns": [

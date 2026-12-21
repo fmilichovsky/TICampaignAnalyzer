@@ -25,7 +25,7 @@ from tinarrative.narrative.novelty import lifted_score
 from tinarrative.narrative.scalings import check_shares, cut_off, decided_outright, midpoint, own_score, scale
 from tinarrative.narrative.significance import settled_score
 
-STATE_KEYS: Final = ("rise", "drop", "scaling", "campaigns", "types", "base", "rule", "novelty", "focus")
+STATE_KEYS: Final = ("rise", "drop", "scaling", "campaigns", "types", "base", "rule", "novelty", "atomic", "focus")
 """The hash keys, in the order ``encode_state`` writes them."""
 
 LEVELS: Final = [level.value for level in SIGNIFICANCE_ORDER]
@@ -61,8 +61,12 @@ class ReplayState:
     ``type_bases``) and its own shares. ``novelties`` holds the tried novelties (ADR-0031): the occurrences a type's
     novelty lasts, or ``None`` for none on a type that declares one; a type absent, or at the novelty its kind
     declares (the index's ``kinds``), keeps the declared one. Each row keeps the occurrence the table recorded, so a
-    state that moves rows into or out of trivial lifts them approximately. ``focus`` is the page's focused scaling,
-    one of ``rises`` (a starting scaling is named after its measure); the output does not depend on it.
+    state that moves rows into or out of trivial lifts them approximately. ``atomic`` asks for the atomic and
+    reconstructed rows beside the narrative ones in What moves, the events moved and the nearest rows at each cut-off,
+    and for every atomic and reconstructed type in the level counts; without it those list narrative rows only, and
+    the level counts keep an atomic or reconstructed type only where one of its rows decides another row's level
+    (ADR-0031). No score depends on it. ``focus`` is the page's focused
+    scaling, one of ``rises`` (a starting scaling is named after its measure); the output does not depend on it.
     """
 
     rises: Mapping[str, float]
@@ -75,6 +79,7 @@ class ReplayState:
     scalings: Mapping[str, str] = field(default_factory=dict)
     rules_off: tuple[str, ...] = ()
     novelties: Mapping[str, int | None] = field(default_factory=dict)
+    atomic: bool = False
 
 
 class EventResult(TypedDict):
@@ -195,6 +200,8 @@ class StateResult(TypedDict):
     """The types whose context rule is switched off, sorted."""
     novelties: dict[str, int | None]
     """The types whose novelty is tried away from the declared one, sorted; ``None`` for none."""
+    atomic: bool
+    """Whether the atomic and reconstructed rows are asked for (``ReplayState.atomic``)."""
     focus: str | None
 
 
@@ -433,8 +440,10 @@ class _Tally:
 
     def of_types(self, types: frozenset[str]) -> _Tally:
         """The tally of the rows of ``types``; all of them for no filter."""
-        if not types:
-            return self
+        return self if not types else self.only(types)
+
+    def only(self, types: frozenset[str]) -> _Tally:
+        """The tally of the rows of ``types``, none for an empty set."""
 
         def kept(counter: Counter[Any], typed: bool) -> Counter[Any]:
             return Counter({key: count for key, count in counter.items() if (key[0] if typed else key) in types})
@@ -531,6 +540,8 @@ class Prepared:
     plans: Mapping[str, _Plan]
     types: frozenset[str]
     """The event types of every row."""
+    narrative_types: frozenset[str]
+    """The event types of the narrative rows."""
     fixed_types: frozenset[str]
     """The event types of the rows no share reaches: only their switched base levels change those rows."""
     _scaled: dict[tuple[tuple[str, str], ...], _Scaled] = field(default_factory=dict, repr=False)
@@ -596,12 +607,15 @@ class Prepared:
                 ],
                 shadows=_score_drafts(index, plan, done, state),
             )
-        result = _result(index, state, campaigns, types, scaled, self._picks)
+        shown = _Shown.of(state, self.narrative_types, campaigns, self.plans)
+        result = _result(index, state, campaigns, types, scaled, self._picks, shown)
         if not unfiltered or not types:
             return result, None
         return result, {
-            "moves": _moves(sum((campaign.tally for campaign in campaigns.values()), _empty_tally()), LEVELS),
-            "level_counts": {name: _level_counts(campaign.tally, LEVELS) for name, campaign in campaigns.items()},
+            "moves": _moves(
+                shown.moved(sum((campaign.tally for campaign in campaigns.values()), _empty_tally())), LEVELS
+            ),
+            "level_counts": {name: shown.counted(campaign.tally) for name, campaign in campaigns.items()},
             "members": {name: list(campaign.members) for name, campaign in campaigns.items()},
         }
 
@@ -769,9 +783,47 @@ def _prepared(index: Mapping[str, Any], plans: Mapping[str, _Plan], gates: tuple
         index=index,
         plans=plans,
         types=frozenset(row["type"] for plan in plans.values() for row in plan.rows),
+        narrative_types=frozenset(
+            row["type"] for plan in plans.values() for row in plan.rows if row["tier"] == "narrative"
+        ),
         fixed_types=frozenset(plan.rows[position]["type"] for plan in plans.values() for position in plan.unreachable),
         _gates=gates,
     )
+
+
+@dataclass(frozen=True)
+class _Shown:
+    """Which rows' types the aggregates list at a state (``ReplayState.atomic``): every type's when atomic rows are
+    asked for, else What moves and the events moved list the narrative types and the level counts those and the
+    atomic or reconstructed types whose rows decide another row's level."""
+
+    move_types: frozenset[str] | None
+    """The types What moves lists; ``None`` for every type."""
+    count_types: frozenset[str] | None
+    """The types the level counts list; ``None`` for every type."""
+
+    @staticmethod
+    def of(
+        state: ReplayState, narrative: frozenset[str], campaigns: Mapping[str, _Campaign], plans: Mapping[str, _Plan]
+    ) -> _Shown:
+        if state.atomic:
+            return _Shown(None, None)
+        deciding = {
+            campaign.done[plans[name].positions[item.decided_by]].row["type"]
+            for name, campaign in campaigns.items()
+            for item in campaign.done
+            if item.decided_by != item.row["id"]
+        }
+        return _Shown(narrative, narrative | deciding)
+
+    def moved(self, tally: _Tally) -> _Tally:
+        return tally if self.move_types is None else tally.only(self.move_types)
+
+    def counted(self, tally: _Tally) -> dict[str, LevelCounts]:
+        counts = _level_counts(tally, LEVELS)
+        if self.count_types is None:
+            return counts
+        return {key: value for key, value in counts.items() if key in self.count_types}
 
 
 def _result(
@@ -781,10 +833,12 @@ def _result(
     types: frozenset[str],
     scaled: _Scaled,
     picks: Callable[[tuple[Any, ...], Callable[[], list[_Pick]]], list[_Pick]],
+    shown: _Shown,
 ) -> Replay:
     levels = LEVELS
     tallies = {name: campaign.tally.of_types(types) for name, campaign in campaigns.items()}
     every = sum(tallies.values(), _empty_tally())
+    moved = shown.moved(every)
     shadowed = {
         name: [item for item in campaign.shadows if not types or item.row["type"] in types]
         for name, campaign in campaigns.items()
@@ -801,19 +855,20 @@ def _result(
             "type_bases": switched_types(state, index),
             "rules_off": sorted(state.rules_off),
             "novelties": switched_novelties(state, index),
+            "atomic": state.atomic,
             "focus": state.focus,
         },
         "campaigns": {
             name: {
                 "events": campaign.events,
-                "level_counts": _level_counts(tallies[name], levels),
+                "level_counts": shown.counted(tallies[name]),
                 "members": [member for member in campaign.members if not types or member["type"] in types],
                 "drafts": [_event(item) for item in campaign.shadows],
             }
             for name, campaign in campaigns.items()
         },
-        "totals": _totals(every),
-        "moves": _moves(every, levels),
+        "totals": _totals(every, moved),
+        "moves": _moves(moved, levels),
         "cutoffs": {
             name: _cutoffs(name, state, index, scaled, campaigns, picks) for name in scaling_order(index, state)
         },
@@ -1260,10 +1315,11 @@ def _level_counts(tally: _Tally, levels: Sequence[str]) -> dict[str, LevelCounts
     }
 
 
-def _totals(tally: _Tally) -> Totals:
+def _totals(tally: _Tally, shown: _Tally) -> Totals:
+    """The package of ``tally`` and the events moved of ``shown``, the rows What moves lists."""
     replayed, baseline = tally.package.total(), tally.package_baseline.total()
     return {
-        "events_moved": tally.moved.total(),
+        "events_moved": shown.moved.total(),
         "package": {"replay": replayed, "baseline": baseline, "change": replayed - baseline},
         "members_changed": tally.members_changed.total(),
     }
@@ -1334,6 +1390,7 @@ def _cutoffs(
         tuple(sorted(state.types)),
         tuple(switched_types(state, index).items()),
         tuple(sorted(state.bases.items())),
+        state.atomic,
     )
 
     def neighbours(chosen: Sequence[_Chosen]) -> list[Neighbour]:
@@ -1404,9 +1461,11 @@ def _pick(
     names = [draft["name"] for draft in index["drafts"] if name in draft["scalings"].values()]
     by_draft = {draft: [entry for entry in drafted if draft_name(entry[3].row["id"]) == draft] for draft in names}
     result: list[_Pick] = []
+    # A cut-off is where any row can move; its nearest rows are those the state lists.
+    listed = real if state.atomic else [entry for entry in real if entry[3].row["tier"] == "narrative"]
     for step in cutoff_steps({entry[3].start for entry in real} | {entry[3].start for entry in drafted}):
         cut = cut_off(step, rise, drop)
-        below, above = _sides(real, cut, step, state.campaigns, constants["neighbours"])
+        below, above = _sides(listed, cut, step, state.campaigns, constants["neighbours"])
         drafts = {
             draft: _sides(by_draft[draft], cut, step, state.campaigns, constants["neighbours"]) for draft in names
         }
@@ -1471,9 +1530,9 @@ def encode_state(state: ReplayState, index: Mapping[str, Any]) -> str:
     scaling's against the code scaling it copies), ``scaling=<type>:<scaling>,...`` (sorted; a type named as its own
     scaling is split off), ``campaigns=<name>,...`` (index order; empty for none), ``types=<type>,...`` (sorted),
     ``base=<name>:<level>,...`` (the switched drafts in index order, then the switched event types sorted),
-    ``rule=<type>,...`` (sorted), ``novelty=<type>:<occurrences>,...`` (the tried novelties sorted, ``none`` for none)
-    and ``focus=<scaling>``. A draft name is a slug and an event type holds a dot, so the two never meet. A number is
-    written by ``number_text``.
+    ``rule=<type>,...`` (sorted), ``novelty=<type>:<occurrences>,...`` (the tried novelties sorted, ``none`` for none),
+    ``atomic=yes`` and ``focus=<scaling>``. A draft name is a slug and an event type holds a dot, so the two never
+    meet. A number is written by ``number_text``.
     """
     default = default_state(index)
     fields: list[str] = []
@@ -1518,6 +1577,8 @@ def encode_state(state: ReplayState, index: Mapping[str, Any]) -> str:
                 f"{event_type}:{NO_NOVELTY if lasts is None else lasts}" for event_type, lasts in novelties.items()
             )
         )
+    if state.atomic:
+        fields.append(f"atomic={ATOMIC_ASKED}")
     if state.focus is not None:
         fields.append(f"focus={state.focus}")
     return "&".join(fields)
@@ -1551,6 +1612,7 @@ def decode_state(text: str, index: Mapping[str, Any]) -> ReplayState:
     rules_off: list[str] = []
     novelties: dict[str, int | None] = {}
     focus: str | None = None
+    atomic = False
     body = text[1:] if text.startswith("#") else text
     seen: set[str] = set()
     for part in body.split("&") if body else ():
@@ -1586,6 +1648,10 @@ def decode_state(text: str, index: Mapping[str, Any]) -> ReplayState:
             rules_off = _names(value, "type", allow_empty=False)
         elif key == "novelty":
             novelties = _decode_novelties(value, index)
+        elif key == "atomic":
+            if value != ATOMIC_ASKED:
+                raise ReplayStateError(f"state hash key 'atomic' is atomic={ATOMIC_ASKED}, not atomic={value}")
+            atomic = True
         else:
             focus = value
     state = ReplayState(rises=default.rises, drops=default.drops, campaigns=campaigns, types=types, bases=bases)
@@ -1593,7 +1659,7 @@ def decode_state(text: str, index: Mapping[str, Any]) -> ReplayState:
     if focus is not None and focus not in state.rises:
         raise ReplayStateError(f"unknown focus scaling {focus!r} in the state hash (known: {', '.join(state.rises)})")
     validate_rules_off(index, rules_off)
-    state = replace(state, focus=focus, rules_off=tuple(sorted(rules_off)))
+    state = replace(state, focus=focus, rules_off=tuple(sorted(rules_off)), atomic=atomic)
     state = replace(state, novelties=switched_novelties(replace(state, novelties=novelties), index))
     return replace(state, type_bases=switched_types(replace(state, type_bases=type_bases), index))
 
@@ -1691,6 +1757,8 @@ def _decode_bases(value: str, index: Mapping[str, Any]) -> tuple[dict[str, str],
     return bases, type_bases
 
 
+ATOMIC_ASKED: Final = "yes"
+"""The value of the hash key ``atomic`` when the atomic and reconstructed rows are asked for."""
 NO_NOVELTY: Final = "none"
 """How the state hash writes a novelty tried as none."""
 _COUNT = re.compile(r"[1-9][0-9]*", re.ASCII)

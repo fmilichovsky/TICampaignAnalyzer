@@ -29,7 +29,7 @@ No event type has a novelty.
 - Campaigns: alpha, beta
 - Types: all
 - Cache key: `golden`
-- State: `#rise=atomic.near:0.5623413251903492&drop=atomic.near:0.01778279410038923&scaling=atomic.far:atomic.near,atomic.near:atomic.near`
+- State: `#rise=atomic.near:0.5623413251903492&drop=atomic.near:0.01778279410038923&scaling=atomic.far:atomic.near,atomic.near:atomic.near&atomic=yes`
 
 ## Summary
 

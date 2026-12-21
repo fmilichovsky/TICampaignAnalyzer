@@ -28,7 +28,7 @@ No event type has a novelty.
 - Campaigns: alpha, beta
 - Types: all
 - Cache key: `golden`
-- State: `#base=atomic.far:trivial,atomic.thing:major`
+- State: `#base=atomic.far:trivial,atomic.thing:major&atomic=yes`
 
 ## Summary
 

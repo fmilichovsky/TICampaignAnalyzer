@@ -325,7 +325,9 @@ off into a scaling of its own (a copy of the one it reads), joins it back, or jo
 measure, as `report --scaling` does. Base levels switches an event type's base level, as `report --base` does, and
 tries how many occurrences its novelty lasts, or none, as `report --novelty` does; the server counts the occurrences
 and lifts the scores. The event inspector switches the type of the event it shows, and says when a context rule
-decided the event's level, so the switch passes it by. The page's URL hash holds the explored state, which
+decided the event's level, so the switch passes it by. Atomic rows, in the bar, lists the atomic and reconstructed
+rows beside the narrative events in What moves, the cut-offs and the level counts, as `report --include-atomic`
+does; the inspector opens a cited atomic row either way. The page's URL hash holds the explored state, which
 `report --state` reads.
 
 The command replays the table in Python for every change on the page; the page only draws the answer
@@ -506,7 +508,7 @@ tinarrative benchmark calibrate report [--samples PATH] [--out PATH] [--rebuild]
                                        [--view VIEW] [--name NAME] [--field FIELD] [--entry TITLE]
                                        [--concern NAME] [--text WORD] [--tier TIER] [--one-line]
                                        [--group] [--period {year,half,quarter}] [--periods KEY]
-                                       [--include-non-standard] [--principle ID]
+                                       [--include-non-standard] [--include-atomic] [--principle ID]
                                        [--format {text,json,markdown}]
 ```
 <!-- end generated -->
@@ -535,6 +537,10 @@ extraction took. A rebuild interrupted with Ctrl-C keeps the old table, and a pa
 failed.
 
 `--state` reads a state explored on the calibration page; the other flags override it.
+
+The readout's What moves, events moved and cut-off neighbours list narrative events, and its level counts the
+narrative types and each atomic or reconstructed type whose events decide another event's level, as the views read
+them; `--include-atomic` lists every type's, and the state hash carries it as `atomic=yes`. No score depends on it.
 
 The readout's Coverage section counts each event type's and each measure's occurrences in every sample campaign and
 labels it `thin` or `covered`. The JSON readout carries the same under `coverage`.
@@ -602,14 +608,15 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | `--name NAME` | Look these nation or faction names up in the names view, or name the nations of the nation-field view; comma-separated, repeatable (names view default: list the renamed entities). |
 | `--field FIELD` | The parsed nation field the nation-field view gives per save, by its save spelling, or controlPointHolders for who holds the nation (one per call). |
 | `--entry TITLE` | Print only the must-tell view's entry or draft of this exact title, its lists uncut. |
-| `--concern NAME` | Keep only the events view's events that link every one of these nation, faction or federation names under the role rule, in every tier, atomic and reconstructed rows too (a must-tell draft reads narrative events only); comma-separated, repeatable. |
+| `--concern NAME` | Keep only the events view's events that link every one of these nation, faction or federation names under the role rule, in every tier, atomic and reconstructed rows too with --include-atomic (a must-tell draft reads narrative events only); comma-separated, repeatable. |
 | `--text WORD` | Keep only the events view's events whose label or any entity's name contains one of these words, in any case, in every tier; comma-separated, repeatable. |
-| `--tier TIER` | List the events view's events in these tiers, as the tiers view counts them, atomic and reconstructed rows included (top-level, member, cited-only, explained, below, or all); comma-separated, repeatable (default: top-level). |
+| `--tier TIER` | List the events view's events in these tiers, as the tiers view counts them, atomic and reconstructed rows too with --include-atomic (top-level, member, cited-only, explained, below, or all); comma-separated, repeatable (default: top-level). |
 | `--one-line` | Print the events view as one line per event, uncut, for scanning (default: three lines and a cap). |
 | `--group` | Print the blind-spots view nested by event type, then by the party each event centers on, with a count at both levels (default: one line per event). |
 | `--period year\|half\|quarter` | The periods a view counts by (default: from each campaign's span). |
 | `--periods KEY` | Print only these periods of a view, such as 2031 or 2031-H1; comma-separated, repeatable (default: all). |
 | `--include-non-standard` | Keep the samples whose profile is marked non-standard in the distribution view (default: left out). |
+| `--include-atomic` | List the atomic and reconstructed rows beside the narrative events in the period, tiers, theme and events views, and in the readout's What moves, cut-off neighbours and level counts (default: narrative events, and an atomic kind's level counts only where it decides a level). |
 | `--principle ID` | The calibration principle the evidence block's reason applies, by its identifier; comma-separated, repeatable (only with --format markdown). |
 | `--format text\|json\|markdown` | Report format (default text). |
 <!-- end generated -->
@@ -618,7 +625,7 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | Code | When |
 | --- | --- |
 | 0 | The readout, the views or the evidence block were printed. |
-| 2 | Usage error, a sample that does not match samples.json, an unknown scaling, campaign or type, a share that is not a positive number or a drop share at or above its rise share, a scaling on another measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown period or tier, --period or --periods without --view, --name without the names or nation-field view, --field without the nation-field view, the nation-field view without --field or --name, an unknown or map field, a name that is no nation, --entry without the must-tell view or naming no entry or draft, --tier, --concern, --text or --one-line without the events view, --group without the blind-spots view, an empty --text word, --type or --theme with a view that reads every type, --format markdown with --view, an unknown or repeated principle, --principle without --format markdown, a table at another schema version (run with --rebuild), an invalid must-tell list (the entry named), or a failed extraction (status.js says failed; the old table stays). |
+| 2 | Usage error, a sample that does not match samples.json, an unknown scaling, campaign or type, a share that is not a positive number or a drop share at or above its rise share, a scaling on another measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown period or tier, --period or --periods without --view, --name without the names or nation-field view, --field without the nation-field view, the nation-field view without --field or --name, an unknown or map field, a name that is no nation, --entry without the must-tell view or naming no entry or draft, --tier, --concern, --text or --one-line without the events view, --group without the blind-spots view, an empty --text word, --type or --theme with a view that reads every type, --format markdown with --view, --include-atomic with a view that does not list atomic rows, an unknown or repeated principle, --principle without --format markdown, a table at another schema version (run with --rebuild), an invalid must-tell list (the entry named), or a failed extraction (status.js says failed; the old table stays). |
 | 4 | --samples is not a directory or its samples.json cannot be read. |
 | 9 | --out cannot be written. |
 <!-- end generated -->
@@ -626,7 +633,16 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 ### Views
 
 `--view` prints views of the narrator package in place of the readout, so a review never counts events by hand. It
-is comma-separated and repeatable: `--view period,tiers`. Every view is at the replayed state, each count followed by
+is comma-separated and repeatable: `--view period,tiers`.
+
+The views read **narrative events**, and an atomic kind only where it decides a narrative event's level: the narrator
+reads only narrative events ([ADR-0031](../adr/0031-the-narrator-reads-only-narrative-events.md)), and a review judges
+a level at its deciding kind. So the period, tiers, theme and events views count and list narrative events only;
+`--include-atomic` brings back the atomic and reconstructed rows the package uses, for audit. The deciders and
+distribution views always show atomic kinds, since they exist to show what decides a level, and the smells view reads
+them by its own rule; they refuse `--include-atomic`, as do the views that read narrative events only. A `--type`
+naming an atomic kind leaves those four views empty for it, with a line that points to `--include-atomic` and
+`--view deciders`. Every view is at the replayed state, each count followed by
 its change against the code's state (`61 -6`) wherever the two differ; at the code's state no count has one. The
 `period` and `tiers` views are count grids: they list no events and cut nothing; the `events` view lists them, and
 its text caps each period's list and prints a count of what it cut. `--format json` carries the same counts, a cell as
@@ -653,8 +669,8 @@ Each counted event sits in one of five **tiers**, the first that holds:
 | explained | Events a top-level event or member explains without citing them, such as a band crossing. |
 | below | Any other narrative event. |
 
-Atomic events count only when the package uses them, as cited only or explained; a group that falls apart is not
-counted. `--type` counts only the named types, or the types of the themes named by `--theme`: both filters narrow, so with
+With `--include-atomic`, an atomic event counts only when the package uses it, as cited only or explained. A group that
+falls apart is not counted. `--type` counts only the named types, or the types of the themes named by `--theme`: both filters narrow, so with
 both only the types in each count. The must-tell, blind-spots, names and narrative views read every type, so they refuse
 `--type` and `--theme` (exit code 2) rather than ignore them.
 
@@ -688,8 +704,9 @@ tinarrative benchmark calibrate report --view tiers --periods 2031 \
 
 `--view events` lists the top-level events at the replayed state or at the code's state. `--tier` (comma-separated,
 repeatable) lists the events of other tiers instead, as the tiers view counts them: `top-level`, `member`,
-`cited-only`, `explained`, `below`, or `all`. Atomic and reconstructed events are listed in the tiers they hold, so
-`--tier all --type TYPE` names every instance the tiers view counts for the type, trivial ones included. An event is
+`cited-only`, `explained`, `below`, or `all`. With `--include-atomic`, atomic and reconstructed events are listed in
+the tiers they hold, so `--tier all --type TYPE --include-atomic` names every instance the tiers view counts for an
+atomic type, trivial ones included. An event is
 listed when its tier at either state is asked for. Each event shows its label, type, level (with `(code: major)` where
 the tried state changed it), tier (with `(code: top-level)` where the tried state moved it; `none` where a state does
 not count it), score, how many events it cites, and a summary of its members. Every event says what set its level, in
@@ -715,7 +732,8 @@ tinarrative benchmark calibrate report --view events --type nation.cession --tie
 ```
 
 `--concern NAME` (comma-separated, repeatable) keeps only the events that link **every** named entity by the
-[role rule](#the-role-rule), or mention a lone one, in every tier, atomic and reconstructed rows included. Must-tell
+[role rule](#the-role-rule), or mention a lone one, in every tier, atomic and reconstructed rows too with
+`--include-atomic`. Must-tell
 candidates and drafts read narrative events only, so a row listed here may be no candidate.
 A name resolves through the [names view's](#drafting-a-must-tell-list) resolver, by any name the entity ever held, so
 an old and a new name find the same events; a name that stands for no entity stops the report with exit code 2. In
@@ -996,7 +1014,7 @@ row holds no role. The readers:
 | A must-tell entry about the whole world | mentions nobody |
 
 The first row's readers share the rule but not the rows: the must-tell view's candidates and drafts read narrative
-events only, while `--concern` also reads atomic and reconstructed rows.
+events only, while `--concern` also reads atomic and reconstructed rows with `--include-atomic`.
 
 ### The must-tell view
 
