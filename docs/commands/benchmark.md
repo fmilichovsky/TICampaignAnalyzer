@@ -875,9 +875,14 @@ smell marks.
 | `inverted pyramid` | A period holds more events at a level than at the level below, and at least `pyramid_minimum` at the higher level. |
 | `undeclared role` | A role of an event type that several nations, factions or federations hold in some narrative event, and that its kind declared neither split nor shared: the [role rule](#the-role-rule) reads it as split until the kind declares it. |
 
-A level's events are those the [period view](#views) counts at it, over every tier: evidence the package cites at a
-level is at that level, so a flood of it (an atomic kind cited at minor in every period) is itself a lead. Flood and inverted pyramid count
-minor, major and campaign-defining only: trivial is a role, evidence and churn, not a size. An event centers on a
+The smells read narrative events, and an atomic kind only where it decides a narrative event's level: the narrator
+reads only narrative events ([ADR-0031](../adr/0031-the-narrator-reads-only-narrative-events.md)), and a review
+judges a level at its [deciding kind](../../CONTEXT.md). A level's events are the narrative events the
+[period view](#views) counts at it, over every tier, so atomic evidence never fills a level. Repeats and flat scores
+on an atomic or reconstructed kind count only its **deciding instances**: the rows that decide the level of a
+narrative event the [deciders view](#the-deciders-view) reaches, judged at each state, so a tried state under which
+the kind decides nothing clears its smell. Flood and inverted pyramid count minor, major and campaign-defining only:
+trivial is a role, evidence and churn, not a size. An event centers on a
 concern by the [role rule](#the-role-rule); an event's
 date is its own, else its start, else its last save. Fragmentation and outranked entry are pure comparisons with no
 threshold; on a campaign without a must-tell list they are skipped, and the view says so.

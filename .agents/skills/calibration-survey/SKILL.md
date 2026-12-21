@@ -99,8 +99,12 @@ Count `decided_by.kind` across those events. `share`, `rule` and `base`: the row
 cited event decides, and its type is the part of its `id` before the `/`. A row splits into one row per deciding
 kind that decides **10% or more** of its events; a kind below that folds into the row's largest decider.
 
-A flat-scores row on a type none of whose events reach the top-level tier has no reader-visible effect: note it on
-the survey's record and give it no deciding kind.
+A repeats or flat-scores row on an atomic type is already its own deciding kind: the smell counts only the instances
+that decide a narrative event's level, so it needs no events read. Flood and inverted pyramid count narrative events
+only.
+
+A flat-scores row on a narrative type none of whose events reach the top-level tier has no reader-visible effect:
+note it on the survey's record and give it no deciding kind.
 
 For an entry row, read the entry:
 
