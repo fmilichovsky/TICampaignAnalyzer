@@ -64,7 +64,7 @@ DIGEST_KEYS = ("id", "event_type", "significance", "start", "end", "roles")
 """What a digest in ``continuity.earlier`` keeps of its package entry; its ``roles`` name each entity by ``ref``
 alone, the glossary giving the name."""
 ATOMIC_KEYS = ("events", "inferred")
-"""The interval keys of a package's atomic events, which no chapter carries (ADR-0031)."""
+"""The interval keys of a package's atomic events, which no chapter carries (ADR-0035)."""
 UNCARRIED_KEYS = ("constituents",)
 """Package keys no chapter carries: which atomic events the package lists says nothing to a chapter."""
 
@@ -655,7 +655,7 @@ class _Planner:
         }
 
     def _active(self, views: Sequence[Mapping[str, Any]], chapter: Chapter) -> set[str]:
-        """The IDs of the ``views`` with something the chapter tells (ADR-0025, ADR-0031): a constituent filed in the
+        """The IDs of the ``views`` with something the chapter tells (ADR-0025, ADR-0035): a constituent filed in the
         chapter or itself active there, or figures to tell and a part of its own there. A member of a group told
         earlier never counts."""
         filed = {event["id"] for event in self._filed(chapter)}

@@ -149,7 +149,7 @@ def citations(definition: str) -> list[str]:
 
 def citable(package: Mapping[str, Any]) -> set[str]:
     """The chapter's narrative events, earlier ones included, and ``situation <save-key>`` for each of its saves;
-    never an atomic event (ADR-0031)."""
+    never an atomic event (ADR-0035)."""
     continuity = package.get("continuity") or {}
     entries = [
         *(package.get("narrative") or ()),

@@ -1,4 +1,4 @@
-Superseded in part by [ADR-0031](0031-the-narrator-reads-only-narrative-events.md)
+Superseded in part by [ADR-0035](0035-the-narrator-reads-only-narrative-events.md)
 
 # A chapter carries only what it tells
 

@@ -38,7 +38,7 @@ Saves are chosen as described in [saves and campaigns](README.md#saves-and-campa
 from [`events --narrative --format json`](events.md#narrator-package) instead; save paths, `--campaign`,
 `--min-significance` and `--jobs` do not apply to it. Built from saves, the package is the one
 `events --narrative --format json` prints. A request carries only its narrative events, never an atomic event, whatever
-the package holds ([ADR-0031](../adr/0031-the-narrator-reads-only-narrative-events.md)).
+the package holds ([ADR-0035](../adr/0035-the-narrator-reads-only-narrative-events.md)).
 
 ## Options
 

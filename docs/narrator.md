@@ -12,7 +12,7 @@ Hand the model the JSON of `tinarrative events --narrative --format json` with
 `--min-significance` at the level of the narrative events the history should
 cover, and a request block as described in the prompt. That package carries IDs
 but no provenance or file paths. The model reads only narrative events
-([ADR-0031](adr/0031-the-narrator-reads-only-narrative-events.md)): a chapter
+([ADR-0035](adr/0035-the-narrator-reads-only-narrative-events.md)): a chapter
 request never carries an atomic event, whatever the package holds, so a fact the
 history needs is in the narrative event that cites it. A narrative event's
 `constituents` there name only the narrative events the package lists, and the

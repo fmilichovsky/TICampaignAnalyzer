@@ -48,7 +48,7 @@ BALANCE_VERDICTS: Final = {
     "buried": "missing",
     "missing": "missing",
 }
-"""Where the balance line counts each verdict: a buried entry counts as missing (ADR-0031), keeping its label."""
+"""Where the balance line counts each verdict: a buried entry counts as missing (ADR-0035), keeping its label."""
 FACTION_NAMES: Final = {
     "AlienCouncil": "the Aliens",
     "AppeaseCouncil": "the Protectorate",
