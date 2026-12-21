@@ -22,11 +22,10 @@ the same place, or by the same ships moving between places.
 - **A ship loss is placed where both sides were.** Its theatre is the one theatre both sides' fleets were in at
   either save. A fleet's base is not where it fought: a faction intercepting from one fortress would otherwise tie
   every intercept to it.
-- **Or where the victim was going.** Where that finds no one theatre, the victim's lost-ship fleet also counts the
-  theatre its trajectory ended at in the earlier save, even when it was destroyed short of that orbit: fleets are
-  often intercepted just before they reach it. A fleet in transfer is at the Sun at both saves, so without this the
-  probes the aliens destroy on arrival at Jupiter would be placed nowhere. Where this still finds none, or several,
-  the loss has no theatre and links through its ships only.
+- **Or where the victim was going.** Where that finds no one theatre, the victim's fleet also counts the theatre it
+  was headed for, even when it was destroyed short of it: a fleet is often intercepted just before it arrives, and a
+  fleet in transfer is in no theatre at either save. Where this still finds none, or several, the loss has no
+  theatre and links through its ships only.
 - **Only losses start or extend a campaign.** The combat log names no ship and no place. Most logged combats share
   an interval with other combats of the same pair, so a loss cannot be pinned to one combat. A combat belongs to a
   campaign only when exactly one campaign of its pair covers its interval. Otherwise it is in none, and is not told.

@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-from ..model.body_significance import BODY_SIGNIFICANCE
+from ..model.body_significance import BODY_SIGNIFICANCE, TEMPLATE_FIELD
 from ..model.snapshot import SaveSnapshot
 from ..model.theatres import Theatres
 from .unknowns import UnknownCollector
-
-TEMPLATE_FIELD = "templateName"
 
 
 def report_untabled_theatres(snapshot: SaveSnapshot, collector: UnknownCollector) -> None:

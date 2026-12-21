@@ -610,21 +610,26 @@ def score_event(
         else None
     )
     score, _ = arithmetic(level, basis, (item.score for item in cited) if floored else ())
-    lifted = body_lifted(score, body_lift_levels(kind, event, shares))
+    lifted = body_lifted(score, body_lift_levels(kind, event, shares, last or shares))
     return EventScore(lifted, basis, rule, level, lifted - score)
 
 
-def body_lift_levels(kind: EventKind, event: Event, shares: IntervalShares | None) -> int:
+def body_lift_levels(
+    kind: EventKind, event: Event, shares: IntervalShares | None, last: IntervalShares | None = None
+) -> int:
     """The levels the kind lifts ``event`` by for the most significant theatre among its ``theatre`` role holders,
-    by the body significance of either save of its first interval; 0 without a body lift or shares."""
+    by the body significance of any save of its first interval (``shares``) or its last (``last``): a body can enter
+    the save after a campaign begins. 0 without a body lift or shares."""
     if kind.body_lift is None or shares is None:
         return 0
+    intervals = (shares, last or shares)
     tiers = [
         tier
         for role, ref in event.roles
         if role is Role.THEATRE
+        for interval in intervals
         for side in (Side.BEFORE, Side.AFTER)
-        if (tier := shares.save(side).theatres.get(ref.entity_id)) is not None
+        if (tier := interval.save(side).theatres.get(ref.entity_id)) is not None
     ]
     return max((kind.body_lift.of(tier) for tier in tiers), default=0)
 

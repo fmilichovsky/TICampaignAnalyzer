@@ -151,7 +151,7 @@ def _body_lift(event: Event, shares: Mapping[str, IntervalShares]) -> int:
     kind = kind_for(event.event_type)
     if kind is None:
         raise CalibrationTableError(f"event type {event.event_type} is declared by no kind")
-    return body_lift_levels(kind, event, shares.get(event.intervals[0]))
+    return body_lift_levels(kind, event, shares.get(event.intervals[0]), shares.get(event.intervals[-1]))
 
 
 def _kind_shares(
@@ -260,7 +260,7 @@ def _draft_row(
     return {
         **_row(event, "narrative", dates, {}, {} if occurrence is None else {event.id: occurrence}),
         "id": draft_row_id(draft.name, event.id),
-        "body_lift": body_lift_levels(kind, event, first),
+        "body_lift": body_lift_levels(kind, event, first, last),
         "base": results[0].level.base,
         "shares": [
             {"measure": result.basis.measure.value, "share": result.basis.share}

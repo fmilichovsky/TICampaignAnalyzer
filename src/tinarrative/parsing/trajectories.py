@@ -1,8 +1,5 @@
-"""A fleet's destination, read from the last segment of its ``trajectory``.
-
-The trajectory itself is not normalized: only the barycenter its last segment is centred on reaches the model. A
-fleet in transit is centred on Sol until it enters its destination's sphere of influence, and its plan ends there.
-"""
+"""A fleet's destination, the barycenter its ``trajectory``'s last segment is centred on; the trajectory itself is
+not normalized."""
 
 from __future__ import annotations
 

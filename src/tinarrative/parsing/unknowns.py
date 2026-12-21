@@ -16,7 +16,7 @@ from typing import Any
 from ..identity import ENTITY_DOMAINS, STATE_PREFIX, read_id_value
 from ..log import fields as log_fields
 from ..log import get_logger
-from ..model.body_significance import BODY_SIGNIFICANCE
+from ..model.body_significance import BODY_SIGNIFICANCE, TEMPLATE_FIELD
 from ..model.entities import EntityDomain
 from .containers import decode_container
 from .errors import UnsupportedSaveShapeError
@@ -421,7 +421,7 @@ def is_known(key: FindingKey) -> bool:
     """
     kind, state_type, field, detail = key
     if kind == UnknownKind.UNTABLED_VALUE:
-        return field == "templateName" and detail in BODY_SIGNIFICANCE
+        return field == TEMPLATE_FIELD and detail in BODY_SIGNIFICANCE
     if kind == UnknownKind.STATE_TYPE:
         return state_type in KNOWN_STATE_TYPES or STATE_PREFIX + state_type in KNOWN_STATE_TYPES
     if kind == UnknownKind.ENVELOPE_KEY:

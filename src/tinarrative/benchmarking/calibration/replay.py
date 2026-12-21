@@ -1171,7 +1171,7 @@ def _settler(state: ReplayState, novelties: Mapping[str, int]) -> _Settle:
         decided_by = row["id"] if best is None or own > best.score else best.decided_by
         lifted = body_lifted(score, row.get("body_lift", 0))
         if lifted != score:
-            # The body lift is the row's own, as the novelty's is.
+            # No cited row set the score it ends at, as with a novelty's lift.
             score, decided_by = lifted, row["id"]
         level = level_named(score)
         lasts = novelties.get(row["type"])

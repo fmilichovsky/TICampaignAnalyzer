@@ -1,18 +1,16 @@
-"""Body significance: how much a theatre matters to a campaign history on its own account, apart from what happens
-there, hand-assigned to the theatres of the full solar-system layout and keyed by ``templateName``.
+"""Body significance: each theatre of the full solar-system layout hand-assigned a tier by its ``templateName``.
 
-A stop-gap until several shares can contribute to one level: a kind lifts an event by the levels it declares for the
-tier of the most significant theatre the event names. The table lists every theatre of the latest resist-long save,
-which holds every theatre any sample save has. The reduced layouts are assumed to hold a subset of these, which no
-sample has checked yet; a theatre missing from the table is ordinary and reported as an unknown. The tiers were drawn
-up from each theatre's hab sites (its moons' included) and its strategic place. Eris is no body of the full layout.
-"""
+A theatre missing from the table is ordinary and reported as an unknown; where the rows come from is in
+``docs/game-data-notes/domain-field-map.md``."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 from enum import StrEnum
 from types import MappingProxyType
+
+TEMPLATE_FIELD = "templateName"
+"""The field of a theatre's anchor the table is keyed by."""
 
 
 class BodySignificance(StrEnum):
