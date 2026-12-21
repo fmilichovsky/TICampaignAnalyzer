@@ -125,7 +125,7 @@ def _kept(event_type: str, types: frozenset[str]) -> bool:
 
 def _read(row: Mapping[str, Any], reading: Reading) -> bool:
     """Whether a smell on the row's kind reads it: a narrative row, or an atomic or reconstructed row that decides a
-    narrative event's level (ADR-0031: the narrator reads narrative events, and an atomic kind matters through the
+    narrative event's level (ADR-0035: the narrator reads narrative events, and an atomic kind matters through the
     levels it decides)."""
     return row["tier"] == "narrative" or row["id"] in reading.deciding
 

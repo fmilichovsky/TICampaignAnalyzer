@@ -65,7 +65,7 @@ class ReplayState:
     reconstructed rows beside the narrative ones in What moves, the events moved and the nearest rows at each cut-off,
     and for every atomic and reconstructed type in the level counts; without it those list narrative rows only, and
     the level counts keep an atomic or reconstructed type only where one of its rows decides another row's level
-    (ADR-0031). No score depends on it. ``focus`` is the page's focused
+    (ADR-0035). No score depends on it. ``focus`` is the page's focused
     scaling, one of ``rises`` (a starting scaling is named after its measure); the output does not depend on it.
     """
 

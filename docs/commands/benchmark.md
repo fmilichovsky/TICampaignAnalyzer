@@ -636,7 +636,7 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 is comma-separated and repeatable: `--view period,tiers`.
 
 The views read **narrative events**, and an atomic kind only where it decides a narrative event's level: the narrator
-reads only narrative events ([ADR-0031](../adr/0031-the-narrator-reads-only-narrative-events.md)), and a review judges
+reads only narrative events ([ADR-0035](../adr/0035-the-narrator-reads-only-narrative-events.md)), and a review judges
 a level at its deciding kind. So the period, tiers, theme and events views count and list narrative events only;
 `--include-atomic` brings back the atomic and reconstructed rows the package uses, for audit. The deciders and
 distribution views always show atomic kinds, since they exist to show what decides a level, and the smells view reads
@@ -894,7 +894,7 @@ smell marks.
 | `undeclared role` | A role of an event type that several nations, factions or federations hold in some narrative event, and that its kind declared neither split nor shared: the [role rule](#the-role-rule) reads it as split until the kind declares it. |
 
 The smells read narrative events, and an atomic kind only where it decides a narrative event's level: the narrator
-reads only narrative events ([ADR-0031](../adr/0031-the-narrator-reads-only-narrative-events.md)), and a review
+reads only narrative events ([ADR-0035](../adr/0035-the-narrator-reads-only-narrative-events.md)), and a review
 judges a level at its [deciding kind](../../CONTEXT.md). A level's events are the narrative events the
 [period view](#views) counts at it, over every tier, so atomic evidence never fills a level. Repeats and flat scores
 on an atomic or reconstructed kind count only its **deciding instances**: the rows that decide the level of a
@@ -1090,7 +1090,7 @@ below, or, with none, each candidate of the best verdict short of `missing`.
 Per campaign, the view prints the **cut-off** save; a **balance** line, the entries that concern the player's faction
 (the `player_faction` of the sample profile, by the game's name for it) against the rest, with their verdicts and
 the known gaps counted apart, as a readout and no quota. It counts a `buried` entry as `missing`: the narrator reads
-only narrative events ([ADR-0031](../adr/0031-the-narrator-reads-only-narrative-events.md)), so it is never told,
+only narrative events ([ADR-0035](../adr/0035-the-narrator-reads-only-narrative-events.md)), so it is never told,
 though the entry keeps its label and hints to show what the package holds; and a **ratio** line, the top-level events starting by the cut-off per entry. The ratio is a
 readout only: the list is incomplete by design, and no bound follows from it.
 

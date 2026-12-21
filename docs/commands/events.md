@@ -94,7 +94,7 @@ entities it references. Every event carries a `significance` level and a `score`
 LLM narrator ([narrator](../narrator.md)). It holds the narrative events, a situation report per save, the glossary
 and, with `--constituents all`, the events behind them, but no file paths or locations in the saves. Those are for
 audit and drill-down: `narrate` never sends them to the model
-([ADR-0031](../adr/0031-the-narrator-reads-only-narrative-events.md)).
+([ADR-0035](../adr/0035-the-narrator-reads-only-narrative-events.md)).
 
 ## Exit codes
 
