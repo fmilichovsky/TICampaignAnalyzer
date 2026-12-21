@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from enum import Enum, StrEnum
 from typing import Final
 
+from .body_significance import BodySignificance
 from .events import Event, Role, Significance
 from .principles import Principle
 
@@ -181,6 +182,24 @@ class Novelty:
 
 
 @dataclass(frozen=True)
+class BodyLift:
+    """How many levels a kind lifts an event by for the body significance of the most significant theatre it names,
+    and why: on top of the score its share and the events it cites made, never past 100 and never on a trivial event.
+    A stop-gap lever until several shares can contribute to one level; a tier not named lifts nothing."""
+
+    levels: tuple[tuple[BodySignificance, int], ...]
+    reason: Reason | Unexamined
+
+    def __post_init__(self) -> None:
+        if any(isinstance(count, bool) or not isinstance(count, int) or count < 1 for _, count in self.levels):
+            raise ValueError(f"a body lift raises a tier by a positive whole number of levels, not {self.levels!r}")
+
+    def of(self, tier: BodySignificance) -> int:
+        """The levels ``tier`` lifts by; 0 for a tier the kind does not name."""
+        return dict(self.levels).get(tier, 0)
+
+
+@dataclass(frozen=True)
 class EventKind:
     """The single declaration of one event type.
 
@@ -214,6 +233,8 @@ class EventKind:
     shared_roles: frozenset[Role] = frozenset()
     """The roles whose holders all share one statement (a war's attackers)."""
     novelty: Novelty | None = None
+    body_lift: BodyLift | None = None
+    """The levels the body significance of the event's theatres lifts it by; ``None`` for none."""
 
     @property
     def is_prefix(self) -> bool:

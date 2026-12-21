@@ -62,10 +62,10 @@ never committed; scanning them is opt-in, like the `TINARRATIVE_REAL_SAVE_DIRECT
 
 | Member | Meaning |
 | --- | --- |
-| `kind` | One of the seven finding kinds listed in the command page. |
+| `kind` | One of the finding kinds `UnknownKind` lists in `src/tinarrative/parsing/unknowns.py`. |
 | `state_type` | Short state type (`PavonisInteractive.TerraInvicta.` stripped); the full key when it has no prefix; empty for an envelope key. |
 | `field` | Field name, or `null` for type-, singleton- and container-level findings. |
-| `detail` | Short qualifier: the expected shape, the owning state type of an unexpected reference target, or `pair_map_violation`. |
+| `detail` | Short qualifier: the expected shape, the owning state type of an unexpected reference target, `pair_map_violation`, or the value a curated table has no row for. |
 | `shape` | Union of every value seen: `types` (JSON type labels), `object_keys` and `array_item_keys` (identifier-like member names, capped), `object_keys_omitted` (a name failed the identifier test or the cap was hit), `array_item_types`. `null` where no value is involved. |
 | `max_occurrences` | The largest per-save count (entities carrying the field, entries, references); re-scanning a save never inflates it. |
 | `saves_seen` | Save files in which the finding appeared, summed over scans. Not deduplicated, by design: no save hashes are stored. |
@@ -95,6 +95,10 @@ re-run. Never delete entries by hand.
    "deliberately not copied" table, re-run the scan: the entry is pruned.
 4. **Keep it open.** Add a `triage` block with what is known and what evidence would settle it.
    The next scan keeps the block and refreshes the counts.
+
+For an `untabled_value`, the equivalent of normalizing is giving the value a row in the hand-curated table it is
+missing from: a theatre's `templateName` gets a tier in `src/tinarrative/model/body_significance.py`. Until then the
+theatre is ordinary.
 
 For an `unknown_state_type`, the equivalent of acknowledging is adding the key to the
 [state-type inventory](../state-type-inventory.md) and to `KNOWN_STATE_TYPES` in

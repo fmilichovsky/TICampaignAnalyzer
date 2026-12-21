@@ -52,6 +52,7 @@ ROW_FIELDS = {
     "end",
     "cited",
     "occurrence",
+    "body_lift",
     "score",
     "level",
 }
@@ -204,6 +205,7 @@ def row(
     rule: str | None = None,
     kind_shares: tuple[tuple[str, float], ...] | None = None,
     occurrence: int | None = None,
+    body_lift: int = 0,
 ) -> dict[str, Any]:
     return {
         "id": id,
@@ -228,6 +230,7 @@ def row(
         "end": None,
         "cited": list(cited),
         "occurrence": occurrence,
+        "body_lift": body_lift,
         "score": base(level),
         "level": level,
     }

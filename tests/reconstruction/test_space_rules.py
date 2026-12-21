@@ -357,9 +357,9 @@ def vanished_ships(*names: str) -> dict[str, Ship]:
 
 # --- Scenarios: where a space loss was fought, and by which ships -----------------------------------------------
 
-SOL, EARTH, LUNA, MERCURY, MARS = "1", "2", "3", "4", "5"
-BODIES = {SOL: None, EARTH: SOL, LUNA: EARTH, MERCURY: SOL, MARS: SOL}
-"""Space bodies by their parent: Sol, Earth and its moon, and two other planets."""
+SOL, EARTH, LUNA, MERCURY, MARS, JUPITER, IO = "1", "2", "3", "4", "5", "6", "7"
+BODIES = {SOL: None, EARTH: SOL, LUNA: EARTH, MERCURY: SOL, MARS: SOL, JUPITER: SOL, IO: JUPITER}
+"""Space bodies by their parent: Sol, Earth and Jupiter with a moon each, and two other planets."""
 FRIGATE, CORVETTE = "Frigate", "Corvette"
 DESIGNS = FrozenMap(
     (
@@ -369,8 +369,9 @@ DESIGNS = FrozenMap(
 )
 """Every faction's ship designs, by ``dataName``."""
 
-Fleet = tuple[str, str, str | None]
-"""A fleet's faction key, the body it is at, and the hab it is docked at (``None`` when not docked)."""
+Fleet = tuple[str, str, str | None] | tuple[str, str, str | None, str]
+"""A fleet's faction key, the body it is at, the hab it is docked at (``None`` when not docked) and, when in
+transit, the body its trajectory ends at."""
 Vessel = tuple[str, str, str, tuple[str, ...]]
 """A ship's fleet key, display name, design (``FixtureFrigate`` or ``FixtureCorvette``) and the hulls it killed."""
 
@@ -401,7 +402,7 @@ def battle(
             found.append(
                 state(HAB, key, save, faction=faction_ref(faction), habType=hab_type, barycenter=where, **WORKING)
             )
-        for key, (faction, place, docked) in sorted(fleets[side].items()):
+        for key, (faction, place, docked, *heading) in sorted(fleets[side].items()):
             members = tuple(ship_ref(ship) for ship, vessel in sorted(ships[side].items()) if vessel[0] == key)
             found.append(
                 state(
@@ -412,6 +413,7 @@ def battle(
                     barycenter=body(place),
                     dockedLocation=hab_ref(docked) if docked else None,
                     ships=members,
+                    destination=body(heading[0]) if heading else None,
                 )
             )
         for key, (fleet, name, design, hulls) in sorted(ships[side].items()):
@@ -435,15 +437,21 @@ def battle(
 
 
 def skirmish(
-    victim: tuple[str, str], destroyer: tuple[str, str], *, credited: bool = True, survivor: bool = True
+    victim: tuple[str, str],
+    destroyer: tuple[str, str],
+    *,
+    credited: bool = True,
+    survivor: bool = True,
+    heading: str | None = None,
 ) -> Scenario:
     """Faction 15's ship 50 (fleet 80) destroys faction 16's frigate 61 ``Alpha`` of fleet 90 (with ship 60, which
-    survives unless not ``survivor``). Each fleet is at the bodies given (before, after); ship 50's kills gain the
-    frigate's hull when ``credited``."""
+    survives unless not ``survivor``). Each fleet is at the bodies given (before, after), and fleet 90's trajectory
+    ends at ``heading`` before; ship 50's kills gain the frigate's hull when ``credited``."""
     hunter: Vessel = ("80", "Hunter", "FixtureCorvette", ())
+    victim_before: Fleet = ("16", victim[0], None, heading) if heading else ("16", victim[0], None)
     return battle(
         (
-            {"80": ("15", destroyer[0], None), "90": ("16", victim[0], None)},
+            {"80": ("15", destroyer[0], None), "90": victim_before},
             {"80": ("15", destroyer[1], None), **({"90": ("16", victim[1], None)} if survivor else {})},
         ),
         (
@@ -876,6 +884,23 @@ def test_without_the_destroyers_ships_the_victims_one_theatre_places_the_loss(
     event = only(inferred, SPACE_LOSSES)
     assert theatre_of(event) == theatre
     assert event.attribute("destroyer_ships") == ()
+
+
+@pytest.mark.parametrize(
+    ("victim", "destroyer", "credited", "theatre"),
+    [
+        pytest.param((SOL, SOL), (JUPITER, JUPITER), True, ["space body:6"], id="intercepted on arrival"),
+        pytest.param((SOL, SOL), (MERCURY, MERCURY), False, ["space body:6"], id="destroyers unknown"),
+        pytest.param((MARS, MARS), (IO, JUPITER), True, ["space body:6"], id="left one theatre for another"),
+        pytest.param((MARS, MARS), (MARS, JUPITER), True, ["space body:5"], id="caught before it left"),
+        pytest.param((SOL, SOL), (MERCURY, MERCURY), True, [], id="destroyers elsewhere"),
+    ],
+)
+def test_a_ship_loss_no_shared_theatre_places_is_placed_at_the_victims_destination(
+    victim: tuple[str, str], destroyer: tuple[str, str], credited: bool, theatre: list[str]
+) -> None:
+    _, inferred = run(skirmish(victim, destroyer, credited=credited, survivor=False, heading=IO))
+    assert theatre_of(only(inferred, SPACE_LOSSES)) == theatre
 
 
 def test_a_wiped_out_fleet_is_still_placed_by_where_it_was() -> None:

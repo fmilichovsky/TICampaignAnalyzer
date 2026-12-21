@@ -576,21 +576,37 @@ class _Battlefield:
     ) -> EntityRef | None:
         """The one theatre both sides' fleets were in at either save; one side's alone when the other is unknown.
 
-        The victim's side counts its lost ship's fleet in the earlier save, so a fleet wiped out is still placed."""
-        sides: list[dict[EntityId, EntityRef]] = []
+        The victim's side counts its lost ship's fleet in the earlier save, so a fleet wiped out is still placed.
+        Where that finds no one theatre, the victim's fleet also counts the theatre its trajectory ended at in the
+        earlier save, so a fleet intercepted on its way is placed where it was going (ADR-0034)."""
+        victim: dict[EntityId, EntityRef] = {}
         if fleet is not None or mates:
-            sides.append(
-                {**self._fleet_theatre(fleet, Side.BEFORE), **self._ships_theatres(ref.entity_id for ref in mates)}
-            )
-        if destroyers:
-            sides.append(self._ships_theatres(gain.ship.entity_id for gain in destroyers))
-        shared = set.intersection(*(set(side) for side in sides)) if sides else set()
-        return sides[0][next(iter(shared))] if len(shared) == 1 else None
+            victim = {**self._fleet_theatre(fleet, Side.BEFORE), **self._ships_theatres(ref.entity_id for ref in mates)}
+        destroyer = self._ships_theatres(gain.ship.entity_id for gain in destroyers) if destroyers else None
+        found = _one_shared(victim if fleet is not None or mates else None, destroyer)
+        if found is None:
+            heading = self._destination_theatre(fleet)
+            if heading:
+                found = _one_shared({**victim, **heading}, destroyer)
+        return found
+
+    def _destination_theatre(self, fleet: EntityRef | None) -> dict[EntityId, EntityRef]:
+        """The theatre ``fleet``'s trajectory ended at in the earlier save, by ID; empty when it had none."""
+        state = self.context.lookup.state(fleet.entity_id, Side.BEFORE) if fleet is not None else None
+        theatre = self.theatres[Side.BEFORE].of(state.get("destination")) if state is not None else None
+        return {theatre.entity_id: self._own(theatre)} if theatre is not None else {}
 
     def hab_theatre(self, hab: Event) -> EntityRef | None:
         body = hab.attribute("body")
         theatre = self.theatres[Side.BEFORE].of(body) or self.theatres[Side.AFTER].of(body)
         return self._own(theatre) if theatre is not None else None
+
+
+def _one_shared(*sides: dict[EntityId, EntityRef] | None) -> EntityRef | None:
+    """The one theatre every known side was in; ``None`` without a known side or with none or several shared."""
+    known = [side for side in sides if side is not None]
+    shared = set.intersection(*(set(side) for side in known)) if known else set()
+    return known[0][next(iter(shared))] if len(shared) == 1 else None
 
 
 def _hulls(value: Observed) -> list[str]:

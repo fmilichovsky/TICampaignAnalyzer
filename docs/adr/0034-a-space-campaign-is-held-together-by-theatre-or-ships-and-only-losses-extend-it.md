@@ -20,8 +20,12 @@ the same place, or by the same ships moving between places.
   fought: the destroyer's ships that credit the kill, and the victim's ships that survive the loss. Either side's
   ships link, as a campaign has no attacker or defender.
 - **A ship loss is placed where both sides were.** Its theatre is the one theatre both sides' fleets were in at
-  either save. Where they shared none, or several, it has no theatre and links through its ships only. A fleet's
-  base is not where it fought: a faction intercepting from one fortress would otherwise tie every intercept to it.
+  either save. A fleet's base is not where it fought: a faction intercepting from one fortress would otherwise tie
+  every intercept to it.
+- **Or where the victim was going.** Where that finds no one theatre, the victim's fleet also counts the theatre it
+  was headed for, even when it was destroyed short of it: a fleet is often intercepted just before it arrives, and a
+  fleet in transfer is in no theatre at either save. Where this still finds none, or several, the loss has no
+  theatre and links through its ships only.
 - **Only losses start or extend a campaign.** The combat log names no ship and no place. Most logged combats share
   an interval with other combats of the same pair, so a loss cannot be pinned to one combat. A combat belongs to a
   campaign only when exactly one campaign of its pair covers its interval. Otherwise it is in none, and is not told.

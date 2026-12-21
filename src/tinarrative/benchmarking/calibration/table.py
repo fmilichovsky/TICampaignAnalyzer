@@ -45,7 +45,7 @@ from tinarrative.narrative.nation_metrics import BAND_CROSSED, band_explainers, 
 from tinarrative.narrative.novelty import lifted_score, occurrences
 from tinarrative.narrative.scalings import DEFAULT_WIDTH, SCALINGS, ScalingSpec
 from tinarrative.narrative.shares import SaveShares
-from tinarrative.narrative.significance import IntervalShares, decide, score_event
+from tinarrative.narrative.significance import IntervalShares, body_lift_levels, decide, score_event
 from tinarrative.narrative.situation import SituationReport
 from tinarrative.sequence import (
     IntervalResult,
@@ -61,7 +61,7 @@ from tinarrative.sequence import (
 )
 from tinarrative.workers import default_jobs
 
-SCHEMA_VERSION: Final = 14
+SCHEMA_VERSION: Final = 15
 CAMPAIGN_PREFIX: Final = 'window.TI_CALIBRATION.campaigns["'
 NATIONS_PREFIX: Final = 'window.TI_CALIBRATION.nations["'
 INDEX_PREFIX: Final = "window.TI_CALIBRATION.index = "
@@ -129,6 +129,8 @@ def extract_campaign(
     for row, (tier, event) in zip(rows, found, strict=True):
         if event.context_rule is not None:
             row["kind_shares"] = _kind_shares(event, tier == "narrative", by_id, shares)
+        if tier == "narrative":
+            row["body_lift"] = _body_lift(event, shares)
     shadows = [
         _draft_row(draft, event, by_id, shares, dates, places.get(event.id))
         for draft in chosen
@@ -142,6 +144,14 @@ def extract_campaign(
         "world": world_quantities(save_shares(intervals)),
         "nation_fields": nation_field_saves(intervals),
     }
+
+
+def _body_lift(event: Event, shares: Mapping[str, IntervalShares]) -> int:
+    """The levels the body significance of a narrative event's theatres lifts it by, as the pipeline lifts it."""
+    kind = kind_for(event.event_type)
+    if kind is None:
+        raise CalibrationTableError(f"event type {event.event_type} is declared by no kind")
+    return body_lift_levels(kind, event, shares.get(event.intervals[0]), shares.get(event.intervals[-1]))
 
 
 def _kind_shares(
@@ -250,6 +260,7 @@ def _draft_row(
     return {
         **_row(event, "narrative", dates, {}, {} if occurrence is None else {event.id: occurrence}),
         "id": draft_row_id(draft.name, event.id),
+        "body_lift": body_lift_levels(kind, event, first, last),
         "base": results[0].level.base,
         "shares": [
             {"measure": result.basis.measure.value, "share": result.basis.share}
@@ -339,7 +350,9 @@ def _row(
       end, by which the views place it in a period; all ``None`` for an atomic or reconstructed event;
     - ``occurrence``: the event's place among the non-trivial events of its kind in the campaign (``places``, as
       ``narrative.novelty.occurrences`` counts them), whether or not its kind declares a novelty; ``None`` for a
-      trivial event, which takes none.
+      trivial event, which takes none;
+    - ``body_lift``: the levels the body significance of a narrative event's theatres lifts it by, as its kind
+      declares them; 0 here, and filled in once the interval shares are known.
 
     A renamed entity's names are in the index (``name_history``), not repeated in the rows.
     """
@@ -375,6 +388,7 @@ def _row(
         "end": _date_text(event.end) if narrative else None,
         "cited": list(event.constituents) if narrative else [],
         "occurrence": (places or {}).get(event.id),
+        "body_lift": 0,
         "score": event.score,
         "level": event.significance.value,
     }

@@ -16,6 +16,7 @@ from ..analyzers.common import Lookup, Side
 from ..analyzers.politics.nation_assets import assets, strength
 from ..analyzers.space.masses import ship_masses
 from ..config import PowerSettings, SignificanceSettings
+from ..model.body_significance import BODY_SIGNIFICANCE, BodySignificance
 from ..model.entities import EntityId, EntityRef
 from ..model.kinds import Measure
 from ..model.snapshot import SaveSnapshot
@@ -200,6 +201,9 @@ class SaveShares:
     """The warheads of every nation whose count is known (ADR-0005: absent is not zero); ``None`` when none is."""
     world_ship_mass: float = 0.0
     """Σ dry mass (kg) of every faction's ships, alien ships weighted up: the world total of a battle."""
+    theatres: Mapping[EntityId, BodySignificance] = field(default_factory=dict)
+    """The body significance of each body and Lagrange point whose ``templateName`` the table lists; a theatre it does
+    not list is ordinary."""
 
     def of(self, measure: Measure) -> Mapping[EntityId, float]:
         """The shares of a measure; a battle share is read from a combat record and a nuclear one is an arc's net move,
@@ -270,7 +274,17 @@ def build_shares(snapshot: SaveSnapshot, settings: SignificanceSettings) -> Save
             masses.by_faction.get(entity, 0.0) * (ALIEN_MASS_WEIGHT if kind == "alien" else 1.0)
             for entity, kind in kinds.items()
         ),
+        theatres=theatre_significance(snapshot),
     )
+
+
+def theatre_significance(snapshot: SaveSnapshot) -> dict[EntityId, BodySignificance]:
+    """The body significance of each body and Lagrange point of ``snapshot`` the table lists, by ``templateName``."""
+    return {
+        state.ref.entity_id: BODY_SIGNIFICANCE[template]
+        for state in (*snapshot.space_bodies, *snapshot.lagrange_points)
+        if isinstance(template := state.get("templateName"), str) and template in BODY_SIGNIFICANCE
+    }
 
 
 def _faction_hab_weights(snapshot: SaveSnapshot, lookup: Lookup) -> dict[EntityId, float]:

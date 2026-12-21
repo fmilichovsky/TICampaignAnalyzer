@@ -23,7 +23,7 @@ from tinarrative.model.events import SIGNIFICANCE_ORDER, Significance
 from tinarrative.model.kinds import UNEXAMINED, ReasonStatus
 from tinarrative.narrative.novelty import lifted_score
 from tinarrative.narrative.scalings import check_shares, cut_off, decided_outright, midpoint, own_score, scale
-from tinarrative.narrative.significance import settled_score
+from tinarrative.narrative.significance import body_lifted, settled_score
 
 STATE_KEYS: Final = ("rise", "drop", "scaling", "campaigns", "types", "base", "rule", "novelty", "atomic", "focus")
 """The hash keys, in the order ``encode_state`` writes them."""
@@ -1133,9 +1133,9 @@ _TRIVIAL: Final = Significance.TRIVIAL.value
 
 
 def _settler(state: ReplayState, novelties: Mapping[str, int]) -> _Settle:
-    """Score one row from its base, the rows it cites (already scored), its member gate and its shares' scalings; a
-    non-trivial row of a type with a novelty (``novelties``, as ``novelties_of`` gives them) is then lifted at the
-    occurrence the table recorded for it, never past 100."""
+    """Score one row from its base, the rows it cites (already scored), its member gate and its shares' scalings,
+    lifted by the levels its ``body_lift`` records; a non-trivial row of a type with a novelty (``novelties``, as
+    ``novelties_of`` gives them) is then lifted at the occurrence the table recorded for it, never past 100."""
     rises, drops = state.rises, state.drops
     level_of: dict[int, str] = {}
 
@@ -1169,6 +1169,10 @@ def _settler(state: ReplayState, novelties: Mapping[str, int]) -> _Settle:
         best = max(cited_rows, key=lambda item: item.score, default=None)
         score = settled_score(own, (item.score for item in cited_rows))
         decided_by = row["id"] if best is None or own > best.score else best.decided_by
+        lifted = body_lifted(score, row.get("body_lift", 0))
+        if lifted != score:
+            # No cited row set the score it ends at, as with a novelty's lift.
+            score, decided_by = lifted, row["id"]
         level = level_named(score)
         lasts = novelties.get(row["type"])
         occurrence = row.get("occurrence")

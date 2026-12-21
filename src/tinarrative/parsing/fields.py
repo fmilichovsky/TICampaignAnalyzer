@@ -439,7 +439,16 @@ HAB_CORE_FIELDS = (
 is the completion of the core an upgrade replaced. Dates are ISO-8601 text or ``None``.
 """
 
-DERIVED_FIELDS: dict[str, tuple[str, ...]] = {"TIHabState": HAB_CORE_FIELDS}
+FLEET_DESTINATION_FIELD = "destination"
+"""The body or Lagrange point a fleet's ``trajectory`` ends at, the barycenter of its last segment
+(``parsing/trajectories.py``); ``None`` when the fleet has no trajectory, as a parked fleet has none."""
+
+FLEET_DESTINATION_TARGET = _BARYCENTER[0]
+
+DERIVED_FIELDS: dict[str, tuple[str, ...]] = {
+    "TIHabState": HAB_CORE_FIELDS,
+    "TISpaceFleetState": (FLEET_DESTINATION_FIELD,),
+}
 """Entity fields joined from other state types; appended after ``ENTITY_FIELDS``, never raw ``Value`` members."""
 
 PAIR_MAP_FIELDS: dict[str, dict[str, ExpectedDomains | None]] = {
