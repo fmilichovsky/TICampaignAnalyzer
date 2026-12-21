@@ -669,8 +669,8 @@ Each counted event sits in one of five **tiers**, the first that holds:
 | explained | Events a top-level event or member explains without citing them, such as a band crossing. |
 | below | Any other narrative event. |
 
-With `--include-atomic`, an atomic event counts only when the package uses them, as cited only or explained; a group
-that falls apart is not counted. `--type` counts only the named types, or the types of the themes named by `--theme`: both filters narrow, so with
+With `--include-atomic`, an atomic event counts only when the package uses it, as cited only or explained. A group that
+falls apart is not counted. `--type` counts only the named types, or the types of the themes named by `--theme`: both filters narrow, so with
 both only the types in each count. The must-tell, blind-spots, names and narrative views read every type, so they refuse
 `--type` and `--theme` (exit code 2) rather than ignore them.
 

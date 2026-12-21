@@ -442,7 +442,7 @@ def views_document(
             f"unknown period(s): {', '.join(unknown)} (known: {', '.join(sorted(known, key=period_bounds))})"
         )
     chosen = frozenset(keys)
-    listed = counted if state.atomic else {name: (_narrative(rows), found) for name, (rows, found) in counted.items()}
+    listing = counted if state.atomic else {name: (_narrative(rows), found) for name, (rows, found) in counted.items()}
     document: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "key": index["key"],
@@ -457,11 +457,11 @@ def views_document(
         document["views"]["period"] = {
             "campaigns": {
                 name: _period_view(tables[name], rows, found, types, chosen, state.atomic)
-                for name, (rows, found) in listed.items()
+                for name, (rows, found) in listing.items()
             }
         }
     if "tiers" in views:
-        document["views"]["tiers"] = {"types": _tiers_view(listed, types, chosen)}
+        document["views"]["tiers"] = {"types": _tiers_view(listing, types, chosen)}
     if any(view in views for view in MUST_TELL_VIEWS):
         if must_tell is None:
             raise ViewError(f"the {_names(MUST_TELL_VIEWS)} views need the must-tell lists")
@@ -498,7 +498,7 @@ def views_document(
                             chosen,
                             state.atomic,
                         )
-                        for name, (rows, found) in listed.items()
+                        for name, (rows, found) in listing.items()
                     }
                     for theme in themes
                 },
@@ -535,7 +535,7 @@ def views_document(
             raise ViewError(str(error)) from error
     if "events" in views:
         document["views"]["events"] = _events_view(
-            index, tables, state, result, baseline, listed, types, chosen, concerns, frozenset(tiers), words
+            index, tables, state, result, baseline, listing, types, chosen, concerns, frozenset(tiers), words
         )
     if "deciders" in views:
         document["views"]["deciders"] = {
@@ -628,7 +628,7 @@ def _counted(
 
 
 def _narrative(rows: _Counted) -> _Counted:
-    """The narrative rows of ``rows``: what the listing views count unless the atomic rows are asked for (ADR-0031)."""
+    """The narrative rows of ``rows``: what the listing views count unless the atomic rows are asked for."""
     return [item for item in rows if item.narrative]
 
 

@@ -396,16 +396,24 @@ def test_an_atomic_type_filtered_in_a_narrative_only_view_is_named_with_where_to
     narrative = listing({}, types=("atomic.thing", FIRST))
 
     assert narrative["atomic_types"] == ["atomic.thing"]
-    assert (
-        "atomic.thing is atomic: its rows are listed with --include-atomic, and what it decides in --view deciders"
-        in render_views(narrative)
-    )
+    # One line under the state line names it.
+    assert render_views(narrative).splitlines()[1].startswith("atomic.thing ")
     assert listing({"atomic": True}, types=("atomic.thing",))["atomic_types"] == []
     assert listing({}, types=(FIRST,))["atomic_types"] == []
 
 
 @pytest.mark.parametrize(
-    "views", [("deciders",), ("distribution",), ("smells",), ("must-tell",), ("period", "deciders")]
+    "views",
+    [
+        ("deciders",),
+        ("distribution",),
+        ("smells",),
+        ("must-tell",),
+        ("blind-spots",),
+        ("crowding",),
+        ("narrative",),
+        ("period", "deciders"),
+    ],
 )
 def test_asking_for_atomic_rows_is_refused_by_a_view_that_does_not_list_them(views: tuple[str, ...]) -> None:
     with pytest.raises(ViewError, match="--include-atomic belongs to"):

@@ -152,6 +152,9 @@ tinarrative benchmark calibrate report --view events,crowding --type <type> <tri
 tinarrative benchmark calibrate report --view must-tell <tried state>
 ```
 
+For an atomic or reconstructed kind, the events view lists its instances only with `--include-atomic`, which the
+crowding view refuses: run `--view events --type <type> --include-atomic <tried state>` on its own.
+
 Read three things one by one:
 
 - the **movers**: every event that changes level (the JSON readout's `moved`, with labels; the events view marks

@@ -65,7 +65,7 @@ class ReplayState:
     reconstructed rows beside the narrative ones in What moves, the events moved and the nearest rows at each cut-off,
     and for every atomic and reconstructed type in the level counts; without it those list narrative rows only, and
     the level counts keep an atomic or reconstructed type only where one of its rows decides another row's level
-    (ADR-0031: the narrator reads only narrative events). No score depends on it. ``focus`` is the page's focused
+    (ADR-0031). No score depends on it. ``focus`` is the page's focused
     scaling, one of ``rises`` (a starting scaling is named after its measure); the output does not depend on it.
     """
 
@@ -797,9 +797,9 @@ class _Shown:
     asked for, else What moves and the events moved list the narrative types and the level counts those and the
     atomic or reconstructed types whose rows decide another row's level."""
 
-    moving: frozenset[str] | None
+    move_types: frozenset[str] | None
     """The types What moves lists; ``None`` for every type."""
-    counting: frozenset[str] | None
+    count_types: frozenset[str] | None
     """The types the level counts list; ``None`` for every type."""
 
     @staticmethod
@@ -817,13 +817,13 @@ class _Shown:
         return _Shown(narrative, narrative | deciding)
 
     def moved(self, tally: _Tally) -> _Tally:
-        return tally if self.moving is None else tally.only(self.moving)
+        return tally if self.move_types is None else tally.only(self.move_types)
 
     def counted(self, tally: _Tally) -> dict[str, LevelCounts]:
         counts = _level_counts(tally, LEVELS)
-        return (
-            counts if self.counting is None else {key: value for key, value in counts.items() if key in self.counting}
-        )
+        if self.count_types is None:
+            return counts
+        return {key: value for key, value in counts.items() if key in self.count_types}
 
 
 def _result(
@@ -1315,11 +1315,11 @@ def _level_counts(tally: _Tally, levels: Sequence[str]) -> dict[str, LevelCounts
     }
 
 
-def _totals(tally: _Tally, moved: _Tally) -> Totals:
-    """The package of ``tally`` and the events ``moved`` moves."""
+def _totals(tally: _Tally, shown: _Tally) -> Totals:
+    """The package of ``tally`` and the events moved of ``shown``, the rows What moves lists."""
     replayed, baseline = tally.package.total(), tally.package_baseline.total()
     return {
-        "events_moved": moved.moved.total(),
+        "events_moved": shown.moved.total(),
         "package": {"replay": replayed, "baseline": baseline, "change": replayed - baseline},
         "members_changed": tally.members_changed.total(),
     }
@@ -1584,9 +1584,6 @@ def encode_state(state: ReplayState, index: Mapping[str, Any]) -> str:
     return "&".join(fields)
 
 
-ATOMIC_ASKED: Final = "yes"
-"""The value of the hash key ``atomic`` when the atomic and reconstructed rows are asked for."""
-
 REFERENCE_RETIRED: Final = (
     "the reference was replaced by scalings: a rise share (and any drop share) per scaling; "
     "restate the link with rise=<scaling>:<share>"
@@ -1760,6 +1757,8 @@ def _decode_bases(value: str, index: Mapping[str, Any]) -> tuple[dict[str, str],
     return bases, type_bases
 
 
+ATOMIC_ASKED: Final = "yes"
+"""The value of the hash key ``atomic`` when the atomic and reconstructed rows are asked for."""
 NO_NOVELTY: Final = "none"
 """How the state hash writes a novelty tried as none."""
 _COUNT = re.compile(r"[1-9][0-9]*", re.ASCII)

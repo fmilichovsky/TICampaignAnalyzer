@@ -36,19 +36,20 @@ INDEX, TABLES, DRAFTS = load(GOLDEN)
 CODE = default_state(INDEX)
 POWER = CODE.rises["power"]
 
+ATOMIC = replace(CODE, atomic=True)
 STATES: dict[str, ReplayState] = {
-    "code": CODE,
-    "lower": replace(CODE, rises={**CODE.rises, "power": POWER * 10**-0.2, "faction": 1e-7}),
-    "free": replace(CODE, campaigns=("beta",), types=("atomic.thing",)),
-    "switched": replace(CODE, type_bases={"atomic.thing": "major", "atomic.far": "trivial"}),
-    "novel": replace(CODE, novelties={"atomic.thing": 2}),
+    "code": ATOMIC,
+    "lower": replace(ATOMIC, rises={**CODE.rises, "power": POWER * 10**-0.2, "faction": 1e-7}),
+    "free": replace(ATOMIC, campaigns=("beta",), types=("atomic.thing",)),
+    "switched": replace(ATOMIC, type_bases={"atomic.thing": "major", "atomic.far": "trivial"}),
+    "novel": replace(ATOMIC, novelties={"atomic.thing": 2}),
     "split": replace(
-        with_scalings(CODE, INDEX, {"atomic.near": "atomic.near", "atomic.far": "atomic.near"}),
+        with_scalings(ATOMIC, INDEX, {"atomic.near": "atomic.near", "atomic.far": "atomic.near"}),
         rises={**CODE.rises, "atomic.near": POWER * 10**0.5},
         drops={"atomic.near": POWER / 10},
     ),
+    "narrative": CODE,
 }
-STATES = {name: replace(state, atomic=True) for name, state in STATES.items()} | {"narrative": CODE}
 """The golden states: the code's, members falling apart under a lower power rise share, a campaign and type
 filter, two switched base levels, a novelty tried on a type without one, and a split-off scaling that a second type
 joins, each with the atomic rows asked for, as the table's rows are mostly atomic; and the code's with narrative rows
