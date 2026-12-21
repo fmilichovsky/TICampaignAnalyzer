@@ -444,8 +444,12 @@ FACTION_SPACE_LOSSES = EventKind(
     frozenset({"theatre"}),
     share=ShareOf.SPACE_LOSSES,
     scaling=Scaling.SPACE_LOSS,
-    base=Significance.MAJOR,
-    reason=UNEXAMINED,
+    base=Significance.MINOR,
+    reason=Reason(
+        Principle.THE_ORDINARY_INSTANCE,
+        "what one faction destroyed of another's in one theatre over one interval, most often a hab or a ship or two",
+        revision=1,
+    ),
 )
 
 
@@ -472,8 +476,10 @@ def _space_campaign(event: Event) -> str:
     names = [render_event_value(side) for side in sides]
     labels = [_side_label(name, alien) for name, alien in zip(names, aliens, strict=True)]
     lost = ", ".join(_lost(label, *pair) for label, pair in zip(labels, zip(ships, habs, strict=True), strict=True))
-    text = f"{' and '.join(labels)} conducted hostile space manoeuvres, "
-    text += f"{_years(event.attribute('span_from'), event.attribute('span_to'))}: {lost}"
+    text = f"{' and '.join(labels)} conducted hostile space manoeuvres"
+    if event.attribute("theatres"):
+        text += f" around {_refs(event, 'theatres')}"
+    text += f", {_years(event.attribute('span_from'), event.attribute('span_to'))}: {lost}"
     if event.attribute("combat_count"):
         text += f"; {_count(event.attribute('combat_count'), 'recorded combat')}"
         if any(won):
@@ -509,15 +515,20 @@ SPACE_CAMPAIGN = narrative_kind(
             "combat_count",
             "combats",
             "combats_won",
+            "theatres",
             "bodies",
             "span_from",
             "span_to",
         }
     ),
     base=Significance.MINOR,
-    reason=UNEXAMINED,
+    reason=Reason(
+        Principle.THE_ORDINARY_INSTANCE,
+        "a skirmish in one theatre that costs one side a hab or a ship or two",
+        revision=1,
+    ),
     share=ShareOf.SPACE_CAMPAIGN,
-    scaling=Scaling.SPACE_LOSS,
+    scaling=Scaling.FACTION_SPACE_CAMPAIGN,
     shared_roles=frozenset({Role.SIDE}),
 )
 COLONISATION_WAVE = narrative_kind(

@@ -153,6 +153,17 @@ SCALINGS: Mapping[Scaling, ScalingSpec] = {
             revision=1,
         ),
     ),
+    Scaling.FACTION_SPACE_CAMPAIGN: ScalingSpec(
+        Measure.SPACE_LOSS,
+        rise=0.03,
+        reason=Reason(
+            Principle.A_SHARE_IS_A_GAME_QUANTITY,
+            "it rises at a fleet action that destroys a battle fleet's worth of warships, or habs worth as much, a few "
+            "hundredths of everything in space; a lost hab or a ship or two stays below it",
+            revision=1,
+        ),
+    ),
 }
-"""Every declared scaling, one entry each: one starting scaling per measure, each unexamined. The measures that
-share a starting rise share are not merged: the equal numbers may be a coincidence."""
+"""Every declared scaling, one entry each: one starting scaling per measure, unexamined until a calibration splits a
+kind off onto a scaling of its own with a reason. The measures that share a starting rise share are not merged: the
+equal numbers may be a coincidence."""

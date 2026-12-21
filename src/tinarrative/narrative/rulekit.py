@@ -132,12 +132,12 @@ def anchored(events: Iterable[Event], days: int, stream: EventStream) -> tuple[R
     first_end: datetime | None = None
     for event in sorted(events, key=event_order):
         low, high = gap_span(event, stream)
-        if runs and _within_gap(first_end, low, days):
+        if runs and within_gap(first_end, low, days):
             runs[-1].append(event)
         else:
             runs.append([event])
             first_end = high
-    return _numbered(runs)
+    return numbered(runs)
 
 
 def chained(events: Iterable[Event], days: int, stream: EventStream) -> tuple[Run, ...]:
@@ -147,13 +147,13 @@ def chained(events: Iterable[Event], days: int, stream: EventStream) -> tuple[Ru
     run_end: datetime | None = None
     for event in sorted(events, key=event_order):
         low, high = gap_span(event, stream)
-        if runs and _within_gap(run_end, low, days):
+        if runs and within_gap(run_end, low, days):
             runs[-1].append(event)
             run_end = max((moment for moment in (run_end, high) if moment is not None), default=None)
         else:
             runs.append([event])
             run_end = high
-    return _numbered(runs)
+    return numbered(runs)
 
 
 def gap_span(event: Event, stream: EventStream) -> tuple[datetime | None, datetime | None]:
@@ -174,12 +174,12 @@ def gap_span(event: Event, stream: EventStream) -> tuple[datetime | None, dateti
 
 def joins(earlier: Event, later: Event, days: int, stream: EventStream) -> bool:
     """Whether ``later``'s earliest gap date is within ``days`` of ``earlier``'s latest one (ADR-0033)."""
-    return _within_gap(gap_span(earlier, stream)[1], gap_span(later, stream)[0], days)
+    return within_gap(gap_span(earlier, stream)[1], gap_span(later, stream)[0], days)
 
 
 def reaches(event: Event, date: str | None, days: int, stream: EventStream) -> bool:
     """Whether ``date``, a save's, is within ``days`` of ``event``'s latest gap date (ADR-0033)."""
-    return _within_gap(gap_span(event, stream)[1], _moment(date), days)
+    return within_gap(gap_span(event, stream)[1], _moment(date), days)
 
 
 def window_end(event: Event, days: int, stream: EventStream) -> str | None:
@@ -193,7 +193,7 @@ def chained_open(run: Sequence[Event], days: int, stream: EventStream, situation
     """Whether a run ``chained`` joins could still go on: the last save is within ``days`` of its members' latest gap
     date, so a later event could still join it."""
     latest_gap = max((moment for event in run if (moment := gap_span(event, stream)[1]) is not None), default=None)
-    return _within_gap(latest_gap, _moment(last_date(situations)), days)
+    return within_gap(latest_gap, _moment(last_date(situations)), days)
 
 
 def anchored_open(run: Sequence[Event], days: int, stream: EventStream, situations: Sequence[SituationReport]) -> bool:
@@ -210,11 +210,13 @@ def _gap_date(event: Event) -> datetime | None:
     return date if opening is None else opening + (date - opening) / 2
 
 
-def _within_gap(earlier: datetime | None, later: datetime | None, days: int) -> bool:
+def within_gap(earlier: datetime | None, later: datetime | None, days: int) -> bool:
+    """Whether ``later`` is no more than ``days`` after ``earlier``; an unknown moment never is."""
     return earlier is not None and later is not None and later - earlier <= timedelta(days=days)
 
 
-def _numbered(runs: Sequence[Sequence[Event]]) -> tuple[Run, ...]:
+def numbered(runs: Sequence[Sequence[Event]]) -> tuple[Run, ...]:
+    """``runs`` as ``Run``s, each after the first to start in one interval told apart by a discriminator."""
     started: dict[str, int] = defaultdict(int)
     numbered = []
     for members in runs:

@@ -21,9 +21,10 @@ from tinarrative.narrative.situation import SituationReport
 K0 = "2032-01-01T00:00:00"
 K1 = "2032-04-01T00:00:00"
 K2 = "2032-07-01T00:00:00"
+K2B = "2032-10-01T00:00:00"
 K3 = "2034-07-01T00:00:00"
 K4 = "2036-07-01T00:00:00"
-PREVIOUS = {K1: K0, K2: K1, K3: K2, K4: K3}
+PREVIOUS = {K1: K0, K2: K1, K2B: K2, K3: K2, K4: K3}
 UNION = faction("15", "Union")
 ALIENS = faction("16", "Aliens")
 ACADEMY = faction("17", "Academy")
@@ -31,6 +32,9 @@ LUNA = ref(EntityDomain.SPACE_BODY, "1", "Luna")
 MARS = ref(EntityDomain.SPACE_BODY, "2", "Mars")
 CERES = ref(EntityDomain.SPACE_BODY, "3", "Ceres")
 FLEET = ref(EntityDomain.FLEET, "50")
+EARTH = ref(EntityDomain.SPACE_BODY, "5", "Earth")
+JUPITER_L4 = ref(EntityDomain.SPACE_OBJECT, "6", "Sun–Jupiter L4")
+CORSAIR, RAIDER, FORTRESS = (ref(EntityDomain.SHIP, key) for key in ("70", "71", "72"))
 
 
 def make(
@@ -57,19 +61,28 @@ def losses(
     destroyer: EntityRef = UNION,
     victim: EntityRef = ALIENS,
     constituents: Sequence[Event] = (),
+    theatre: EntityRef | None = EARTH,
+    hunters: Sequence[EntityRef] = (),
+    survivors: Sequence[EntityRef] = (),
     **counts: int,
 ) -> Event:
+    """Losses at Earth unless ``theatre`` says otherwise; ``hunters`` are the destroyer's ships that fought,
+    ``survivors`` the victim's (ADR-0034)."""
     values = {"ships_lost": 1, "habs_lost": 0, **counts}
+    placed = f"/{theatre.entity_id}" if theatre is not None else ""
     return replace(
         make(
-            f"faction.space_losses/{destroyer.entity_id}/{victim.entity_id}",
+            f"faction.space_losses/{destroyer.entity_id}/{victim.entity_id}{placed}",
             key,
-            [destroyer, victim],
+            [destroyer, victim, *((theatre,) if theatre is not None else ())],
             [
                 ("victim", victim),
                 ("faction_kinds", FrozenMap(((str(victim.entity_id), "alien" if victim == ALIENS else "human"),))),
                 ("ships", ()),
                 ("habs", ()),
+                *((("theatre", theatre),) if theatre is not None else ()),
+                ("destroyer_ships", tuple(hunters)),
+                ("victim_ships", tuple(survivors)),
                 *values.items(),
             ],
         ),
@@ -149,6 +162,7 @@ def test_losses_and_combats_of_one_pair_form_a_campaign_with_summed_counts() -> 
         (Role.SIDE, "15"),
         (Role.SIDE, "16"),
         (Role.BODY, "1"),
+        (Role.THEATRE, "5"),
     ]
     assert set(campaign.constituents) == {forward.id, backward.id, fought.id}
     assert "the aliens" in describe_event(campaign)
@@ -194,10 +208,10 @@ def test_a_campaign_lists_its_combats_with_the_named_losses_of_each_in_date_orde
         ("2032-03-01", LUNA, None),
     ]
     assert named[0] == [
-        {"type": "hab", "name": hab, "owner": ALIENS, "destroyer": UNION},
-        {"type": "ship", "name": ship, "owner": ALIENS, "destroyer": UNION},
+        {"type": "hab", "name": hab, "owner": ALIENS, "destroyer": UNION, "theatre": EARTH},
+        {"type": "ship", "name": ship, "owner": ALIENS, "destroyer": UNION, "theatre": EARTH},
     ]
-    assert named[1] == [{"type": "hab", "name": None, "owner": ALIENS, "destroyer": UNION}]
+    assert named[1] == [{"type": "hab", "name": None, "owner": ALIENS, "destroyer": UNION, "theatre": EARTH}]
 
 
 def test_both_directions_of_a_pair_are_one_campaign() -> None:
@@ -205,18 +219,15 @@ def test_both_directions_of_a_pair_are_one_campaign() -> None:
 
     campaigns = of_type(built(stream), "faction.space_campaign")
 
-    assert sorted(tuple(ref_.entity_id.key for _, ref_ in c.roles) for c in campaigns) == [("15", "16"), ("16", "17")]
+    assert [campaign.attribute("sides") for campaign in campaigns] == [(UNION, ALIENS), (ALIENS, ACADEMY)]
 
 
-def test_a_recorded_combat_alone_starts_a_campaign() -> None:
-    [campaign] = of_type(built([combat(K1, 1, UNION, ALIENS)]), "faction.space_campaign")
-
-    assert campaign.attribute("combat_count") == 1
-    assert campaign.attribute("ships_lost") == (0, 0)
+def test_a_pair_that_only_fought_lossless_combats_has_no_campaign() -> None:
+    assert of_type(built([combat(K1, 1, UNION, ALIENS)]), "faction.space_campaign") == []
 
 
 def test_a_combat_logged_twice_by_index_is_two_combats_and_one_side_alone_is_none() -> None:
-    stream = [combat(K1, 1, UNION, ALIENS), combat(K1, 2, UNION, ALIENS), combat(K1, 3, UNION)]
+    stream = [losses(K1), combat(K1, 1, UNION, ALIENS), combat(K1, 2, UNION, ALIENS), combat(K1, 3, UNION)]
 
     [campaign] = of_type(built(stream), "faction.space_campaign")
 
@@ -259,6 +270,125 @@ def test_no_campaign_without_losses_or_combats() -> None:
     )
 
     assert of_type(built([habs]), "faction.space_campaign") == []
+
+
+def campaigns_of(
+    stream: Sequence[Event], situations: Sequence[SituationReport] | None = None, **settings: int
+) -> list[set[str]]:
+    """Each campaign's cited event IDs, in campaign order."""
+    return [set(item.constituents) for item in of_type(built(stream, situations, **settings), "faction.space_campaign")]
+
+
+WITH_K2B = plain(K0, K1, K2, K2B)
+
+
+def test_losses_of_one_pair_in_two_theatres_with_no_shared_ship_are_two_campaigns() -> None:
+    earth = losses(K1, theatre=EARTH, hunters=(CORSAIR,))
+    mars = losses(K1, theatre=MARS, hunters=(RAIDER,))
+
+    assert campaigns_of([earth, mars]) == [{earth.id}, {mars.id}]
+
+
+def test_a_ship_carries_a_campaign_into_a_new_theatre_and_the_first_theatre_still_extends_it() -> None:
+    earth = losses(K1, theatre=EARTH, hunters=(CORSAIR,))
+    mars = losses(K2, theatre=MARS, survivors=(CORSAIR,))
+    later_earth = losses(K2B, ALIENS, UNION, theatre=EARTH)
+    later_mars = losses(K2B, theatre=MARS, hunters=(RAIDER,))
+
+    [campaign] = of_type(built([earth, mars, later_earth, later_mars], WITH_K2B), "faction.space_campaign")
+
+    assert set(campaign.constituents) == {earth.id, mars.id, later_earth.id, later_mars.id}
+    assert campaign.attribute("theatres") == (EARTH, MARS)
+    assert {ref_ for role, ref_ in campaign.roles if role is Role.THEATRE} == {EARTH, MARS}
+    assert "Earth" in describe_event(campaign) and "Mars" in describe_event(campaign)
+
+
+def test_losses_in_one_theatre_further_apart_than_the_gap_are_two_campaigns() -> None:
+    first, second = losses(K1, theatre=EARTH, hunters=(CORSAIR,)), losses(K3, theatre=EARTH, hunters=(CORSAIR,))
+
+    assert campaigns_of([first, second]) == [{first.id}, {second.id}]
+
+
+def test_a_third_faction_never_joins_a_campaign() -> None:
+    union = losses(K1, theatre=EARTH)
+    academy = losses(K1, ACADEMY, ALIENS, theatre=EARTH)
+
+    campaigns = of_type(built([union, academy]), "faction.space_campaign")
+
+    assert [campaign.attribute("sides") for campaign in campaigns] == [(UNION, ALIENS), (ALIENS, ACADEMY)]
+
+
+@pytest.mark.parametrize("split", [False, True])
+def test_a_combat_of_three_factions_attaches_to_each_pairs_only_campaign_covering_it(split: bool) -> None:
+    def pair(destroyer: EntityRef, victim: EntityRef) -> list[Event]:
+        found = [losses(K1, destroyer, victim, theatre=EARTH)]
+        return [*found, losses(K1, destroyer, victim, theatre=MARS)] if split else found
+
+    fought = combat(K1, 1, UNION, ALIENS, ACADEMY)
+    stream = [*pair(UNION, ALIENS), *pair(UNION, ACADEMY), *pair(ALIENS, ACADEMY), fought]
+
+    campaigns = of_type(built(stream), "faction.space_campaign")
+
+    assert len(campaigns) == (6 if split else 3)
+    assert [campaign.attribute("combat_count") for campaign in campaigns] == ([0] * 6 if split else [1, 1, 1])
+    assert all((fought.id in campaign.constituents) is not split for campaign in campaigns)
+
+
+def test_a_combat_never_extends_or_bridges_a_campaign() -> None:
+    first, second = losses(K1, theatre=EARTH), losses(K3, theatre=EARTH)
+    between = combat(K2, 1, UNION, ALIENS)
+
+    campaigns = of_type(built([first, second, between], campaign_gap_days=450), "faction.space_campaign")
+
+    assert [set(campaign.constituents) for campaign in campaigns] == [{first.id}, {second.id}]
+    assert campaigns[0].attribute("span_to") == K1
+
+
+def test_a_combat_inside_a_campaign_counts_but_leaves_its_span() -> None:
+    first, second = losses(K1, theatre=EARTH), losses(K2B, theatre=EARTH)
+    inside = combat(K2, 1, UNION, ALIENS, winner=ALIENS)
+
+    [campaign] = of_type(built([first, second, inside], WITH_K2B), "faction.space_campaign")
+
+    assert inside.id in campaign.constituents
+    assert campaign.attribute("combats_won") == (0, 1)
+    assert (campaign.attribute("span_from"), campaign.attribute("span_to")) == (K0, K2B)
+
+
+def test_losses_without_theatre_or_ships_join_the_pairs_only_campaign_in_the_window_and_start_none() -> None:
+    placed, bare = losses(K1, theatre=EARTH), losses(K2, ALIENS, UNION, theatre=None)
+    elsewhere = losses(K1, theatre=MARS)
+
+    assert campaigns_of([placed, bare]) == [{placed.id, bare.id}]
+    assert campaigns_of([placed, elsewhere, bare]) == [{placed.id}, {elsewhere.id}]
+    assert campaigns_of([bare]) == []
+    assert campaigns_of([placed, losses(K4, ALIENS, UNION, theatre=None)]) == [{placed.id}]
+
+
+def test_an_interceptor_whose_losses_have_no_theatre_links_only_through_its_ships() -> None:
+    sortie = losses(K1, theatre=None, hunters=(FORTRESS,))
+    elsewhere = losses(K2, theatre=EARTH, hunters=(CORSAIR,))
+    stranger = losses(K2, theatre=None, hunters=(RAIDER,))
+    again = losses(K2B, theatre=None, hunters=(FORTRESS,), ships_lost=2)
+
+    assert campaigns_of([sortie, elsewhere, stranger, again], WITH_K2B) == [
+        {sortie.id, again.id},
+        {stranger.id},
+        {elsewhere.id},
+    ]
+
+
+def test_each_loss_and_combat_entry_names_its_theatre_when_known() -> None:
+    lost = ref(EntityDomain.SHIP, "3")
+    placed = losses(K1, theatre=EARTH)
+    earth = replace(placed, attributes=tuple((n, (lost,) if n == "ships" else v) for n, v in placed.attributes))
+    fought = combat(K1, 1, UNION, ALIENS)
+
+    [campaign] = of_type(built([earth, fought]), "faction.space_campaign")
+
+    [entry] = [dict(item.items) for item in campaign.attribute("combats")]  # type: ignore[union-attr]
+    assert entry["theatre"] == EARTH
+    assert [dict(loss.items)["theatre"] for loss in entry["losses"]] == [EARTH]  # type: ignore[union-attr]
 
 
 # --- faction.colonisation_wave -----------------------------------------------------------------------------------

@@ -24,6 +24,7 @@ from tests.analyzers.support import (
 )
 from tests.reconstruction.support import Scenario, assert_traceable, lines_of, only, run
 from tinarrative.kinds import describe_event
+from tinarrative.kinds.space import FACTION_SPACE_LOSSES
 from tinarrative.model.entities import EntityDomain, EntityId, EntityRef, IdentityConfidence
 from tinarrative.model.events import Confidence, DateBasis, Event, Significance, SourceRole
 from tinarrative.model.records import (
@@ -983,5 +984,5 @@ def test_lines_name_the_reading_and_significance_ranks_it() -> None:
     )
     assert lines_of(SCENARIOS["ship_and_hab_losses"]())["faction.space_losses/faction:15/faction:16"] == (
         "Fixture faction 15 (faction:15) destroyed 1 ship and 1 hab of Fixture faction 16 (faction:16)",
-        Significance.MAJOR,
+        FACTION_SPACE_LOSSES.base,
     )

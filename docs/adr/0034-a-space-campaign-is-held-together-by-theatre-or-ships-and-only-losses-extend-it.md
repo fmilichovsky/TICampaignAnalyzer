@@ -10,6 +10,9 @@ the same place, or by the same ships moving between places.
   the episode gap (ADR-0033), and either shares a theatre with any member so far or shares a participating ship with
   any member so far. The new tests only narrow what joined before; a theatre or a ship never joins events the gap
   keeps apart.
+  A loss that links two campaigns of the same pair, one by theatre and one by ship, joins them into one: the same
+  operation was seen from two ends. A loss that places itself by neither joins the pair's one campaign whose span
+  it falls within the gap of, and is left out where there are several or none.
 - **A theatre is a planet with its moons.** It takes in the Lagrange points between them and the planet's L1 and L2
   with the Sun. Any other body, and each Sun–planet L3, L4 and L5, is a theatre of its own. The Sun is never one:
   a position at the Sun is a fleet in transfer, and counting it would join every transfer orbit.

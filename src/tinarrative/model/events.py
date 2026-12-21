@@ -137,6 +137,7 @@ class Role(StrEnum):
     ASSISTING = "assisting"
     LOCATION = "location"
     BODY = "body"
+    THEATRE = "theatre"
 
     @property
     def rank(self) -> int:
@@ -152,6 +153,7 @@ ROLE_ORDER: tuple[Role, ...] = (
     Role.ASSISTING,
     Role.LOCATION,
     Role.BODY,
+    Role.THEATRE,
 )
 """The order roles are listed in; compare through ``Role.rank``."""
 

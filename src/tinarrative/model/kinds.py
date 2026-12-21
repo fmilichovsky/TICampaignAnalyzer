@@ -107,6 +107,7 @@ class Scaling(StrEnum):
     NUCLEAR = "nuclear"
     FACTION_TAKEOVER = "faction.takeover"
     FACTION_TAKEOVER_WAVE = "faction.takeover_wave"
+    FACTION_SPACE_CAMPAIGN = "faction.space_campaign"
 
 
 Template = Callable[[Event], str]
