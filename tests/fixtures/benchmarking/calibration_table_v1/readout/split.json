@@ -1,7 +1,7 @@
 {
   "schema_version": 14,
   "key": "golden",
-  "hash": "rise=atomic.near:0.5623413251903492&drop=atomic.near:0.01778279410038923&scaling=atomic.far:atomic.near,atomic.near:atomic.near",
+  "hash": "rise=atomic.near:0.5623413251903492&drop=atomic.near:0.01778279410038923&scaling=atomic.far:atomic.near,atomic.near:atomic.near&atomic=yes",
   "state": {
     "rises": {
       "power": 0.1778279410038923,
@@ -34,6 +34,7 @@
     "type_bases": {},
     "rules_off": [],
     "novelties": {},
+    "atomic": true,
     "focus": null
   },
   "totals": {

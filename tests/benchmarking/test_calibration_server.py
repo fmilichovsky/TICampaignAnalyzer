@@ -113,6 +113,18 @@ def test_values_left_out_keep_the_code_and_a_switch_to_the_code_level_is_dropped
     assert answer["state"]["type_bases"] == {}
 
 
+def test_asking_for_the_atomic_rows_reads_back_through_its_hash_and_keeps_the_codes_state(
+    calibration: server.Calibration,
+) -> None:
+    _, answer = ask(calibration, {"state": {"focus": "population", "atomic": True}})
+    _, refused = ask(calibration, {"state": {"atomic": "yes"}})
+
+    assert (answer["hash"], answer["is_code"]) == ("atomic=yes&focus=population", True)
+    assert answer["state"]["atomic"] is True
+    assert answer["replay"] == projected(replay(INDEX, TABLES, decode_state(answer["hash"], INDEX), DRAFTS))
+    assert "atomic is true or false" in refused["error"]
+
+
 def test_a_tried_novelty_answers_the_replay_the_report_gives_and_reads_back_through_its_hash(
     calibration: server.Calibration,
 ) -> None:

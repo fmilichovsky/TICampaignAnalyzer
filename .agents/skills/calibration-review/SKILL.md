@@ -135,7 +135,8 @@ Take the rows one by one:
    tinarrative benchmark calibrate report --view must-tell --campaign <campaign> --entry "<title>"
    ```
 
-   Add `--concern <name>` for a repeats smell and `--tier all` for evidence; `--one-line` to scan, without it to see
+   Add `--concern <name>` for a repeats smell, `--tier all` for evidence and `--include-atomic` for atomic evidence or
+   a smell on an atomic kind (the views list narrative events only by default); `--one-line` to scan, without it to see
    what decided each level. Where the row turns on a first (an entry names one, or a kind's early instances deserve more
    than its later ones) or the kind declares a novelty, read `--view novelty --type <type>` too: it gives each
    campaign's count of occurrences and the level each lifted one reached. A concern is a name the entity held (`United

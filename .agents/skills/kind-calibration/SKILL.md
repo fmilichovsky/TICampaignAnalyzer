@@ -61,8 +61,9 @@ tinarrative benchmark calibrate report --view tiers --type <type>
 tinarrative benchmark calibrate report --view events --type <type> --tier all --one-line
 ```
 
+For an atomic or reconstructed kind, add `--include-atomic` to both: the views list narrative events only by default.
 The tiers view counts the kind's instances by level and tier; the events view with `--tier all` lists every one it
-counts, atomic and reconstructed ones included, with its label, level, tier and score. Drop `--one-line` to see what
+counts, with its label, level, tier and score. Drop `--one-line` to see what
 decided each level. Name what makes one instance deserve more than another (who it happens to, how much
 moved, why) and quote real events for each side.
 

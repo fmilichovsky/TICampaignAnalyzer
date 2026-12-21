@@ -48,9 +48,11 @@ STATES: dict[str, ReplayState] = {
         drops={"atomic.near": POWER / 10},
     ),
 }
+STATES = {name: replace(state, atomic=True) for name, state in STATES.items()} | {"narrative": CODE}
 """The golden states: the code's, members falling apart under a lower power rise share, a campaign and type
 filter, two switched base levels, a novelty tried on a type without one, and a split-off scaling that a second type
-joins."""
+joins, each with the atomic rows asked for, as the table's rows are mostly atomic; and the code's with narrative rows
+only."""
 SECTIONS = [
     "Calibration state",
     "Summary",
@@ -313,7 +315,7 @@ def test_scaling_flags_split_and_join_types_and_a_split_copies_its_code_scalings
 
 
 def test_the_readout_prints_each_types_reason_beside_its_level_counts() -> None:
-    result = replay(INDEX, TABLES, CODE)
+    result = replay(INDEX, TABLES, replace(CODE, atomic=True))
     document = render_json(INDEX, TABLES, result, state_hash="")
     text = render_text(INDEX, TABLES, result, state_hash="")
 
@@ -406,9 +408,9 @@ def test_the_state_section_marks_each_novelty_declared_or_tried_beside_its_base_
 
 def test_a_tried_novelty_moves_the_level_counts_and_what_moves_and_the_summary_and_snippet_name_it() -> None:
     index = declared_index(3)
-    state = replace(CODE, novelties={"atomic.thing": 2, "atomic.near": None})
+    state = replace(CODE, novelties={"atomic.thing": 2, "atomic.near": None}, atomic=True)
     result = replay(index, TABLES, state, DRAFTS)
-    code = replay(index, TABLES, CODE, DRAFTS)
+    code = replay(index, TABLES, replace(CODE, atomic=True), DRAFTS)
 
     assert any(move["type"] == "atomic.thing" for move in result["moves"])
     assert (

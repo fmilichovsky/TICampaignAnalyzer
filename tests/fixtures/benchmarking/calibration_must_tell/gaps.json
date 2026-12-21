@@ -27,9 +27,11 @@
     },
     "rules_off": [],
     "novelties": {},
+    "atomic": false,
     "focus": null
   },
   "periods": [],
+  "atomic_types": [],
   "views": {
     "must-tell": {
       "settings": {

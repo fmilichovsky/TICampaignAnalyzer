@@ -25,9 +25,11 @@
     "type_bases": {},
     "rules_off": [],
     "novelties": {},
+    "atomic": false,
     "focus": null
   },
   "periods": [],
+  "atomic_types": [],
   "views": {
     "blind-spots": {
       "campaigns": {

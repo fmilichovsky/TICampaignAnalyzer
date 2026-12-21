@@ -1,11 +1,11 @@
 state  #lowered (delta against the code's state)
 
 period view - c - by year (span 2.7 years, default)
-campaign  top-level 1 -1 - rows 10
+campaign  top-level 1 -1 - rows 7
 
 2030   top-level 0   low resolution: saves 639 days apart, no density conclusion
                  top-level        member    cited only     explained         below
-  minor                  0             0          0 -2          0 -1          1 +1
+  minor                  0             0          0 -1             0          1 +1
 
 2031   top-level 0   low resolution: saves 639 days apart, no density conclusion
   no events
@@ -17,14 +17,6 @@ campaign  top-level 1 -1 - rows 10
   trivial                0             0             0             0             1
 
 tiers view - every enabled campaign - every period
-
-atomic.band   top-level 0
-                 top-level        member    cited only     explained         below
-  minor                  0             0             0          0 -1             0
-
-atomic.thing   top-level 0
-                 top-level        member    cited only     explained         below
-  minor                  0             0          0 -1             0             0
 
 faction.takeover   top-level 0
                  top-level        member    cited only     explained         below

@@ -4,6 +4,7 @@ view."""
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import date, timedelta
 from typing import Any
 
@@ -159,7 +160,7 @@ def test_a_draft_lists_its_candidates_in_the_widened_window_and_waits_for_judgem
     assert (japan["status"], japan["period"], japan["flags"]) == ("unjudged", None, [])
 
 
-def test_a_draft_reads_narrative_rows_only_while_the_events_concern_filter_also_lists_the_others() -> None:
+def test_a_draft_reads_narrative_rows_only_while_the_events_concern_filter_lists_the_others_when_asked() -> None:
     japan = ("nation:3", "Japan", "target")
     reconstructed = {**event("annexed", MEMBER, "major", 3, RESISTANCE, japan), "tier": "reconstructed"}
     atomic = {**event("seized", "atomic.thing", "minor", 3, RESISTANCE, japan), "tier": "atomic"}
@@ -180,10 +181,21 @@ def test_a_draft_reads_narrative_rows_only_while_the_events_concern_filter_also_
     rows += extra
     index = index_of(rows)
     state = override_state(default_state(index), index, bases=["nation.expansion=major"])
-    found = views_document(
-        index, {"c": rows}, None, state, views=("events",), concerns=["the Resistance", "Japan"], tiers=TIERS
-    )
-    assert {"annexed", "seized", "wave", "take-3"} <= events_listed(found)
+
+    def listed(atomic: bool) -> set[str]:
+        found = views_document(
+            index,
+            {"c": rows},
+            None,
+            replace(state, atomic=atomic),
+            views=("events",),
+            concerns=["the Resistance", "Japan"],
+            tiers=TIERS,
+        )
+        return events_listed(found)
+
+    assert {"annexed", "seized", "wave", "take-3"} <= listed(atomic=True)
+    assert {"wave", "take-3"} <= listed(atomic=False) and not {"annexed", "seized"} & listed(atomic=False)
 
 
 def test_a_cited_only_narrative_row_is_a_draft_candidate() -> None:

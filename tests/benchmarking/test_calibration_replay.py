@@ -180,7 +180,7 @@ def test_totals_and_moves_count_the_moved_rows_most_first_and_follow_the_type_fi
     )
     raised = {**CODE.rises, "power": CODE.rises["power"] / 10**1.4, "population": CODE.rises["population"] / 10**0.5}
 
-    result = run(rows, rises=raised)
+    result = run(rows, rises=raised, atomic=True)
     moves = result["moves"]
 
     assert [move["count"] for move in moves] == sorted((move["count"] for move in moves), reverse=True)
@@ -193,7 +193,7 @@ def test_totals_and_moves_count_the_moved_rows_most_first_and_follow_the_type_fi
         == result["totals"]["package"]["replay"] - (result["totals"]["package"]["baseline"])
     )
 
-    filtered = run(rows, rises=raised, types=("atomic.b",))
+    filtered = run(rows, rises=raised, types=("atomic.b",), atomic=True)
     assert [move["type"] for move in filtered["moves"]] == ["atomic.b"]
     assert list(filtered["campaigns"]["one"]["level_counts"]) == ["atomic.b"]
     assert len(filtered["campaigns"]["one"]["events"]) == len(rows)
@@ -222,7 +222,7 @@ def test_a_cut_off_lists_the_nearest_events_on_each_side_and_flags_those_a_cited
     rows.append(row("inside", shares=power(rise + 0.1)))
     rows.extend(chain())
 
-    cutoff = run(rows)["cutoffs"]["power"][0]
+    cutoff = run(rows, atomic=True)["cutoffs"]["power"][0]
 
     assert [item["id"] for item in cutoff["below"]] == [f"near-{n}" for n in range(CONSTANTS["neighbours"])]
     assert cutoff["above"][0]["id"] == "inside"
@@ -230,6 +230,43 @@ def test_a_cut_off_lists_the_nearest_events_on_each_side_and_flags_those_a_cited
     deal = next(item for item in run(chain())["cutoffs"]["power"][0]["below"] if item["id"] == "deal")
     assert deal["decisive"] is False
     assert deal["decided_by"] == "land"
+
+
+def test_what_moves_and_the_events_moved_are_narrative_rows_unless_atomic_ones_are_asked_for() -> None:
+    rows = with_oracle([row("a1", "atomic.a", shares=power(0)), *chain()])
+    raised = {**CODE.rises, "power": CODE.rises["power"] / 10**1.4, "population": CODE.rises["population"] / 10**0.5}
+
+    narrative = run(rows, rises=raised)
+    every = run(rows, rises=raised, atomic=True)
+
+    assert "atomic.a" in {move["type"] for move in every["moves"]}
+    assert not {move["type"] for move in narrative["moves"]} & {"atomic.a", "atomic.land"}
+    assert narrative["moves"] == [move for move in every["moves"] if not move["type"].startswith("atomic.")]
+    assert narrative["totals"]["events_moved"] == sum(move["count"] for move in narrative["moves"])
+    assert narrative["totals"]["package"] == every["totals"]["package"]
+    assert narrative["state"]["atomic"] is False and every["state"]["atomic"] is True
+
+
+def test_the_level_counts_keep_an_atomic_type_only_where_it_decides_a_level_unless_atomic_ones_are_asked_for() -> None:
+    rows = [*chain(), *with_oracle([row("still", "atomic.c")])]
+
+    counted = run(rows)["campaigns"]["one"]["level_counts"]
+
+    # The land decides the deal's level; the still row decides nothing.
+    assert "atomic.land" in counted and "atomic.c" not in counted
+    assert "atomic.c" in run(rows, atomic=True)["campaigns"]["one"]["level_counts"]
+
+
+def test_the_nearest_events_at_a_cut_off_are_narrative_rows_unless_atomic_ones_are_asked_for() -> None:
+    rise = 12.5
+    rows = [row(f"near-{n}", shares=power(rise - 0.1 * (n + 1))) for n in range(CONSTANTS["neighbours"] + 2)]
+    rows.extend(chain())
+
+    narrative = run(rows)["cutoffs"]["power"][0]
+    every = run(rows, atomic=True)["cutoffs"]["power"][0]
+
+    assert all(not item["type"].startswith("atomic.") for item in narrative["below"] + narrative["above"])
+    assert any(item["type"] == "atomic.thing" for item in every["below"])
 
 
 # --- State codec ----------------------------------------------------------------------------------------
@@ -255,6 +292,15 @@ def test_a_state_round_trips_through_its_hash_in_a_stable_key_order() -> None:
     assert decode_state(f"#{text}", INDEX) == replace(state, types=("faction.takeover", "war.arc"))
     reordered = "focus=hab&types=war.arc,faction.takeover&campaigns=two&rise=hab:0.00002,power:0.002"
     assert encode_state(decode_state(reordered, INDEX), INDEX) == text
+
+
+def test_asking_for_atomic_rows_round_trips_through_the_hash_before_the_focus() -> None:
+    state = replace(CODE, atomic=True, focus="hab")
+
+    assert encode_state(state, INDEX) == "atomic=yes&focus=hab"
+    assert decode_state("focus=hab&atomic=yes", INDEX) == state
+    with pytest.raises(ReplayStateError, match="atomic=yes"):
+        decode_state("atomic=no", INDEX)
 
 
 def test_a_drop_share_round_trips_after_the_rise_shares() -> None:
@@ -696,7 +742,7 @@ def test_a_novelty_tried_on_a_type_without_one_lifts_its_early_occurrences_and_w
     rows = novel_rows()
     code = based_events(run_novel(rows, None))
 
-    result = run_novel(rows, None, novelties={NOVEL: 3})
+    result = run_novel(rows, None, novelties={NOVEL: 3}, atomic=True)
     tried = based_events(result)
 
     assert tried["first"]["score"] == code["first"]["score"] + LEVEL_POINTS

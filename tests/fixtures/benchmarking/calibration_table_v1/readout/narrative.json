@@ -1,0 +1,1311 @@
+{
+  "schema_version": 14,
+  "key": "golden",
+  "hash": "",
+  "state": {
+    "rises": {
+      "power": 0.1778279410038923,
+      "population": 0.1778279410038923,
+      "organization": 0.1778279410038923,
+      "hab": 0.2667419115058384,
+      "fleet": 0.1778279410038923,
+      "battle": 0.058683220531284455,
+      "space_loss": 0.1778279410038923,
+      "faction": 2.540399157198461,
+      "nuclear": 0.1778279410038923
+    },
+    "drops": {},
+    "scalings": {},
+    "campaigns": [
+      "alpha",
+      "beta"
+    ],
+    "types": [],
+    "bases": {
+      "held": "minor",
+      "moved": "trivial"
+    },
+    "type_bases": {},
+    "rules_off": [],
+    "novelties": {},
+    "atomic": false,
+    "focus": null
+  },
+  "totals": {
+    "events_moved": 0,
+    "package": {
+      "replay": 14,
+      "baseline": 14,
+      "change": 0
+    },
+    "members_changed": 0
+  },
+  "moves": [],
+  "level_counts": {
+    "atomic.land": {
+      "replay": {
+        "trivial": 0,
+        "minor": 2,
+        "major": 0,
+        "campaign_defining": 0
+      },
+      "baseline": {
+        "trivial": 0,
+        "minor": 2,
+        "major": 0,
+        "campaign_defining": 0
+      },
+      "reason": {
+        "principle": null,
+        "because": null,
+        "revision": null,
+        "status": "unexamined"
+      }
+    },
+    "campaign.first_milestone": {
+      "replay": {
+        "trivial": 0,
+        "minor": 1,
+        "major": 0,
+        "campaign_defining": 0
+      },
+      "baseline": {
+        "trivial": 0,
+        "minor": 1,
+        "major": 0,
+        "campaign_defining": 0
+      },
+      "reason": {
+        "principle": null,
+        "because": null,
+        "revision": null,
+        "status": "unexamined"
+      }
+    },
+    "faction.takeover": {
+      "replay": {
+        "trivial": 0,
+        "minor": 0,
+        "major": 10,
+        "campaign_defining": 1
+      },
+      "baseline": {
+        "trivial": 0,
+        "minor": 0,
+        "major": 10,
+        "campaign_defining": 1
+      },
+      "reason": {
+        "principle": null,
+        "because": null,
+        "revision": null,
+        "status": "unexamined"
+      }
+    },
+    "faction.takeover_wave": {
+      "replay": {
+        "trivial": 0,
+        "minor": 0,
+        "major": 3,
+        "campaign_defining": 0
+      },
+      "baseline": {
+        "trivial": 0,
+        "minor": 0,
+        "major": 3,
+        "campaign_defining": 0
+      },
+      "reason": {
+        "principle": null,
+        "because": null,
+        "revision": null,
+        "status": "unexamined"
+      }
+    },
+    "nation.cession": {
+      "replay": {
+        "trivial": 0,
+        "minor": 1,
+        "major": 0,
+        "campaign_defining": 0
+      },
+      "baseline": {
+        "trivial": 0,
+        "minor": 1,
+        "major": 0,
+        "campaign_defining": 0
+      },
+      "reason": {
+        "principle": null,
+        "because": null,
+        "revision": null,
+        "status": "unexamined"
+      }
+    },
+    "nation.expansion": {
+      "replay": {
+        "trivial": 0,
+        "minor": 1,
+        "major": 0,
+        "campaign_defining": 0
+      },
+      "baseline": {
+        "trivial": 0,
+        "minor": 1,
+        "major": 0,
+        "campaign_defining": 0
+      },
+      "reason": {
+        "principle": null,
+        "because": null,
+        "revision": null,
+        "status": "unexamined"
+      }
+    }
+  },
+  "coverage": {
+    "types": {
+      "atomic.far": {
+        "campaigns": {
+          "alpha": 2,
+          "beta": 0
+        },
+        "total": 2,
+        "label": "thin"
+      },
+      "atomic.land": {
+        "campaigns": {
+          "alpha": 1,
+          "beta": 1
+        },
+        "total": 2,
+        "label": "thin"
+      },
+      "atomic.near": {
+        "campaigns": {
+          "alpha": 8,
+          "beta": 0
+        },
+        "total": 8,
+        "label": "thin"
+      },
+      "atomic.other": {
+        "campaigns": {
+          "alpha": 1,
+          "beta": 0
+        },
+        "total": 1,
+        "label": "thin"
+      },
+      "atomic.plain": {
+        "campaigns": {
+          "alpha": 1,
+          "beta": 1
+        },
+        "total": 2,
+        "label": "thin"
+      },
+      "atomic.scatter": {
+        "campaigns": {
+          "alpha": 0,
+          "beta": 25
+        },
+        "total": 25,
+        "label": "thin"
+      },
+      "atomic.spread": {
+        "campaigns": {
+          "alpha": 0,
+          "beta": 23
+        },
+        "total": 23,
+        "label": "thin"
+      },
+      "atomic.thing": {
+        "campaigns": {
+          "alpha": 3,
+          "beta": 3
+        },
+        "total": 6,
+        "label": "covered"
+      },
+      "campaign.first_milestone": {
+        "campaigns": {
+          "alpha": 1,
+          "beta": 0
+        },
+        "total": 1,
+        "label": "thin"
+      },
+      "faction.takeover": {
+        "campaigns": {
+          "alpha": 11,
+          "beta": 0
+        },
+        "total": 11,
+        "label": "thin"
+      },
+      "faction.takeover_wave": {
+        "campaigns": {
+          "alpha": 3,
+          "beta": 0
+        },
+        "total": 3,
+        "label": "thin"
+      },
+      "nation.cession": {
+        "campaigns": {
+          "alpha": 1,
+          "beta": 0
+        },
+        "total": 1,
+        "label": "thin"
+      },
+      "nation.expansion": {
+        "campaigns": {
+          "alpha": 1,
+          "beta": 0
+        },
+        "total": 1,
+        "label": "thin"
+      }
+    },
+    "measures": {
+      "power": {
+        "campaigns": {
+          "alpha": 25,
+          "beta": 26
+        },
+        "total": 51,
+        "label": "covered"
+      },
+      "population": {
+        "campaigns": {
+          "alpha": 1,
+          "beta": 26
+        },
+        "total": 27,
+        "label": "covered"
+      },
+      "organization": {
+        "campaigns": {
+          "alpha": 1,
+          "beta": 0
+        },
+        "total": 1,
+        "label": "thin"
+      },
+      "hab": {
+        "campaigns": {
+          "alpha": 0,
+          "beta": 0
+        },
+        "total": 0,
+        "label": "thin"
+      },
+      "fleet": {
+        "campaigns": {
+          "alpha": 0,
+          "beta": 0
+        },
+        "total": 0,
+        "label": "thin"
+      },
+      "battle": {
+        "campaigns": {
+          "alpha": 0,
+          "beta": 0
+        },
+        "total": 0,
+        "label": "thin"
+      },
+      "space_loss": {
+        "campaigns": {
+          "alpha": 0,
+          "beta": 0
+        },
+        "total": 0,
+        "label": "thin"
+      },
+      "faction": {
+        "campaigns": {
+          "alpha": 0,
+          "beta": 0
+        },
+        "total": 0,
+        "label": "thin"
+      },
+      "nuclear": {
+        "campaigns": {
+          "alpha": 0,
+          "beta": 0
+        },
+        "total": 0,
+        "label": "thin"
+      }
+    }
+  },
+  "members": [],
+  "moved": [],
+  "cutoffs": {
+    "power": [
+      {
+        "step": -2,
+        "offset": -3.75,
+        "share": 1.7782794100389227e-06,
+        "below": [],
+        "above": [
+          {
+            "campaign": "alpha",
+            "id": "deal",
+            "type": "nation.cession",
+            "share": 0.001,
+            "score": 47,
+            "level": "minor",
+            "code_level": "minor",
+            "decided_by": "land",
+            "decisive": false,
+            "label": "deal",
+            "decided_by_label": "land"
+          },
+          {
+            "campaign": "alpha",
+            "id": "gone-1",
+            "type": "faction.takeover",
+            "share": 0.01,
+            "score": 62,
+            "level": "major",
+            "code_level": "major",
+            "decided_by": "gone-1",
+            "decisive": true,
+            "label": "gone-1",
+            "decided_by_label": "gone-1"
+          },
+          {
+            "campaign": "alpha",
+            "id": "gone-2",
+            "type": "faction.takeover",
+            "share": 0.01,
+            "score": 62,
+            "level": "major",
+            "code_level": "major",
+            "decided_by": "gone-2",
+            "decisive": true,
+            "label": "gone-2",
+            "decided_by_label": "gone-2"
+          },
+          {
+            "campaign": "alpha",
+            "id": "kept-0",
+            "type": "faction.takeover",
+            "share": 0.01,
+            "score": 62,
+            "level": "major",
+            "code_level": "major",
+            "decided_by": "kept-0",
+            "decisive": true,
+            "label": "kept-0",
+            "decided_by_label": "kept-0"
+          },
+          {
+            "campaign": "alpha",
+            "id": "kept-1",
+            "type": "faction.takeover",
+            "share": 0.01,
+            "score": 62,
+            "level": "major",
+            "code_level": "major",
+            "decided_by": "kept-1",
+            "decisive": true,
+            "label": "kept-1",
+            "decided_by_label": "kept-1"
+          }
+        ]
+      },
+      {
+        "step": -1,
+        "offset": -1.25,
+        "share": 0.0005623413251903491,
+        "below": [],
+        "above": [
+          {
+            "campaign": "alpha",
+            "id": "deal",
+            "type": "nation.cession",
+            "share": 0.001,
+            "score": 47,
+            "level": "minor",
+            "code_level": "minor",
+            "decided_by": "land",
+            "decisive": false,
+            "label": "deal",
+            "decided_by_label": "land"
+          },
+          {
+            "campaign": "alpha",
+            "id": "gone-1",
+            "type": "faction.takeover",
+            "share": 0.01,
+            "score": 62,
+            "level": "major",
+            "code_level": "major",
+            "decided_by": "gone-1",
+            "decisive": true,
+            "label": "gone-1",
+            "decided_by_label": "gone-1"
+          },
+          {
+            "campaign": "alpha",
+            "id": "gone-2",
+            "type": "faction.takeover",
+            "share": 0.01,
+            "score": 62,
+            "level": "major",
+            "code_level": "major",
+            "decided_by": "gone-2",
+            "decisive": true,
+            "label": "gone-2",
+            "decided_by_label": "gone-2"
+          },
+          {
+            "campaign": "alpha",
+            "id": "kept-0",
+            "type": "faction.takeover",
+            "share": 0.01,
+            "score": 62,
+            "level": "major",
+            "code_level": "major",
+            "decided_by": "kept-0",
+            "decisive": true,
+            "label": "kept-0",
+            "decided_by_label": "kept-0"
+          },
+          {
+            "campaign": "alpha",
+            "id": "kept-1",
+            "type": "faction.takeover",
+            "share": 0.01,
+            "score": 62,
+            "level": "major",
+            "code_level": "major",
+            "decided_by": "kept-1",
+            "decisive": true,
+            "label": "kept-1",
+            "decided_by_label": "kept-1"
+          }
+        ]
+      },
+      {
+        "step": 1,
+        "offset": 1.25,
+        "share": 0.1778279410038923,
+        "below": [
+          {
+            "campaign": "alpha",
+            "id": "gone-0",
+            "type": "faction.takeover",
+            "share": 0.15848931924611134,
+            "score": 74,
+            "level": "major",
+            "code_level": "major",
+            "decided_by": "gone-0",
+            "decisive": true,
+            "label": "gone-0",
+            "decided_by_label": "gone-0"
+          },
+          {
+            "campaign": "alpha",
+            "id": "shrunk-0",
+            "type": "faction.takeover",
+            "share": 0.15848931924611134,
+            "score": 74,
+            "level": "major",
+            "code_level": "major",
+            "decided_by": "shrunk-0",
+            "decisive": true,
+            "label": "shrunk-0",
+            "decided_by_label": "shrunk-0"
+          },
+          {
+            "campaign": "alpha",
+            "id": "gone-1",
+            "type": "faction.takeover",
+            "share": 0.01,
+            "score": 62,
+            "level": "major",
+            "code_level": "major",
+            "decided_by": "gone-1",
+            "decisive": true,
+            "label": "gone-1",
+            "decided_by_label": "gone-1"
+          },
+          {
+            "campaign": "alpha",
+            "id": "gone-2",
+            "type": "faction.takeover",
+            "share": 0.01,
+            "score": 62,
+            "level": "major",
+            "code_level": "major",
+            "decided_by": "gone-2",
+            "decisive": true,
+            "label": "gone-2",
+            "decided_by_label": "gone-2"
+          },
+          {
+            "campaign": "alpha",
+            "id": "kept-0",
+            "type": "faction.takeover",
+            "share": 0.01,
+            "score": 62,
+            "level": "major",
+            "code_level": "major",
+            "decided_by": "kept-0",
+            "decisive": true,
+            "label": "kept-0",
+            "decided_by_label": "kept-0"
+          }
+        ],
+        "above": [
+          {
+            "campaign": "alpha",
+            "id": "outside",
+            "type": "faction.takeover",
+            "share": 0.31622776601683794,
+            "score": 77,
+            "level": "campaign_defining",
+            "code_level": "campaign_defining",
+            "decided_by": "outside",
+            "decisive": true,
+            "label": "outside",
+            "decided_by_label": "outside"
+          }
+        ]
+      },
+      {
+        "step": 2,
+        "offset": 3.75,
+        "share": 56.234132519034915,
+        "below": [
+          {
+            "campaign": "alpha",
+            "id": "outside",
+            "type": "faction.takeover",
+            "share": 0.31622776601683794,
+            "score": 77,
+            "level": "campaign_defining",
+            "code_level": "campaign_defining",
+            "decided_by": "outside",
+            "decisive": true,
+            "label": "outside",
+            "decided_by_label": "outside"
+          },
+          {
+            "campaign": "alpha",
+            "id": "gone-0",
+            "type": "faction.takeover",
+            "share": 0.15848931924611134,
+            "score": 74,
+            "level": "major",
+            "code_level": "major",
+            "decided_by": "gone-0",
+            "decisive": true,
+            "label": "gone-0",
+            "decided_by_label": "gone-0"
+          },
+          {
+            "campaign": "alpha",
+            "id": "shrunk-0",
+            "type": "faction.takeover",
+            "share": 0.15848931924611134,
+            "score": 74,
+            "level": "major",
+            "code_level": "major",
+            "decided_by": "shrunk-0",
+            "decisive": true,
+            "label": "shrunk-0",
+            "decided_by_label": "shrunk-0"
+          },
+          {
+            "campaign": "alpha",
+            "id": "gone-1",
+            "type": "faction.takeover",
+            "share": 0.01,
+            "score": 62,
+            "level": "major",
+            "code_level": "major",
+            "decided_by": "gone-1",
+            "decisive": true,
+            "label": "gone-1",
+            "decided_by_label": "gone-1"
+          },
+          {
+            "campaign": "alpha",
+            "id": "gone-2",
+            "type": "faction.takeover",
+            "share": 0.01,
+            "score": 62,
+            "level": "major",
+            "code_level": "major",
+            "decided_by": "gone-2",
+            "decisive": true,
+            "label": "gone-2",
+            "decided_by_label": "gone-2"
+          }
+        ],
+        "above": []
+      },
+      {
+        "step": 3,
+        "offset": 6.25,
+        "share": 17782.79410038923,
+        "below": [
+          {
+            "campaign": "alpha",
+            "id": "outside",
+            "type": "faction.takeover",
+            "share": 0.31622776601683794,
+            "score": 77,
+            "level": "campaign_defining",
+            "code_level": "campaign_defining",
+            "decided_by": "outside",
+            "decisive": true,
+            "label": "outside",
+            "decided_by_label": "outside"
+          },
+          {
+            "campaign": "alpha",
+            "id": "gone-0",
+            "type": "faction.takeover",
+            "share": 0.15848931924611134,
+            "score": 74,
+            "level": "major",
+            "code_level": "major",
+            "decided_by": "gone-0",
+            "decisive": true,
+            "label": "gone-0",
+            "decided_by_label": "gone-0"
+          },
+          {
+            "campaign": "alpha",
+            "id": "shrunk-0",
+            "type": "faction.takeover",
+            "share": 0.15848931924611134,
+            "score": 74,
+            "level": "major",
+            "code_level": "major",
+            "decided_by": "shrunk-0",
+            "decisive": true,
+            "label": "shrunk-0",
+            "decided_by_label": "shrunk-0"
+          },
+          {
+            "campaign": "alpha",
+            "id": "gone-1",
+            "type": "faction.takeover",
+            "share": 0.01,
+            "score": 62,
+            "level": "major",
+            "code_level": "major",
+            "decided_by": "gone-1",
+            "decisive": true,
+            "label": "gone-1",
+            "decided_by_label": "gone-1"
+          },
+          {
+            "campaign": "alpha",
+            "id": "gone-2",
+            "type": "faction.takeover",
+            "share": 0.01,
+            "score": 62,
+            "level": "major",
+            "code_level": "major",
+            "decided_by": "gone-2",
+            "decisive": true,
+            "label": "gone-2",
+            "decided_by_label": "gone-2"
+          }
+        ],
+        "above": []
+      }
+    ],
+    "population": [
+      {
+        "step": -2,
+        "offset": -3.75,
+        "share": 1.7782794100389227e-06,
+        "below": [],
+        "above": []
+      },
+      {
+        "step": -1,
+        "offset": -1.25,
+        "share": 0.0005623413251903491,
+        "below": [],
+        "above": []
+      },
+      {
+        "step": 1,
+        "offset": 1.25,
+        "share": 0.1778279410038923,
+        "below": [],
+        "above": []
+      },
+      {
+        "step": 2,
+        "offset": 3.75,
+        "share": 56.234132519034915,
+        "below": [],
+        "above": []
+      },
+      {
+        "step": 3,
+        "offset": 6.25,
+        "share": 17782.79410038923,
+        "below": [],
+        "above": []
+      }
+    ],
+    "organization": [
+      {
+        "step": -1,
+        "offset": -1.25,
+        "share": 0.0005623413251903491,
+        "below": [],
+        "above": []
+      },
+      {
+        "step": 1,
+        "offset": 1.25,
+        "share": 0.1778279410038923,
+        "below": [],
+        "above": []
+      }
+    ],
+    "hab": [],
+    "fleet": [],
+    "battle": [],
+    "space_loss": [],
+    "faction": [],
+    "nuclear": []
+  },
+  "drafts": [
+    {
+      "name": "held",
+      "label": "Held share",
+      "issue": 1,
+      "measures": [
+        "power",
+        "population"
+      ],
+      "base": "minor",
+      "own_base": "minor",
+      "events": 3,
+      "ruled": 1,
+      "floored": 2,
+      "level_counts": {
+        "replay": {
+          "trivial": 0,
+          "minor": 2,
+          "major": 1,
+          "campaign_defining": 0
+        },
+        "baseline": {
+          "trivial": 0,
+          "minor": 2,
+          "major": 1,
+          "campaign_defining": 0
+        }
+      },
+      "scalings": {
+        "power": "power",
+        "population": "population"
+      },
+      "cutoffs": {
+        "power": [
+          {
+            "step": -2,
+            "offset": -3.75,
+            "share": 1.7782794100389227e-06,
+            "below": [],
+            "above": [
+              {
+                "campaign": "alpha",
+                "id": "draft:held:deal",
+                "type": "nation.cession",
+                "share": 0.001,
+                "score": 47,
+                "level": "minor",
+                "code_level": "minor",
+                "decided_by": "land",
+                "decisive": false,
+                "label": "draft:held:deal",
+                "ruled": false
+              },
+              {
+                "campaign": "alpha",
+                "id": "draft:held:arc",
+                "type": "campaign.first_milestone",
+                "share": 0.003981071705534972,
+                "score": 47,
+                "level": "minor",
+                "code_level": "minor",
+                "decided_by": "land",
+                "decisive": false,
+                "label": "draft:held:arc",
+                "ruled": false
+              },
+              {
+                "campaign": "alpha",
+                "id": "draft:held:grow",
+                "type": "nation.expansion",
+                "share": 0.015848931924611138,
+                "score": 64,
+                "level": "major",
+                "code_level": "major",
+                "decided_by": "draft:held:grow",
+                "decisive": true,
+                "label": "draft:held:grow",
+                "ruled": true
+              }
+            ]
+          },
+          {
+            "step": -1,
+            "offset": -1.25,
+            "share": 0.0005623413251903491,
+            "below": [],
+            "above": [
+              {
+                "campaign": "alpha",
+                "id": "draft:held:deal",
+                "type": "nation.cession",
+                "share": 0.001,
+                "score": 47,
+                "level": "minor",
+                "code_level": "minor",
+                "decided_by": "land",
+                "decisive": false,
+                "label": "draft:held:deal",
+                "ruled": false
+              },
+              {
+                "campaign": "alpha",
+                "id": "draft:held:arc",
+                "type": "campaign.first_milestone",
+                "share": 0.003981071705534972,
+                "score": 47,
+                "level": "minor",
+                "code_level": "minor",
+                "decided_by": "land",
+                "decisive": false,
+                "label": "draft:held:arc",
+                "ruled": false
+              },
+              {
+                "campaign": "alpha",
+                "id": "draft:held:grow",
+                "type": "nation.expansion",
+                "share": 0.015848931924611138,
+                "score": 64,
+                "level": "major",
+                "code_level": "major",
+                "decided_by": "draft:held:grow",
+                "decisive": true,
+                "label": "draft:held:grow",
+                "ruled": true
+              }
+            ]
+          },
+          {
+            "step": 1,
+            "offset": 1.25,
+            "share": 0.1778279410038923,
+            "below": [
+              {
+                "campaign": "alpha",
+                "id": "draft:held:grow",
+                "type": "nation.expansion",
+                "share": 0.015848931924611138,
+                "score": 64,
+                "level": "major",
+                "code_level": "major",
+                "decided_by": "draft:held:grow",
+                "decisive": true,
+                "label": "draft:held:grow",
+                "ruled": true
+              },
+              {
+                "campaign": "alpha",
+                "id": "draft:held:arc",
+                "type": "campaign.first_milestone",
+                "share": 0.003981071705534972,
+                "score": 47,
+                "level": "minor",
+                "code_level": "minor",
+                "decided_by": "land",
+                "decisive": false,
+                "label": "draft:held:arc",
+                "ruled": false
+              },
+              {
+                "campaign": "alpha",
+                "id": "draft:held:deal",
+                "type": "nation.cession",
+                "share": 0.001,
+                "score": 47,
+                "level": "minor",
+                "code_level": "minor",
+                "decided_by": "land",
+                "decisive": false,
+                "label": "draft:held:deal",
+                "ruled": false
+              }
+            ],
+            "above": []
+          },
+          {
+            "step": 2,
+            "offset": 3.75,
+            "share": 56.234132519034915,
+            "below": [
+              {
+                "campaign": "alpha",
+                "id": "draft:held:grow",
+                "type": "nation.expansion",
+                "share": 0.015848931924611138,
+                "score": 64,
+                "level": "major",
+                "code_level": "major",
+                "decided_by": "draft:held:grow",
+                "decisive": true,
+                "label": "draft:held:grow",
+                "ruled": true
+              },
+              {
+                "campaign": "alpha",
+                "id": "draft:held:arc",
+                "type": "campaign.first_milestone",
+                "share": 0.003981071705534972,
+                "score": 47,
+                "level": "minor",
+                "code_level": "minor",
+                "decided_by": "land",
+                "decisive": false,
+                "label": "draft:held:arc",
+                "ruled": false
+              },
+              {
+                "campaign": "alpha",
+                "id": "draft:held:deal",
+                "type": "nation.cession",
+                "share": 0.001,
+                "score": 47,
+                "level": "minor",
+                "code_level": "minor",
+                "decided_by": "land",
+                "decisive": false,
+                "label": "draft:held:deal",
+                "ruled": false
+              }
+            ],
+            "above": []
+          },
+          {
+            "step": 3,
+            "offset": 6.25,
+            "share": 17782.79410038923,
+            "below": [
+              {
+                "campaign": "alpha",
+                "id": "draft:held:grow",
+                "type": "nation.expansion",
+                "share": 0.015848931924611138,
+                "score": 64,
+                "level": "major",
+                "code_level": "major",
+                "decided_by": "draft:held:grow",
+                "decisive": true,
+                "label": "draft:held:grow",
+                "ruled": true
+              },
+              {
+                "campaign": "alpha",
+                "id": "draft:held:arc",
+                "type": "campaign.first_milestone",
+                "share": 0.003981071705534972,
+                "score": 47,
+                "level": "minor",
+                "code_level": "minor",
+                "decided_by": "land",
+                "decisive": false,
+                "label": "draft:held:arc",
+                "ruled": false
+              },
+              {
+                "campaign": "alpha",
+                "id": "draft:held:deal",
+                "type": "nation.cession",
+                "share": 0.001,
+                "score": 47,
+                "level": "minor",
+                "code_level": "minor",
+                "decided_by": "land",
+                "decisive": false,
+                "label": "draft:held:deal",
+                "ruled": false
+              }
+            ],
+            "above": []
+          }
+        ],
+        "population": [
+          {
+            "step": -2,
+            "offset": -3.75,
+            "share": 1.7782794100389227e-06,
+            "below": [],
+            "above": [
+              {
+                "campaign": "alpha",
+                "id": "draft:held:arc",
+                "type": "campaign.first_milestone",
+                "share": 0.019952623149688795,
+                "score": 47,
+                "level": "minor",
+                "code_level": "minor",
+                "decided_by": "land",
+                "decisive": false,
+                "label": "draft:held:arc",
+                "ruled": false
+              }
+            ]
+          },
+          {
+            "step": -1,
+            "offset": -1.25,
+            "share": 0.0005623413251903491,
+            "below": [],
+            "above": [
+              {
+                "campaign": "alpha",
+                "id": "draft:held:arc",
+                "type": "campaign.first_milestone",
+                "share": 0.019952623149688795,
+                "score": 47,
+                "level": "minor",
+                "code_level": "minor",
+                "decided_by": "land",
+                "decisive": false,
+                "label": "draft:held:arc",
+                "ruled": false
+              }
+            ]
+          },
+          {
+            "step": 1,
+            "offset": 1.25,
+            "share": 0.1778279410038923,
+            "below": [
+              {
+                "campaign": "alpha",
+                "id": "draft:held:arc",
+                "type": "campaign.first_milestone",
+                "share": 0.019952623149688795,
+                "score": 47,
+                "level": "minor",
+                "code_level": "minor",
+                "decided_by": "land",
+                "decisive": false,
+                "label": "draft:held:arc",
+                "ruled": false
+              }
+            ],
+            "above": []
+          },
+          {
+            "step": 2,
+            "offset": 3.75,
+            "share": 56.234132519034915,
+            "below": [
+              {
+                "campaign": "alpha",
+                "id": "draft:held:arc",
+                "type": "campaign.first_milestone",
+                "share": 0.019952623149688795,
+                "score": 47,
+                "level": "minor",
+                "code_level": "minor",
+                "decided_by": "land",
+                "decisive": false,
+                "label": "draft:held:arc",
+                "ruled": false
+              }
+            ],
+            "above": []
+          },
+          {
+            "step": 3,
+            "offset": 6.25,
+            "share": 17782.79410038923,
+            "below": [
+              {
+                "campaign": "alpha",
+                "id": "draft:held:arc",
+                "type": "campaign.first_milestone",
+                "share": 0.019952623149688795,
+                "score": 47,
+                "level": "minor",
+                "code_level": "minor",
+                "decided_by": "land",
+                "decisive": false,
+                "label": "draft:held:arc",
+                "ruled": false
+              }
+            ],
+            "above": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "moved",
+      "label": "Moved share",
+      "issue": 2,
+      "measures": [
+        "population"
+      ],
+      "base": "trivial",
+      "own_base": "trivial",
+      "events": 1,
+      "ruled": 0,
+      "floored": 1,
+      "level_counts": {
+        "replay": {
+          "trivial": 0,
+          "minor": 1,
+          "major": 0,
+          "campaign_defining": 0
+        },
+        "baseline": {
+          "trivial": 0,
+          "minor": 1,
+          "major": 0,
+          "campaign_defining": 0
+        }
+      },
+      "scalings": {
+        "population": "population"
+      },
+      "cutoffs": {
+        "population": [
+          {
+            "step": -2,
+            "offset": -3.75,
+            "share": 1.7782794100389227e-06,
+            "below": [],
+            "above": [
+              {
+                "campaign": "alpha",
+                "id": "draft:moved:deal",
+                "type": "nation.cession",
+                "share": 0.15848931924611134,
+                "score": 47,
+                "level": "minor",
+                "code_level": "minor",
+                "decided_by": "land",
+                "decisive": false,
+                "label": "draft:moved:deal",
+                "ruled": false
+              }
+            ]
+          },
+          {
+            "step": -1,
+            "offset": -1.25,
+            "share": 0.0005623413251903491,
+            "below": [],
+            "above": [
+              {
+                "campaign": "alpha",
+                "id": "draft:moved:deal",
+                "type": "nation.cession",
+                "share": 0.15848931924611134,
+                "score": 47,
+                "level": "minor",
+                "code_level": "minor",
+                "decided_by": "land",
+                "decisive": false,
+                "label": "draft:moved:deal",
+                "ruled": false
+              }
+            ]
+          },
+          {
+            "step": 1,
+            "offset": 1.25,
+            "share": 0.1778279410038923,
+            "below": [
+              {
+                "campaign": "alpha",
+                "id": "draft:moved:deal",
+                "type": "nation.cession",
+                "share": 0.15848931924611134,
+                "score": 47,
+                "level": "minor",
+                "code_level": "minor",
+                "decided_by": "land",
+                "decisive": false,
+                "label": "draft:moved:deal",
+                "ruled": false
+              }
+            ],
+            "above": []
+          },
+          {
+            "step": 2,
+            "offset": 3.75,
+            "share": 56.234132519034915,
+            "below": [
+              {
+                "campaign": "alpha",
+                "id": "draft:moved:deal",
+                "type": "nation.cession",
+                "share": 0.15848931924611134,
+                "score": 47,
+                "level": "minor",
+                "code_level": "minor",
+                "decided_by": "land",
+                "decisive": false,
+                "label": "draft:moved:deal",
+                "ruled": false
+              }
+            ],
+            "above": []
+          },
+          {
+            "step": 3,
+            "offset": 6.25,
+            "share": 17782.79410038923,
+            "below": [
+              {
+                "campaign": "alpha",
+                "id": "draft:moved:deal",
+                "type": "nation.cession",
+                "share": 0.15848931924611134,
+                "score": 47,
+                "level": "minor",
+                "code_level": "minor",
+                "decided_by": "land",
+                "decisive": false,
+                "label": "draft:moved:deal",
+                "ruled": false
+              }
+            ],
+            "above": []
+          }
+        ]
+      }
+    }
+  ]
+}

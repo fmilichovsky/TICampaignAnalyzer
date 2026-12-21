@@ -25,7 +25,7 @@ No event type has a novelty.
 - Campaigns: beta
 - Types: atomic.thing
 - Cache key: `golden`
-- State: `#campaigns=beta&types=atomic.thing`
+- State: `#campaigns=beta&types=atomic.thing&atomic=yes`
 
 ## Summary
 

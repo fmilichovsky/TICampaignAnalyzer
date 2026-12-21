@@ -315,6 +315,8 @@ def test_views_replace_the_readout_in_text_and_json(paths: tuple[Path, Path]) ->
         (["--periods", "2031"], "choose the periods of a --view"),
         (["--view", "period", "--periods", "1999"], "unknown period"),
         (["--view", "period", "--include-non-standard"], "belongs to the distribution view"),
+        (["--view", "deciders", "--include-atomic"], "--include-atomic belongs to"),
+        (["--view", "smells", "--include-atomic"], "--include-atomic belongs to"),
         (["--view", "distribution", "--periods", "2031"], "no periods"),
     ],
 )
@@ -340,6 +342,16 @@ def test_the_distribution_view_leaves_a_non_standard_sample_out_unless_asked_for
 
     assert left["campaigns"] == [] and left["left_out"] == {name: ["research_speed"]}
     assert kept["campaigns"] == [name] and kept["left_out"] == {name: ["research_speed"]}
+
+
+def test_include_atomic_asks_the_views_and_the_readout_for_the_atomic_rows(paths: tuple[Path, Path]) -> None:
+    narrative = report_json(paths, "--view", "tiers")
+    every = report_json(paths, "--view", "tiers", "--include-atomic")
+    readout = report_json(paths, "--include-atomic")
+
+    assert narrative["state"]["atomic"] is False and every["state"]["atomic"] is True
+    assert set(narrative["views"]["tiers"]["types"]) < set(every["views"]["tiers"]["types"])
+    assert readout["state"]["atomic"] is True and "atomic=yes" in readout["hash"]
 
 
 def test_the_must_tell_view_says_a_campaign_has_no_list(paths: tuple[Path, Path]) -> None:
@@ -525,21 +537,26 @@ def _labels(paths: tuple[Path, Path], *flags: str) -> list[str]:
 
 
 def test_text_keeps_events_whose_label_has_the_word_in_any_tier_whatever_its_case(paths: tuple[Path, Path]) -> None:
+    every = ("--tier", "all", "--include-atomic")
     assert _labels(paths, "--text", "GDP RANK") == []
-    assert _labels(paths, "--tier", "all", "--text", "GDP RANK") == ["Fixture Southland GDP rank: unranked -> 2"]
-    assert _labels(paths, "--tier", "all", "--text", "no such word") == []
+    # The ranking change is atomic: listed only when the atomic rows are asked for.
+    assert _labels(paths, "--tier", "all", "--text", "GDP RANK") == []
+    assert _labels(paths, *every, "--text", "GDP RANK") == ["Fixture Southland GDP rank: unranked -> 2"]
+    assert _labels(paths, *every, "--text", "no such word") == []
 
 
 def test_text_words_are_alternatives_and_combine_with_the_other_filters(paths: tuple[Path, Path]) -> None:
-    either = _labels(paths, "--tier", "all", "--text", "gdp rank,entered the top", "--text", "claims list")
+    either = _labels(
+        paths, "--tier", "all", "--include-atomic", "--text", "gdp rank,entered the top", "--text", "claims list"
+    )
     assert either == [
         "Fixture Southland GDP rank: unranked -> 2",
         "Fixture Southland entered the top 10 by GDP",
         "Fixture Westland claims list +1/-0: +[Fixture North]",
     ]
-    assert _labels(paths, "--tier", "all", "--type", "world.ranking_changed", "--text", "gdp,claims list") == [
-        "Fixture Southland entered the top 10 by GDP"
-    ]
+    assert _labels(
+        paths, "--tier", "all", "--include-atomic", "--type", "world.ranking_changed", "--text", "gdp,claims list"
+    ) == ["Fixture Southland entered the top 10 by GDP"]
 
 
 def test_text_belongs_to_the_events_view_and_refuses_an_empty_word(paths: tuple[Path, Path]) -> None:

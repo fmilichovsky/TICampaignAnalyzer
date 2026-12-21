@@ -36,6 +36,7 @@ from tinarrative.benchmarking.calibration.views import (
     campaign_periods,
     parse_tiers,
     parse_views,
+    refuse_atomic,
     refuse_type_filter,
     render_views,
     row_tiers,
@@ -197,7 +198,8 @@ def test_a_period_filter_prints_only_its_periods_and_the_campaign_line_counts_th
 def test_the_tiers_view_agrees_with_the_period_view_and_follows_the_type_filter() -> None:
     tables = {"c": table()}
     index = index_of(tables)
-    document = views_document(index, tables, None, default_state(index), views=("period", "tiers"), settings=SETTINGS)
+    every = replace(default_state(index), atomic=True)
+    document = views_document(index, tables, None, every, views=("period", "tiers"), settings=SETTINGS)
 
     def total(grids: list[dict[str, Any]]) -> dict[tuple[str, str], int]:
         summed: dict[tuple[str, str], int] = {}
@@ -339,7 +341,7 @@ def test_the_events_view_reads_each_types_reason_from_the_index(status: str) -> 
 def test_the_events_view_lists_the_events_of_the_tiers_asked_for_as_the_tiers_view_counts_them() -> None:
     tables = {"c": table()}
     index = index_of(tables)
-    state = default_state(index)
+    state = replace(default_state(index), atomic=True)
     top = views_document(index, tables, None, state, views=("events",), settings=SETTINGS)
     every = views_document(index, tables, None, state, views=("events", "tiers"), tiers=TIERS, settings=SETTINGS)
     cited = views_document(index, tables, None, state, views=("events",), tiers=("cited only",), settings=SETTINGS)
@@ -358,6 +360,61 @@ def test_the_events_view_lists_the_events_of_the_tiers_asked_for_as_the_tiers_vi
     assert set(events_of(cited)) == {"step", "evidence"}
     assert events_of(cited)["evidence"]["tier"] == {"replay": "cited only", "code": "cited only"}
     assert cited["views"]["events"]["tiers"] == ["cited only"]
+
+
+ATOMIC = frozenset({"evidence", "explained"})
+"""The atomic rows of ``table`` the package uses."""
+
+
+def listing(state_changes: dict[str, Any], *, types: tuple[str, ...] = ()) -> dict[str, Any]:
+    tables = {"c": table()}
+    index = index_of(tables)
+    state = replace(default_state(index), types=types, **state_changes)
+    return views_document(
+        index, tables, None, state, views=("period", "tiers", "events"), tiers=TIERS, settings=SETTINGS
+    )
+
+
+def test_the_period_tiers_and_events_views_list_narrative_rows_unless_atomic_ones_are_asked_for() -> None:
+    narrative = listing({})
+    every = listing({"atomic": True})
+
+    assert not set(events_of(narrative)) & ATOMIC
+    assert set(events_of(every)) - set(events_of(narrative)) == ATOMIC
+    assert not {"atomic.thing", "atomic.band"} & set(narrative["views"]["tiers"]["types"])
+    assert {"atomic.thing", "atomic.band"} <= set(every["views"]["tiers"]["types"])
+    # A cited-only or explained narrative row still counts in its tier.
+    assert narrative["views"]["tiers"]["types"][FIRST]["grid"]["minor"]["cited only"] == {"replay": 1, "code": 1}
+    campaign = narrative["views"]["period"]["campaigns"]["c"]
+    assert campaign["rows"] == sum(1 for item in table() if item["tier"] == "narrative")
+    assert every["views"]["period"]["campaigns"]["c"]["rows"] == len(table())
+    assert narrative["state"]["atomic"] is False and every["state"]["atomic"] is True
+    assert every["code_state"]
+
+
+def test_an_atomic_type_filtered_in_a_narrative_only_view_is_named_with_where_to_find_it() -> None:
+    narrative = listing({}, types=("atomic.thing", FIRST))
+
+    assert narrative["atomic_types"] == ["atomic.thing"]
+    assert (
+        "atomic.thing is atomic: its rows are listed with --include-atomic, and what it decides in --view deciders"
+        in render_views(narrative)
+    )
+    assert listing({"atomic": True}, types=("atomic.thing",))["atomic_types"] == []
+    assert listing({}, types=(FIRST,))["atomic_types"] == []
+
+
+@pytest.mark.parametrize(
+    "views", [("deciders",), ("distribution",), ("smells",), ("must-tell",), ("period", "deciders")]
+)
+def test_asking_for_atomic_rows_is_refused_by_a_view_that_does_not_list_them(views: tuple[str, ...]) -> None:
+    with pytest.raises(ViewError, match="--include-atomic belongs to"):
+        refuse_atomic(views)
+
+
+def test_asking_for_atomic_rows_is_taken_by_the_listing_views_and_the_readout() -> None:
+    refuse_atomic(("period", "tiers", "theme", "events"))
+    refuse_atomic(())
 
 
 def test_tiers_parse_from_the_command_line_spelling_and_belong_to_the_events_view() -> None:

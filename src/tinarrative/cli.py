@@ -289,7 +289,8 @@ EXIT_CODES: dict[str, ExitCodes] = {
             "--concern, --text or --one-line without the events view, --group without the blind-spots view, "
             "an empty --text word, "
             "--type or --theme with a view that reads every type, "
-            "--format markdown with --view, an unknown or repeated principle, --principle without --format "
+            "--format markdown with --view, --include-atomic with a view that does not list atomic rows, an unknown "
+            "or repeated principle, --principle without --format "
             "markdown, a table at another schema version (run with --rebuild), an invalid must-tell list (the entry "
             "named), or a failed extraction (status.js says failed; the old table stays).",
         ),
@@ -1279,6 +1280,9 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
             raise calibration_views.ViewError("--group belongs to the blind-spots view")
         if args.include_non_standard and "distribution" not in views:
             raise calibration_views.ViewError("--include-non-standard belongs to the distribution view")
+        if args.include_atomic:
+            calibration_views.refuse_atomic(views)
+            state = replace(state, atomic=True)
         markdown = args.format == "markdown"
         if markdown and views:
             raise calibration_views.ViewError("--format markdown prints the evidence block, not views")
@@ -3064,8 +3068,8 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
         metavar="NAME",
         help=(
             "Keep only the events view's events that link every one of these nation, faction or federation names "
-            "under the role rule, in every tier, atomic and reconstructed rows too (a must-tell draft reads narrative "
-            "events only); comma-separated, repeatable."
+            "under the role rule, in every tier, atomic and reconstructed rows too with --include-atomic (a must-tell "
+            "draft reads narrative events only); comma-separated, repeatable."
         ),
     )
     report.add_argument(
@@ -3083,7 +3087,7 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
         metavar="TIER",
         help=(
             "List the events view's events in these tiers, as the tiers view counts them, atomic and reconstructed "
-            f"rows included ({', '.join(calibration_views.TIER_FLAGS)}, or all); "
+            f"rows too with --include-atomic ({', '.join(calibration_views.TIER_FLAGS)}, or all); "
             "comma-separated, repeatable (default: top-level)."
         ),
     )
@@ -3115,6 +3119,15 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
         "--include-non-standard",
         action="store_true",
         help="Keep the samples whose profile is marked non-standard in the distribution view (default: left out).",
+    )
+    report.add_argument(
+        "--include-atomic",
+        action="store_true",
+        help=(
+            "List the atomic and reconstructed rows beside the narrative events in the period, tiers, theme and events "
+            "views, and in the readout's What moves, cut-off neighbours and level counts (default: narrative events, "
+            "and an atomic kind's level counts only where it decides a level)."
+        ),
     )
     report.add_argument(
         "--principle",

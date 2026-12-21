@@ -90,6 +90,9 @@ PERIOD_VIEWS: Final = ("period", "tiers", "theme", "crowding", "events")
 """The views that count events per period; ``--periods`` filters these."""
 PLACED_VIEWS: Final = (*PERIOD_VIEWS, "smells", "narrative")
 """The views that place events in periods; ``--period`` applies to these."""
+ATOMIC_VIEWS: Final = ("period", "tiers", "theme", "events")
+"""The views that list the atomic and reconstructed rows when asked (``--include-atomic``); the others list narrative
+events only or show atomic kinds always."""
 MUST_TELL_VIEWS: Final = ("must-tell", "blind-spots", "theme", "crowding", "smells", "narrative")
 """The views that read the must-tell lists."""
 UNTYPED_VIEWS: Final = ("must-tell", "blind-spots", "names", "nation-field", "narrative")
@@ -194,6 +197,17 @@ def refuse_type_filter(views: Sequence[str], state: ReplayState) -> None:
     if state.types and untyped:
         raise ViewError(
             f"--type and --theme do not filter the {', '.join(untyped)} view(s); they read every event type"
+        )
+
+
+def refuse_atomic(views: Sequence[str]) -> None:
+    """``ViewError`` for ``--include-atomic`` beside a view that does not take it: one that reads narrative events only,
+    or that always shows atomic kinds (deciders, distribution) or reads them by its own rule (smells). The readout,
+    with no view, takes it."""
+    others = [view for view in views if view not in ATOMIC_VIEWS]
+    if others:
+        raise ViewError(
+            f"--include-atomic belongs to the {_names(ATOMIC_VIEWS)} views and the readout, not {', '.join(others)}"
         )
 
 
@@ -409,7 +423,7 @@ def views_document(
     if entry is not None and "must-tell" not in views:
         raise ViewError("--entry belongs to the must-tell view")
     tried = replace(state, types=(), focus=None)
-    code = replace(default_state(index), campaigns=state.campaigns)
+    code = replace(default_state(index), campaigns=state.campaigns, atomic=state.atomic)
     result = replay(index, tables, tried, drafts)
     baseline = result if tried == code else replay(index, tables, code, drafts)
     types = frozenset(state.types)
@@ -428,6 +442,7 @@ def views_document(
             f"unknown period(s): {', '.join(unknown)} (known: {', '.join(sorted(known, key=period_bounds))})"
         )
     chosen = frozenset(keys)
+    listed = counted if state.atomic else {name: (_narrative(rows), found) for name, (rows, found) in counted.items()}
     document: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "key": index["key"],
@@ -435,16 +450,18 @@ def views_document(
         "code_state": tried == code,
         "state": result["state"],
         "periods": keys,
+        "atomic_types": _atomic_types(tables, state) if any(view in views for view in ATOMIC_VIEWS) else [],
         "views": {},
     }
     if "period" in views:
         document["views"]["period"] = {
             "campaigns": {
-                name: _period_view(tables[name], rows, found, types, chosen) for name, (rows, found) in counted.items()
+                name: _period_view(tables[name], rows, found, types, chosen, state.atomic)
+                for name, (rows, found) in listed.items()
             }
         }
     if "tiers" in views:
-        document["views"]["tiers"] = {"types": _tiers_view(counted, types, chosen)}
+        document["views"]["tiers"] = {"types": _tiers_view(listed, types, chosen)}
     if any(view in views for view in MUST_TELL_VIEWS):
         if must_tell is None:
             raise ViewError(f"the {_names(MUST_TELL_VIEWS)} views need the must-tell lists")
@@ -479,8 +496,9 @@ def views_document(
                             found,
                             frozenset(theme.event_types) & types or frozenset(theme.event_types),
                             chosen,
+                            state.atomic,
                         )
-                        for name, (rows, found) in counted.items()
+                        for name, (rows, found) in listed.items()
                     }
                     for theme in themes
                 },
@@ -517,7 +535,7 @@ def views_document(
             raise ViewError(str(error)) from error
     if "events" in views:
         document["views"]["events"] = _events_view(
-            index, tables, state, result, baseline, counted, types, chosen, concerns, frozenset(tiers), words
+            index, tables, state, result, baseline, listed, types, chosen, concerns, frozenset(tiers), words
         )
     if "deciders" in views:
         document["views"]["deciders"] = {
@@ -578,13 +596,15 @@ def _smells_view(
 
 
 class _Placed(NamedTuple):
-    """A row's type, its period, and its level and tier at the replayed state and at the code's."""
+    """A row's type, its period, its level and tier at the replayed state and at the code's, and whether it is a
+    narrative row."""
 
     id: str
     type: str
     period: str
     replayed: tuple[str, str] | None
     coded: tuple[str, str] | None
+    narrative: bool
 
 
 _Counted = list[_Placed]
@@ -601,10 +621,24 @@ def _counted(
     now = row_tiers(index, rows, result["campaigns"][name])
     then = now if baseline is result else row_tiers(index, rows, baseline["campaigns"][name])
     placed: _Counted = [
-        _Placed(row["id"], row["type"], found.of_row(row), replayed, coded)
+        _Placed(row["id"], row["type"], found.of_row(row), replayed, coded, row["tier"] == "narrative")
         for row, replayed, coded in zip(rows, now, then, strict=True)
     ]
     return placed, found
+
+
+def _narrative(rows: _Counted) -> _Counted:
+    """The narrative rows of ``rows``: what the listing views count unless the atomic rows are asked for (ADR-0031)."""
+    return [item for item in rows if item.narrative]
+
+
+def _atomic_types(tables: Tables, state: ReplayState) -> list[str]:
+    """The filtered types no narrative row has, which a view listing narrative rows only leaves empty; none when the
+    atomic rows are asked for."""
+    if state.atomic:
+        return []
+    narrative = {row["type"] for rows in tables.values() for row in rows if row["tier"] == "narrative"}
+    return [event_type for event_type in sorted(state.types) if event_type not in narrative]
 
 
 def _grid(rows: _Counted) -> tuple[Grid, Cell]:
@@ -637,6 +671,7 @@ def _period_view(
     found: CampaignPeriods,
     types: frozenset[str],
     chosen: frozenset[str],
+    atomic: bool,
 ) -> dict[str, Any]:
     kept = [item for item in rows if not types or item.type in types]
     _, top = _grid(kept)
@@ -651,7 +686,9 @@ def _period_view(
         "basis": "requested" if found.requested else "campaign_span",
         "span_days": found.span_days,
         "coarsened": list(found.coarsened),
-        "rows": sum(1 for row in table if not types or row["type"] in types),
+        "rows": sum(
+            1 for row in table if (atomic or row["tier"] == "narrative") and (not types or row["type"] in types)
+        ),
         "top_level": top,
         "periods": printed,
     }
@@ -963,6 +1000,10 @@ def render_views(document: Mapping[str, Any], *, one_line: bool = False) -> str:
     uncut line per event."""
     state = "the code's state" if document["code_state"] else f"#{document['hash']} (delta against the code's state)"
     lines = [f"state  {state}"]
+    lines += [
+        f"{event_type} is atomic: its rows are listed with --include-atomic, and what it decides in --view deciders"
+        for event_type in document.get("atomic_types", ())
+    ]
     views = document["views"]
     if "period" in views:
         for name, campaign in views["period"]["campaigns"].items():
