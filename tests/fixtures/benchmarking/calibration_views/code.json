@@ -1,5 +1,5 @@
 {
-  "schema_version": 15,
+  "schema_version": 16,
   "key": "views",
   "hash": "code",
   "code_state": true,
@@ -25,6 +25,7 @@
     "type_bases": {},
     "rules_off": [],
     "novelties": {},
+    "body_adjustments": {},
     "atomic": false,
     "focus": null
   },

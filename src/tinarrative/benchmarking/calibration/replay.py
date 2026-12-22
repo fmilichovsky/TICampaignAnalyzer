@@ -19,17 +19,33 @@ from typing import Any, Final, Literal, TypedDict
 from tinarrative.benchmarking.calibration.drafts import draft_name
 from tinarrative.benchmarking.calibration.table import SCHEMA_VERSION as SCHEMA_VERSION
 from tinarrative.benchmarking.calibration.table import read_campaign, read_index, reason_entry
+from tinarrative.model.contributions import Source
 from tinarrative.model.events import SIGNIFICANCE_ORDER, Significance
 from tinarrative.model.kinds import UNEXAMINED, ReasonStatus
-from tinarrative.narrative.novelty import lifted_score
-from tinarrative.narrative.scalings import check_shares, cut_off, decided_outright, midpoint, own_score, scale
-from tinarrative.narrative.significance import body_lifted, settled_score
+from tinarrative.narrative.contributions import TIERS, body_points, own_score
+from tinarrative.narrative.novelty import lift_points
+from tinarrative.narrative.scalings import check_shares, cut_off, decided_outright, midpoint, scale
+from tinarrative.narrative.significance import settled_score
 
-STATE_KEYS: Final = ("rise", "drop", "scaling", "campaigns", "types", "base", "rule", "novelty", "atomic", "focus")
+STATE_KEYS: Final = (
+    "rise",
+    "drop",
+    "scaling",
+    "campaigns",
+    "types",
+    "base",
+    "rule",
+    "novelty",
+    "body",
+    "atomic",
+    "focus",
+)
 """The hash keys, in the order ``encode_state`` writes them."""
 
 LEVELS: Final = [level.value for level in SIGNIFICANCE_ORDER]
 """The levels, least significant first: the code's, not the index's."""
+TIER_NAMES: Final = [tier.value for tier in TIERS]
+"""The body significance tiers, least significant first: the code's."""
 
 Row = Mapping[str, Any]
 Verdict = Literal["keeps_members", "loses_members", "falls_apart", "could_become_member"]
@@ -61,11 +77,13 @@ class ReplayState:
     ``type_bases``) and its own shares. ``novelties`` holds the tried novelties (ADR-0031): the occurrences a type's
     novelty lasts, or ``None`` for none on a type that declares one; a type absent, or at the novelty its kind
     declares (the index's ``kinds``), keeps the declared one. Each row keeps the occurrence the table recorded, so a
-    state that moves rows into or out of trivial lifts them approximately. ``atomic`` asks for the atomic and
-    reconstructed rows beside the narrative ones in What moves, the events moved and the nearest rows at each cut-off,
-    and for every atomic and reconstructed type in the level counts; without it those list narrative rows only, and
-    the level counts keep an atomic or reconstructed type only where one of its rows decides another row's level
-    (ADR-0035). No score depends on it. ``focus`` is the page's focused
+    state that moves rows into or out of trivial lifts them approximately. ``body_adjustments`` holds the tried body
+    adjustments (ADR-0036): the levels a type with a place reading moves each tier it names by, or ``None`` for none
+    on a type that declares one; a type absent, or at the adjustment its kind declares, keeps the declared one.
+    ``atomic`` asks for the atomic and reconstructed rows beside the narrative ones in What moves, the events moved
+    and the nearest rows at each cut-off, and for every atomic and reconstructed type in the level counts; without it
+    those list narrative rows only, and the level counts keep an atomic or reconstructed type only where one of its
+    rows decides another row's level (ADR-0035). No score depends on it. ``focus`` is the page's focused
     scaling, one of ``rises`` (a starting scaling is named after its measure); the output does not depend on it.
     """
 
@@ -79,6 +97,7 @@ class ReplayState:
     scalings: Mapping[str, str] = field(default_factory=dict)
     rules_off: tuple[str, ...] = ()
     novelties: Mapping[str, int | None] = field(default_factory=dict)
+    body_adjustments: Mapping[str, Mapping[str, int] | None] = field(default_factory=dict)
     atomic: bool = False
 
 
@@ -200,6 +219,9 @@ class StateResult(TypedDict):
     """The types whose context rule is switched off, sorted."""
     novelties: dict[str, int | None]
     """The types whose novelty is tried away from the declared one, sorted; ``None`` for none."""
+    body_adjustments: dict[str, dict[str, int] | None]
+    """The types whose body adjustment is tried away from the declared one, sorted, each by tier in tier order;
+    ``None`` for none."""
     atomic: bool
     """Whether the atomic and reconstructed rows are asked for (``ReplayState.atomic``)."""
     focus: str | None
@@ -651,6 +673,7 @@ class Prepared:
             campaign,
             tuple((event_type, level) for event_type, level in switched.items() if event_type in self.fixed_types),
             tuple(switched_novelties(state, self.index).items()),
+            _adjustment_key(state, self.index),
         )
         with self._lock:
             found = self._fixed.pop(key, None)
@@ -682,7 +705,13 @@ class Prepared:
         plan = self.plans[campaign]
         switched = tuple(switched_types(state, self.index).items())
         novelties = tuple(switched_novelties(state, self.index).items())
-        common = (campaign, tuple(sorted(state.scalings.items())), switched, novelties)
+        common = (
+            campaign,
+            tuple(sorted(state.scalings.items())),
+            switched,
+            novelties,
+            _adjustment_key(state, self.index),
+        )
         keys = [
             (*common, group.scalings, tuple((state.rises[name], state.drops.get(name)) for name in group.scalings))
             for group in scaled.groups[campaign]
@@ -855,6 +884,7 @@ def _result(
             "type_bases": switched_types(state, index),
             "rules_off": sorted(state.rules_off),
             "novelties": switched_novelties(state, index),
+            "body_adjustments": switched_adjustments(state, index),
             "atomic": state.atomic,
             "focus": state.focus,
         },
@@ -904,6 +934,44 @@ def novelties_of(state: ReplayState, index: Mapping[str, Any]) -> dict[str, int]
     }
     merged: dict[str, int | None] = {**declared, **state.novelties}
     return {event_type: lasts for event_type, lasts in merged.items() if lasts is not None}
+
+
+def switched_adjustments(state: ReplayState, index: Mapping[str, Any]) -> dict[str, dict[str, int] | None]:
+    """The types of ``state.body_adjustments`` away from the body adjustment their kind declares, sorted by type, each
+    adjustment by tier in tier order."""
+    kinds = index["kinds"]
+    return {
+        event_type: None if levels is None else _in_tier_order(levels)
+        for event_type, levels in sorted(state.body_adjustments.items())
+        if event_type not in kinds or _differs(levels, kinds[event_type].get("body_adjustment"))
+    }
+
+
+def _differs(levels: Mapping[str, int] | None, declared: Mapping[str, int] | None) -> bool:
+    return (None if levels is None else dict(levels)) != (None if declared is None else dict(declared))
+
+
+def _in_tier_order(levels: Mapping[str, int]) -> dict[str, int]:
+    return {tier: levels[tier] for tier in TIER_NAMES if tier in levels}
+
+
+def adjustments_of(state: ReplayState, index: Mapping[str, Any]) -> dict[str, Mapping[str, int]]:
+    """The levels each type's body adjustment moves each tier it names by in ``state``: its tried one, else its
+    kind's; a type without one is left out."""
+    declared = {
+        event_type: kind["body_adjustment"]
+        for event_type, kind in index["kinds"].items()
+        if kind.get("body_adjustment") is not None
+    }
+    merged: dict[str, Mapping[str, int] | None] = {**declared, **state.body_adjustments}
+    return {event_type: levels for event_type, levels in merged.items() if levels is not None}
+
+
+def _adjustment_key(state: ReplayState, index: Mapping[str, Any]) -> tuple[Any, ...]:
+    return tuple(
+        (event_type, None if levels is None else tuple(levels.items()))
+        for event_type, levels in switched_adjustments(state, index).items()
+    )
 
 
 def switched_scalings(state: ReplayState, index: Mapping[str, Any]) -> dict[str, str]:
@@ -963,6 +1031,38 @@ def _validate(index: Mapping[str, Any], campaigns: Collection[str], known: froze
             raise ReplayStateError(f"the base level of {event_type} must be a level, not {level!r}")
     validate_rules_off(index, state.rules_off)
     validate_novelties(index, state.novelties)
+    validate_adjustments(index, state.body_adjustments)
+
+
+def validate_adjustments(index: Mapping[str, Any], adjustments: Mapping[str, Any]) -> None:
+    """``ReplayStateError`` for a body adjustment tried on a type the index's ``kinds`` do not hold or that has no
+    place reading, or one that is neither ``None`` nor a mapping of known tiers, each to a non-zero whole number of
+    levels."""
+    kinds = index["kinds"]
+    unknown = sorted(set(adjustments) - set(kinds))
+    if unknown:
+        raise ReplayStateError(f"unknown event type(s) among the body adjustments: {', '.join(unknown)}")
+    unplaced = sorted(event_type for event_type in adjustments if kinds[event_type].get("place") is None)
+    if unplaced:
+        raise ReplayStateError(
+            f"event type(s) without a place reading to adjust (a scoring proposal first): {', '.join(unplaced)}"
+        )
+    for event_type, levels in adjustments.items():
+        if levels is None:
+            continue
+        if not isinstance(levels, Mapping) or not levels:
+            raise ReplayStateError(f"the body adjustment of {event_type} names a tier or is none, not {levels!r}")
+        for tier, count in levels.items():
+            if tier not in TIER_NAMES:
+                raise ReplayStateError(
+                    f"the body adjustment of {event_type} names an unknown tier {tier!r} "
+                    f"(known: {', '.join(TIER_NAMES)})"
+                )
+            if isinstance(count, bool) or not isinstance(count, int) or count == 0:
+                raise ReplayStateError(
+                    f"the body adjustment of {event_type} moves {tier} by a non-zero whole number of levels, "
+                    f"not {count!r}"
+                )
 
 
 def validate_novelties(index: Mapping[str, Any], novelties: Mapping[str, Any]) -> None:
@@ -1129,14 +1229,50 @@ def _derive_scaled(plans: Mapping[str, _Plan], state: ReplayState) -> _Scaled:
 
 
 _Settle = Callable[[Row, int, list[_Scored], _Gate | None, tuple[str, ...]], _Scored]
-_TRIVIAL: Final = Significance.TRIVIAL.value
 
 
-def _settler(state: ReplayState, novelties: Mapping[str, int]) -> _Settle:
-    """Score one row from its base, the rows it cites (already scored), its member gate and its shares' scalings,
-    lifted by the levels its ``body_lift`` records; a non-trivial row of a type with a novelty (``novelties``, as
-    ``novelties_of`` gives them) is then lifted at the occurrence the table recorded for it, never past 100."""
+_Contributor = Callable[[Row, tuple[str, ...]], int | None]
+"""One source's points for a row and its shares' scalings, from the input the table recorded; ``None`` for none."""
+
+
+def _contributors(
+    state: ReplayState, novelties: Mapping[str, int], adjustments: Mapping[str, Mapping[str, int]]
+) -> tuple[tuple[Source, _Contributor], ...]:
+    """Each source's contributor at ``state``, the novelties and body adjustments as ``novelties_of`` and
+    ``adjustments_of`` give them; a source no type has in the state is left out."""
     rises, drops = state.rises, state.drops
+
+    def size(row: Row, row_scalings: tuple[str, ...]) -> int | None:
+        # A draft's candidate readings are tried as one size: the highest counts.
+        return max(
+            (
+                scale(share["share"], rises[scaling], drops.get(scaling))
+                for share, scaling in zip(row["shares"], row_scalings, strict=True)
+            ),
+            default=None,
+        )
+
+    def place(row: Row, row_scalings: tuple[str, ...]) -> int | None:
+        levels, tier = adjustments.get(row["type"]), row.get("theatre_tier")
+        return None if levels is None or tier is None else body_points(levels, tier)
+
+    def novelty(row: Row, row_scalings: tuple[str, ...]) -> int | None:
+        lasts, occurrence = novelties.get(row["type"]), row.get("occurrence")
+        return None if lasts is None or occurrence is None else lift_points(lasts, occurrence)
+
+    found: list[tuple[Source, _Contributor]] = [(Source.SIZE, size)]
+    if adjustments:
+        found.append((Source.PLACE, place))
+    if novelties:
+        found.append((Source.NOVELTY, novelty))
+    return tuple(found)
+
+
+def _settler(state: ReplayState, index: Mapping[str, Any]) -> _Settle:
+    """Score one row from its base, the rows it cites (already scored), its member gate and its contributions: the
+    own score is its base moved by the points each source makes of the input the table recorded for it
+    (ADR-0036), and the score never below the highest cited one."""
+    contributors = _contributors(state, novelties_of(state, index), adjustments_of(state, index))
     level_of: dict[int, str] = {}
 
     def level_named(score: int) -> str:
@@ -1156,32 +1292,15 @@ def _settler(state: ReplayState, novelties: Mapping[str, int]) -> _Settle:
                 if item.row["type"] == gate.member_type and item.level not in gate.admitted
             ]
             cited_rows = [item for item in cited_rows if item.row["id"] not in lost]
-        outright = decided_outright(row["rule"] is not None, base)
-        scales = (
-            ()
-            if outright
-            else (
-                scale(share["share"], rises[scaling], drops.get(scaling))
-                for share, scaling in zip(row["shares"], row_scalings, strict=True)
-            )
-        )
-        own = own_score(base, scales)
+        if decided_outright(row["rule"] is not None, base):
+            own = base
+        else:
+            points = ((source, read(row, row_scalings)) for source, read in contributors)
+            own = own_score(base, ((source, found) for source, found in points if found is not None))
         best = max(cited_rows, key=lambda item: item.score, default=None)
         score = settled_score(own, (item.score for item in cited_rows))
         decided_by = row["id"] if best is None or own > best.score else best.decided_by
-        lifted = body_lifted(score, row.get("body_lift", 0))
-        if lifted != score:
-            # No cited row set the score it ends at, as with a novelty's lift.
-            score, decided_by = lifted, row["id"]
-        level = level_named(score)
-        lasts = novelties.get(row["type"])
-        occurrence = row.get("occurrence")
-        if lasts is not None and occurrence is not None and level != _TRIVIAL:
-            lifted = lifted_score(score, lasts, occurrence)
-            if lifted != score:
-                # The lift is the row's own: no cited row set the score it ends at.
-                score, decided_by, level = lifted, row["id"], level_named(lifted)
-        item = _Scored(row, score, level, decided_by, base)
+        item = _Scored(row, score, level_named(score), decided_by, base)
         if gate is not None:
             item.member = _group_verdict(row, gate, cited_rows, lost)
         return item
@@ -1201,7 +1320,7 @@ def _score(
     before."""
     switched = switched_types(state, index)
     switched_bases = {event_type: Significance(level).base for event_type, level in switched.items()}
-    settle = _settler(state, novelties_of(state, index))
+    settle = _settler(state, index)
     rows = plan.rows
     for position in positions:
         row = rows[position]
@@ -1233,7 +1352,7 @@ def _score_drafts(index: Mapping[str, Any], plan: _Plan, done: Sequence[_Scored]
     """The draft rows scored, in table order, against the scored real rows ``done``."""
     switched = switched_types(state, index)
     own_bases = {draft["name"]: draft["base"] for draft in index["drafts"]}
-    settle = _settler(state, novelties_of(state, index))
+    settle = _settler(state, index)
     drafted: list[_Scored] = []
     for position, row in enumerate(plan.shadows):
         name = plan.shadow_drafts[position]
@@ -1535,8 +1654,9 @@ def encode_state(state: ReplayState, index: Mapping[str, Any]) -> str:
     scaling is split off), ``campaigns=<name>,...`` (index order; empty for none), ``types=<type>,...`` (sorted),
     ``base=<name>:<level>,...`` (the switched drafts in index order, then the switched event types sorted),
     ``rule=<type>,...`` (sorted), ``novelty=<type>:<occurrences>,...`` (the tried novelties sorted, ``none`` for none),
-    ``atomic=yes`` and ``focus=<scaling>``. A draft name is a slug and an event type holds a dot, so the two never
-    meet. A number is written by ``number_text``.
+    ``body=<type>:<tier><+levels>/...,...`` (the tried body adjustments sorted, each by tier in tier order, ``none`` for
+    none, as ``adjustment_text`` writes one), ``atomic=yes`` and ``focus=<scaling>``. A draft name is a slug and an
+    event type holds a dot, so the two never meet. A number is written by ``number_text``.
     """
     default = default_state(index)
     fields: list[str] = []
@@ -1581,6 +1701,11 @@ def encode_state(state: ReplayState, index: Mapping[str, Any]) -> str:
                 f"{event_type}:{NO_NOVELTY if lasts is None else lasts}" for event_type, lasts in novelties.items()
             )
         )
+    adjustments = switched_adjustments(state, index)
+    if adjustments:
+        fields.append(
+            "body=" + ",".join(f"{event_type}:{adjustment_text(levels)}" for event_type, levels in adjustments.items())
+        )
     if state.atomic:
         fields.append(f"atomic={ATOMIC_ASKED}")
     if state.focus is not None:
@@ -1602,8 +1727,9 @@ def decode_state(text: str, index: Mapping[str, Any]) -> ReplayState:
     type or draft, a base naming no draft or event type of the index's ``kinds``, a share that is not a positive
     number, a drop share not below its rise share, a type reassigned to a scaling on another measure, a base that is
     not a level, a novelty naming no event type of the index's ``kinds`` or neither a positive whole number nor
-    ``none``, and a state from before scalings (``ref=``). The filter's type names are checked against the rows by
-    ``replay``. A type switched to its code's base level, scaling or novelty is dropped.
+    ``none``, a body adjustment that ``parse_adjustment`` refuses, and a state from before scalings (``ref=``). The
+    filter's type names are checked against the rows by ``replay``. A type switched to its code's base level,
+    scaling, novelty or body adjustment is dropped.
     """
     default = default_state(index)
     campaigns = default.campaigns
@@ -1615,6 +1741,7 @@ def decode_state(text: str, index: Mapping[str, Any]) -> ReplayState:
     drops: dict[str, float] = {}
     rules_off: list[str] = []
     novelties: dict[str, int | None] = {}
+    adjustments: dict[str, dict[str, int] | None] = {}
     focus: str | None = None
     atomic = False
     body = text[1:] if text.startswith("#") else text
@@ -1652,6 +1779,8 @@ def decode_state(text: str, index: Mapping[str, Any]) -> ReplayState:
             rules_off = _names(value, "type", allow_empty=False)
         elif key == "novelty":
             novelties = _decode_novelties(value, index)
+        elif key == "body":
+            adjustments = _decode_adjustments(value, index)
         elif key == "atomic":
             if value != ATOMIC_ASKED:
                 raise ReplayStateError(f"state hash key 'atomic' is atomic={ATOMIC_ASKED}, not atomic={value}")
@@ -1665,6 +1794,7 @@ def decode_state(text: str, index: Mapping[str, Any]) -> ReplayState:
     validate_rules_off(index, rules_off)
     state = replace(state, focus=focus, rules_off=tuple(sorted(rules_off)), atomic=atomic)
     state = replace(state, novelties=switched_novelties(replace(state, novelties=novelties), index))
+    state = replace(state, body_adjustments=switched_adjustments(replace(state, body_adjustments=adjustments), index))
     return replace(state, type_bases=switched_types(replace(state, type_bases=type_bases), index))
 
 
@@ -1796,6 +1926,54 @@ def parse_novelty(event_type: str, count: str, index: Mapping[str, Any]) -> int 
             f"the novelty of {event_type} lasts a positive whole number of occurrences or none, not {count!r}"
         )
     return int(count)
+
+
+NO_ADJUSTMENT: Final = "none"
+"""How the state hash writes a body adjustment tried as none."""
+_TIER_LEVELS = re.compile(r"([a-z_]+)([+-][1-9][0-9]*)", re.ASCII)
+
+
+def adjustment_text(levels: Mapping[str, int] | None) -> str:
+    """A body adjustment as the state hash and the report's flag write it: ``<tier><+levels>`` per tier it names, in
+    tier order, joined by ``/`` (``frontier+1/ordinary-1``), or ``NO_ADJUSTMENT``."""
+    if levels is None:
+        return NO_ADJUSTMENT
+    return "/".join(f"{tier}{levels[tier]:+d}" for tier in TIER_NAMES if tier in levels)
+
+
+def _decode_adjustments(value: str, index: Mapping[str, Any]) -> dict[str, dict[str, int] | None]:
+    """The tried body adjustments of a ``body`` value."""
+    adjustments: dict[str, dict[str, int] | None] = {}
+    if not value:
+        raise ReplayStateError("state hash key 'body' lists no body adjustment")
+    for item in value.split(","):
+        event_type, separator, text = item.partition(":")
+        if not separator:
+            raise ReplayStateError(f"state hash body adjustment {item!r} is not type:adjustment")
+        if event_type in adjustments:
+            raise ReplayStateError(f"{event_type!r} is repeated in the state hash's body adjustments")
+        adjustments[event_type] = parse_adjustment(event_type, text, index)
+    return adjustments
+
+
+def parse_adjustment(event_type: str, text: str, index: Mapping[str, Any]) -> dict[str, int] | None:
+    """The body adjustment ``text`` tries on ``event_type``, as ``adjustment_text`` writes it. ``ReplayStateError``
+    for a type the index's ``kinds`` do not hold or without a place reading, a tier given twice, and any other
+    text."""
+    levels: dict[str, int] | None = None
+    if text != NO_ADJUSTMENT:
+        levels = {}
+        for part in text.split("/"):
+            match = _TIER_LEVELS.fullmatch(part)
+            if match is None:
+                raise ReplayStateError(
+                    f"the body adjustment of {event_type} is <tier><+levels>/... or {NO_ADJUSTMENT}, not {text!r}"
+                )
+            if match.group(1) in levels:
+                raise ReplayStateError(f"the body adjustment of {event_type} names {match.group(1)} twice")
+            levels[match.group(1)] = int(match.group(2))
+    validate_adjustments(index, {event_type: levels})
+    return levels
 
 
 def _names(value: str, what: str, *, allow_empty: bool) -> list[str]:

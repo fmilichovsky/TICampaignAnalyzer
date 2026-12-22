@@ -16,12 +16,13 @@ from tinarrative.benchmarking.calibration.distribution import render_distributio
 from tinarrative.benchmarking.calibration.must_tell import VERDICTS, meets
 from tinarrative.benchmarking.calibration.novelty_view import novelty_changes
 from tinarrative.benchmarking.calibration.periods import period_bounds
+from tinarrative.benchmarking.calibration.place_view import place_changes
 from tinarrative.benchmarking.calibration.replay import LEVELS
 from tinarrative.benchmarking.calibration.smells import SMELLS, smell_text
 
 MARKER: Final = "<!-- calibration-evidence -->"
 """The first line of the comment, by which the workflow finds it to update in place."""
-COMPARED_VIEWS: Final = ("narrative", "must-tell", "smells", "distribution", "novelty")
+COMPARED_VIEWS: Final = ("narrative", "must-tell", "smells", "distribution", "novelty", "place")
 """The views each side's report prints for the compare: ``--view`` takes them comma-separated."""
 CATEGORIES: Final = (
     ("entered", "entered", "head"),
@@ -84,6 +85,7 @@ def compare(
         _smells(old["smells"], new["smells"], sides),
         _distribution(old["distribution"], new["distribution"], sides),
         _novelty(old["novelty"], new["novelty"], sides),
+        _place(old["place"], new["place"], sides),
     ]
     return _fit(lines, blocks)
 
@@ -558,6 +560,15 @@ def _novelty(old: Mapping[str, Any], new: Mapping[str, Any], sides: _Sides) -> _
     lines = list(novelty_changes(old, new))
     block = _section("Novelty", f"{len(lines)} type(s) changed" if lines else "no change", "novelty", sides)
     block.body += ["", *(lines or ["No novelty changes."])]
+    return block
+
+
+def _place(old: Mapping[str, Any], new: Mapping[str, Any], sides: _Sides) -> _Block:
+    """Per event type with a body adjustment, the levels it moves each tier by and the levels its events reach at
+    each tier where base and head differ."""
+    lines = list(place_changes(old, new))
+    block = _section("Place", f"{len(lines)} type(s) changed" if lines else "no change", "place", sides)
+    block.body += ["", *(lines or ["No place changes."])]
     return block
 
 

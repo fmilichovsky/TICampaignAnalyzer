@@ -439,7 +439,7 @@ tinarrative benchmark calibrate compare [--out PATH] [--run-url URL] [--base-lab
 
 Writes the Markdown comment the [`calibration-evidence`](../../benchmarks/README.md#on-demand-runs) workflow posts on a
 calibration pull request: the effect of head against base, each side's report printed with its own code at its own
-code's state by `benchmark calibrate report --view narrative,must-tell,smells,distribution,novelty --format json`. It reads
+code's state by `benchmark calibrate report --view narrative,must-tell,smells,distribution,novelty,place --format json`. It reads
 the view outputs, never the tables. A base file that is missing, unreadable or lacks one of those views (a base that
 predates them) gives a comment saying there is no base to compare.
 
@@ -466,13 +466,15 @@ subsection with the same narrowed by `--campaign` and `--periods` where those na
   changed. A scaling or a kind only head has (a new measure, a new draft share) prints in full, marked `(no base)`.
 - **Novelty** (`novelty`): per event type with a novelty, the occurrences it lasts and the level of each lifted
   occurrence per campaign, where base and head differ.
+- **Place** (`place`): per event type with a body adjustment, the levels it moves each tier by and the levels its
+  events reach at each tier per campaign, where base and head differ.
 
 A campaign only head has prints as having no base, its events at the package level as new at head. Over 60,000
 characters, below GitHub's limit, the comment drops its last subsections whole and says how many; every section
 keeps its summary, and the run's artifact holds both reports.
 
 ```sh
-tinarrative benchmark calibrate report --view narrative,must-tell,smells,distribution,novelty --format json > head.json
+tinarrative benchmark calibrate report --view narrative,must-tell,smells,distribution,novelty,place --format json > head.json
 tinarrative benchmark calibrate compare base.json head.json --out comment.md
 ```
 
@@ -480,7 +482,7 @@ tinarrative benchmark calibrate compare base.json head.json --out comment.md
 | Option | Meaning |
 | --- | --- |
 | `BASE` | The base report JSON; missing, unreadable or without the views, the comment says there is no base. |
-| `HEAD` | The head report JSON, of --view narrative,must-tell,smells,distribution,novelty --format json. |
+| `HEAD` | The head report JSON, of --view narrative,must-tell,smells,distribution,novelty,place --format json. |
 | `--out PATH` | Write the report here (default: stdout). |
 | `--run-url URL` | Link the report to this CI run. |
 | `--base-label LABEL` | The base revision's name (default base). |
@@ -504,7 +506,8 @@ tinarrative benchmark calibrate report [--samples PATH] [--out PATH] [--rebuild]
                                        [--rise SCALING=VALUE] [--drop SCALING=VALUE]
                                        [--scaling TYPE=SCALING] [--campaign NAME]
                                        [--type EVENT_TYPE] [--theme NAME] [--base TYPE=LEVEL]
-                                       [--rule-off TYPE] [--novelty TYPE=OCCURRENCES] [--state HASH]
+                                       [--rule-off TYPE] [--novelty TYPE=OCCURRENCES]
+                                       [--body-adjustment TYPE=TIER+LEVELS/...] [--state HASH]
                                        [--view VIEW] [--name NAME] [--field FIELD] [--entry TITLE]
                                        [--concern NAME] [--text WORD] [--tier TIER] [--one-line]
                                        [--group] [--period {year,half,quarter}] [--periods KEY]
@@ -598,13 +601,14 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | `--drop SCALING=VALUE` | A scaling's drop share, below its rise share; comma-separated, repeatable (default: the code's). |
 | `--scaling TYPE=SCALING` | Move an event type to another scaling on its measure, or to its own name to split it off into a scaling of its own, starting as a copy; comma-separated, repeatable (default: the code's). |
 | `--campaign NAME` | Replay only these sample campaigns; comma-separated, repeatable (default: every one). |
-| `--type EVENT_TYPE` | Count only these event types in the readout and the period, tiers, theme, crowding, smells, events, deciders, distribution and novelty views; comma-separated, repeatable (default: every type). The must-tell, blind-spots, names, nation-field and narrative views read every type and refuse it. |
+| `--type EVENT_TYPE` | Count only these event types in the readout and the period, tiers, theme, crowding, smells, events, deciders, distribution, novelty and place views; comma-separated, repeatable (default: every type). The must-tell, blind-spots, names, nation-field and narrative views read every type and refuse it. |
 | `--theme NAME` | Count only the event types of these themes of themes.toml, beside --type; comma-separated, repeatable (default: every theme). Refused where --type is. |
 | `--base TYPE=LEVEL` | Try a base level on an event type; comma-separated, repeatable (default: the code's). |
 | `--rule-off TYPE` | Switch an event type's context rule off, so its events score by the type's base level and shares; comma-separated, repeatable (default: every rule on). |
 | `--novelty TYPE=OCCURRENCES` | Try a novelty on an event type: how many of its occurrences are lifted, or none to try none on a type that declares one; comma-separated, repeatable (default: the code's). |
+| `--body-adjustment TYPE=TIER+LEVELS/...` | Try a body adjustment on an event type with a place reading: the whole levels each named tier moves its events by (frontier+1/ordinary-1), or none to try none on a type that declares one; comma-separated, repeatable (default: the code's). |
 | `--state HASH` | A calibration page's URL hash; the other flags override what it sets. |
-| `--view VIEW` | Print these views of the narrator package instead of the readout (period, tiers, must-tell, blind-spots, names, nation-field, theme, crowding, smells, events, deciders, distribution, novelty, narrative); comma-separated, repeatable. |
+| `--view VIEW` | Print these views of the narrator package instead of the readout (period, tiers, must-tell, blind-spots, names, nation-field, theme, crowding, smells, events, deciders, distribution, novelty, place, narrative); comma-separated, repeatable. |
 | `--name NAME` | Look these nation or faction names up in the names view, or name the nations of the nation-field view; comma-separated, repeatable (names view default: list the renamed entities). |
 | `--field FIELD` | The parsed nation field the nation-field view gives per save, by its save spelling, or controlPointHolders for who holds the nation (one per call). |
 | `--entry TITLE` | Print only the must-tell view's entry or draft of this exact title, its lists uncut. |
@@ -689,6 +693,7 @@ both only the types in each count. The must-tell, blind-spots, names and narrati
 | `deciders` | Per event type and campaign, how many events the type decides as its own and as cited evidence, members included, and its events by deciding kind, uncut: see [The deciders view](#the-deciders-view). |
 | `distribution` | Per scaling, how each kind's shares are spread, per campaign: see [The distribution view](#the-distribution-view). |
 | `novelty` | Per event type with a declared or tried novelty, and per campaign, the count of its occurrences and the level each lifted occurrence reached: see [The novelty view](#the-novelty-view). |
+| `place` | Per event type with a declared or tried body adjustment, and per campaign, its events at each tier of their theatres and the levels they reached: see [The place view](#the-place-view). |
 | `narrative` | Per campaign, every narrative event with its stable key (type, concerns, span and widened span), period, level, score, tier and, at the package level or above, its crowd; what [`benchmark calibrate compare`](#benchmark-calibrate-compare) matches base and head by. The text prints counts only. |
 
 ```sh
@@ -981,6 +986,28 @@ With no declared and no tried novelty the view says so.
 
 ```sh
 tinarrative benchmark calibrate report --view novelty --novelty nation.diplomatic_realignment=3
+```
+
+### The place view
+
+`--view place` shows how a body adjustment plays out on the sample campaigns: how an event type's events land by
+where they happened, the [body significance](../../CONTEXT.md) of their most significant theatre
+([ADR-0036](../adr/0036-an-events-own-score-is-the-sum-of-its-contributions.md)). It reads no periods, and is filtered
+by `--campaign` and `--type`. For each event type that reads its events' theatres and has a body adjustment, declared
+by its kind or tried:
+
+- the adjustment at the replayed state, as `tier+levels` per tier it moves, and the code's beside it where they
+  differ;
+- per campaign and tier, least significant first, the **count** of the type's events at that tier, the levels the
+  adjustment moves them by, and the levels they reached, with the code's levels beside a tier the tried state moved;
+  events no theatre places are counted apart as **unplaced**;
+- a mark when the adjustment **moves every placed event** of the type in every enabled campaign: it is then a base
+  level under another name.
+
+With no declared and no tried body adjustment the view says so.
+
+```sh
+tinarrative benchmark calibrate report --view place --type faction.space_campaign
 ```
 
 ### The role rule

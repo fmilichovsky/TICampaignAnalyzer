@@ -229,7 +229,8 @@ def state_from_values(values: Any, index: Mapping[str, Any]) -> ReplayState:
     Raises ``ReplayStateError`` for a value of the wrong shape, an unknown scaling, campaign, draft or type, a focus
     naming no scaling of the state, a share that is not a positive number, a drop share not below its rise share, a
     type reassigned across measures, a base that is not a level, a novelty that is neither a positive whole number of
-    occurrences nor null, or an ``atomic`` that is not a boolean. The filter's types are checked by ``replay``.
+    occurrences nor null, a body adjustment ``validate_adjustments`` refuses, or an ``atomic`` that is not a
+    boolean. The filter's types are checked by ``replay``.
     """
     if not isinstance(values, dict):
         raise ReplayStateError("the state is not an object")
@@ -245,6 +246,7 @@ def state_from_values(values: Any, index: Mapping[str, Any]) -> ReplayState:
         "type_bases",
         "rules_off",
         "novelties",
+        "body_adjustments",
         "atomic",
         "focus",
     }
@@ -289,6 +291,8 @@ def state_from_values(values: Any, index: Mapping[str, Any]) -> ReplayState:
     calibration.validate_rules_off(index, rules_off)
     novelties = _mapping(values.get("novelties", {}), "novelties")
     calibration.validate_novelties(index, novelties)
+    adjustments = _mapping(values.get("body_adjustments", {}), "body_adjustments")
+    calibration.validate_adjustments(index, adjustments)
     atomic = values.get("atomic", False)
     if not isinstance(atomic, bool):
         raise ReplayStateError(f"the state's atomic is true or false, not {atomic!r}")
@@ -313,6 +317,7 @@ def state_from_values(values: Any, index: Mapping[str, Any]) -> ReplayState:
         rules_off=tuple(sorted(rules_off)),
         type_bases=calibration.switched_types(replace(state, type_bases=type_bases), index),
         novelties=calibration.switched_novelties(replace(state, novelties=novelties), index),
+        body_adjustments=calibration.switched_adjustments(replace(state, body_adjustments=adjustments), index),
     )
 
 

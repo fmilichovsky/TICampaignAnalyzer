@@ -30,11 +30,11 @@ from tinarrative.diff.state_diff import diff_states
 from tinarrative.kinds import KINDS
 from tinarrative.kinds.campaign import NOTIFICATION_ENTRY, NOTIFICATION_UNKNOWN_TEMPLATE
 from tinarrative.kinds.nations import BAND_SHIFTS, POPULATION_COLLAPSE
+from tinarrative.model.contributions import Contribution, Source
 from tinarrative.model.entities import EntityDomain, EntityId, EntityRef
 from tinarrative.model.events import (
     SCORE_BANDS,
     SCORE_MAX,
-    SCORE_MIN,
     SIGNIFICANCE_ORDER,
     Confidence,
     DateBasis,
@@ -55,9 +55,7 @@ from tinarrative.narrative.significance import (
     SHARE_IMPLEMENTATIONS,
     IntervalShares,
     ShareVariant,
-    arithmetic,
     decide,
-    own_score,
     scale,
     score_event,
     settled_score,
@@ -769,14 +767,17 @@ def test_a_given_reading_replaces_the_kinds_own_share() -> None:
     assert given.basis is None and given.score == kind.base.base
 
 
-def test_the_arithmetic_moves_the_level_by_the_share_and_never_drops_below_a_cited_score() -> None:
+def test_the_share_is_the_size_contribution_and_a_cited_score_only_raises_the_settled_score() -> None:
     kind = KINDS["nation.disappeared"]
     interval = IntervalShares(saved(power=POWER), saved(power=POWER))
-    micro = score_event(kind, scaled_event(kind.event_type, nation_ref(MICRO)), shares=interval)
-    assert micro.basis is not None
-    assert arithmetic(micro.level, micro.basis, ()) == (micro.score, Significance.of(micro.score))
-    assert arithmetic(micro.level, micro.basis, (95,))[0] == 95
-    assert arithmetic(micro.level, None, ())[0] == micro.level.base
+    event = scaled_event(kind.event_type, nation_ref(MICRO))
+    micro = score_event(kind, event, shares=interval)
+    assert micro.basis is not None and micro.score == micro.own
+    assert micro.contributions == (Contribution(Source.SIZE, micro.basis.share, micro.basis.scale),)
+    defining = replace(event, id="cited", significance=Significance.CAMPAIGN_DEFINING, score=SCORE_MAX)
+    raised = score_event(kind, event, (defining,), shares=interval)
+    assert (raised.score, raised.own, raised.raised_own) == (SCORE_MAX, micro.own, micro.own)
+    assert score_event(kind, event).score == kind.base.base
 
 
 def test_a_space_program_is_major_only_when_the_nation_entered_a_top() -> None:
@@ -818,16 +819,11 @@ def test_a_technology_milestone_takes_its_curated_tier() -> None:
     )
 
 
-def test_the_plain_number_steps_clip_the_score_and_take_the_highest_input() -> None:
+def test_the_plain_number_steps_scale_a_share_and_take_the_highest_score() -> None:
     # Public because the calibration replay scores table rows, not events, through the same steps.
     rise = 10**1.25
     assert scale(0.0, rise) == -SCORE_MAX
     assert scale(1.0, rise) == 0
     assert scale(10.0**5, rise) == 50
-    assert own_score(40, ()) == 40
-    assert own_score(40, (-3, 5, 2)) == own_score(40, (5,)) == 40 + 5
-    assert own_score(SCORE_MAX, (50,)) == SCORE_MAX
-    assert own_score(Significance.MAJOR.base, (-100,)) == SCORE_BANDS[Significance.MINOR][0]
-    assert own_score(Significance.TRIVIAL.base, (-100,)) == SCORE_MIN
     assert settled_score(45, (30, 61)) == 61
     assert settled_score(45, (30,)) == 45

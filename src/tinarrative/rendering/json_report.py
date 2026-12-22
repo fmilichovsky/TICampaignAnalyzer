@@ -108,7 +108,7 @@ def _narrator_package(document: dict[str, Any], *, top_economies: int) -> dict[s
     for event in events:
         event.pop("sources", None)
         event.pop("significance_basis", None)
-        event.pop("novelty", None)
+        event.pop("contributions", None)
     _drop_shift_events(document["narrative"])
     _drop_duplicates(document["narrative"])
     _strip_constituents(document["narrative"], {event["id"] for event in events})

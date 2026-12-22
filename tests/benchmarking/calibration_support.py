@@ -17,6 +17,7 @@ from tinarrative.benchmarking.calibration.drafts import ROW_PREFIX, DraftShare, 
 from tinarrative.benchmarking.calibration.replay import default_state, replay
 from tinarrative.benchmarking.calibration.table import build_index, layers, reason_entry, type_kinds
 from tinarrative.kinds.registry import kind_for
+from tinarrative.model.body_significance import BodySignificance
 from tinarrative.model.events import ROLE_ORDER, SCORE_BANDS, Significance
 from tinarrative.model.kinds import UNEXAMINED, Measure, ShareOf
 from tinarrative.narrative.scalings import SCALINGS, midpoint
@@ -52,7 +53,7 @@ ROW_FIELDS = {
     "end",
     "cited",
     "occurrence",
-    "body_lift",
+    "theatre_tier",
     "score",
     "level",
 }
@@ -84,6 +85,8 @@ def check_rows(rows: list[dict[str, Any]], drafts: Sequence[dict[str, Any]] = ()
         assert row["rule"] in {None, kinds[row["type"]]["rule"]}
         assert (row["kind_shares"] is not None) is (row["rule"] is not None)
         assert row["tier"] in {"atomic", "reconstructed", "narrative"}
+        assert row["theatre_tier"] is None or kinds[row["type"]]["place"] is not None
+        assert row["theatre_tier"] in {None, *(tier.value for tier in BodySignificance)}
         assert not undeclared_roles(row), f"{row['type']} declares neither split nor shared {undeclared_roles(row)}"
         low, high = SCORE_BANDS[Significance(row["level"])]
         assert low <= row["score"] <= high
@@ -129,6 +132,8 @@ MAJOR_ON_POWER = {
     "rule": None,
     "scaling": "power",
     "novelty": None,
+    "place": None,
+    "body_adjustment": None,
 }
 """The starting calibration of a major power-scaled stand-in."""
 TAKEOVER_STAND_IN = MAJOR_ON_POWER
@@ -205,7 +210,7 @@ def row(
     rule: str | None = None,
     kind_shares: tuple[tuple[str, float], ...] | None = None,
     occurrence: int | None = None,
-    body_lift: int = 0,
+    theatre_tier: str | None = None,
 ) -> dict[str, Any]:
     return {
         "id": id,
@@ -230,7 +235,7 @@ def row(
         "end": None,
         "cited": list(cited),
         "occurrence": occurrence,
-        "body_lift": body_lift,
+        "theatre_tier": theatre_tier,
         "score": base(level),
         "level": level,
     }
@@ -248,6 +253,8 @@ STAND_INS: dict[str, dict[str, Any]] = {
         "rule": None,
         "scaling": "population",
         "novelty": None,
+        "place": None,
+        "body_adjustment": None,
     },
     SECOND: {
         "base": "major",
@@ -255,6 +262,8 @@ STAND_INS: dict[str, dict[str, Any]] = {
         "rule": None,
         "scaling": "population",
         "novelty": None,
+        "place": None,
+        "body_adjustment": None,
     },
     THIRD: {
         "base": "campaign_defining",
@@ -262,6 +271,8 @@ STAND_INS: dict[str, dict[str, Any]] = {
         "rule": None,
         "scaling": None,
         "novelty": None,
+        "place": None,
+        "body_adjustment": None,
     },
     MEMBER: TAKEOVER_STAND_IN,
     GROUP: MAJOR_ON_POWER,
@@ -300,6 +311,8 @@ def synthetic_kinds(tables: Mapping[str, Sequence[dict[str, Any]]]) -> dict[str,
             "rule": rule,
             "scaling": scaling,
             "novelty": None,
+            "place": "theatres" if any(item.get("theatre_tier") is not None for item in own) else None,
+            "body_adjustment": None,
         }
     return synthetic
 

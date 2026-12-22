@@ -85,7 +85,7 @@ jobs:
           fi
           .bench/venv/bin/python -m tinarrative.cli benchmark calibrate report \
             --samples benchmarks/samples --out .bench/calibration \
-            --view narrative,must-tell,smells,distribution,novelty --format json > ".bench/out/$SIDE.json"
+            --view narrative,must-tell,smells,distribution,novelty,place --format json > ".bench/out/$SIDE.json"
         env:
           SIDE: ${{ matrix.side }}
       - uses: actions/upload-artifact@v7

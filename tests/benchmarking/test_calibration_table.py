@@ -12,6 +12,7 @@ import pytest
 from tests.benchmark_support import synthetic_samples
 from tests.benchmarking.calibration_support import SEQUENCE, check_rows, saves
 from tests.narrative.support import atomic, faction, nation, situation, unification
+from tests.narrative.test_body_significance import EARTH, JUPITER, campaign
 from tinarrative.benchmarking.calibration import table
 from tinarrative.benchmarking.calibration.progress import ProgressSnapshot
 from tinarrative.benchmarking.calibration.table import (
@@ -34,6 +35,7 @@ from tinarrative.benchmarking.calibration.table import (
 from tinarrative.benchmarking.manifest import MANIFEST, extractable_campaigns, prefix_of
 from tinarrative.kinds import KINDS
 from tinarrative.kinds.registry import kind_for
+from tinarrative.model.body_significance import BodySignificance
 from tinarrative.model.events import SIGNIFICANCE_ORDER, Role
 from tinarrative.model.kinds import Novelty, Reason
 from tinarrative.model.principles import Principle
@@ -42,7 +44,8 @@ from tinarrative.narrative import NARRATIVE_RULES, default_member_gates
 from tinarrative.narrative.measures import MEASURES
 from tinarrative.narrative.novelty import occurrences
 from tinarrative.narrative.scalings import DEFAULT_WIDTH, SCALINGS, UNEXAMINED
-from tinarrative.narrative.significance import decide
+from tinarrative.narrative.shares import SaveShares
+from tinarrative.narrative.significance import IntervalShares, decide
 from tinarrative.sequence import narrative_events, plan_sequence, run_sequence, survey
 
 
@@ -206,7 +209,8 @@ def test_the_kinds_map_holds_each_types_code_base_level_rule_and_scaling() -> No
     ruled = next(kind for kind in exact if kind.rule is not None)
     plain = next(kind for kind in exact if kind.rule is None)
     scaled = next(kind for kind in exact if kind.scaling is not None)
-    kinds = type_kinds([ruled.event_type, plain.event_type, ruled.event_type, scaled.event_type])
+    adjusted = next(kind for kind in exact if kind.body_adjustment is not None)
+    kinds = type_kinds([ruled.event_type, plain.event_type, ruled.event_type, scaled.event_type, adjusted.event_type])
 
     assert kinds == {
         kind.event_type: {
@@ -215,8 +219,12 @@ def test_the_kinds_map_holds_each_types_code_base_level_rule_and_scaling() -> No
             "rule": None if kind.rule is None else kind.rule.value,
             "scaling": None if kind.scaling is None else kind.scaling.value,
             "novelty": None if kind.novelty is None else kind.novelty.lasts,
+            "place": None if kind.place is None else kind.place.value,
+            "body_adjustment": None
+            if kind.body_adjustment is None
+            else {tier.value: levels for tier, levels in kind.body_adjustment.levels},
         }
-        for kind in sorted((ruled, plain, scaled), key=lambda kind: kind.event_type)
+        for kind in sorted((ruled, plain, scaled, adjusted), key=lambda kind: kind.event_type)
     }
     assert ruled.rule is not None and kinds[ruled.event_type]["rule"] == ruled.rule.value
     assert plain.rule is None and kinds[plain.event_type]["rule"] is None
@@ -366,3 +374,16 @@ def test_the_extraction_keeps_each_saves_nation_values_in_the_tables_order(tmp_p
     assert read_nation_fields(out, "politics") == kept
     with pytest.raises(CalibrationTableError, match="--rebuild"):
         read_nation_fields(out, "missing")
+
+
+def test_a_row_of_a_kind_with_a_place_reading_records_its_most_significant_theatre_tier() -> None:
+    # The fixture saves hold no space campaign, so the row's tier is read through the step that fills it in.
+    tiers = {JUPITER: BodySignificance.FRONTIER, EARTH: BodySignificance.NOTABLE}
+    interval = IntervalShares(SaveShares(theatres=tiers), SaveShares(theatres=tiers))
+    placed = replace(campaign(EARTH, JUPITER), intervals=("i",))
+    unplaced = replace(placed, event_type="nation.renamed")
+
+    assert table._theatre_tier(placed, True, {"i": interval}) == BodySignificance.FRONTIER.value
+    assert table._theatre_tier(placed, True, {}) is None
+    assert kind_for(unplaced.event_type).place is None  # type: ignore[union-attr]
+    assert table._theatre_tier(unplaced, True, {"i": interval}) is None

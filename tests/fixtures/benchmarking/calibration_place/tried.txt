@@ -1,0 +1,7 @@
+state  #place (delta against the code's state)
+
+place view - the levels of each event type by the tier of its theatres
+
+atomic.placed - body adjustment ordinary-1/frontier+1 (code frontier+1)
+  one: ordinary 1 (-1 level): minor 1 (code major 1); notable 1 (unmoved): major 1; frontier 1 (+1 level): campaign_defining 1; 1 unplaced
+  two: frontier 1 (+1 level): campaign_defining 1

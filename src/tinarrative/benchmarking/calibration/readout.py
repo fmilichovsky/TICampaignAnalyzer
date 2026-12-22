@@ -21,10 +21,13 @@ from tinarrative.benchmarking.calibration.replay import (
     Replay,
     ReplayState,
     ReplayStateError,
+    adjustment_text,
     code_scaling,
     number_text,
+    parse_adjustment,
     parse_novelty,
     replayed_reason,
+    switched_adjustments,
     switched_novelties,
     switched_types,
     validate_rules_off,
@@ -50,6 +53,7 @@ def override_state(
     bases: Sequence[str] = (),
     rules_off: Sequence[str] = (),
     novelties: Sequence[str] = (),
+    adjustments: Sequence[str] = (),
 ) -> ReplayState:
     """``state`` with the report's flags applied; each flag value is a comma-separated list, and repeats accumulate.
 
@@ -61,7 +65,9 @@ def override_state(
     reassigned across measures, a base level that is not a level and a ``rules_off`` type (``TYPE``, each switching
     its context rule off) that is unknown, repeated or without a rule, and a ``novelties`` type (``TYPE=OCCURRENCES``,
     or ``TYPE=none`` to try none on a type that declares one) that is unknown or repeated, or tries no positive whole
-    number; one at the type's declared novelty clears its try. ``replay`` checks the filter's types against the rows.
+    number; one at the type's declared novelty clears its try. ``adjustments`` (``TYPE=TIER+LEVELS/...``, or
+    ``TYPE=none``) try a body adjustment on a type with a place reading, refused as ``parse_adjustment`` refuses it;
+    one at the type's declared adjustment clears its try. ``replay`` checks the filter's types against the rows.
     """
     reassigned: dict[str, str] = {}
     for item in _items(scalings):
@@ -118,7 +124,23 @@ def override_state(
     if novel:
         merged = replace(state, novelties={**state.novelties, **novel})
         state = replace(state, novelties=switched_novelties(merged, index))
+    adjusted = _adjustments(adjustments, index)
+    if adjusted:
+        merged = replace(state, body_adjustments={**state.body_adjustments, **adjusted})
+        state = replace(state, body_adjustments=switched_adjustments(merged, index))
     return state
+
+
+def _adjustments(values: Sequence[str], index: Mapping[str, Any]) -> dict[str, dict[str, int] | None]:
+    tried: dict[str, dict[str, int] | None] = {}
+    for item in _items(values):
+        event_type, separator, text = item.partition("=")
+        if not separator:
+            raise ReplayStateError(f"--body-adjustment {item!r} is not TYPE=TIER+LEVELS/...")
+        if event_type in tried:
+            raise ReplayStateError(f"event type {event_type!r} is given twice")
+        tried[event_type] = parse_adjustment(event_type, text, index)
+    return tried
 
 
 def _novelties(values: Sequence[str], index: Mapping[str, Any]) -> dict[str, int | None]:
@@ -186,6 +208,12 @@ def shared_paragraph(index: Mapping[str, Any], result: Replay) -> str:
         for event_type, lasts in state["novelties"].items()
     ]
     novelties = ", ".join(novel) + "; every other type at the code's" if novel else "every type at the code's"
+    placed = [
+        f"{event_type} {adjustment_text(levels)} (code {adjustment_text(code)})"
+        for event_type, levels in state["body_adjustments"].items()
+        for code in [index["kinds"][event_type]["body_adjustment"]]
+    ]
+    adjustments = ", ".join(placed) + "; every other type at the code's" if placed else "every type at the code's"
     totals = result["totals"]
     package = totals["package"]
     moves = "; ".join(_move(move) for move in result["moves"][:TOP_MOVES]) or "nothing"
@@ -195,6 +223,7 @@ def shared_paragraph(index: Mapping[str, Any], result: Replay) -> str:
         f"Base levels: {bases}. "
         f"Context rules: {'off for ' + off if off else 'every rule on'}. "
         f"Novelties: {novelties}. "
+        f"Body adjustments: {adjustments}. "
         f"Campaigns: {', '.join(state['campaigns']) or 'none'}. "
         f"Types: {', '.join(state['types']) or 'all'}. "
         f"{_events(totals['events_moved'])} move level; "
@@ -272,7 +301,19 @@ def snippet(index: Mapping[str, Any], result: Replay) -> str:
         else f"# {event_type}: novelty=Novelty({lasts}, ...)"
         for event_type, lasts in state["novelties"].items()
     ]
+    lines += [
+        f"# {event_type}: remove body_adjustment=BodyAdjustment(...) from the kind"
+        if levels is None
+        else f"# {event_type}: body_adjustment=BodyAdjustment(({_declared_levels(levels)}), ...)"
+        for event_type, levels in state["body_adjustments"].items()
+    ]
     return "\n".join(lines) if lines else "# Every scaling, kind's scaling and base level is the code's."
+
+
+def _declared_levels(levels: Mapping[str, int]) -> str:
+    """A body adjustment's levels as the kind declares them, a tuple of (tier, levels) pairs."""
+    pairs = [f"(BodySignificance.{tier.upper()}, {count})" for tier, count in levels.items()]
+    return ", ".join(pairs) + ("," if len(pairs) == 1 else "")
 
 
 def reason_text(index: Mapping[str, Any], event_type: str) -> str:
@@ -348,6 +389,25 @@ def novelty_rows(index: Mapping[str, Any], result: Replay) -> list[str]:
     return rows
 
 
+def adjustment_rows(index: Mapping[str, Any], result: Replay) -> list[str]:
+    """One table row per type with a body adjustment, declared or tried, sorted by type: its base level in the
+    state, its adjustment marked declared or tried, and the kind's."""
+    state = result["state"]
+    kinds = index["kinds"]
+    declared = {event_type for event_type, kind in kinds.items() if kind.get("body_adjustment") is not None}
+    rows = []
+    for event_type in sorted(declared | set(state["body_adjustments"])):
+        code = kinds[event_type].get("body_adjustment")
+        tried = event_type in state["body_adjustments"]
+        levels = state["body_adjustments"][event_type] if tried else code
+        level = state["type_bases"].get(event_type, kinds[event_type]["base"])
+        rows.append(
+            f"| {event_type} | {level} | {adjustment_text(levels)} ({'tried' if tried else 'declared'}) "
+            f"| {adjustment_text(code)} |"
+        )
+    return rows
+
+
 def _assignment(event_type: str, name: str) -> str:
     return "split off" if name == event_type else f"joined to {name}"
 
@@ -418,6 +478,11 @@ def render_text(
         lines += ["", "| Event type | Base level | Novelty | Code's |", "| --- | --- | --- | ---: |", *novel]
     else:
         lines += ["", "No event type has a novelty."]
+    placed = adjustment_rows(index, result)
+    if placed:
+        lines += ["", "| Event type | Base level | Body adjustment | Code's |", "| --- | --- | --- | ---: |", *placed]
+    else:
+        lines += ["", "No event type has a body adjustment."]
     lines += [
         "",
         f"- Campaigns: {', '.join(state['campaigns']) or 'none'}",

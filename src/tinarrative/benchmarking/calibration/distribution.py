@@ -18,8 +18,10 @@ from tinarrative.benchmarking.calibration.replay import (
     type_scaling,
 )
 from tinarrative.benchmarking.calibration.stats import PERCENTILES, percentiles
+from tinarrative.model.contributions import Source
 from tinarrative.model.events import Significance
-from tinarrative.narrative.scalings import drop_share, own_score, scale
+from tinarrative.narrative.contributions import own_score
+from tinarrative.narrative.scalings import drop_share, scale
 
 SPREAD: Final = tuple(f"p{percent}" for percent in PERCENTILES)
 """The keys of the percentiles a spread prints, in order."""
@@ -61,7 +63,7 @@ def _spread(rows: Sequence[Mapping[str, Any]], measure: str, first: str | None, 
 
 def _landing(index: Mapping[str, Any], level: str, median: float, rise: float, drop: float | None) -> str:
     """The level a share lands on from ``level``'s base score on a scaling: a readout, never a validation."""
-    moved = own_score(_base_score(index, level), [scale(median, rise, drop)])
+    moved = own_score(_base_score(index, level), [(Source.SIZE, scale(median, rise, drop))])
     return Significance.of(moved).value
 
 

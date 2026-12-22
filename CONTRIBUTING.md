@@ -30,7 +30,8 @@ When a standard here can be checked mechanically, a test enforces it and the sta
   [`kind-calibration`](.agents/skills/kind-calibration/SKILL.md) skill, so the kind merges with a reason rather than
   `UNEXAMINED`. `because` is one line that never restates the principle or the level, with no digit or issue number
   (`tests/kinds/test_registry.py::test_every_stated_reason_names_a_principle_at_a_revision_it_has_and_says_what_applies_it`).
-  A declared `Novelty` carries a reason for its length the same way, held to the same checks.
+  A declared `Novelty` carries a reason for its length, and a `BodyAdjustment` one for its levels, the same way, held
+  to the same checks.
   The principles are generated from the page's markers by `make docs` (ADR-0024); never edit
   `src/tinarrative/model/principles.py` by hand (`tests/test_reference_docs.py::test_the_principles_module_is_current`).
 - **Comments explain why, not what.** No comment on self-explanatory code; module docstrings of at most three

@@ -50,7 +50,9 @@ python scripts/calibration_registry.py --type <type>
 `--base <type>=<level>` for a base level; `--scaling <type>=<type>` to split the kind off its shared scaling, then
 `--rise <type>=<share>` and `--drop <type>=<share>` on it; `--rule-off <type>` to retire the kind's context rule, so its
 events score by the base level and shares; `--novelty <type>=<occurrences>` to lift the kind's first occurrences, or
-`--novelty <type>=none` to try none on a kind that declares one. A shared scaling's shares move every kind on it, so a
+`--novelty <type>=none` to try none on a kind that declares one; `--body-adjustment <type>=<tier>+<levels>/...`
+(`frontier+1`, `ordinary-1`) to move a kind with a place reading by the tier of its theatres, or
+`--body-adjustment <type>=none` to try none on a kind that declares one. A shared scaling's shares move every kind on it, so a
 kind's own shares are tried on a split-off scaling ("A scaling belongs to the kind"). An unscaled kind skips step 2 and
 the shares of step 3.
 
@@ -75,7 +77,9 @@ Done when that difference is one sentence a game quantity could test, or you can
 instances. Instances that deserve different levels with nothing in the event to tell them apart are "No compromise
 level": a scoring proposal or a structural finding, and the base stays where it is. Where what separates them is
 being first (the first landing is recalled, the fifth is not), that is novelty, a value: step 3 gives the kind one
-("Three sources of variation") and judges the base on its late repeats.
+("Sources of variation") and judges the base on its late repeats. Where what separates them is where it happened (a
+fight at Jupiter is recalled, one at a small rock is not), that is a body adjustment, a value on a kind with a place
+reading: step 3 judges it under "Where it happened".
 
 ### 2. The measure
 
@@ -125,6 +129,11 @@ repeat, not of the first: a novelty only lifts, so where the repeats should rest
 is a fact of its own (a campaign milestone, a first presence on a body) has a kind of its own; its kind declares no
 novelty, and neither does a kind whose every event is a first by nature.
 
+**Body adjustment.** Where step 1 found that where it happened separates the instances, or the kind already declares
+an adjustment, judge it under "Where it happened": say in game terms why the place matters to the kind, and name
+only the tiers above or below its ordinary instance's. A kind without a place reading needs one first, a scoring
+proposal. An adjustment for what the share already measures is a second share under another name.
+
 Draft the reasons now as text; they go into the code in step 5, after the evidence block. Each names one principle
 at its current revision (the marker on the principles page):
 
@@ -133,7 +142,10 @@ at its current revision (the marker on the principles page):
 - the scaling's `reason=` on its `ScalingSpec`, under "A share is a game quantity": the quantity the shares stand
   for. A split-off scaling becomes a `Scaling` member with its `SCALINGS` entry, as the readout's snippet writes it;
 - the novelty's `novelty=Novelty(<occurrences>, Reason(Principle.HOW_LONG_A_NOVELTY_LASTS, "<how many stay
-  news>", revision=<n>))`, beside the kind's base, under "How long a novelty lasts".
+  news>", revision=<n>))`, beside the kind's base, under "How long a novelty lasts";
+- the body adjustment's `body_adjustment=BodyAdjustment(((BodySignificance.<TIER>, <levels>),), Reason(
+  Principle.WHERE_IT_HAPPENED, "<why the place matters>", revision=<n>))`, as the readout's snippet writes it, under
+  "Where it happened".
 
 `because` says what applies the principle in game terms: one line, no digit, no issue number, never the
 principle's name or the level.
@@ -179,6 +191,10 @@ first of each campaign against any must-tell entry that names it, and the last l
 repeat. A novelty marked **outlasts** lifts every event of the kind in every campaign: the samples cannot show where
 it ends, and if you meant to lift them all, it is the base level that is wrong. Shorten the novelty or raise the
 base instead. A novelty that outlasts only some campaigns is fine where its reason holds there.
+
+For a tried or declared body adjustment, read the place view (`--view place`): per campaign, the kind's events at
+each tier and their levels at the tried state and the code's. One marked as moving every placed event is a base
+level under another name: raise or lower the base instead.
 
 Done when each event read sits at the level it deserves, or is listed with why not.
 

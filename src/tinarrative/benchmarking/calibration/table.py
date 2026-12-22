@@ -42,10 +42,10 @@ from tinarrative.narrative.chronology import interval_of
 from tinarrative.narrative.geopolitics import TERRITORY_GAINED, readings
 from tinarrative.narrative.measures import MEASURES
 from tinarrative.narrative.nation_metrics import BAND_CROSSED, band_explainers, explainer_of
-from tinarrative.narrative.novelty import lifted_score, occurrences
+from tinarrative.narrative.novelty import occurrences
 from tinarrative.narrative.scalings import DEFAULT_WIDTH, SCALINGS, ScalingSpec
 from tinarrative.narrative.shares import SaveShares
-from tinarrative.narrative.significance import IntervalShares, body_lift_levels, decide, score_event
+from tinarrative.narrative.significance import IntervalShares, decide, place_tier, score_event
 from tinarrative.narrative.situation import SituationReport
 from tinarrative.sequence import (
     IntervalResult,
@@ -61,7 +61,7 @@ from tinarrative.sequence import (
 )
 from tinarrative.workers import default_jobs
 
-SCHEMA_VERSION: Final = 15
+SCHEMA_VERSION: Final = 16
 CAMPAIGN_PREFIX: Final = 'window.TI_CALIBRATION.campaigns["'
 NATIONS_PREFIX: Final = 'window.TI_CALIBRATION.nations["'
 INDEX_PREFIX: Final = "window.TI_CALIBRATION.index = "
@@ -129,8 +129,7 @@ def extract_campaign(
     for row, (tier, event) in zip(rows, found, strict=True):
         if event.context_rule is not None:
             row["kind_shares"] = _kind_shares(event, tier == "narrative", by_id, shares)
-        if tier == "narrative":
-            row["body_lift"] = _body_lift(event, shares)
+        row["theatre_tier"] = _theatre_tier(event, tier == "narrative", shares)
     shadows = [
         _draft_row(draft, event, by_id, shares, dates, places.get(event.id))
         for draft in chosen
@@ -146,12 +145,18 @@ def extract_campaign(
     }
 
 
-def _body_lift(event: Event, shares: Mapping[str, IntervalShares]) -> int:
-    """The levels the body significance of a narrative event's theatres lifts it by, as the pipeline lifts it."""
+def _theatre_tier(event: Event, narrative: bool, shares: Mapping[str, IntervalShares]) -> str | None:
+    """The most significant tier among the event's theatres, read where its kind's place reading says, as the
+    pipeline reads it; ``None`` for a kind without a place reading or an event with no theatre the saves know."""
     kind = kind_for(event.event_type)
     if kind is None:
         raise CalibrationTableError(f"event type {event.event_type} is declared by no kind")
-    return body_lift_levels(kind, event, shares.get(event.intervals[0]), shares.get(event.intervals[-1]))
+    if kind.place is None:
+        return None
+    first = shares.get(event.intervals[0] if narrative else interval_of(event.id))
+    last = shares.get(event.intervals[-1]) if narrative else first
+    found = place_tier(kind.place, event, first, last)
+    return None if found is None else found.value
 
 
 def _kind_shares(
@@ -229,9 +234,8 @@ def _draft_row(
     dates: Mapping[str, tuple[str, str]],
     occurrence: int | None,
 ) -> dict[str, Any]:
-    """The event scored by the draft's candidates, each as the pipeline would score it; the score is the highest
-    of the candidates with a share, as the replay takes it, lifted at the event's ``occurrence`` where its kind
-    declares a novelty and the score is not trivial."""
+    """The event scored by the draft's candidates, each as the pipeline would score it with its novelty read at the
+    event's ``occurrence``; the score is the highest of the candidates with a share, as the replay takes it."""
     kind = kind_for(event.event_type)
     if kind is None:
         raise CalibrationTableError(f"event type {event.event_type} is declared by no kind")
@@ -249,18 +253,17 @@ def _draft_row(
             base=base,
             shares=first,
             last=last,
+            occurrence=occurrence,
         )
         for reading in draft.readings
     ]
     scored = [result for result in results if result.basis is not None]
     score = max(result.score for result in scored) if scored else results[0].score
-    if kind.novelty is not None and occurrence is not None and Significance.of(score) is not Significance.TRIVIAL:
-        score = lifted_score(score, kind.novelty.lasts, occurrence)
     unruled = _unruled_draft_shares(replace(kind, rule=None), draft, event, cited, first, last)
     return {
         **_row(event, "narrative", dates, {}, {} if occurrence is None else {event.id: occurrence}),
         "id": draft_row_id(draft.name, event.id),
-        "body_lift": body_lift_levels(kind, event, first, last),
+        "theatre_tier": _theatre_tier(event, True, shares),
         "base": results[0].level.base,
         "shares": [
             {"measure": result.basis.measure.value, "share": result.basis.share}
@@ -351,8 +354,9 @@ def _row(
     - ``occurrence``: the event's place among the non-trivial events of its kind in the campaign (``places``, as
       ``narrative.novelty.occurrences`` counts them), whether or not its kind declares a novelty; ``None`` for a
       trivial event, which takes none;
-    - ``body_lift``: the levels the body significance of a narrative event's theatres lifts it by, as its kind
-      declares them; 0 here, and filled in once the interval shares are known.
+    - ``theatre_tier``: the most significant body significance among the event's theatres, for a kind with a place
+      reading whether or not it declares a body adjustment (ADR-0036); ``None`` here, and filled in once the
+      interval shares are known.
 
     A renamed entity's names are in the index (``name_history``), not repeated in the rows.
     """
@@ -388,7 +392,7 @@ def _row(
         "end": _date_text(event.end) if narrative else None,
         "cited": list(event.constituents) if narrative else [],
         "occurrence": (places or {}).get(event.id),
-        "body_lift": 0,
+        "theatre_tier": None,
         "score": event.score,
         "level": event.significance.value,
     }
@@ -481,9 +485,10 @@ def layers() -> dict[str, int]:
 
 
 def type_kinds(types: Iterable[str]) -> dict[str, dict[str, Any]]:
-    """The ``kinds`` map of the index: each distinct type's code base level, its reason, context rule, scaling and
-    the occurrences its novelty lasts (``None`` for none), sorted by type; ``CalibrationTableError`` for a type no
-    kind declares."""
+    """The ``kinds`` map of the index: each distinct type's code base level, its reason, context rule, scaling, the
+    occurrences its novelty lasts (``None`` for none), its place reading and the levels its body adjustment moves each
+    tier it names by (each ``None`` for none), sorted by type; ``CalibrationTableError`` for a type no kind
+    declares."""
     kinds: dict[str, dict[str, Any]] = {}
     for event_type in sorted(set(types)):
         kind = kind_for(event_type)
@@ -495,6 +500,10 @@ def type_kinds(types: Iterable[str]) -> dict[str, dict[str, Any]]:
             "rule": None if kind.rule is None else kind.rule.value,
             "scaling": None if kind.scaling is None else kind.scaling.value,
             "novelty": None if kind.novelty is None else kind.novelty.lasts,
+            "place": None if kind.place is None else kind.place.value,
+            "body_adjustment": None
+            if kind.body_adjustment is None
+            else {tier.value: levels for tier, levels in kind.body_adjustment.levels},
         }
     return kinds
 

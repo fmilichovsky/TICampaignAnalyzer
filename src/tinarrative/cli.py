@@ -1252,6 +1252,7 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
             bases=cast("list[str] | None", args.base) or [],
             rules_off=cast("list[str] | None", args.rule_off) or [],
             novelties=cast("list[str] | None", args.novelty) or [],
+            adjustments=cast("list[str] | None", args.body_adjustment) or [],
         )
         views = calibration_views.parse_views(cast("list[str] | None", args.view) or [])
         themes = _named_themes(samples, cast("list[str] | None", args.theme) or [])
@@ -3026,6 +3027,16 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
         help=(
             "Try a novelty on an event type: how many of its occurrences are lifted, or none to try none on a type "
             "that declares one; comma-separated, repeatable (default: the code's)."
+        ),
+    )
+    report.add_argument(
+        "--body-adjustment",
+        action="append",
+        metavar="TYPE=TIER+LEVELS/...",
+        help=(
+            "Try a body adjustment on an event type with a place reading: the whole levels each named tier moves its "
+            "events by (frontier+1/ordinary-1), or none to try none on a type that declares one; comma-separated, "
+            "repeatable (default: the code's)."
         ),
     )
     report.add_argument(

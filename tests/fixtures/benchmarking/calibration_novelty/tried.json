@@ -1,5 +1,5 @@
 {
-  "schema_version": 15,
+  "schema_version": 16,
   "key": "",
   "hash": "novelty",
   "code_state": false,
@@ -28,6 +28,7 @@
     "novelties": {
       "atomic.novel": 6
     },
+    "body_adjustments": {},
     "atomic": false,
     "focus": null
   },

@@ -7,6 +7,7 @@ from dataclasses import FrozenInstanceError, replace
 import pytest
 
 from tinarrative.model.changes import ChangeKind, MapDetail, MembershipDetail, RecordsDetail, StateChange, StateDiff
+from tinarrative.model.contributions import Contribution, Source
 from tinarrative.model.entities import EntityDomain, EntityId, EntityRef, IdentityConfidence
 from tinarrative.model.events import (
     SCORE_BANDS,
@@ -424,16 +425,24 @@ def test_an_event_score_defaults_to_its_level_base_and_never_leaves_its_band() -
         _event(significance=Significance.CAMPAIGN_DEFINING, score=101)
 
 
-def test_an_event_shows_its_occurrence_and_lift_only_where_its_kind_declares_a_novelty() -> None:
+def test_an_event_records_each_contribution_once_in_source_order() -> None:
     plain = _event(significance=Significance.MAJOR, score=60)
-    lifted = replace(plain, occurrence=2, lift=10)
+    novelty, size = Contribution(Source.NOVELTY, 2, 10), Contribution(Source.SIZE, 0.25, -4)
+    scored = replace(plain, contributions=(novelty, size))
 
-    assert "novelty" not in plain.to_dict()
-    assert lifted.to_dict()["novelty"] == {"occurrence": 2, "lift": 10}
-    with pytest.raises(ValueError, match="needs an occurrence"):
-        replace(plain, lift=10)
-    with pytest.raises(ValueError, match="never negative"):
-        replace(lifted, lift=-1)
+    assert "contributions" not in plain.to_dict()
+    assert scored.contributions == (size, novelty)
+    assert scored.to_dict()["contributions"] == [size.to_dict(), novelty.to_dict()]
+    assert scored.occurrence == 2 and plain.occurrence is None
+    with pytest.raises(ValueError, match="one contribution per source"):
+        replace(plain, contributions=(size, size))
+
+
+def test_an_own_score_is_kept_only_below_the_score() -> None:
+    plain = _event(significance=Significance.MAJOR, score=60)
+    assert replace(plain, own=40).own_score == 40 and plain.own_score == 60
+    with pytest.raises(ValueError, match="not below its score"):
+        replace(plain, own=60)
 
 
 def _event(**overrides: object) -> Event:
