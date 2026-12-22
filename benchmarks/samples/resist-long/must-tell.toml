@@ -216,7 +216,7 @@ types = ["campaign.first_milestone"]
 period = [2031-02-01, 2031-02-01]
 floor = "major"
 source = "pending"
-note = "A campaign-wide first, ahead of every faction: the first space victory over the aliens, two years before the Resistance repels their fleets around Earth and Mars. Proposed by the calibration review of #826."
+note = "A campaign-wide first, ahead of every faction: the first space victory over the aliens, two years before the Resistance repels their fleets around Earth and Mars."
 
 [[entries]]
 title = "Most members leave the European Union"
