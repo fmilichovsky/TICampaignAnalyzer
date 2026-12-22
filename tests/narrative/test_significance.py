@@ -298,7 +298,7 @@ def test_table_entries_resolve_without_context() -> None:
     assert {event_type: significance_of(bare_event(event_type), lookup) for event_type in expected} == expected
 
 
-def test_a_completion_takes_its_curated_tier_and_an_unlisted_one_is_minor() -> None:
+def test_a_project_takes_its_curated_tier_and_a_technology_completion_is_evidence() -> None:
     lookup = empty_lookup()
 
     def technology(name: str) -> Event:
@@ -307,25 +307,20 @@ def test_a_completion_takes_its_curated_tier_and_an_unlisted_one_is_minor() -> N
     def project(name: str) -> Event:
         return bare_event("faction.project_completed", project=name)
 
-    assert significance_of(technology("DeuteriumTritiumFusion"), lookup) is Significance.CAMPAIGN_DEFINING
-    assert significance_of(technology("CleanEnergy"), lookup) is Significance.MAJOR
-    assert significance_of(technology("PrinciplesofSpaceWarfare"), lookup) is Significance.MINOR
-    assert significance_of(technology("KineticsWarfareDoctrine"), lookup) is Significance.MINOR
+    assert significance_of(technology("DeuteriumTritiumFusion"), lookup) is Significance.TRIVIAL
+    assert significance_of(technology("CleanEnergy"), lookup) is Significance.TRIVIAL
+    assert significance_of(technology("KineticsWarfareDoctrine"), lookup) is Significance.TRIVIAL
     assert significance_of(project("Project_KilltheHive"), lookup) is Significance.CAMPAIGN_DEFINING
     assert significance_of(project("Project_Warships"), lookup) is Significance.MAJOR
     assert significance_of(project("Project_SpaceTugs"), lookup) is Significance.MINOR
-    assert significance_of(bare_event("technology.completed"), lookup) is Significance.MINOR
     assert significance_of(bare_event("faction.project_completed"), lookup) is Significance.MINOR
 
 
 def test_the_pass_gives_every_event_the_base_score_of_its_level() -> None:
-    def technology(name: str) -> Event:
-        return replace(bare_event("technology.completed"), entities=(ref(EntityDomain.TECHNOLOGY, name),))
-
     snap = snapshot(BEFORE)
     events = [
-        technology("DeuteriumTritiumFusion"),  # campaign_defining milestone
-        technology("CleanEnergy"),  # major milestone
+        bare_event("campaign.sea_level_rise_triggered"),  # campaign_defining in the table
+        bare_event("war.appeared"),  # major in the table
         bare_event("hab.tier_changed"),  # minor in the table
         bare_event("nation.rank_changed"),  # trivial in the table
         bare_event("nation.relation_changed", relation="wars"),  # major by its context rule

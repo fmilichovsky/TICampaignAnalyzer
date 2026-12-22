@@ -1,7 +1,7 @@
 """The curated milestone list: which technology and project completions are turning points, and how much each matters.
 
 The list is interpretation, not a fact of the save format and not exhaustive. A name absent here is a routine
-completion: minor, and no milestone.
+completion and makes no milestone; a technology's completion is only evidence, and the milestone over it is the judge.
 
 A technology is major only when its completion is a change the public would notice in the world by itself, and no
 other event tells that change's outcome. A step toward an outcome another event tells is minor: a mission or habitat
