@@ -95,6 +95,24 @@ def test_a_crashdown_carries_the_nation_holding_its_region() -> None:
     assert isinstance(nation, EntityRef) and str(nation.entity_id) == "nation:20"
 
 
+def test_a_facility_carries_the_nation_holding_its_region_and_the_region_template() -> None:
+    facility = "TIRegionAlienFacilityState"
+    before = snapshot(
+        BEFORE,
+        state(REGION, "40", BEFORE, nation=nation_ref("20"), templateName="2026_Hohhot"),
+        sub_state(BEFORE, "110", facility, built=False),
+    )
+    after = snapshot(
+        AFTER,
+        state(REGION, "40", AFTER, nation=nation_ref("20"), templateName="2026_Hohhot"),
+        sub_state(AFTER, "110", facility, built=True),
+    )
+    (event,) = analyze(ANALYZER, before, after)
+    nation = event.attribute("nation")
+    assert isinstance(nation, EntityRef) and str(nation.entity_id) == "nation:20"
+    assert event.attribute("region_template") == "2026_Hohhot"
+
+
 def test_a_cleared_crashdown_is_interval_dated_and_a_time_only_change_still_yields_the_event() -> None:
     before = snapshot(
         BEFORE,

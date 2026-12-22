@@ -117,15 +117,17 @@ def test_councilor_presence_is_trivial_with_a_faction_or_in_the_recruit_pool() -
 
 
 def test_the_pass_names_the_context_rule_only_where_it_decided_the_level() -> None:
-    decided = classified(
-        ArmyAnalyzer(),
-        snapshot(BEFORE, state(ARMY, "110", BEFORE, faction=faction_ref("15"), currentRegion=region_ref("40"))),
-        snapshot(AFTER),
+    before = snapshot(BEFORE, state(NATION, "20", BEFORE, wars=()), state(NATION, "22", BEFORE, wars=()))
+    after = snapshot(
+        AFTER,
+        state(NATION, "20", AFTER, wars=(nation_ref("22"),)),
+        state(NATION, "22", AFTER, wars=(nation_ref("20"),)),
     )
+    decided = ranked(run_analyzers(POLITICS_ANALYZERS, before, after, diff_states(before, after)), before, after)
     deferred = classified(
         CouncilorAnalyzer(), snapshot(BEFORE, state(COUNCILOR, "100", BEFORE, faction=None)), snapshot(AFTER)
     )
-    assert [event.context_rule for event in decided] == [Rule.ARMY_PRESENCE]
+    assert [event.context_rule for event in decided] == [Rule.RELATION_CHANGED]
     assert [event.context_rule for event in deferred] == [None]
     assert "context_rule" not in deferred[0].to_dict()
 
@@ -197,7 +199,7 @@ def test_an_organization_changing_hands_is_scaled_by_its_tier_share() -> None:
     assert low.significance_basis is not None and low.significance_basis.scale < top.significance_basis.scale
 
 
-def test_megafauna_presence_is_major_and_regular_army_presence_is_minor() -> None:
+def test_megafauna_presence_scores_as_any_army_presence() -> None:
     before = snapshot(BEFORE, state(ARMY, "110", BEFORE, faction=faction_ref("15"), currentRegion=region_ref("40")))
     after = snapshot(
         AFTER,
@@ -212,7 +214,8 @@ def test_megafauna_presence_is_major_and_regular_army_presence_is_minor() -> Non
     )
     events = classified(ArmyAnalyzer(), before, after)
     assert only(events, "army.disappeared").significance is Significance.MINOR
-    assert only(events, "army.appeared").significance is Significance.MAJOR
+    assert only(events, "army.appeared").significance is Significance.MINOR
+    assert {event.context_rule for event in events} == {None}
 
 
 def test_every_statistic_shift_is_trivial() -> None:

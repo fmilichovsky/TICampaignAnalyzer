@@ -17,6 +17,7 @@ from ...model.values import Observed
 from ..common import (
     EventBuilder,
     Lookup,
+    Side,
     classify,
     confidence_for,
     primary,
@@ -44,7 +45,8 @@ class RegionAlienAnalyzer:
         events.extend(_crashdowns(index, lookup, build))
         for field_name, kind in VALUE_FIELDS:
             for change in index.fields(DOMAIN, field_name):
-                event = _region_event(kind, change, lookup, build)
+                attributes = _facility_place(change.entity_id, lookup) if kind is ALIEN_FACILITY_CHANGED else ()
+                event = _region_event(kind, change, lookup, build, attributes=attributes)
                 if event is not None:
                     events.append(event)
         return events
@@ -81,6 +83,17 @@ def _region_nation(state_id: EntityId | None, lookup: Lookup) -> tuple[tuple[str
     region = lookup.context_ref(state_id, "region")
     holder = lookup.context_ref(region.entity_id, "nation") if region is not None else None
     return (("nation", holder),) if holder is not None else ()
+
+
+def _facility_place(state_id: EntityId | None, lookup: Lookup) -> tuple[tuple[str, Observed], ...]:
+    """The nation holding the facility's region and the region's ``templateName``, which places it in a world area."""
+    region = lookup.context_ref(state_id, "region") if state_id is not None else None
+    template = (
+        lookup.template_name(region.entity_id, Side.AFTER) or lookup.template_name(region.entity_id, Side.BEFORE)
+        if region is not None
+        else None
+    )
+    return (*_region_nation(state_id, lookup), *((("region_template", template),) if template is not None else ()))
 
 
 def _crashdowns(index: ChangeIndex, lookup: Lookup, build: EventBuilder) -> list[Event]:

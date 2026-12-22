@@ -108,11 +108,6 @@ def _space_assets_changed(event: Event) -> Significance | None:
     return Significance.MAJOR if first else Significance.MINOR
 
 
-def _army_presence(event: Event) -> Significance | None:
-    """Megafauna are rare, so their presence is major; regular army presence is routine."""
-    return Significance.MAJOR if event.attribute("megafauna") is True else Significance.MINOR
-
-
 def _completion(event: Event) -> Significance | None:
     """An unlisted completion is minor: many technologies and projects are routine unlocks."""
     milestone = milestone_of(event)
@@ -197,7 +192,6 @@ RULE_IMPLEMENTATIONS: Mapping[Rule, ContextRule] = {
     Rule.CLAIMS_CHANGED: _from_snapshots(_claims_changed),
     Rule.POPULATION_CHANGED: _from_event(_population_changed),
     Rule.SPACE_ASSETS_CHANGED: _from_event(_space_assets_changed),
-    Rule.ARMY_PRESENCE: _from_event(_army_presence),
     Rule.COMPLETION: _from_event(_completion),
     Rule.STAKED_HAB: _from_snapshots(_staked_hab),
     Rule.STAKED_HAB_DESTROYED: _from_snapshots(_staked_hab_destroyed),

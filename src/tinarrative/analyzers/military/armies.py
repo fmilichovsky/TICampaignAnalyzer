@@ -159,6 +159,14 @@ def _presence(change: StateChange, lookup: Lookup, ledger: MembershipLedger, bui
         attributes.append(("deployment_type", deployment))
     if army is not None and army.state_type == MEGAFAUNA_STATE_TYPE:
         attributes.append(("megafauna", True))
+        region = lookup.ref_field(army_id, "currentRegion", side)
+        holder = lookup.ref_field(region.entity_id, "nation", side) if region is not None else None
+        template = lookup.template_name(region.entity_id, side) if region is not None else None
+        attributes.extend(
+            (name, value)
+            for name, value in (("region_nation", holder), ("region_template", template))
+            if value is not None
+        )
     if army is not None and army.state_type == INVADER_STATE_TYPE and _army_type(state) == INVADER_ARMY_TYPE:
         attributes.append(("invader", True))
         region = lookup.ref_field(army_id, "currentRegion", side)

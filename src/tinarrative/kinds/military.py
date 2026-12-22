@@ -7,7 +7,7 @@ from collections.abc import Callable
 
 from ..model.entities import EntityDomain
 from ..model.events import Event, Role, Significance
-from ..model.kinds import UNEXAMINED, EventKind, Reason, Rule, Scaling, ShareOf
+from ..model.kinds import UNEXAMINED, EventKind, Reason, Scaling, ShareOf
 from ..model.principles import Principle
 from .narrative import TRANSFERRED, count, narrative_kind, role
 from .text import TRANSITION, attribute_label, contextual, list_changed, subject_label, transition_label
@@ -95,8 +95,7 @@ APPEARED = EventKind(
     "army.appeared",
     _presence("appeared"),
     required=frozenset({"side"}),
-    optional=frozenset({"deployment_type", "megafauna", "invader", "region_nation", "home_nation"}),
-    rule=Rule.ARMY_PRESENCE,
+    optional=frozenset({"deployment_type", "megafauna", "invader", "region_nation", "region_template", "home_nation"}),
     base=Significance.MINOR,
     reason=UNEXAMINED,
 )
@@ -104,8 +103,7 @@ DISAPPEARED = EventKind(
     "army.disappeared",
     _presence("disappeared"),
     required=frozenset({"side"}),
-    optional=frozenset({"deployment_type", "megafauna", "invader", "region_nation", "home_nation"}),
-    rule=Rule.ARMY_PRESENCE,
+    optional=frozenset({"deployment_type", "megafauna", "invader", "region_nation", "region_template", "home_nation"}),
     base=Significance.MINOR,
     reason=UNEXAMINED,
 )

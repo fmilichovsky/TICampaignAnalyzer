@@ -8,6 +8,7 @@ from ..model.events import Event
 from ..model.kinds import Template
 from ..model.plain import plain_timestamp
 from ..model.values import Observed
+from ..model.world_areas import WorldArea
 
 TRANSITION = frozenset({"transition", "before", "after"})
 """The attribute keys of a literal transition (``analyzers.common.transition_attributes``)."""
@@ -103,3 +104,9 @@ def contextual(label: str, domain: EntityDomain, prefix: str = "") -> Template:
         return f"{subject_label(event)} ({prefix}{name}) " + transition_label(event, label)
 
     return describe
+
+
+def area_label(event: Event) -> str:
+    """The sentence name of the event's ``area`` world area."""
+    key = event.attribute("area")
+    return WorldArea(key).label if key in set(WorldArea) else render_event_value(key)

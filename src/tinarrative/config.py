@@ -68,7 +68,7 @@ class GeopoliticsSettings:
     control-point gains are attached over the same window."""
     takeover_wave_window_days: int = _int(180, 0)
     """Takeovers by one faction within one world area starting at most this long after the first of them ended form
-    one takeover wave."""
+    one takeover wave; the alien facilities and megafauna of one world area group over the same window."""
     takeover_wave_min_nations: int = _int(3, 2)
     """A takeover wave needs at least this many nations within one world area, each taken by a takeover the wave admits
     as a member."""

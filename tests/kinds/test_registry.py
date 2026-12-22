@@ -269,6 +269,10 @@ def test_the_kinds_declare_how_their_roles_with_several_holders_divide_into_stat
         "nation.expansion": (["target"], []),
         "nation.breakaway": (["target"], []),
         "nation.merger": (["target"], []),
+        "nation.alien_facilities_built": ([], ["target"]),
+        "nation.alien_facilities_destroyed": ([], ["target"]),
+        "nation.megafauna_spawned": ([], ["target"]),
+        "nation.megafauna_killed": ([], ["target"]),
     }
 
 

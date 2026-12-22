@@ -183,6 +183,24 @@ def test_an_invader_army_is_marked_with_the_nation_holding_its_region_and_a_huma
     assert isinstance(appeared["army:121"].attribute("invader"), Unknown)
 
 
+def test_a_megafauna_army_is_marked_with_the_nation_and_template_of_its_region_on_the_side_it_exists() -> None:
+    def beast(save: str, key: str) -> EntityState:
+        return state(
+            ARMY, key, save, state_type=MEGAFAUNA_STATE_TYPE, faction=faction_ref("16"), currentRegion=region_ref("41")
+        )
+
+    def region(save: str, nation: str) -> EntityState:
+        return state(REGION, "41", save, nation=nation_ref(nation), templateName="2026_Hohhot")
+
+    before = snapshot(BEFORE, region(BEFORE, "20"), beast(BEFORE, "120"))
+    after = snapshot(AFTER, region(AFTER, "21"), beast(AFTER, "121"))
+    events = analyze(ANALYZER, before, after)
+    for event_type, holder in ((APPEARED, "nation:21"), (DISAPPEARED, "nation:20")):
+        event = only(events, event_type)
+        assert [ref.label() for ref in [event.attribute("region_nation")] if ref] == [holder]
+        assert event.attribute("region_template") == "2026_Hohhot"
+
+
 def test_presence_carries_the_literal_deployment_type_of_the_existing_side() -> None:
     before = snapshot(BEFORE, state(ARMY, "113", BEFORE, faction=faction_ref("15"), deploymentType="Naval"))
     after = snapshot(AFTER, state(ARMY, "114", AFTER, faction=faction_ref("15"), deploymentType="Standard"))
