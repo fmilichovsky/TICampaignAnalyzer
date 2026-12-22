@@ -544,8 +544,8 @@ def test_text_matches_reads_the_label_and_every_entity_name_case_insensitively()
     ("flags", "message"),
     [
         ({"views": ["shape"]}, "unknown view"),
-        ({"period": "year"}, "--period and --periods choose the periods of a --view"),
-        ({"periods": ["2030"]}, "--period and --periods choose the periods of a --view"),
+        ({"period": "year"}, "--period and --in-period choose the periods of a --view"),
+        ({"periods": ["2030"]}, "--period and --in-period choose the periods of a --view"),
         ({"views": ["period"], "periods": ["1999"]}, "unknown period"),
         ({"views": ["distribution"], "periods": ["2030"]}, "the other views have no periods"),
         ({"views": ["period"], "include_non_standard": True}, "--include-non-standard belongs to the distribution"),

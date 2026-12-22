@@ -37,7 +37,7 @@ class Traits:
     """What a view does with periods, atomic rows and event types; the request checks the flags against these."""
 
     per_period: bool = False
-    """Counts events per period: ``--periods`` filters it."""
+    """Counts events per period: ``--in-period`` filters it."""
     atomic: bool = False
     """Lists the atomic and reconstructed rows when asked (``--include-atomic``)."""
     untyped: bool = False

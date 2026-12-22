@@ -307,6 +307,26 @@ def test_views_replace_the_readout_in_text_and_json(paths: tuple[Path, Path]) ->
     assert {campaign["period"] for campaign in document["views"]["period"]["campaigns"].values()} == {"quarter"}
 
 
+def test_in_period_prints_only_the_named_period(paths: tuple[Path, Path]) -> None:
+    everything = report_json(paths, "--view", "period")
+    first = everything["views"]["period"]["campaigns"]
+    key = next(entry["key"] for campaign in first.values() for entry in campaign["periods"])
+
+    document = report_json(paths, "--view", "period", "--in-period", key)
+
+    kept = {
+        entry["key"] for campaign in document["views"]["period"]["campaigns"].values() for entry in campaign["periods"]
+    }
+    assert kept == {key}
+
+
+def test_the_old_periods_flag_is_no_longer_accepted(paths: tuple[Path, Path]) -> None:
+    with pytest.raises(SystemExit) as raised:
+        report(paths, "--view", "period", "--periods", "2030")
+
+    assert raised.value.code == cli.EXIT_USAGE_ERROR
+
+
 def test_a_refused_view_flag_is_a_usage_error(paths: tuple[Path, Path]) -> None:
     # Each refusal is the request step's; tests/benchmarking/test_calibration_views.py covers them.
     code, stdout, stderr = report(paths, "--view", "tiers", "--group")

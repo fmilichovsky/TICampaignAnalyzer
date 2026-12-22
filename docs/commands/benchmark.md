@@ -450,7 +450,7 @@ as a must-tell candidate meets its entry's period. An event without dates matche
 The comment opens with a collapsed **Reproduce** block: each side's report command at its own revision, then the
 compare. Each section is collapsed too, its summary carrying its counts; only Must-tell verdicts starts open. A
 section starts with the report command of the view it reads at head, for example `--view crowding`, and a
-subsection with the same narrowed by `--campaign` and `--periods` where those name it. The sections:
+subsection with the same narrowed by `--campaign` and `--in-period` where those name it. The sections:
 
 - **Top-level events** (`tiers`): each campaign's count, and each period's whose count changes.
 - **Must-tell verdicts** (`must-tell`): computed per side and compared per entry, worsened first; an entry only
@@ -510,7 +510,7 @@ tinarrative benchmark calibrate report [--samples PATH] [--out PATH] [--rebuild]
                                        [--body-adjustment TYPE=TIER+LEVELS/...] [--state HASH]
                                        [--view VIEW] [--name NAME] [--field FIELD] [--entry TITLE]
                                        [--concern NAME] [--text WORD] [--tier TIER] [--one-line]
-                                       [--group] [--period {year,half,quarter}] [--periods KEY]
+                                       [--group] [--period {year,half,quarter}] [--in-period KEY]
                                        [--include-non-standard] [--include-atomic] [--principle ID]
                                        [--format {text,json,markdown}]
 ```
@@ -618,7 +618,7 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | `--one-line` | Print the events view as one line per event, uncut, for scanning (default: three lines and a cap). |
 | `--group` | Print the blind-spots view nested by event type, then by the party each event centers on, with a count at both levels (default: one line per event). |
 | `--period year\|half\|quarter` | The periods a view counts by (default: from each campaign's span). |
-| `--periods KEY` | Print only these periods of a view, such as 2031 or 2031-H1; comma-separated, repeatable (default: all). |
+| `--in-period KEY` | Print only these periods of a view, such as 2031 or 2031-H1; comma-separated, repeatable (default: all). |
 | `--include-non-standard` | Keep the samples whose profile is marked non-standard in the distribution view (default: left out). |
 | `--include-atomic` | List the atomic and reconstructed rows beside the narrative events in the period, tiers, theme and events views, and in the readout's What moves, cut-off neighbours and level counts (default: narrative events, and an atomic kind's level counts only where it decides a level). |
 | `--principle ID` | The calibration principle the evidence block's reason applies, by its identifier; comma-separated, repeatable (only with --format markdown). |
@@ -629,7 +629,7 @@ tinarrative benchmark calibrate report --state 'rise=power:0.05'
 | Code | When |
 | --- | --- |
 | 0 | The readout, the views or the evidence block were printed. |
-| 2 | Usage error, a sample that does not match samples.json, an unknown scaling, campaign or type, a share that is not a positive number or a drop share at or above its rise share, a scaling on another measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown period or tier, --period or --periods without --view, --name without the names or nation-field view, --field without the nation-field view, the nation-field view without --field or --name, an unknown or map field, a name that is no nation, --entry without the must-tell view or naming no entry or draft, --tier, --concern, --text or --one-line without the events view, --group without the blind-spots view, an empty --text word, --type or --theme with a view that reads every type, --format markdown with --view, --include-atomic with a view that does not list atomic rows, an unknown or repeated principle, --principle without --format markdown, a table at another schema version (run with --rebuild), an invalid must-tell list (the entry named), or a failed extraction (status.js says failed; the old table stays). |
+| 2 | Usage error, a sample that does not match samples.json, an unknown scaling, campaign or type, a share that is not a positive number or a drop share at or above its rise share, a scaling on another measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown period or tier, --period or --in-period without --view, --name without the names or nation-field view, --field without the nation-field view, the nation-field view without --field or --name, an unknown or map field, a name that is no nation, --entry without the must-tell view or naming no entry or draft, --tier, --concern, --text or --one-line without the events view, --group without the blind-spots view, an empty --text word, --type or --theme with a view that reads every type, --format markdown with --view, --include-atomic with a view that does not list atomic rows, an unknown or repeated principle, --principle without --format markdown, a table at another schema version (run with --rebuild), an invalid must-tell list (the entry named), or a failed extraction (status.js says failed; the old table stays). |
 | 4 | --samples is not a directory or its samples.json cannot be read. |
 | 9 | --out cannot be written. |
 <!-- end generated -->
@@ -657,7 +657,7 @@ what happened, not by them. `--period year|half|quarter` chooses the grid; witho
 is counted by quarter, one of up to five by half and a longer one by year, coarser where its saves are too far apart.
 An atomic event counts in the period of its interval's closing save, a narrative event in that of the interval it
 starts in. Every period from the first save to the
-last prints, one without events too. `--periods 2031,2042` prints only those periods; the campaign line still
+last prints, one without events too. `--in-period 2031,2042` prints only those periods; the campaign line still
 counts the whole campaign.
 
 A period inside a gap of more than a year between two saves is marked **low resolution**. Draw no conclusion about
@@ -689,7 +689,7 @@ both only the types in each count. The must-tell, blind-spots, names and narrati
 | `theme` | Per theme named by `--theme`, its event types, its events per level per period and the must-tell entries that name or match it: see [The theme view](#the-theme-view). |
 | `crowding` | Per campaign and period, the events the tried state moves across major and what each crowds out: see [The crowding view](#the-crowding-view). |
 | `smells` | One line per calibration smell raised, with where, its numbers and its threshold; raised and cleared at a tried state: see [The smells view](#the-smells-view). |
-| `events` | The events behind a count, top-level or in the tiers `--tier` names, per campaign and period, filtered by `--campaign`, `--type`, `--theme`, `--periods`, `--concern` and `--text`; `--one-line` prints one line each. |
+| `events` | The events behind a count, top-level or in the tiers `--tier` names, per campaign and period, filtered by `--campaign`, `--type`, `--theme`, `--in-period`, `--concern` and `--text`; `--one-line` prints one line each. |
 | `deciders` | Per event type and campaign, how many events the type decides as its own and as cited evidence, members included, and its events by deciding kind, uncut: see [The deciders view](#the-deciders-view). |
 | `distribution` | Per scaling, how each kind's shares are spread, per campaign: see [The distribution view](#the-distribution-view). |
 | `novelty` | Per event type with a declared or tried novelty, and per campaign, the count of its occurrences and the level each lifted occurrence reached: see [The novelty view](#the-novelty-view). |
@@ -701,7 +701,7 @@ both only the types in each count. The must-tell, blind-spots, names and narrati
 tinarrative benchmark calibrate report --campaign resist-long --view period --base nation.diplomatic_realignment=minor
 
 # Where two types sit in 2031, per tier.
-tinarrative benchmark calibrate report --view tiers --periods 2031 \
+tinarrative benchmark calibrate report --view tiers --in-period 2031 \
   --type nation.diplomatic_realignment,nation.band_crossed
 ```
 
@@ -730,7 +730,7 @@ both. The reasons of the listed types are printed first: the calibration princip
 what applies it, marked `(stale r1→r2)` or `unexamined`.
 
 ```sh
-tinarrative benchmark calibrate report --view events --campaign resist-long --periods 2031 --type faction.takeover
+tinarrative benchmark calibrate report --view events --campaign resist-long --in-period 2031 --type faction.takeover
 
 # Every instance of a type, at its own level and tier.
 tinarrative benchmark calibrate report --view events --type nation.cession --tier all --one-line
@@ -797,7 +797,7 @@ It counts the events the tiers view counts, in every tier, and the events a grou
 too, which the tiers view leaves out. So a type whose events only members cite, or that decides many levels as such
 evidence, counts few events in the tiers view and its full reach here. A type that decides nothing and has no
 counted event is left out. `--type`, `--theme` and `--campaign` filter it as the other views. It counts every
-period: `--periods` does not narrow it, even beside a view it narrows. `--format json` carries the same cells under
+period: `--in-period` does not narrow it, even beside a view it narrows. `--format json` carries the same cells under
 `own`, `cited` and `by_decider`.
 
 ```sh
@@ -832,7 +832,7 @@ faction.takeover_wave
 `tiers` and `events` views, and the readout, to the event types of the named themes that some sample has, beside
 `--campaign` and `--type`; with both `--theme` and `--type`, only the types in each count. A theme none of whose
 types occurs in the samples stops the report with exit code 2, as an empty filter would count every type.
-`--period` and `--periods` apply as to the period view; the view reads the must-tell lists as the must-tell view
+`--period` and `--in-period` apply as to the period view; the view reads the must-tell lists as the must-tell view
 does.
 
 Per theme it prints:
@@ -867,7 +867,7 @@ something moved in, as the [period view](#views) places events, it lists:
   it was matched to, as a candidate or through a shared constituent (`must-tell "Germany unites" stated>missing`).
 
 At the code's state nothing moves, and the view says so. `--type` and `--theme` narrow the moved events, never the
-crowd, and `--periods` the periods printed; a crowded event outside the printed period carries `@date`, as in the
+crowd, and `--in-period` the periods printed; a crowded event outside the printed period carries `@date`, as in the
 [events view](#the-events-view). A campaign without a must-tell list says so: it lists crowds without best matches
 and no verdicts.
 
@@ -917,7 +917,7 @@ The view follows `--campaign`, `--type` and `--theme`, so a theme review sees on
 - repeats, flat scores and undeclared role are raised only for those types;
 - a must-tell smell is raised when the entry is narrowed to a type the filter keeps, or an event it names is of one.
 
-`--period` sets the periods as for the period view; the view reads every period, and `--periods` does not apply. A
+`--period` sets the periods as for the period view; the view reads every period, and `--in-period` does not apply. A
 smell in a low-resolution period says so. At a tried state each smell prints with its numbers there, marked
 `raised` when the code's state does not raise it; a smell the tried state clears prints with the code's numbers,
 marked `cleared`. `--format json` carries every smell with its status (`standing`, `raised` or `cleared`) and the
@@ -946,7 +946,7 @@ tinarrative benchmark calibrate report --view smells --campaign resist-long --th
 
 ### The distribution view
 
-`--view distribution` prints how each kind's shares are spread. It reads no periods (`--period` and `--periods` do not apply). It is per **scaling**, at the replayed
+`--view distribution` prints how each kind's shares are spread. It reads no periods (`--period` and `--in-period` do not apply). It is per **scaling**, at the replayed
 state's rise and drop shares, filtered by `--campaign` and `--type`:
 
 - the scaling's measure, its rise and drop share, and its **reason**, the game quantity its shares stand for, with
@@ -1047,7 +1047,7 @@ events only, while `--concern` also reads atomic and reconstructed rows with `--
 
 `--view must-tell` matches each campaign's [must-tell list](../../benchmarks/README.md#must-tell-lists) against the
 narrator package at the replayed state. It reads the lists afresh on every run, and `--campaign` picks the campaigns;
-`--type`, `--period` and `--periods` do not apply, as an entry carries its own period and types. A campaign without a
+`--type`, `--period` and `--in-period` do not apply, as an entry carries its own period and types. A campaign without a
 list says so and prints no verdicts. Nothing fails: every line is a finding to read.
 
 An entry's **candidates** are the narrative events within its period, widened by the span margin on each side, of

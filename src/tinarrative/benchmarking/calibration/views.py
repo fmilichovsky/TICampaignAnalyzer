@@ -58,7 +58,7 @@ TABLE: Final[tuple[Declaration[Any], ...]] = (
 VIEWS: Final = tuple(declaration.name for declaration in TABLE)
 """The views ``--view`` takes, in the order they print."""
 PERIOD_VIEWS: Final = tuple(declaration.name for declaration in TABLE if declaration.traits.per_period)
-"""The views that count events per period; ``--periods`` filters these."""
+"""The views that count events per period; ``--in-period`` filters these."""
 ATOMIC_VIEWS: Final = tuple(declaration.name for declaration in TABLE if declaration.traits.atomic)
 """The views that list the atomic and reconstructed rows when asked (``--include-atomic``); the others list narrative
 events only or show atomic kinds always."""
@@ -231,7 +231,7 @@ def parse_request(
     refuse_type_filter(views, state)
     keys = tuple(items_of(flags.periods))
     if not views and (flags.period is not None or keys):
-        raise ViewError("--period and --periods choose the periods of a --view")
+        raise ViewError("--period and --in-period choose the periods of a --view")
     if flags.include_atomic:
         refuse_atomic(views)
         state = replace(state, atomic=True)
@@ -266,7 +266,7 @@ def parse_request(
     request.options  # noqa: B018 - a view's own refusals
     if keys:
         if not any(declaration.traits.per_period for declaration in request.chosen):
-            raise ViewError(f"--periods filters the {_names(PERIOD_VIEWS)} views; the other views have no periods")
+            raise ViewError(f"--in-period filters the {_names(PERIOD_VIEWS)} views; the other views have no periods")
         known = {key for _, found in request.shared.counted.values() for key in found.keys}
         unknown = [key for key in keys if key not in known]
         if unknown:

@@ -60,7 +60,7 @@ tinarrative benchmark calibrate report --view crowding --campaign c
 <details><summary>2030: entered 1, left 3, new at head 1, gone at head 1</summary>
 
 ```sh
-tinarrative benchmark calibrate report --view crowding --campaign c --periods 2030
+tinarrative benchmark calibrate report --view crowding --campaign c --in-period 2030
 ```
 
 - entered
@@ -83,7 +83,7 @@ tinarrative benchmark calibrate report --view crowding --campaign c --periods 20
 <details><summary>2033: entered 1, left 0, new at head 0, gone at head 0</summary>
 
 ```sh
-tinarrative benchmark calibrate report --view crowding --campaign c --periods 2033
+tinarrative benchmark calibrate report --view crowding --campaign c --in-period 2033
 ```
 
 - entered

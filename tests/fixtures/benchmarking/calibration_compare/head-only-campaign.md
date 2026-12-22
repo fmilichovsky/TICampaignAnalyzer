@@ -58,7 +58,7 @@ tinarrative benchmark calibrate report --view crowding --campaign c
 <details><summary>2030: entered 0, left 0, new at head 17, gone at head 0</summary>
 
 ```sh
-tinarrative benchmark calibrate report --view crowding --campaign c --periods 2030
+tinarrative benchmark calibrate report --view crowding --campaign c --in-period 2030
 ```
 
 - new at head
@@ -94,7 +94,7 @@ tinarrative benchmark calibrate report --view crowding --campaign c --periods 20
 <details><summary>2031: entered 0, left 0, new at head 1, gone at head 0</summary>
 
 ```sh
-tinarrative benchmark calibrate report --view crowding --campaign c --periods 2031
+tinarrative benchmark calibrate report --view crowding --campaign c --in-period 2031
 ```
 
 - new at head
@@ -106,7 +106,7 @@ tinarrative benchmark calibrate report --view crowding --campaign c --periods 20
 <details><summary>2033: entered 0, left 0, new at head 2, gone at head 0</summary>
 
 ```sh
-tinarrative benchmark calibrate report --view crowding --campaign c --periods 2033
+tinarrative benchmark calibrate report --view crowding --campaign c --in-period 2033
 ```
 
 - new at head

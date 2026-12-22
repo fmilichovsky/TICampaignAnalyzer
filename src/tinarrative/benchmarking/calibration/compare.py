@@ -156,7 +156,7 @@ def _report(view: str, *, campaign: str | None = None, period: str | None = None
     if campaign is not None:
         arguments += ["--campaign", shlex.quote(campaign)]
     if period is not None:
-        arguments += ["--periods", shlex.quote(period)]
+        arguments += ["--in-period", shlex.quote(period)]
     return _command(*arguments, at=at)
 
 
