@@ -632,13 +632,13 @@ source = "recalled"
 note = "A peaceful merger. See recollection/terra_invicta_narrative_transcript.md#8-caliphate-expansion-pakistan-and-india-2035--2037: 'Pakistan and Iran peacefully merge'."
 
 [[entries]]
-title = "Antimatter drives"
+title = "Antimatter enters industrial production"
 concerns = []
-types = ["technology.milestone"]
 period = [2037-10-01, 2037-10-01]
 floor = "major"
 source = "added"
-note = "A great scientific milestone: antimatter propulsion, the top of the propulsion tree."
+known_gap = "https://github.com/fmilichovsky/TICampaignAnalyzer/issues/1034"
+note = "A great scientific milestone: antimatter, produced at scale, powers the top of the propulsion tree. The technology unlocks are only steps; the development is the production capacity that puts antimatter to use."
 
 [[entries]]
 title = "India absorbs Bangladesh, Nepal and Bhutan"

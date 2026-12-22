@@ -644,6 +644,12 @@ def test_a_known_gap_parses_as_a_link_to_an_issue_and_names_no_types() -> None:
         parse_list(LIST + GAP_ENTRY.replace(GAP, "#174"), "c")
 
 
+def test_a_known_gap_about_the_whole_world_names_no_concerns() -> None:
+    world = GAP_ENTRY.replace('concerns = ["Korea"]', "concerns = []")
+
+    assert parse_list(LIST + world, "c").entries[-1].concerns == ()
+
+
 def test_a_known_gap_matches_no_event_and_is_counted_apart() -> None:
     document = view(LIST + GAP_ENTRY)
     gap = entries(document)["Korea forms a bloc"]

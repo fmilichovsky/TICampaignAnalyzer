@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from ..model.events import Event, Role, Significance
-from ..model.kinds import UNEXAMINED, EventKind, Rule
+from ..model.kinds import UNEXAMINED, EventKind, Reason, Rule
+from ..model.principles import Principle
 from ..model.values import Unknown
 from .narrative import has_role, role
 from .text import attribute_label, attribute_text, plain, subject_label, transition_label
@@ -47,9 +48,13 @@ TECHNOLOGY_COMPLETED = EventKind(
     _technology_completed,
     required=frozenset(),
     optional=frozenset({"side", "transition", "before", "after", "completions"}),
-    rule=Rule.COMPLETION,
-    base=Significance.MINOR,
-    reason=UNEXAMINED,
+    base=Significance.TRIVIAL,
+    reason=Reason(
+        Principle.TRIVIAL_IS_A_ROLE,
+        "a technology's completion is evidence: the milestone reading over it judges the curated ones, and the rest are"
+        " routine unlocks the world never noticed",
+        revision=1,
+    ),
 )
 TECHNOLOGY_FINISHED_CHANGED = EventKind(
     "technology.finished_changed",
