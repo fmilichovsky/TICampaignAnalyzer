@@ -326,7 +326,7 @@ def war_row(
 class GroupRule:
     """A trivial rule: one ``<source_type>.arc`` per subject (first entity) over every event of ``source_type``.
 
-    The subject is the actor and the anchor; ``window_days`` is declared, not used. A narrative ``source_type`` is
+    The subject is the actor and the anchor. A narrative ``source_type`` is
     seen only when ``reads`` or ``explains`` names it.
     """
 
@@ -334,7 +334,6 @@ class GroupRule:
     source_type: str
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
-    window_days: int | None = None
     join: Join = Join.ENTITY
     base: Significance = Significance.TRIVIAL
     """The base level of the ``.arc`` kind the rule builds."""
@@ -372,7 +371,6 @@ class CitingRule:
     name: str
     cites: tuple[Event, ...]
     reads: frozenset[str] = frozenset()
-    window_days: int | None = None
     emitted_types: frozenset[str] = frozenset({"test.citing"})
     explains: frozenset[str] = frozenset()
 

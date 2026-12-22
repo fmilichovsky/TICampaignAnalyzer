@@ -137,7 +137,6 @@ def test_a_war_arc_explains_an_unrest_shift_for_its_nation_and_interval() -> Non
         emitted_types = frozenset({ARC.event_type})
         reads: frozenset[str] = frozenset()
         explains: frozenset[str] = frozenset()
-        window_days = None
 
         def apply(
             self, stream: Sequence[Event], situations: Sequence[SituationReport], build: NarrativeBuilder

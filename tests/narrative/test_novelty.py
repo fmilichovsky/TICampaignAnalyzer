@@ -191,7 +191,6 @@ class EachRule:
     source: str
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
-    window_days: int | None = None
 
     @property
     def emitted_types(self) -> frozenset[str]:
@@ -213,7 +212,6 @@ class GatherRule:
     gate: MemberGate
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
-    window_days: int | None = None
     seen: list[Event] = None  # type: ignore[assignment]
 
     @property

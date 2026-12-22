@@ -39,7 +39,6 @@ class CrashdownRule:
     emitted_types: frozenset[str] = frozenset({CRASHDOWN})
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
-    window_days: int | None = 0
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         built = []
@@ -72,7 +71,6 @@ class AlienLandingRule:
     emitted_types: frozenset[str] = frozenset({ALIEN_LANDING})
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
-    window_days: int | None = 0
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         landed: dict[tuple[str, EntityId], list[Event]] = defaultdict(list)

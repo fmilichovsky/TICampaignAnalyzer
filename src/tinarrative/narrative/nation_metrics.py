@@ -10,7 +10,7 @@ from functools import partial
 
 from ..analyzers.politics.bands import BANDS, COHESION_EXTREMES, coup_drove_crossing, crossed, crosses, rest_value_delta
 from ..analyzers.politics.nation_assets import GDP, STRENGTH
-from ..analyzers.politics.nation_economy import MONTHS_PER_QUARTER, TREND_QUARTERS
+from ..analyzers.politics.nation_economy import TREND_QUARTERS
 from ..analyzers.politics.nation_population import DROP
 from ..config import GeopoliticsSettings, NarrativeSettings, NationMetricsSettings
 from ..kinds import nations as nation_kinds
@@ -75,7 +75,6 @@ NUCLEAR_STRIKE = nation_kinds.NUCLEAR_STRIKE.event_type
 NUCLEAR_WEAPONS = "numNuclearWeapons"
 ARC_MIN_FRACTION = 0.5
 """A buildup gains, and a disarmament loses, at least this share of the arsenal it started from."""
-TREND_WINDOW_DAYS = round(TREND_QUARTERS * MONTHS_PER_QUARTER * 365.25 / 12)
 
 BAND_SHIFTS: Mapping[str, EventKind] = nation_kinds.BAND_SHIFTS
 
@@ -109,10 +108,6 @@ class BandShiftRule:
     @property
     def emitted_types(self) -> frozenset[str]:
         return frozenset({self.name})
-
-    @property
-    def window_days(self) -> int:
-        return self.settings.band_hold_days
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         crossings = [event for event in by_type(stream, BAND_CROSSED) if event.attribute("statistic") == self.statistic]
@@ -243,7 +238,6 @@ class PopulationCollapseRule:
     emitted_types: frozenset[str] = frozenset({POPULATION_COLLAPSE})
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
-    window_days: int | None = 0
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         reports = interval_reports(situations)
@@ -300,7 +294,6 @@ class EconomicTrajectoryRule:
     emitted_types: frozenset[str] = frozenset({ECONOMIC_TRAJECTORY})
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
-    window_days: int | None = TREND_WINDOW_DAYS
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         summarize = partial(_trajectory, interval_reports(situations))
@@ -391,10 +384,6 @@ class NuclearArcRule:
     emitted_types: frozenset[str] = frozenset({NUCLEAR_ARMAMENT, NUCLEAR_BUILDUP, NUCLEAR_DISARMAMENT})
     reads: frozenset[str] = frozenset({NUCLEAR_STRIKE})
     explains: frozenset[str] = frozenset()
-
-    @property
-    def window_days(self) -> int:
-        return self.settings.nuclear_window_days
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         days = self.settings.nuclear_window_days
@@ -572,7 +561,6 @@ class NuclearStrikeRule:
     emitted_types: frozenset[str] = frozenset({NUCLEAR_STRIKE})
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
-    window_days: int | None = 0
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         reports = interval_reports(situations)
@@ -701,10 +689,6 @@ class PollutionDeclineRule:
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
 
-    @property
-    def window_days(self) -> int:
-        return self.settings.pollution_window_days
-
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         changed = _territory_intervals(stream)
         summarize = partial(self._decline, stream, interval_reports(situations))
@@ -783,7 +767,6 @@ class EmissionsNeutralRule:
     emitted_types: frozenset[str] = frozenset({EMISSIONS_NEUTRAL})
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
-    window_days: int | None = 0
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         changed = _territory_intervals(stream)

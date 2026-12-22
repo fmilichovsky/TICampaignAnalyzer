@@ -318,7 +318,6 @@ class LookupRule:
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
     emitted_types: frozenset[str] = frozenset({"test.lookup"})
-    window_days: int | None = None
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         found = stream.of_type(self.looked_up)
@@ -341,7 +340,6 @@ class SilentRule:
     emitted_types: frozenset[str]
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
-    window_days: int | None = None
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         raise AssertionError(f"{self.name} ran")
@@ -436,7 +434,6 @@ def test_a_rule_must_emit_narrative_events_of_a_type_it_declares() -> None:
         emitted_types: frozenset[str] = frozenset()
         reads: frozenset[str] = frozenset()
         explains: frozenset[str] = frozenset()
-        window_days: int | None = 0
 
         def apply(
             self, stream: Sequence[Event], situations: Sequence[SituationReport], build: NarrativeBuilder
@@ -496,7 +493,6 @@ class CitableRule:
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
     emitted_types: frozenset[str] = frozenset({"test.citable"})
-    window_days: int | None = None
     read: list[str] = field(default_factory=list)
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
@@ -580,7 +576,6 @@ class TallyRule:
     emitted_types: frozenset[str] = frozenset({TALLIED_ARC.event_type})
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
-    window_days: int | None = None
 
     def apply(
         self, stream: Sequence[Event], situations: Sequence[SituationReport], build: NarrativeBuilder
