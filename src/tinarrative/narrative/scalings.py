@@ -141,8 +141,8 @@ SCALINGS: Mapping[Scaling, ScalingSpec] = {
         rise=0.01,
         reason=Reason(
             Principle.A_SHARE_IS_A_GAME_QUANTITY,
-            "it rises once the nations a sweep takes weigh together as much as one nation of global weight, such as "
-            "Germany or Nigeria, the smallest a takeover alone lifts",
+            "it rises once the nations a sweep takes weigh together as much as one of the world's strongest nations, "
+            "the top tenth by power, such as Germany or Nigeria",
             revision=1,
         ),
     ),
