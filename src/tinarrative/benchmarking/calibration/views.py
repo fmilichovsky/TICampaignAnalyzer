@@ -6,17 +6,19 @@ is built and printed by its own module; this one assembles them."""
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
+from dataclasses import field as dataclass_field
+from functools import cached_property
 from typing import Any, Final
 
 from tinarrative.benchmarking.calibration.counting import TIERS, items_of
 from tinarrative.benchmarking.calibration.counting import ViewError as ViewError
 from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.deciders_view import DECIDERS
-from tinarrative.benchmarking.calibration.declaration import Declaration, Given, NationSaves, Printing, Shared
+from tinarrative.benchmarking.calibration.declaration import Declaration, Given, Printing, Shared
+from tinarrative.benchmarking.calibration.declaration import Sources as Sources
 from tinarrative.benchmarking.calibration.distribution import DISTRIBUTION
 from tinarrative.benchmarking.calibration.events_view import EVENTS
-from tinarrative.benchmarking.calibration.must_tell import MustTellInputs
 from tinarrative.benchmarking.calibration.must_tell_views import (
     BLIND_SPOTS,
     CROWDING,
@@ -32,7 +34,7 @@ from tinarrative.benchmarking.calibration.periods import SpanSettings, period_bo
 from tinarrative.benchmarking.calibration.place_view import PLACE
 from tinarrative.benchmarking.calibration.replay import SCHEMA_VERSION, ReplayState
 from tinarrative.benchmarking.calibration.theme_view import THEME
-from tinarrative.benchmarking.calibration.themes import Theme
+from tinarrative.benchmarking.calibration.themes import Theme, select_themes
 from tinarrative.benchmarking.calibration.tiers_view import TIERS_VIEW
 
 TABLE: Final[tuple[Declaration[Any], ...]] = (
@@ -60,8 +62,6 @@ PERIOD_VIEWS: Final = tuple(declaration.name for declaration in TABLE if declara
 ATOMIC_VIEWS: Final = tuple(declaration.name for declaration in TABLE if declaration.traits.atomic)
 """The views that list the atomic and reconstructed rows when asked (``--include-atomic``); the others list narrative
 events only or show atomic kinds always."""
-MUST_TELL_VIEWS: Final = tuple(declaration.name for declaration in TABLE if declaration.traits.must_tell)
-"""The views that read the must-tell lists."""
 UNTYPED_VIEWS: Final = tuple(declaration.name for declaration in TABLE if declaration.traits.untyped)
 """The views that read every event type: a type filter (``--type``, ``--theme``) is refused with them."""
 TIER_FLAGS: Final = {tier.replace(" ", "-"): tier for tier in TIERS}
@@ -139,90 +139,162 @@ def themed_state(state: ReplayState, themes: Sequence[Theme], tables: Tables) ->
     return replace(state, types=tuple(sorted(types)))
 
 
-def views_document(
+@dataclass(frozen=True)
+class Flags:
+    """The raw values of the view flags of ``benchmark calibrate report``, as the command line gives them."""
+
+    views: Sequence[str] = ()
+    period: str | None = None
+    periods: Sequence[str] = ()
+    themes: Sequence[str] = ()
+    names: Sequence[str] = ()
+    concerns: Sequence[str] = ()
+    entry: str | None = None
+    tiers: Sequence[str] = ()
+    field: str | None = None
+    text: Sequence[str] = ()
+    group: bool = False
+    include_non_standard: bool = False
+    include_atomic: bool = False
+    one_line: bool = False
+
+
+@dataclass(frozen=True)
+class Request:
+    """What to build: ``views`` at ``state`` against the code's state on the same campaigns and types, each with
+    the options it takes of ``given``. The document step trusts it; ``parse_request`` builds a checked one from the
+    flags, and a caller that knows its views are valid builds one directly.
+
+    ``period`` is the period length the periods are cut by; ``periods`` the period keys printed (a campaign's
+    headline still counts its full window). ``sources`` is what views read besides the table.
+    """
+
+    index: Mapping[str, Any]
+    tables: Tables
+    drafts: Tables | None
+    state: ReplayState
+    views: tuple[str, ...]
+    sources: Sources = dataclass_field(default_factory=Sources)
+    given: Given = Given()
+    period: str | None = None
+    periods: tuple[str, ...] = ()
+    settings: SpanSettings | None = None
+
+    @cached_property
+    def chosen(self) -> tuple[Declaration[Any], ...]:
+        """The declarations of ``views``, in print order."""
+        return tuple(declaration for declaration in TABLE if declaration.name in self.views)
+
+    @cached_property
+    def options(self) -> dict[str, Any]:
+        """Each chosen view's options; ``ViewError`` when one lacks what it requires."""
+        return {declaration.name: declaration.options(self.given) for declaration in self.chosen}
+
+    @cached_property
+    def shared(self) -> Shared:
+        """What the chosen views read, each part computed on first use."""
+        return Shared(
+            self.index,
+            self.tables,
+            self.drafts,
+            self.state,
+            period=self.period,
+            settings=self.settings,
+            chosen=frozenset(self.periods),
+            sources=self.sources,
+        )
+
+
+def parse_request(
+    flags: Flags,
     index: Mapping[str, Any],
     tables: Tables,
     drafts: Tables | None,
     state: ReplayState,
     *,
-    views: Sequence[str],
-    period: str | None = None,
-    periods: Sequence[str] = (),
+    sources: Sources | None = None,
     settings: SpanSettings | None = None,
-    state_hash: str = "",
-    non_standard: Mapping[str, Sequence[str]] | None = None,
-    include_non_standard: bool = False,
-    must_tell: MustTellInputs | None = None,
-    themes: Sequence[Theme] = (),
-    names: Sequence[str] = (),
-    concerns: Sequence[str] = (),
-    entry: str | None = None,
-    tiers: Sequence[str] = ("top-level",),
-    field: str | None = None,
-    nations: NationSaves | None = None,
-    text: Sequence[str] = (),
-    group: bool = False,
-) -> dict[str, Any]:
-    """The JSON document of ``views`` at ``state`` against the code's state on the same campaigns and types: each
-    view of ``TABLE`` asked for, built from the options it takes of the values given.
+) -> Request:
+    """The checked request of ``flags`` at ``state``. The views and tiers are parsed; the themes of ``--theme`` filter
+    the state (``themed_state``) and ``--include-atomic`` asks it for the atomic rows. The request's state is what
+    the readout replays when no view is asked for.
 
-    A view flag's value given without a view that owns it is a ``ViewError``, and so is a view without what it needs.
-    ``periods`` (comma-separated, repeatable keys) filters the periods printed; a campaign's headline still counts
-    its full window. ``ViewError`` for a period key no enabled campaign has, or with no view counting per period.
-    ``non_standard`` is each campaign's non-standard marks from its profile; the distribution view leaves a marked
-    campaign out unless ``include_non_standard``. ``must_tell`` is what the views reading the must-tell lists read
-    besides the table; ``ViewError`` when one of ``MUST_TELL_VIEWS`` is asked for without it. ``themes`` are the
-    themes the theme view reads, from ``--theme``; the theme filter on the other views is ``themed_state``'s, applied
-    to ``state`` beforehand. ``names`` are the names the names and nation-field views look up, from ``--name``.
-    ``concerns``, ``tiers`` and ``text`` are the events view's ``--concern``, ``--tier`` and ``--text``; ``entry`` the
-    must-tell view's ``--entry``; ``field`` the nation-field view's ``--field`` and ``nations`` the saves' nation
-    values it reads (``table.read_nation_fields``); ``group`` the blind-spots view's ``--group``.
+    ``ViewError`` for an unknown or repeated view, tier or period key; a type filter beside a view that reads every
+    type; ``--include-atomic`` beside a view that does not take it; a period flag or a view flag without a view that
+    reads it; and a view without what it requires. ``ThemesError`` for an unknown or repeated theme.
     """
+    sources = sources or Sources()
+    views = parse_views(flags.views)
+    themes = select_themes(sources.themes, chosen) if (chosen := items_of(flags.themes)) else ()
+    if themes:
+        state = themed_state(state, themes, tables)
+    refuse_type_filter(views, state)
+    keys = tuple(items_of(flags.periods))
+    if not views and (flags.period is not None or keys):
+        raise ViewError("--period and --periods choose the periods of a --view")
+    if flags.include_atomic:
+        refuse_atomic(views)
+        state = replace(state, atomic=True)
     given = Given(
         themes=themes,
-        names=names,
-        concerns=concerns,
-        entry=entry,
-        tiers=tiers,
-        field=field,
-        nations=nations,
-        text=text,
-        group=group,
-        non_standard=non_standard or {},
-        include_non_standard=include_non_standard,
+        names=flags.names,
+        concerns=flags.concerns,
+        entry=flags.entry,
+        tiers=parse_tiers(flags.tiers),
+        field=flags.field,
+        text=flags.text,
+        group=flags.group,
+        include_non_standard=flags.include_non_standard,
+        one_line=flags.one_line,
     )
-    chosen = [declaration for declaration in TABLE if declaration.name in views]
+    request = Request(
+        index,
+        tables,
+        drafts,
+        state,
+        views,
+        sources=sources,
+        given=given,
+        period=flags.period,
+        periods=keys,
+        settings=settings,
+    )
     for flag in given.flags():
-        owners = [declaration.name for declaration in TABLE if flag in declaration.owns]
-        if not any(flag in declaration.owns for declaration in chosen):
+        if not any(flag in declaration.owns for declaration in request.chosen):
+            owners = [declaration.name for declaration in TABLE if flag in declaration.owns]
             raise ViewError(f"{flag} belongs to the {_names(owners)} view{'s' if len(owners) > 1 else ''}")
-    options = {declaration.name: declaration.options(given) for declaration in chosen}
-    keys = items_of(periods)
-    if keys and not any(declaration.traits.per_period for declaration in chosen):
-        raise ViewError(f"--periods filters the {_names(PERIOD_VIEWS)} views; the other views have no periods")
-    if must_tell is None and any(declaration.traits.must_tell for declaration in chosen):
-        raise ViewError(f"the {_names(MUST_TELL_VIEWS)} views need the must-tell lists")
-    shared = Shared(
-        index, tables, drafts, state, period=period, settings=settings, chosen=frozenset(keys), must_tell=must_tell
-    )
+    request.options  # noqa: B018 - a view's own refusals
     if keys:
-        known = {key for _, found in shared.counted.values() for key in found.keys}
+        if not any(declaration.traits.per_period for declaration in request.chosen):
+            raise ViewError(f"--periods filters the {_names(PERIOD_VIEWS)} views; the other views have no periods")
+        known = {key for _, found in request.shared.counted.values() for key in found.keys}
         unknown = [key for key in keys if key not in known]
         if unknown:
             raise ViewError(
                 f"unknown period(s): {', '.join(unknown)} (known: {', '.join(sorted(known, key=period_bounds))})"
             )
+    return request
+
+
+def document(request: Request, *, state_hash: str = "") -> dict[str, Any]:
+    """The JSON document of the request's views; ``state_hash`` is the state's hash it echoes."""
+    shared = request.shared
     return {
         "schema_version": SCHEMA_VERSION,
-        "key": index["key"],
+        "key": request.index["key"],
         "hash": state_hash,
         "code_state": shared.code_state,
         "state": shared.result["state"],
-        "periods": keys,
+        "periods": list(request.periods),
         "atomic_types": (
-            _atomic_types(tables, state) if any(declaration.traits.atomic for declaration in chosen) else []
+            _atomic_types(request.tables, request.state)
+            if any(declaration.traits.atomic for declaration in request.chosen)
+            else []
         ),
-        "views": {declaration.name: declaration.build(shared, options[declaration.name]) for declaration in chosen},
+        "views": {
+            declaration.name: declaration.build(shared, request.options[declaration.name])
+            for declaration in request.chosen
+        },
     }
 
 

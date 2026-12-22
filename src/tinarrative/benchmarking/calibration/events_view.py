@@ -312,5 +312,5 @@ EVENTS: Declaration[EventsOptions] = Declaration(
     options=_options,
     build=_build,
     render=_render,
-    owns=("--text", "--concern", "--tier"),
+    owns=("--text", "--one-line", "--concern", "--tier"),
 )

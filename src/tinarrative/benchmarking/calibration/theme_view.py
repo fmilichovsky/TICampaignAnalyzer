@@ -234,7 +234,7 @@ def _render(view: Mapping[str, Any], printing: Printing) -> list[str]:
 
 THEME: Declaration[ThemeOptions] = Declaration(
     name="theme",
-    traits=Traits(per_period=True, atomic=True, must_tell=True),
+    traits=Traits(per_period=True, atomic=True),
     options=_options,
     build=_build,
     render=_render,

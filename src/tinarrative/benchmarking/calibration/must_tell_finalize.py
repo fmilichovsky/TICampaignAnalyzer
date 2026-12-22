@@ -5,14 +5,17 @@ from __future__ import annotations
 
 import tomllib
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from typing import Any
 
 import tomlkit
 from tomlkit.items import AoT, Array, Table
 
-from tinarrative.benchmarking.calibration.must_tell import MUST_TELL_FILE, MustTellError
+from tinarrative.benchmarking.calibration.coverage import Tables
+from tinarrative.benchmarking.calibration.must_tell import MUST_TELL_FILE, MustTellError, MustTellInputs, parse_list
+from tinarrative.benchmarking.calibration.replay import ReplayState
+from tinarrative.benchmarking.calibration.views import Request, Sources, document
 
 
 @dataclass(frozen=True)
@@ -24,6 +27,26 @@ class Finalized:
     borrowed: list[dict[str, Any]]
     """The entries made whose verdict is borrowed: their best candidate is none of the events judged for them. Each
     with its title, verdict, best candidate and the judged ids."""
+
+
+def list_reader(
+    index: Mapping[str, Any],
+    tables: Tables,
+    drafts: Tables | None,
+    state: ReplayState,
+    inputs: MustTellInputs,
+    campaign: str,
+) -> Callable[[str], Mapping[str, Any]]:
+    """What ``finalize`` reads: the must-tell view of ``campaign`` at ``state`` for a list's text, the other lists
+    and what the match reads besides the table taken from ``inputs``."""
+
+    def read(text: str) -> Mapping[str, Any]:
+        listed = replace(inputs, lists={campaign: parse_list(text, campaign)})
+        request = Request(index, tables, drafts, state, ("must-tell",), sources=Sources(must_tell=lambda: listed))
+        found: Mapping[str, Any] = document(request)["views"]["must-tell"]["campaigns"][campaign]
+        return found
+
+    return read
 
 
 def finalize(text: str, read: Callable[[str], Mapping[str, Any]]) -> Finalized:

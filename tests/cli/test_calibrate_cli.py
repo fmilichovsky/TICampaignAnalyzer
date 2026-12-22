@@ -307,24 +307,12 @@ def test_views_replace_the_readout_in_text_and_json(paths: tuple[Path, Path]) ->
     assert {campaign["period"] for campaign in document["views"]["period"]["campaigns"].values()} == {"quarter"}
 
 
-@pytest.mark.parametrize(
-    ("flags", "message"),
-    [
-        (["--view", "shape"], "shape"),
-        (["--period", "year"], "choose the periods of a --view"),
-        (["--periods", "2031"], "choose the periods of a --view"),
-        (["--view", "period", "--periods", "1999"], "unknown period"),
-        (["--view", "period", "--include-non-standard"], "belongs to the distribution view"),
-        (["--view", "deciders", "--include-atomic"], "--include-atomic belongs to"),
-        (["--view", "smells", "--include-atomic"], "--include-atomic belongs to"),
-        (["--view", "distribution", "--periods", "2031"], "no periods"),
-    ],
-)
-def test_invalid_view_flags_are_usage_errors(paths: tuple[Path, Path], flags: list[str], message: str) -> None:
-    code, _, stderr = report(paths, *flags)
+def test_a_refused_view_flag_is_a_usage_error(paths: tuple[Path, Path]) -> None:
+    # Each refusal is the request step's; tests/benchmarking/test_calibration_views.py covers them.
+    code, stdout, stderr = report(paths, "--view", "tiers", "--group")
 
-    assert code == cli.EXIT_USAGE_ERROR
-    assert message in stderr
+    assert (code, stdout) == (cli.EXIT_USAGE_ERROR, "")
+    assert "--group belongs to the blind-spots view" in stderr
 
 
 def test_the_distribution_view_leaves_a_non_standard_sample_out_unless_asked_for(paths: tuple[Path, Path]) -> None:
@@ -454,27 +442,6 @@ def test_the_theme_view_prints_per_theme(paths: tuple[Path, Path]) -> None:
     assert list(document["Politics"]["types"]) == [chosen]
 
 
-@pytest.mark.parametrize(
-    ("flags", "message"),
-    [
-        (["--view", "theme"], "needs --theme"),
-        (["--theme", "Nowhere"], "unknown theme"),
-        (["--theme", "Politics,Politics"], "given twice"),
-        (["--theme", "Empty"], "no event of the theme"),
-    ],
-)
-def test_invalid_theme_flags_are_usage_errors(paths: tuple[Path, Path], flags: list[str], message: str) -> None:
-    write_themes(paths, [sorted(report_json(paths, "--view", "tiers")["views"]["tiers"]["types"])[0]])
-    samples, _ = paths
-    with (samples.parent / "themes.toml").open("a", encoding="utf-8") as handle:
-        handle.write('[[themes]]\nname = "Empty"\ndescription = "Nothing."\nevent_types = ["nation.nothing"]\n')
-
-    code, _, stderr = report(paths, *flags)
-
-    assert code == cli.EXIT_USAGE_ERROR
-    assert message in stderr
-
-
 def test_the_markdown_format_prints_the_evidence_block_with_the_named_principle(paths: tuple[Path, Path]) -> None:
     chosen = sorted(report_json(paths, "--view", "tiers")["views"]["tiers"]["types"])[0]
     principle = next(iter(Principle)).identifier
@@ -505,12 +472,7 @@ def test_invalid_evidence_flags_are_usage_errors(paths: tuple[Path, Path], flags
     assert message in stderr
 
 
-def test_concern_and_one_line_belong_to_the_events_view(paths: tuple[Path, Path]) -> None:
-    for flags in (("--concern", "Nowhere"), ("--one-line",)):
-        code, stdout, stderr = report(paths, "--view", "tiers", *flags)
-        assert (code, stdout) == (cli.EXIT_USAGE_ERROR, "")
-        assert flags[0] in stderr
-
+def test_an_unknown_concern_is_refused_and_one_line_cuts_the_events_view(paths: tuple[Path, Path]) -> None:
     code, stdout, stderr = report(paths, "--view", "events", "--concern", "No Such Entity")
     assert (code, stdout) == (cli.EXIT_USAGE_ERROR, "")
     assert "No Such Entity" in stderr
@@ -518,12 +480,6 @@ def test_concern_and_one_line_belong_to_the_events_view(paths: tuple[Path, Path]
     code, stdout, stderr = report(paths, "--view", "events", "--one-line")
     assert code == cli.EXIT_SUCCESS, stderr
     assert "decided by" not in stdout
-
-
-def test_group_belongs_to_the_blind_spots_view(paths: tuple[Path, Path]) -> None:
-    code, stdout, stderr = report(paths, "--view", "tiers", "--group")
-    assert (code, stdout) == (cli.EXIT_USAGE_ERROR, "")
-    assert "--group" in stderr
 
 
 def _labels(paths: tuple[Path, Path], *flags: str) -> list[str]:
@@ -559,32 +515,16 @@ def test_text_words_are_alternatives_and_combine_with_the_other_filters(paths: t
     ) == ["Fixture Southland entered the top 10 by GDP"]
 
 
-def test_text_belongs_to_the_events_view_and_refuses_an_empty_word(paths: tuple[Path, Path]) -> None:
-    code, stdout, stderr = report(paths, "--view", "tiers", "--text", "GDP")
-    assert (code, stdout) == (cli.EXIT_USAGE_ERROR, "")
-    assert "--text" in stderr
-
+def test_text_refuses_an_empty_word(paths: tuple[Path, Path]) -> None:
     for word in ("", "GDP,", " "):
         code, stdout, stderr = report(paths, "--view", "events", "--text", word)
         assert (code, stdout) == (cli.EXIT_USAGE_ERROR, "")
         assert "--text" in stderr
 
 
-def test_tier_lists_the_events_below_top_level_and_a_view_that_ignores_types_refuses_them(
-    paths: tuple[Path, Path],
-) -> None:
-    chosen = sorted(report_json(paths, "--view", "tiers")["views"]["tiers"]["types"])[0]
+def test_tier_lists_the_events_below_top_level(paths: tuple[Path, Path]) -> None:
     document = report_json(paths, "--view", "events", "--tier", "cited-only,below")
     assert document["views"]["events"]["tiers"] == ["cited only", "below"]
-
-    for flags in (
-        ("--view", "narrative", "--type", chosen),
-        ("--view", "tiers", "--tier", "member"),
-        ("--tier", "all"),
-    ):
-        code, stdout, stderr = report(paths, *flags)
-        assert (code, stdout) == (cli.EXIT_USAGE_ERROR, "")
-        assert flags[-2] in stderr
 
 
 DRAFTED = """
@@ -619,11 +559,8 @@ def test_entry_prints_one_must_tell_entry_or_draft(paths: tuple[Path, Path]) -> 
     view = report_json(paths, "--view", "must-tell", "--entry", "The Resistance takes Northland")["views"]["must-tell"]
 
     assert [draft["title"] for draft in view["campaigns"]["politics"]["drafts"]] == ["The Resistance takes Northland"]
-    for flags in (("--entry", "Nothing"), ("--view", "tiers", "--entry", "The Resistance takes Northland")):
-        code, stdout, stderr = report(paths, *(() if "--view" in flags else ("--view", "must-tell")), *flags)
-        assert (code, stdout) == (cli.EXIT_USAGE_ERROR, ""), stderr
-    code, _, stderr = report(paths, "--entry", "The Resistance takes Northland")
-    assert code == cli.EXIT_USAGE_ERROR, "without --view"
+    code, stdout, stderr = report(paths, "--view", "must-tell", "--entry", "Nothing")
+    assert (code, stdout) == (cli.EXIT_USAGE_ERROR, ""), stderr
 
 
 def test_finalize_writes_the_list_and_reports_its_borrowed_verdicts(paths: tuple[Path, Path]) -> None:
@@ -678,11 +615,6 @@ def test_the_nation_field_view_prints_a_row_per_save_and_the_same_values_in_json
 @pytest.mark.parametrize(
     ("flags", "message"),
     [
-        (["--view", "nation-field", "--name", "Fixture Northland"], "needs --field and --name"),
-        (["--view", "nation-field", "--field", "armies"], "needs --field and --name"),
-        (["--field", "armies"], "--field belongs to the nation-field view"),
-        (["--view", "period", "--field", "armies"], "--field belongs to the nation-field view"),
-        (["--view", "period", "--name", "Fixture Northland"], "--name belongs"),
         (["--view", "nation-field", "--name", "Fixture Northland", "--field", "nope"], "accepted fields"),
         (["--view", "nation-field", "--name", "Fixture Northland", "--field", "publicOpinion"], "is a map"),
         (["--view", "nation-field", "--name", "Atlantis", "--field", "armies"], "--view names --name"),
