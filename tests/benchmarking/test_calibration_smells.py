@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from tests.benchmarking.calibration_support import FIRST, SECOND
+from tests.benchmarking.calibration_support import FIRST, SECOND, calibration_document
 from tests.benchmarking.test_calibration_must_tell import event, index_of
 from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
@@ -18,7 +18,7 @@ from tinarrative.benchmarking.calibration.readout import override_state
 from tinarrative.benchmarking.calibration.replay import default_state
 from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS, SMELL_THRESHOLDS
 from tinarrative.benchmarking.calibration.themes import Theme
-from tinarrative.benchmarking.calibration.views import ViewError, render_views, themed_state, views_document
+from tinarrative.benchmarking.calibration.views import ViewError, render_views, themed_state
 
 GOLDEN = FIXTURES_ROOT / "benchmarking" / "calibration_smells"
 ARC = "war.arc"
@@ -58,7 +58,7 @@ def views(
         state = themed_state(state, themes, tables)
     lists = MustTellInputs(lists={"c": None if text is None else parse_list(text, "c")})
     kwargs.setdefault("period", "year")
-    return views_document(index, tables, None, state, views=("smells",), must_tell=lists, **kwargs)
+    return calibration_document(index, tables, None, state, views=("smells",), must_tell=lists, **kwargs)
 
 
 def smells(document: dict[str, Any], name: str, *, status: str | None = None) -> list[dict[str, Any]]:
@@ -422,7 +422,7 @@ def test_the_view_needs_the_must_tell_lists_and_takes_no_periods_filter() -> Non
     index = index_of(rows)
 
     with pytest.raises(ViewError, match="need the must-tell lists"):
-        views_document(index, {"c": rows}, None, default_state(index), views=("smells",))
+        calibration_document(index, {"c": rows}, None, default_state(index), views=("smells",))
     with pytest.raises(ViewError, match="--periods filters"):
         views(rows, periods=("2030",))
 

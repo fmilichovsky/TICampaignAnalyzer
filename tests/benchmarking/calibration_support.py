@@ -14,8 +14,9 @@ from tests.fixtures import fixture_path
 from tinarrative.benchmarking.calibration import server
 from tinarrative.benchmarking.calibration.concerns import undeclared_roles
 from tinarrative.benchmarking.calibration.drafts import ROW_PREFIX, DraftShare, draft_row_id
-from tinarrative.benchmarking.calibration.replay import default_state, replay
+from tinarrative.benchmarking.calibration.replay import ReplayState, default_state, replay
 from tinarrative.benchmarking.calibration.table import build_index, layers, reason_entry, type_kinds
+from tinarrative.benchmarking.calibration.views import views_document
 from tinarrative.kinds.registry import kind_for
 from tinarrative.model.body_significance import BodySignificance
 from tinarrative.model.events import ROLE_ORDER, SCORE_BANDS, Significance
@@ -583,3 +584,17 @@ def check_cached_answers(out: Path, bodies: Sequence[dict[str, Any]]) -> None:
         fresh = server.Calibration(out).handle(request)
         assert (cached.status, json.loads(cached.body)) == (fresh.status, json.loads(fresh.body)), body
         assert "error" not in json.loads(cached.body), f"{json.loads(cached.body).get('error')}\nrequest body: {body}"
+
+
+def calibration_document(
+    index: Mapping[str, Any],
+    tables: Mapping[str, Sequence[dict[str, Any]]],
+    drafts: Mapping[str, Sequence[dict[str, Any]]] | None,
+    state: ReplayState,
+    *,
+    views: Sequence[str],
+    **options: Any,
+) -> dict[str, Any]:
+    """The JSON document of ``views`` at ``state``; the one way the calibration view tests build a document. ``options``
+    are the view flags (``period``, ``tiers``, ``must_tell``, ``themes`` and the rest)."""
+    return views_document(index, tables, drafts, state, views=views, **options)

@@ -10,7 +10,16 @@ from typing import Any
 import pytest
 
 import tinarrative.benchmarking.calibration.compare as compare_module
-from tests.benchmarking.calibration_support import FIRST, SECOND, THIRD, hand_built_index, power, row, synthetic_kinds
+from tests.benchmarking.calibration_support import (
+    FIRST,
+    SECOND,
+    THIRD,
+    calibration_document,
+    hand_built_index,
+    power,
+    row,
+    synthetic_kinds,
+)
 from tests.benchmarking.test_calibration_crowding import FRANCE, LIST, TRIED, rows
 from tests.benchmarking.test_calibration_must_tell import event, index_of, inputs
 from tests.fixtures import FIXTURES_ROOT
@@ -26,7 +35,6 @@ from tinarrative.benchmarking.calibration.compare import (
 from tinarrative.benchmarking.calibration.must_tell import shift_months
 from tinarrative.benchmarking.calibration.readout import override_state
 from tinarrative.benchmarking.calibration.replay import LEVELS, default_state
-from tinarrative.benchmarking.calibration.views import views_document
 from tinarrative.cli import main
 
 GOLDEN = FIXTURES_ROOT / "benchmarking" / "calibration_compare"
@@ -37,7 +45,9 @@ def report(found: list[dict[str, Any]], bases: tuple[str, ...] = ()) -> dict[str
     """One side's report of the compared views: ``bases`` stand in for that side's code."""
     index = index_of(found)
     state = override_state(default_state(index), index, bases=list(bases))
-    return views_document(index, {"c": found}, None, state, views=COMPARED_VIEWS, period="year", must_tell=inputs(LIST))
+    return calibration_document(
+        index, {"c": found}, None, state, views=COMPARED_VIEWS, period="year", must_tell=inputs(LIST)
+    )
 
 
 def events(document: dict[str, Any]) -> list[dict[str, Any]]:
@@ -66,7 +76,7 @@ def head_only_distribution() -> dict[str, Any]:
     ]
     tables = {"c": shares}
     index = hand_built_index(["c"], key="d", extracted_at="", kinds=synthetic_kinds(tables))
-    found: dict[str, Any] = views_document(index, tables, None, default_state(index), views=("distribution",))
+    found: dict[str, Any] = calibration_document(index, tables, None, default_state(index), views=("distribution",))
     return found["views"]["distribution"]
 
 

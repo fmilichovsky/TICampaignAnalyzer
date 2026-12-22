@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from tests.benchmarking.calibration_support import MEMBER, SECOND
+from tests.benchmarking.calibration_support import MEMBER, SECOND, calibration_document
 from tests.benchmarking.test_calibration_must_tell import (
     LIST,
     RESISTANCE,
@@ -35,7 +35,7 @@ from tinarrative.benchmarking.calibration.must_tell import (
 from tinarrative.benchmarking.calibration.readout import override_state
 from tinarrative.benchmarking.calibration.replay import default_state
 from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS
-from tinarrative.benchmarking.calibration.views import TIERS, ViewError, render_views, views_document
+from tinarrative.benchmarking.calibration.views import TIERS, ViewError, render_views
 
 GOLDEN = FIXTURES_ROOT / "benchmarking" / "calibration_must_tell_drafting"
 
@@ -86,7 +86,7 @@ def document(
     rows = [{**row, "label": (labels or {}).get(row["id"], row["label"])} for row in [*table(), *(extra or [])]]
     index = index_of(rows)
     state = override_state(default_state(index), index, bases=list(bases))
-    return views_document(
+    return calibration_document(
         index,
         {"c": rows},
         None,
@@ -183,7 +183,7 @@ def test_a_draft_reads_narrative_rows_only_while_the_events_concern_filter_lists
     state = override_state(default_state(index), index, bases=["nation.expansion=major"])
 
     def listed(atomic: bool) -> set[str]:
-        found = views_document(
+        found = calibration_document(
             index,
             {"c": rows},
             None,
@@ -493,7 +493,9 @@ def test_a_campaign_without_a_list_has_no_blind_spots() -> None:
     rows = table()
     index = index_of(rows)
     absent = MustTellInputs(lists={"c": None}, theme_types={}, players={"c": None})
-    found = views_document(index, {"c": rows}, None, default_state(index), views=("blind-spots",), must_tell=absent)
+    found = calibration_document(
+        index, {"c": rows}, None, default_state(index), views=("blind-spots",), must_tell=absent
+    )
 
     assert blind(found) == {"list": False}
     render_views(found)
@@ -584,7 +586,7 @@ def test_the_drafting_views_are_current(
 def test_an_exact_name_lists_no_entity_that_only_contains_it() -> None:
     rows = [*table(), event("north", SECOND, "major", 3, ("nation:20", "North Korea", "actor"))]
     index = index_of(rows)
-    found = views_document(
+    found = calibration_document(
         index, {"c": rows}, None, default_state(index), views=("names",), must_tell=inputs(LIST), names=("Korea",)
     )
     lookups = found["views"]["names"]["campaigns"]["c"]["lookups"]

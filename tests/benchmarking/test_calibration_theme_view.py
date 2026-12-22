@@ -8,14 +8,14 @@ from typing import Any
 
 import pytest
 
-from tests.benchmarking.calibration_support import FIRST, GROUP, MEMBER, SECOND, THIRD
+from tests.benchmarking.calibration_support import FIRST, GROUP, MEMBER, SECOND, THIRD, calibration_document
 from tests.benchmarking.test_calibration_must_tell import JAPAN, LIST, index_of, inputs, table
 from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
 from tinarrative.benchmarking.calibration.readout import override_state
 from tinarrative.benchmarking.calibration.replay import default_state
 from tinarrative.benchmarking.calibration.themes import Theme, ThemeFile, ThemesError, select_themes
-from tinarrative.benchmarking.calibration.views import ViewError, render_views, themed_state, views_document
+from tinarrative.benchmarking.calibration.views import ViewError, render_views, themed_state
 
 GOLDEN = FIXTURES_ROOT / "benchmarking" / "calibration_theme_view"
 BLOCS = Theme("Blocs", "Unions of nations.", (FIRST, SECOND, MEMBER, "nation.nothing"))
@@ -36,7 +36,7 @@ def theme_document(
     index = index_of(rows)
     state = override_state(default_state(index), index, bases=list(bases))
     must_tell = replace(inputs(text), theme_types={theme.name: theme.event_types for theme in names})
-    return views_document(
+    return calibration_document(
         index, {"c": rows}, None, state, views=views, themes=names, must_tell=must_tell, periods=periods
     )
 
@@ -170,13 +170,13 @@ def test_a_campaign_without_a_list_says_so_and_the_view_needs_the_lists() -> Non
     rows = table()
     index = index_of(rows)
     absent = replace(inputs(), lists={"c": None})
-    document = views_document(
+    document = calibration_document(
         index, {"c": rows}, None, default_state(index), views=("theme",), themes=(BLOCS,), must_tell=absent
     )
 
     assert of(document)["campaigns"]["c"]["must_tell"] == {"list": False}
     with pytest.raises(ViewError, match="need the must-tell lists"):
-        views_document(index, {"c": rows}, None, default_state(index), views=("theme",), themes=(BLOCS,))
+        calibration_document(index, {"c": rows}, None, default_state(index), views=("theme",), themes=(BLOCS,))
 
 
 def test_the_view_needs_a_theme() -> None:
@@ -184,7 +184,7 @@ def test_the_view_needs_a_theme() -> None:
     index = index_of(rows)
 
     with pytest.raises(ViewError, match="needs --theme"):
-        views_document(index, {"c": rows}, None, default_state(index), views=("theme",), must_tell=inputs())
+        calibration_document(index, {"c": rows}, None, default_state(index), views=("theme",), must_tell=inputs())
 
 
 def test_a_theme_view_prints_after_the_must_tell_view_and_beside_the_others() -> None:

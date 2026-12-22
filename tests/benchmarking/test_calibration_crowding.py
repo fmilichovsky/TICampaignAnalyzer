@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from tests.benchmarking.calibration_support import FIRST, SECOND, THIRD
+from tests.benchmarking.calibration_support import FIRST, SECOND, THIRD, calibration_document
 from tests.benchmarking.test_calibration_must_tell import event, index_of, inputs, table
 from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
@@ -16,7 +16,7 @@ from tinarrative.benchmarking.calibration.crowding import CROWD_CAP, render_crow
 from tinarrative.benchmarking.calibration.must_tell import MustTellInputs
 from tinarrative.benchmarking.calibration.readout import override_state
 from tinarrative.benchmarking.calibration.replay import default_state
-from tinarrative.benchmarking.calibration.views import ViewError, render_views, views_document
+from tinarrative.benchmarking.calibration.views import ViewError, render_views
 
 GOLDEN = FIXTURES_ROOT / "benchmarking" / "calibration_crowding"
 FRANCE = ("nation:2", "France", "actor")
@@ -84,7 +84,7 @@ def document(
     index = index_of(found)
     state = override_state(default_state(index), index, bases=list(bases), types=list(types))
     kwargs.setdefault("period", "year")
-    return views_document(index, {"c": found}, None, state, views=views, must_tell=inputs(LIST), **kwargs)
+    return calibration_document(index, {"c": found}, None, state, views=views, must_tell=inputs(LIST), **kwargs)
 
 
 def periods(found: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -165,8 +165,8 @@ def test_a_campaign_without_a_list_has_no_best_matches_and_the_view_needs_the_li
     state = override_state(default_state(index), index, bases=list(TRIED))
 
     with pytest.raises(ViewError, match="need the must-tell lists"):
-        views_document(index, {"c": found}, None, state, views=("crowding",))
-    absent = views_document(
+        calibration_document(index, {"c": found}, None, state, views=("crowding",))
+    absent = calibration_document(
         index,
         {"c": found},
         None,

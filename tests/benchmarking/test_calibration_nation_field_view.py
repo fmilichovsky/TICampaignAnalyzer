@@ -6,10 +6,10 @@ from typing import Any
 
 import pytest
 
-from tests.benchmarking.calibration_support import base, hand_built_index, synthetic_kinds
+from tests.benchmarking.calibration_support import base, calibration_document, hand_built_index, synthetic_kinds
 from tinarrative.benchmarking.calibration.readout import override_state
 from tinarrative.benchmarking.calibration.replay import default_state
-from tinarrative.benchmarking.calibration.views import ViewError, render_views, views_document
+from tinarrative.benchmarking.calibration.views import ViewError, render_views
 
 
 def _row(entity: str, name: str) -> dict[str, Any]:
@@ -52,7 +52,7 @@ def document(names: str | list[str], field: str | None, **extra: Any) -> dict[st
     index = hand_built_index(["c"], key="k", extracted_at="", kinds=synthetic_kinds(tables), names={})
     state = override_state(default_state(index), index)
     listed = [names] if isinstance(names, str) else names
-    return views_document(
+    return calibration_document(
         index, tables, None, state, views=("nation-field",), names=listed, field=field, nations={"c": NATIONS}, **extra
     )
 
@@ -102,7 +102,7 @@ def test_the_view_needs_a_field_and_a_name_and_a_field_needs_the_view() -> None:
     index = hand_built_index(["c"], key="k", extracted_at="", kinds=synthetic_kinds(tables), names={})
     state = override_state(default_state(index), index)
     with pytest.raises(ViewError, match="--field belongs"):
-        views_document(index, tables, None, state, views=("names",), field="armies")
+        calibration_document(index, tables, None, state, views=("names",), field="armies")
 
 
 HOLDER_ROWS = [*ROWS, _row("faction:2", "Humanity First")]
@@ -141,7 +141,7 @@ def holders(names: list[str]) -> dict[str, Any]:
     tables = {"c": HOLDER_ROWS}
     index = hand_built_index(["c"], key="k", extracted_at="", kinds=synthetic_kinds(tables), names={})
     state = override_state(default_state(index), index)
-    return views_document(
+    return calibration_document(
         index,
         tables,
         None,
