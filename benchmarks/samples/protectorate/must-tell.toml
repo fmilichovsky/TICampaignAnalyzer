@@ -199,7 +199,7 @@ title = "Alien megafauna in China are beaten back"
 concerns = ["China"]
 types = ["army.appeared"]
 period = [2029-12-01, 2032-06-11]
-floor = "campaign_defining"
+floor = "major"
 source = "recalled"
 note = "The first sightings of terrifying alien megafauna shock China and the world; after a drawn-out battle over several months they are defeated by conventional means. See recollection/protectorate_recollection.md#2030-2031-protectorates-power-consolidation: 'First sightings of terrifying alien megafauna'."
 
