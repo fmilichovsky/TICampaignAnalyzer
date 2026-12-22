@@ -303,4 +303,7 @@ def test_a_kind_requiring_metric_shifts_allows_their_omission_count(narrative: b
         narrative=narrative,
     )
     assert kind.optional == {"note", "metric_shifts_omitted"}
+
+
+def test_a_kind_without_metric_shifts_does_not_allow_their_omission_count() -> None:
     assert "metric_shifts_omitted" not in replace(KIND, optional=frozenset()).optional
