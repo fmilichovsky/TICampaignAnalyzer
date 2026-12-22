@@ -222,6 +222,23 @@ in it, told as one story with two sides. Only losses start or extend a campaign;
 it when no other campaign of theirs could claim it, and is otherwise told in none.
 _Avoid_: battle, war (a war is between nations)
 
+### Research
+
+**Technology**:
+A research the whole world completes once; every faction shares it. Unlike a project, it has no actor.
+_Avoid_: tech (in prose), research (the act)
+
+**Project**:
+A research one faction completes for itself; several factions can complete the same one.
+_Avoid_: technology
+
+**Milestone**:
+A technology or project completion the curated milestone list names, at the level the list gives it. A technology
+milestone is major only when its completion is a change the public would notice in the world by itself, and no other
+event tells that change's outcome. A step toward an outcome another event tells stays minor, also in a campaign
+where that outcome never comes.
+_Avoid_: breakthrough, achievement, first (a first is a campaign milestone the game records)
+
 ### Significance
 
 **Significance**:

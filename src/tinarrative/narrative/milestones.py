@@ -1,9 +1,19 @@
 """The curated milestone list: which technology and project completions are turning points, and how much each matters.
 
-The list is interpretation, not a fact of the save format and not exhaustive. Each entry weighs how much of the tree
-the completion opens (directly and through what it unlocks), how much the concept means in the real world, and how
-concrete it is: a named capability ranks above a vague stepping stone. A name absent here is a routine
+The list is interpretation, not a fact of the save format and not exhaustive. A name absent here is a routine
 completion: minor, and no milestone.
+
+A technology is major only when its completion is a change the public would notice in the world by itself, and no
+other event tells that change's outcome. A step toward an outcome another event tells is minor: a mission or habitat
+technology (the first-base campaign milestones and colonisation waves tell the reach), a shipbuilding or drive
+technology (the first warship and fleet buildups tell the navies), a unification technology (mergers tell the map),
+a reactor or confinement technique (the fusion and clean-energy milestones tell the power). It stays minor also in a
+campaign where that outcome never comes: an unused unlock is even less of a development. A capability that only
+multiplies research or industry is minor too, however much the concept means in the real world. Antimatter is
+minor until an event tells its production: the unlocks say the capability exists, not that humanity uses it.
+
+Projects are judged apart from technologies: a faction completes a project for itself, and several factions can
+complete the same one.
 """
 
 from __future__ import annotations
@@ -40,11 +50,10 @@ MILESTONE_TEMPLATES: Mapping[str, Milestone] = MappingProxyType(
         **_tier(
             _DEFINING,
             {
-                # The two peaks of the energy tree: everything after them is refinement.
+                # The peak of the energy tree: everything after it is refinement.
                 "DeuteriumTritiumFusion": (
                     "first controlled fusion, which opens every fusion reactor family and with them the fusion drives"
                 ),
-                "AntimatterPropulsion": "antimatter drives, the top of the propulsion tree",
                 # Faction endgames: the final project of each faction's path.
                 "Project_KilltheHive": "Humanity First's endgame, the destruction of the alien hive",
                 "Project_APermanentPeace": "the Academy's endgame, a permanent peace with the aliens",
@@ -58,48 +67,8 @@ MILESTONE_TEMPLATES: Mapping[str, Milestone] = MappingProxyType(
         **_tier(
             _MAJOR,
             {
-                # Fission and pulse propulsion.
-                "NuclearFissioninSpace": "nuclear power leaves Earth, the root of the fission and fusion lines",
-                "SolidCoreFissionSystems": "the first space reactors and nuclear-thermal drives",
-                "GasCoreFissionSystems": "gas-core fission, the high end of fission and a base of antimatter reactors",
-                "FissionPulseDrives": "nuclear-pulse propulsion, the first high-thrust nuclear drives",
-                # Fusion.
-                "NuclearFusioninSpace": "the methods behind every fusion confinement technique",
-                "MagneticPlasmaConfinementTechniques": "magnetic confinement, needed by tokamaks and fusion nozzles",
-                "MagneticNozzles": "magnetic nozzles, which open nearly every fusion drive",
-                "DeuteriumHelium3Fusion": "helium-3 fusion, and with it helium-3 mining",
-                "AneutronicFusion": "aneutronic fusion, fusion power without neutron damage",
-                "ProtonProtonFusion": "proton-proton fusion, the reaction of stars and the top of the fusion line",
+                # Technologies: a change the public notices by itself, with no other event telling its outcome.
                 "CleanEnergy": "clean energy, the end of fossil power on Earth",
-                # Antimatter.
-                "AntimatterContainment": "the first stored antimatter",
-                "AntimatterMassProduction": "industrial antimatter production, the road to antimatter drives",
-                "AntimatterWeaponry": "antimatter weapons",
-                # Computing and matter.
-                "QuantumComputing": "practical quantum computers",
-                "AppliedArtificialIntelligence": "applied AI, behind automation and the hab institutes",
-                "MolecularAssemblers": "nanotechnology: matter assembled molecule by molecule",
-                # Reach and habitats.
-                "MissiontotheMoon": "the Moon opened to habitats",
-                "MissiontoMars": "Mars opened to habitats",
-                "MissiontoJupiter": "the Jovian system opened to habitats",
-                "MissiontotheOuterPlanets": "the outer planets opened to habitats",
-                "OutpostHabs": "the first habitats on other bodies",
-                "SpaceMiningandRefining": "off-world mining and refining",
-                "IndustrializationofSpace": "industry in space: shipyards and orbital construction",
-                "ColonyHabs": "permanent colonies, the largest surface habitats",
-                "OrbitalTorusHabs": "ring habitats, the largest orbital stations",
-                "ClimateChangeMitigation": "the means to reverse climate change",
-                # Shipbuilding and navies.
-                "OrbitalShipbuilding": "the first ships built in orbit",
-                "ImprovedShipbuildingTechniques": "the shipbuilding that opens capital hulls",
-                "TitanicSpacecraft": "the largest hulls",
-                "MilitarizationofSpace": "armed space activity and space marines",
-                "SpaceNavies": "standing navies in space",
-                # Geopolitics: techs that open the redrawing of Earth's map.
-                "UnityMovements": "the regional unification projects",
-                "GreatNations": "the continental unification projects",
-                "FallofEmpires": "the breakup projects of the great powers",
                 # Alien knowledge.
                 "Project_TheirTechnology": "the start of reverse-engineering alien technology",
                 "Project_Exotics": "exotic materials, the alien matter behind the late tree",
@@ -168,6 +137,49 @@ MILESTONE_TEMPLATES: Mapping[str, Milestone] = MappingProxyType(
         **_tier(
             _MINOR,
             {
+                # Steps whose outcome another event tells, and capabilities the public never saw by themselves.
+                # Fission and pulse propulsion: fleets tell the drives.
+                "NuclearFissioninSpace": "nuclear power leaves Earth, the root of the fission and fusion lines",
+                "SolidCoreFissionSystems": "the first space reactors and nuclear-thermal drives",
+                "GasCoreFissionSystems": "gas-core fission, the high end of fission and a base of antimatter reactors",
+                "FissionPulseDrives": "nuclear-pulse propulsion, the first high-thrust nuclear drives",
+                # Fusion steps and refinements: first fusion and clean energy tell the power.
+                "NuclearFusioninSpace": "the methods behind every fusion confinement technique",
+                "MagneticPlasmaConfinementTechniques": "magnetic confinement, needed by tokamaks and fusion nozzles",
+                "MagneticNozzles": "magnetic nozzles, which open nearly every fusion drive",
+                "DeuteriumHelium3Fusion": "helium-3 fusion, and with it helium-3 mining",
+                "AneutronicFusion": "aneutronic fusion, fusion power without neutron damage",
+                "ProtonProtonFusion": "proton-proton fusion, the reaction of stars and the top of the fusion line",
+                # Antimatter: minor until its production is told.
+                "AntimatterContainment": "the first stored antimatter",
+                "AntimatterMassProduction": "industrial antimatter production, the road to antimatter drives",
+                "AntimatterWeaponry": "antimatter weapons",
+                "AntimatterPropulsion": "antimatter drives, the top of the propulsion tree",
+                # Research and industry multipliers.
+                "QuantumComputing": "practical quantum computers",
+                "AppliedArtificialIntelligence": "applied AI, behind automation and the hab institutes",
+                "MolecularAssemblers": "nanotechnology: matter assembled molecule by molecule",
+                "ClimateChangeMitigation": "the means to reverse climate change",
+                # Reach and habitats: the first-base milestones and colonisation waves tell the reach.
+                "MissiontotheMoon": "the Moon opened to habitats",
+                "MissiontoMars": "Mars opened to habitats",
+                "MissiontoJupiter": "the Jovian system opened to habitats",
+                "MissiontotheOuterPlanets": "the outer planets opened to habitats",
+                "OutpostHabs": "the first habitats on other bodies",
+                "SpaceMiningandRefining": "off-world mining and refining",
+                "IndustrializationofSpace": "industry in space: shipyards and orbital construction",
+                "ColonyHabs": "permanent colonies, the largest surface habitats",
+                "OrbitalTorusHabs": "ring habitats, the largest orbital stations",
+                # Shipbuilding and navies: the first warship and fleet buildups tell the navies.
+                "OrbitalShipbuilding": "the first ships built in orbit",
+                "ImprovedShipbuildingTechniques": "the shipbuilding that opens capital hulls",
+                "TitanicSpacecraft": "the largest hulls",
+                "MilitarizationofSpace": "armed space activity and space marines",
+                "SpaceNavies": "standing navies in space",
+                # Geopolitics: mergers and breakups tell the map.
+                "UnityMovements": "the regional unification projects",
+                "GreatNations": "the continental unification projects",
+                "FallofEmpires": "the breakup projects of the great powers",
                 # Propulsion and fission stepping stones.
                 "DeepSpacePropulsionConcepts": "the concepts behind every deep-space drive",
                 "ElectromagneticPropulsion": "electromagnetic propulsion",

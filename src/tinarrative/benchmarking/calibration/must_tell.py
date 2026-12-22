@@ -245,8 +245,9 @@ def _entry(item: Any, where: str) -> Entry | Draft:
         raise MustTellError(f"{where}: a known gap names no types, nor a theme's")
     if known_gap is not None and item.get("judged"):
         raise MustTellError(f"{where}: a known gap has no judged candidates")
-    if not concerns and not types and theme is None:
-        # An entry about the whole world, such as a global technology, names no one: only its types select it.
+    if not concerns and not types and theme is None and known_gap is None:
+        # An entry about the whole world, such as a global technology, names no one: only its types select it. A known
+        # gap selects nothing, so it needs neither.
         raise MustTellError(f"{where}: concerns must name a nation or faction, or be empty beside types or a theme")
     shared = {
         "title": title.strip(),

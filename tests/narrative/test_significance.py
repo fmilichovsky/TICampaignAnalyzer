@@ -308,7 +308,7 @@ def test_a_completion_takes_its_curated_tier_and_an_unlisted_one_is_minor() -> N
         return bare_event("faction.project_completed", project=name)
 
     assert significance_of(technology("DeuteriumTritiumFusion"), lookup) is Significance.CAMPAIGN_DEFINING
-    assert significance_of(technology("SpaceNavies"), lookup) is Significance.MAJOR
+    assert significance_of(technology("CleanEnergy"), lookup) is Significance.MAJOR
     assert significance_of(technology("PrinciplesofSpaceWarfare"), lookup) is Significance.MINOR
     assert significance_of(technology("KineticsWarfareDoctrine"), lookup) is Significance.MINOR
     assert significance_of(project("Project_KilltheHive"), lookup) is Significance.CAMPAIGN_DEFINING
@@ -325,7 +325,7 @@ def test_the_pass_gives_every_event_the_base_score_of_its_level() -> None:
     snap = snapshot(BEFORE)
     events = [
         technology("DeuteriumTritiumFusion"),  # campaign_defining milestone
-        technology("SpaceNavies"),  # major milestone
+        technology("CleanEnergy"),  # major milestone
         bare_event("hab.tier_changed"),  # minor in the table
         bare_event("nation.rank_changed"),  # trivial in the table
         bare_event("nation.relation_changed", relation="wars"),  # major by its context rule
