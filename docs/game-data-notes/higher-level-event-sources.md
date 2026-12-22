@@ -131,6 +131,12 @@ per newer interval); every sub-state kept its ID and `region` across consecutive
 `region.crashdown_changed`, `region.landing_changed`, `region.alien_facility_changed` and `region.xenoforming_changed`
 from these fields.
 
+`landingPresent` is never caught true in a save: it lasts only days while armies are delivered. Landed armies are
+read from the army instead: an alien-delivered army is a `TIAlienArmyState` with `armyType` `AlienInvader`
+(*observed:* every human army, the Alien Administration's included, is a `TIArmyState` with `armyType` `Human`), and
+`army.appeared`/`army.disappeared` carry `invader = True` for it. A crashdown's arrival is the `crashdownPresent`
+change from false to true; a change of `crashdownTime` alone is not one.
+
 `TIMegafaunaArmyState` shares the army fields plus `bonusTechLevel`; it is already normalized into the army
 domain, and the state type on the entity reference distinguishes it (`army.appeared`/`army.disappeared` carry
 `megafauna = True` for it). One entry was removed in the third

@@ -203,10 +203,16 @@ def test_every_emitted_type_matches_exactly_one_kind(pair: str) -> None:
         assert homes.count(True) == 1, (event_type, homes)
 
 
-def test_the_merger_the_cession_the_expansion_and_the_federation_own_their_constituents() -> None:
+def test_only_the_listed_kinds_own_their_constituents() -> None:
     owners = sorted(event_type for event_type, kind in KINDS.items() if kind.exclusive_constituents)
 
-    assert owners == ["federation.lifecycle", "nation.cession", "nation.expansion", "nation.merger"]
+    assert owners == [
+        "federation.lifecycle",
+        "nation.cession",
+        "nation.expansion",
+        "nation.merger",
+        "region.alien_landing",
+    ]
 
 
 def test_every_stated_reason_names_a_principle_at_a_revision_it_has_and_says_what_applies_it() -> None:

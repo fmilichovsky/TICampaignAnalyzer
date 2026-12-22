@@ -11,7 +11,7 @@ from ...model.changes import ChangeKind, StateChange, StateDiff
 from ...model.entities import EntityDomain, EntityId, EntityRef
 from ...model.events import Event, SourceRole
 from ...model.kinds import EventKind
-from ...model.snapshot import SaveSnapshot
+from ...model.snapshot import EntityState, SaveSnapshot
 from ...model.values import Observed
 from ..common import (
     EventBuilder,
@@ -38,6 +38,8 @@ HOME_REGION_CHANGED = army_kinds.HOME_REGION_CHANGED.event_type
 APPEARED = army_kinds.APPEARED.event_type
 DISAPPEARED = army_kinds.DISAPPEARED.event_type
 MEGAFAUNA_STATE_TYPE = "TIMegafaunaArmyState"
+INVADER_STATE_TYPE = "TIAlienArmyState"
+INVADER_ARMY_TYPE = "AlienInvader"
 
 LIST_FIELD = "armies"
 LIST_OWNERS = (EntityDomain.FACTION, EntityDomain.NATION, EntityDomain.REGION)
@@ -157,6 +159,11 @@ def _presence(change: StateChange, lookup: Lookup, ledger: MembershipLedger, bui
         attributes.append(("deployment_type", deployment))
     if army is not None and army.state_type == MEGAFAUNA_STATE_TYPE:
         attributes.append(("megafauna", True))
+    if army is not None and army.state_type == INVADER_STATE_TYPE and _army_type(state) == INVADER_ARMY_TYPE:
+        attributes.append(("invader", True))
+        region = lookup.ref_field(army_id, "currentRegion", side)
+        nation = lookup.ref_field(region.entity_id, "nation", side) if region is not None else None
+        attributes.append(("region_nation", nation))
     return build.event(
         army_kinds.APPEARED if appeared else army_kinds.DISAPPEARED,
         id_parts=(army_id,),
@@ -169,3 +176,7 @@ def _presence(change: StateChange, lookup: Lookup, ledger: MembershipLedger, bui
         ),
         attributes=attributes,
     )
+
+
+def _army_type(state: EntityState | None) -> Observed:
+    return state.get("armyType") if state is not None else None

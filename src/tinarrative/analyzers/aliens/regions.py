@@ -75,6 +75,14 @@ def _region_event(
     )
 
 
+def _region_nation(state_id: EntityId | None, lookup: Lookup) -> tuple[tuple[str, Observed], ...]:
+    if state_id is None:
+        return ()
+    region = lookup.context_ref(state_id, "region")
+    holder = lookup.context_ref(region.entity_id, "nation") if region is not None else None
+    return (("nation", holder),) if holder is not None else ()
+
+
 def _crashdowns(index: ChangeIndex, lookup: Lookup, build: EventBuilder) -> list[Event]:
     """One event per crashdown sub-state whose flag or ``crashdownTime`` record changed, dated by the new time."""
     present = {change.entity_id: change for change in index.fields(DOMAIN, CRASHDOWN_PRESENT)}
@@ -86,12 +94,22 @@ def _crashdowns(index: ChangeIndex, lookup: Lookup, build: EventBuilder) -> list
         event: Event | None = None
         if flag is not None:
             extra = (time,) if time is not None else ()
-            attributes = (("crashdown_time", time.after),) if time is not None else ()
+            attributes = (
+                *((("crashdown_time", time.after),) if time is not None else ()),
+                *_region_nation(state_id, lookup),
+            )
             event = _region_event(
                 CRASHDOWN_CHANGED, flag, lookup, build, extra=extra, attributes=attributes, recorded_on=recorded_on
             )
         if event is None and time is not None:
-            event = _region_event(CRASHDOWN_CHANGED, time, lookup, build, recorded_on=recorded_on)
+            event = _region_event(
+                CRASHDOWN_CHANGED,
+                time,
+                lookup,
+                build,
+                attributes=_region_nation(state_id, lookup),
+                recorded_on=recorded_on,
+            )
         if event is not None:
             events.append(event)
     return events
