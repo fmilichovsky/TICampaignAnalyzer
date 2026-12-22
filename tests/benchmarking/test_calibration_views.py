@@ -32,9 +32,13 @@ from tinarrative.benchmarking.calibration.events_view import EVENTS_CAP
 from tinarrative.benchmarking.calibration.periods import SpanSettings
 from tinarrative.benchmarking.calibration.readout import override_state
 from tinarrative.benchmarking.calibration.replay import default_state, replay
+from tinarrative.benchmarking.calibration.themes import Theme, ThemeFile, ThemesError
 from tinarrative.benchmarking.calibration.views import (
     TIERS,
+    Flags,
+    Sources,
     ViewError,
+    parse_request,
     parse_tiers,
     parse_views,
     refuse_atomic,
@@ -531,3 +535,61 @@ def test_text_matches_reads_the_label_and_every_entity_name_case_insensitively()
     assert text_matches(row, ["ISTANBUL"])
     assert text_matches(row, ["nowhere", "annexed"])
     assert not text_matches(row, ["ankara"])
+
+
+# --- The request step -----------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("flags", "message"),
+    [
+        ({"views": ["shape"]}, "unknown view"),
+        ({"period": "year"}, "--period and --periods choose the periods of a --view"),
+        ({"periods": ["2030"]}, "--period and --periods choose the periods of a --view"),
+        ({"views": ["period"], "periods": ["1999"]}, "unknown period"),
+        ({"views": ["distribution"], "periods": ["2030"]}, "the other views have no periods"),
+        ({"views": ["period"], "include_non_standard": True}, "--include-non-standard belongs to the distribution"),
+        ({"views": ["deciders"], "include_atomic": True}, "--include-atomic belongs to"),
+        ({"views": ["tiers"], "concerns": ["Nowhere"]}, "--concern belongs to the events view"),
+        ({"views": ["tiers"], "one_line": True}, "--one-line belongs to the events view"),
+        ({"views": ["tiers"], "text": ["GDP"]}, "--text belongs to the events view"),
+        ({"views": ["tiers"], "group": True}, "--group belongs to the blind-spots view"),
+        ({"views": ["tiers"], "tiers": ["member"]}, "--tier belongs to the events view"),
+        ({"tiers": ["all"]}, "--tier belongs to the events view"),
+        ({"views": ["tiers"], "tiers": ["hidden"]}, "unknown tier"),
+        ({"entry": "Germany unites"}, "--entry belongs to the must-tell view"),
+        ({"field": "armies"}, "--field belongs to the nation-field view"),
+        ({"views": ["period"], "names": ["Japan"]}, "--name belongs to the names and nation-field views"),
+        ({"views": ["nation-field"], "names": ["Japan"]}, "needs --field and --name"),
+        ({"views": ["theme"]}, "needs --theme"),
+        ({"views": ["events"], "text": ["GDP,"]}, "--text"),
+    ],
+)
+def test_the_request_step_refuses_flags_its_views_cannot_take(flags: dict[str, Any], message: str) -> None:
+    tables = {"c": table()}
+    index = index_of(tables)
+
+    with pytest.raises(ViewError, match=message):
+        parse_request(Flags(**flags), index, tables, None, default_state(index), settings=SETTINGS)
+
+
+def test_the_request_step_filters_the_state_by_theme_and_asks_it_for_atomic_rows() -> None:
+    tables = {"c": table()}
+    index = index_of(tables)
+    present = sorted({row["type"] for row in tables["c"]})
+    themes = ThemeFile((Theme("Blocs", "Blocs.", (present[0], "nation.nothing")), Theme("Empty", "", ("x.y",))), ())
+    sources = Sources(themes=lambda: themes)
+
+    def parse(**flags: Any) -> Any:
+        return parse_request(Flags(**flags), index, tables, None, default_state(index), sources=sources)
+
+    request = parse(themes=["Blocs"], include_atomic=True)
+    assert (request.state.types, request.state.atomic, request.views) == ((present[0],), True, ())
+    with pytest.raises(ThemesError, match="unknown theme"):
+        parse(themes=["Nowhere"])
+    with pytest.raises(ThemesError, match="given twice"):
+        parse(themes=["Blocs,Blocs"])
+    with pytest.raises(ViewError, match="no event of the theme"):
+        parse(themes=["Empty"])
+    with pytest.raises(ViewError, match="narrative view"):
+        parse(views=["narrative"], themes=["Blocs"])

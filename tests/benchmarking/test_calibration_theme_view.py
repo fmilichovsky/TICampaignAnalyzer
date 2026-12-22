@@ -175,7 +175,7 @@ def test_a_campaign_without_a_list_says_so_and_the_view_needs_the_lists() -> Non
     )
 
     assert of(document)["campaigns"]["c"]["must_tell"] == {"list": False}
-    with pytest.raises(ViewError, match="need the must-tell lists"):
+    with pytest.raises(ViewError, match="no must-tell lists"):
         calibration_document(index, {"c": rows}, None, default_state(index), views=("theme",), themes=(BLOCS,))
 
 

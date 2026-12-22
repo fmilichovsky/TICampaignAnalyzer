@@ -164,7 +164,7 @@ def test_a_campaign_without_a_list_has_no_best_matches_and_the_view_needs_the_li
     index = index_of(found)
     state = override_state(default_state(index), index, bases=list(TRIED))
 
-    with pytest.raises(ViewError, match="need the must-tell lists"):
+    with pytest.raises(ViewError, match="no must-tell lists"):
         calibration_document(index, {"c": found}, None, state, views=("crowding",))
     absent = calibration_document(
         index,

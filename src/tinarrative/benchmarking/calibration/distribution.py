@@ -233,15 +233,13 @@ def render_distribution(view: Mapping[str, Any]) -> list[str]:
 
 @dataclass(frozen=True)
 class DistributionOptions:
-    """The distribution view's options: each campaign's non-standard marks from its profile, and whether a marked
-    campaign is kept (``--include-non-standard``)."""
+    """The distribution view's options: whether a campaign marked non-standard is kept (``--include-non-standard``)."""
 
-    non_standard: Mapping[str, Sequence[str]]
     include_non_standard: bool
 
 
 def _options(given: Given) -> DistributionOptions:
-    return DistributionOptions(given.non_standard, given.include_non_standard)
+    return DistributionOptions(given.include_non_standard)
 
 
 def _build(shared: Shared, options: DistributionOptions) -> dict[str, Any]:
@@ -250,7 +248,7 @@ def _build(shared: Shared, options: DistributionOptions) -> dict[str, Any]:
         shared.tables,
         shared.drafts,
         shared.state,
-        non_standard=options.non_standard,
+        non_standard=shared.sources.non_standard,
         include_non_standard=options.include_non_standard,
     )
 

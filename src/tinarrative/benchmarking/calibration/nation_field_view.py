@@ -149,26 +149,22 @@ def _text(value: Any) -> str:
 
 @dataclass(frozen=True)
 class NationFieldOptions:
-    """The nation-field view's options: the field it gives (``--field``), the names of its nations (``--name``) and
-    the saves' nation values it reads."""
+    """The nation-field view's options: the field it gives (``--field``) and the names of its nations (``--name``)."""
 
     field: str
     names: tuple[str, ...]
-    nations: NationSaves
 
 
 def _options(given: Given) -> NationFieldOptions:
     if given.field is None or not given.names:
         raise ViewError("the nation-field view needs --field and --name")
-    if given.nations is None:
-        raise ViewError("the nation-field view needs the saves' nation values")
-    return NationFieldOptions(given.field, tuple(items_of(given.names)), given.nations)
+    return NationFieldOptions(given.field, tuple(items_of(given.names)))
 
 
 def _build(shared: Shared, options: NationFieldOptions) -> dict[str, Any]:
     try:
         return nation_field_view(
-            shared.index, shared.tables, options.nations, shared.state.campaigns, options.names, options.field
+            shared.index, shared.tables, shared.sources.nations, shared.state.campaigns, options.names, options.field
         )
     except NationFieldError as error:
         raise ViewError(str(error)) from error

@@ -21,7 +21,7 @@ from tinarrative.benchmarking.calibration.replay import (
 )
 from tinarrative.benchmarking.calibration.smells import smell_text
 from tinarrative.benchmarking.calibration.themes import Theme
-from tinarrative.benchmarking.calibration.views import views_document
+from tinarrative.benchmarking.calibration.views import Request, Sources, document
 
 PROPOSAL: Final = "value proposal"
 """The ``Calibration:`` line's proposal: what the calibration state can try."""
@@ -67,8 +67,9 @@ def evidence_block(
     state, effect, coverage and, when drafts are declared, the draft shares. ``principles`` are identifiers from
     ``parse_principles``; ``themes`` are the themes a touched type may belong to, named on the Touches line."""
     result = replay(index, tables, state, drafts)
-    effect = views_document(
-        index, tables, drafts, state, views=EFFECT_VIEWS, state_hash=state_hash, must_tell=must_tell
+    effect = document(
+        Request(index, tables, drafts, state, EFFECT_VIEWS, sources=Sources(must_tell=lambda: must_tell)),
+        state_hash=state_hash,
     )
     touched = _touched(index, result, state)
     named = [theme.name for theme in themes if set(theme.event_types) & set(touched["types"])]

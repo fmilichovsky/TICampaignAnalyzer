@@ -11,7 +11,7 @@ import threading
 import time
 import webbrowser
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, TypeAlias, assert_never, cast
@@ -30,10 +30,10 @@ from .benchmarking.calibration import replay as calibration_replay
 from .benchmarking.calibration import server as calibration_server
 from .benchmarking.calibration import timing as calibration_timing
 from .benchmarking.calibration import views as calibration_views
-from .benchmarking.calibration.must_tell import MUST_TELL_FILE, MustTellError, parse_list
+from .benchmarking.calibration.must_tell import MUST_TELL_FILE, MustTellError
 from .benchmarking.calibration.must_tell import load_inputs as load_must_tell
 from .benchmarking.calibration.table import CalibrationTableError, read_nation_fields
-from .benchmarking.calibration.themes import THEMES_PATH, Theme, ThemeFile, ThemesError, load_themes, select_themes
+from .benchmarking.calibration.themes import THEMES_PATH, Theme, ThemeFile, ThemesError, load_themes
 from .benchmarking.manifest import (
     MANIFEST,
     non_standard_marks,
@@ -1254,36 +1254,37 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
             novelties=cast("list[str] | None", args.novelty) or [],
             adjustments=cast("list[str] | None", args.body_adjustment) or [],
         )
-        views = calibration_views.parse_views(cast("list[str] | None", args.view) or [])
-        themes = _named_themes(samples, cast("list[str] | None", args.theme) or [])
-        if themes:
-            state = calibration_views.themed_state(state, themes, tables)
-        calibration_views.refuse_type_filter(views, state)
-        tiers = calibration_views.parse_tiers(cast("list[str] | None", args.tier) or [])
-        periods = cast("list[str] | None", args.periods) or []
-        if not views and (args.period is not None or periods):
-            raise calibration_views.ViewError("--period and --periods choose the periods of a --view")
-        names = cast("list[str] | None", args.name) or []
-        if names and not views:
-            raise calibration_views.ViewError("--name belongs to the names and nation-field views")
-        if args.field is not None and not views:
-            raise calibration_views.ViewError("--field belongs to the nation-field view")
-        if args.entry is not None and not views:
-            raise calibration_views.ViewError("--entry belongs to the must-tell view")
-        concerns = cast("list[str] | None", args.concern) or []
-        if args.tier and not views:
-            raise calibration_views.ViewError("--tier belongs to the events view")
-        if args.text and "events" not in views:
-            raise calibration_views.ViewError("--text belongs to the events view")
-        if args.one_line and "events" not in views:
-            raise calibration_views.ViewError("--one-line belongs to the events view")
-        if args.group and "blind-spots" not in views:
-            raise calibration_views.ViewError("--group belongs to the blind-spots view")
-        if args.include_non_standard and "distribution" not in views:
-            raise calibration_views.ViewError("--include-non-standard belongs to the distribution view")
-        if args.include_atomic:
-            calibration_views.refuse_atomic(views)
-            state = replace(state, atomic=True)
+        campaigns = state.campaigns
+        sources = calibration_views.Sources(
+            must_tell=lambda: load_must_tell(samples, campaigns),
+            nations=lambda: {name: read_nation_fields(out, name) for name in campaigns},
+            non_standard=lambda: non_standard_marks(samples),
+            themes=lambda: _themes_file(samples),
+        )
+        request = calibration_views.parse_request(
+            calibration_views.Flags(
+                views=cast("list[str] | None", args.view) or [],
+                period=cast("str | None", args.period),
+                periods=cast("list[str] | None", args.periods) or [],
+                themes=cast("list[str] | None", args.theme) or [],
+                names=cast("list[str] | None", args.name) or [],
+                concerns=cast("list[str] | None", args.concern) or [],
+                entry=cast("str | None", args.entry),
+                tiers=cast("list[str] | None", args.tier) or [],
+                field=cast("str | None", args.field),
+                text=cast("list[str] | None", args.text) or [],
+                group=bool(args.group),
+                include_non_standard=bool(args.include_non_standard),
+                include_atomic=bool(args.include_atomic),
+                one_line=bool(args.one_line),
+            ),
+            index,
+            tables,
+            drafts,
+            state,
+            sources=sources,
+        )
+        state, views = request.state, request.views
         markdown = args.format == "markdown"
         if markdown and views:
             raise calibration_views.ViewError("--format markdown prints the evidence block, not views")
@@ -1304,36 +1305,7 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
                 themes=_all_themes(samples),
             )
         elif views:
-            document = calibration_views.views_document(
-                index,
-                tables,
-                drafts,
-                state,
-                views=views,
-                period=cast("str | None", args.period),
-                periods=periods,
-                state_hash=state_hash,
-                non_standard=non_standard_marks(samples),
-                include_non_standard=bool(args.include_non_standard),
-                must_tell=(
-                    load_must_tell(samples, state.campaigns)
-                    if any(view in views for view in calibration_views.MUST_TELL_VIEWS)
-                    else None
-                ),
-                themes=themes,
-                names=names,
-                concerns=concerns,
-                text=cast("list[str] | None", args.text) or [],
-                group=bool(args.group),
-                entry=cast("str | None", args.entry),
-                tiers=tiers,
-                field=cast("str | None", args.field),
-                nations=(
-                    {name: read_nation_fields(out, name) for name in state.campaigns}
-                    if "nation-field" in views
-                    else None
-                ),
-            )
+            document = calibration_views.document(request, state_hash=state_hash)
         else:
             result = calibration_replay.replay(index, tables, state, drafts)
     except (calibration_replay.ReplayError, CalibrationTableError, ThemesError) as error:
@@ -1374,14 +1346,7 @@ def _run_benchmark_calibrate_finalize(args: argparse.Namespace) -> int:
             raise MustTellError(f"{campaign} has no {MUST_TELL_FILE}")
         inputs = load_must_tell(samples, [campaign])
 
-        def read(text: str) -> dict[str, Any]:
-            listed = replace(inputs, lists={campaign: parse_list(text, campaign)})
-            document = calibration_views.views_document(
-                index, tables, drafts, state, views=("must-tell",), must_tell=listed
-            )
-            found: dict[str, Any] = document["views"]["must-tell"]["campaigns"][campaign]
-            return found
-
+        read = must_tell_finalize.list_reader(index, tables, drafts, state, inputs, campaign)
         finished = must_tell_finalize.finalize(path.read_text(encoding="utf-8"), read)
     except (calibration_replay.ReplayError, CalibrationTableError, ThemesError) as error:
         print(f"{command}: {error}", file=sys.stderr)
@@ -1414,15 +1379,6 @@ def _themes_file(samples: Path) -> ThemeFile:
 def _and_list(names: Sequence[str]) -> str:
     """``names`` as prose: commas, and ``and`` before the last."""
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
-
-
-def _named_themes(samples: Path, names: list[str]) -> tuple[Theme, ...]:
-    """The themes of the comma-separated, repeatable ``--theme`` values, read afresh from ``themes.toml`` beside
-    ``samples``; ``ThemesError`` for an unreadable file or an unknown or repeated name."""
-    chosen = [item.strip() for value in names for item in value.split(",") if item.strip()]
-    if not chosen:
-        return ()
-    return select_themes(_themes_file(samples), chosen)
 
 
 def _run_benchmark_calibrate_compare(args: argparse.Namespace) -> int:

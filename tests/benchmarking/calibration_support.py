@@ -13,10 +13,14 @@ from typing import Any
 from tests.fixtures import fixture_path
 from tinarrative.benchmarking.calibration import server
 from tinarrative.benchmarking.calibration.concerns import undeclared_roles
+from tinarrative.benchmarking.calibration.declaration import NationSaves, Sources
 from tinarrative.benchmarking.calibration.drafts import ROW_PREFIX, DraftShare, draft_row_id
+from tinarrative.benchmarking.calibration.must_tell import MustTellInputs
+from tinarrative.benchmarking.calibration.periods import SpanSettings
 from tinarrative.benchmarking.calibration.replay import ReplayState, default_state, replay
 from tinarrative.benchmarking.calibration.table import build_index, layers, reason_entry, type_kinds
-from tinarrative.benchmarking.calibration.views import views_document
+from tinarrative.benchmarking.calibration.themes import Theme, ThemeFile
+from tinarrative.benchmarking.calibration.views import Flags, Request, document, parse_request
 from tinarrative.kinds.registry import kind_for
 from tinarrative.model.body_significance import BodySignificance
 from tinarrative.model.events import ROLE_ORDER, SCORE_BANDS, Significance
@@ -593,8 +597,64 @@ def calibration_document(
     state: ReplayState,
     *,
     views: Sequence[str],
-    **options: Any,
+    settings: SpanSettings | None = None,
+    state_hash: str = "",
+    must_tell: MustTellInputs | None = None,
+    nations: NationSaves | None = None,
+    non_standard: Mapping[str, Sequence[str]] | None = None,
+    themes: Sequence[Theme] = (),
+    tiers: Sequence[str] = (),
+    **flags: Any,
 ) -> dict[str, Any]:
-    """The JSON document of ``views`` at ``state``; the one way the calibration view tests build a document. ``options``
-    are the view flags (``period``, ``tiers``, ``must_tell``, ``themes`` and the rest)."""
-    return views_document(index, tables, drafts, state, views=views, **options)
+    """The JSON document of ``views`` at ``state`` through the request step; the one way the calibration view tests
+    build a document. ``flags`` are the other ``Flags``; ``themes`` and ``tiers`` are given parsed, and the sources
+    in memory."""
+    return document(
+        calibration_request(
+            index,
+            tables,
+            drafts,
+            state,
+            views=views,
+            settings=settings,
+            must_tell=must_tell,
+            nations=nations,
+            non_standard=non_standard,
+            themes=themes,
+            tiers=tiers,
+            **flags,
+        ),
+        state_hash=state_hash,
+    )
+
+
+def calibration_request(
+    index: Mapping[str, Any],
+    tables: Mapping[str, Sequence[dict[str, Any]]],
+    drafts: Mapping[str, Sequence[dict[str, Any]]] | None,
+    state: ReplayState,
+    *,
+    views: Sequence[str] = (),
+    settings: SpanSettings | None = None,
+    must_tell: MustTellInputs | None = None,
+    nations: NationSaves | None = None,
+    non_standard: Mapping[str, Sequence[str]] | None = None,
+    themes: Sequence[Theme] = (),
+    tiers: Sequence[str] = (),
+    **flags: Any,
+) -> Request:
+    """``parse_request`` of the view flags with the sources in memory: ``themes`` are the themes file and named by
+    ``--theme``, and ``tiers`` are parsed tiers given by their ``--tier`` spelling."""
+    sources = Sources(
+        must_tell=None if must_tell is None else lambda: must_tell,
+        nations=None if nations is None else lambda: nations,
+        non_standard=None if non_standard is None else lambda: non_standard,
+        themes=lambda: ThemeFile(tuple(themes), ()),
+    )
+    given = Flags(
+        views=list(views),
+        themes=[theme.name for theme in themes],
+        tiers=[tier.replace(" ", "-") for tier in tiers],
+        **flags,
+    )
+    return parse_request(given, index, tables, drafts, state, sources=sources, settings=settings)

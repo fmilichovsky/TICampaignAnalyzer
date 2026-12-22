@@ -49,7 +49,7 @@ def _must_tell(shared: Shared, options: MustTellOptions) -> dict[str, Any]:
 
 MUST_TELL: Declaration[MustTellOptions] = Declaration(
     name="must-tell",
-    traits=Traits(untyped=True, must_tell=True),
+    traits=Traits(untyped=True),
     options=_must_tell_options,
     build=_must_tell,
     render=lambda view, printing: ["", *render_must_tell(view, printing.code_state)],
@@ -89,7 +89,7 @@ def _grouped(view: Mapping[str, Any]) -> dict[str, Any]:
 
 BLIND_SPOTS: Declaration[BlindSpotsOptions] = Declaration(
     name="blind-spots",
-    traits=Traits(untyped=True, must_tell=True),
+    traits=Traits(untyped=True),
     options=_blind_spots_options,
     build=_blind_spots,
     render=lambda view, printing: ["", *render_blind_spots(view)],
@@ -137,7 +137,7 @@ def _crowding(shared: Shared, options: None) -> dict[str, Any]:
 
 CROWDING: Declaration[None] = Declaration(
     name="crowding",
-    traits=Traits(per_period=True, must_tell=True),
+    traits=Traits(per_period=True),
     options=no_options,
     build=_crowding,
     render=lambda view, printing: ["", *render_crowding(view, printing.code_state)],
@@ -179,7 +179,7 @@ def _smells(shared: Shared, options: None) -> dict[str, Any]:
 
 SMELLS: Declaration[None] = Declaration(
     name="smells",
-    traits=Traits(must_tell=True),
+    traits=Traits(),
     options=no_options,
     build=_smells,
     render=lambda view, printing: ["", *render_smells(view, printing.code_state)],
@@ -194,7 +194,7 @@ def _narrative(shared: Shared, options: None) -> dict[str, Any]:
 
 NARRATIVE: Declaration[None] = Declaration(
     name="narrative",
-    traits=Traits(untyped=True, must_tell=True),
+    traits=Traits(untyped=True),
     options=no_options,
     build=_narrative,
     render=lambda view, printing: ["", *render_narrative(view)],

@@ -14,7 +14,7 @@ from tinarrative.benchmarking.calibration.coverage import Tables, coverage_delta
 from tinarrative.benchmarking.calibration.must_tell import load_inputs
 from tinarrative.benchmarking.calibration.readout import READOUT_TITLE, override_state, render_text
 from tinarrative.benchmarking.calibration.replay import default_state, encode_state, load, replay
-from tinarrative.benchmarking.calibration.views import parse_views, render_views, views_document
+from tinarrative.benchmarking.calibration.views import Request, Sources, document, parse_views, render_views
 from tinarrative.benchmarking.manifest import non_standard_marks
 
 AS_FOUND_FILE: Final = "as-found.md"
@@ -69,17 +69,9 @@ def as_found_report(
     must_tell = load_inputs(samples, state.campaigns)
     views = parse_views([*AS_FOUND_VIEWS, *(["must-tell"] if must_tell.lists[campaign] is not None else [])])
     if any(row["intervals"] for row in tables[campaign]):
-        document = views_document(
-            index,
-            tables,
-            drafts,
-            state,
-            views=views,
-            state_hash=state_hash,
-            non_standard=non_standard_marks(samples),
-            must_tell=must_tell,
-        )
-        shown = ["```text", render_views(document).rstrip("\n"), "```"]
+        sources = Sources(must_tell=lambda: must_tell, non_standard=lambda: non_standard_marks(samples))
+        found = document(Request(index, tables, drafts, state, views, sources=sources), state_hash=state_hash)
+        shown = ["```text", render_views(found).rstrip("\n"), "```"]
     else:
         # A campaign of one save has no interval to place events in; what the readout found still stands.
         shown = ["The campaign has no interval, so no view can place its events."]

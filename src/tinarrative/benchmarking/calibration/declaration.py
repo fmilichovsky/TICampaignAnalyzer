@@ -6,13 +6,13 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from dataclasses import field as dataclass_field
 from functools import cached_property
 from typing import Any, Generic, TypeVar
 
 from tinarrative.benchmarking.calibration.counting import (
     CampaignPeriods,
     Counted,
+    ViewError,
     campaign_periods,
     count_campaign,
     narrative_rows,
@@ -23,7 +23,7 @@ from tinarrative.benchmarking.calibration.crowding import Placement
 from tinarrative.benchmarking.calibration.must_tell import MustTellInputs, MustTellReading, must_tell_reading
 from tinarrative.benchmarking.calibration.periods import SpanSettings
 from tinarrative.benchmarking.calibration.replay import Replay, ReplayState, default_state, replay
-from tinarrative.benchmarking.calibration.themes import Theme
+from tinarrative.benchmarking.calibration.themes import Theme, ThemeFile
 
 NationSaves = Mapping[str, Sequence[Mapping[str, Any]]]
 """Per campaign, its saves' ``nation_fields`` entries (``table.nation_field_saves``)."""
@@ -42,13 +42,11 @@ class Traits:
     """Lists the atomic and reconstructed rows when asked (``--include-atomic``)."""
     untyped: bool = False
     """Reads every event type: a type filter (``--type``, ``--theme``) is refused with it."""
-    must_tell: bool = False
-    """Reads the must-tell lists."""
 
 
 @dataclass(frozen=True)
 class Given:
-    """The per-view values ``views_document`` takes, from which each chosen view builds its own options."""
+    """The view flags of a request, parsed, from which each chosen view builds its own options."""
 
     themes: Sequence[Theme] = ()
     names: Sequence[str] = ()
@@ -56,16 +54,16 @@ class Given:
     entry: str | None = None
     tiers: Sequence[str] = ("top-level",)
     field: str | None = None
-    nations: NationSaves | None = None
     text: Sequence[str] = ()
     group: bool = False
-    non_standard: Mapping[str, Sequence[str]] = dataclass_field(default_factory=dict)
     include_non_standard: bool = False
+    one_line: bool = False
 
     def flags(self) -> tuple[str, ...]:
         """The view flags given a value other than their default, in the order their ownership is checked."""
         given = {
             "--text": bool(self.text),
+            "--one-line": self.one_line,
             "--group": self.group,
             "--name": bool(self.names),
             "--field": self.field is not None,
@@ -75,6 +73,51 @@ class Given:
             "--include-non-standard": self.include_non_standard,
         }
         return tuple(flag for flag, on in given.items() if on)
+
+
+class Sources:
+    """What views read from outside the calibration table, each loaded on first use: the must-tell lists, the saves'
+    nation values (``table.read_nation_fields``), each campaign's non-standard marks and the themes file. A source
+    left out is a ``ViewError`` for a view that reads it, but for the marks, which default to none."""
+
+    def __init__(
+        self,
+        *,
+        must_tell: Callable[[], MustTellInputs] | None = None,
+        nations: Callable[[], NationSaves] | None = None,
+        non_standard: Callable[[], Mapping[str, Sequence[str]]] | None = None,
+        themes: Callable[[], ThemeFile] | None = None,
+    ) -> None:
+        self._must_tell = must_tell
+        self._nations = nations
+        self._non_standard = non_standard
+        self._themes = themes
+
+    @cached_property
+    def must_tell(self) -> MustTellInputs:
+        """The must-tell lists and what the must-tell match reads besides the table."""
+        if self._must_tell is None:
+            raise ViewError("no must-tell lists to read")
+        return self._must_tell()
+
+    @cached_property
+    def nations(self) -> NationSaves:
+        """Per campaign, its saves' nation values."""
+        if self._nations is None:
+            raise ViewError("no saves' nation values to read")
+        return self._nations()
+
+    @cached_property
+    def non_standard(self) -> Mapping[str, Sequence[str]]:
+        """Each campaign's non-standard marks from its profile."""
+        return {} if self._non_standard is None else self._non_standard()
+
+    @cached_property
+    def themes(self) -> ThemeFile:
+        """The themes file."""
+        if self._themes is None:
+            raise ViewError("no themes file to read")
+        return self._themes()
 
 
 @dataclass(frozen=True)
@@ -88,7 +131,7 @@ class Printing:
 
 class Shared:
     """What several views read at one replayed state, each part computed on first use. ``chosen`` are the period keys
-    the per-period views keep; ``must_tell`` is read only by a view that reads the must-tell lists."""
+    the per-period views keep; ``sources`` is what views read besides the table."""
 
     def __init__(
         self,
@@ -100,7 +143,7 @@ class Shared:
         period: str | None,
         settings: SpanSettings | None,
         chosen: frozenset[str],
-        must_tell: MustTellInputs | None,
+        sources: Sources,
     ) -> None:
         self.index = index
         self.tables = tables
@@ -109,7 +152,7 @@ class Shared:
         self.period = period
         self.settings = settings
         self.chosen = chosen
-        self._must_tell = must_tell
+        self.sources = sources
 
     @cached_property
     def tried(self) -> ReplayState:
@@ -177,8 +220,7 @@ class Shared:
     @property
     def must_tell(self) -> MustTellInputs:
         """The must-tell lists and what the must-tell match reads besides the table."""
-        assert self._must_tell is not None, "the request checks that a must-tell view has the lists"
-        return self._must_tell
+        return self.sources.must_tell
 
     @cached_property
     def reading(self) -> MustTellReading:
