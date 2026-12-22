@@ -26,7 +26,7 @@ from ..model.events import SIGNIFICANCE_ORDER, Event, Role, Significance, Signif
 from ..model.kinds import EventKind, Measure, PlaceOf, Rule, Scaling, ShareOf
 from ..model.snapshot import SaveSnapshot, is_established
 from ..model.values import FrozenMap, Observed, number
-from .contributions import body_points, counted, highest_tier, own_score
+from .contributions import body_points, counted, highest_tier, kept_own, own_score
 from .milestones import MILESTONE_TEMPLATES, milestone_of
 from .novelty import lift
 from .scalings import SCALINGS, ScalingSpec, decided_outright, scale
@@ -644,7 +644,19 @@ class EventScore:
     @property
     def raised_own(self) -> int | None:
         """The own score where the cited events raised ``score`` above it, as ``Event.own`` holds it."""
-        return self.own if self.own < self.score else None
+        return kept_own(self.own, self.score)
+
+    def applied_to(self, event: Event) -> Event:
+        """``event`` carrying this score: its significance, score, basis, context rule, contributions and own."""
+        return replace(
+            event,
+            significance=Significance.of(self.score),
+            score=self.score,
+            significance_basis=self.basis,
+            context_rule=self.rule,
+            contributions=self.contributions,
+            own=self.raised_own,
+        )
 
 
 def score_event(
@@ -728,12 +740,4 @@ def assign_significance(
 def _ranked(event: Event, known: Mapping[str, Event], shares: IntervalShares, lookup: Lookup) -> Event:
     cited = tuple(known[item] for item in event.constituents if item in known)
     scored = score_event(_kind(event), event, cited, shares=shares, lookup=lookup, floored=False)
-    return replace(
-        event,
-        significance=Significance.of(scored.score),
-        score=scored.score,
-        significance_basis=scored.basis,
-        context_rule=scored.rule,
-        contributions=scored.contributions,
-        own=scored.raised_own,
-    )
+    return scored.applied_to(event)

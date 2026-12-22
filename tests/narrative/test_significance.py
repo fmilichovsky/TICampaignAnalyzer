@@ -781,6 +781,10 @@ def test_the_share_is_the_size_contribution_and_a_cited_score_only_raises_the_se
     raised = score_event(kind, event, (defining,), shares=interval)
     assert (raised.score, raised.own, raised.raised_own) == (SCORE_MAX, micro.own, micro.own)
     assert score_event(kind, event).score == kind.base.base
+    applied = raised.applied_to(event)
+    assert (applied.score, applied.significance, applied.own) == (SCORE_MAX, Significance.of(SCORE_MAX), micro.own)
+    assert (applied.significance_basis, applied.context_rule) == (raised.basis, raised.rule)
+    assert applied.contributions == raised.contributions
 
 
 def test_a_space_program_is_major_only_when_the_nation_entered_a_top() -> None:

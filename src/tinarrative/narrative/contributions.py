@@ -12,7 +12,7 @@ from ..model.contributions import Source
 from ..model.events import SCORE_MAX, Significance
 from .scalings import LEVEL_POINTS, floor
 
-__all__ = ["TIERS", "body_points", "counted", "highest_tier", "own_score", "raised"]
+__all__ = ["TIERS", "body_points", "counted", "highest_tier", "kept_own", "own_score", "raised"]
 
 TIERS: tuple[BodySignificance, ...] = tuple(BodySignificance)
 """The tiers, least significant first."""
@@ -49,6 +49,11 @@ def raised(own: int, source: Source, points: int) -> int:
     if Significance.of(own) is Significance.TRIVIAL and not source.moves_trivial:
         return own
     return min(SCORE_MAX, own + points)
+
+
+def kept_own(own: int, score: int) -> int | None:
+    """``own`` where the cited events raised ``score`` above it, as ``Event.own`` holds it, else ``None``."""
+    return own if own < score else None
 
 
 def body_points(levels: Mapping[str, int], tier: str) -> int:

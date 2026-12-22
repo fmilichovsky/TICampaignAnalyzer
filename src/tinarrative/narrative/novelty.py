@@ -14,7 +14,7 @@ from ..model.contributions import Contribution, Source
 from ..model.events import Event, Significance
 from ..model.kinds import EventKind, Novelty
 from .chronology import chronological
-from .contributions import raised
+from .contributions import kept_own, raised
 from .scalings import LEVEL_POINTS
 
 Kinds = Callable[[str], EventKind | None]
@@ -87,5 +87,5 @@ def _with_lift(event: Event, novelty: Novelty, occurrence: int) -> Event:
         score=score,
         significance=Significance.of(score),
         contributions=(*event.contributions, contribution),
-        own=own if own < score else None,
+        own=kept_own(own, score),
     )
