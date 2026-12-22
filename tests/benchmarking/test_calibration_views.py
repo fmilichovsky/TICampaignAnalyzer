@@ -27,11 +27,11 @@ from tests.benchmarking.calibration_support import (
 from tests.benchmarking.calibration_support import INDEX as SUPPORT_INDEX
 from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
+from tinarrative.benchmarking.calibration.events_view import EVENTS_CAP
 from tinarrative.benchmarking.calibration.periods import SpanSettings
 from tinarrative.benchmarking.calibration.readout import override_state
 from tinarrative.benchmarking.calibration.replay import default_state, replay
 from tinarrative.benchmarking.calibration.views import (
-    EVENTS_CAP,
     TIERS,
     ViewError,
     campaign_periods,
@@ -505,7 +505,7 @@ def test_the_deciders_view_follows_the_type_filter_and_shows_deltas(assert_golde
 
 
 def test_text_matches_reads_the_label_and_every_entity_name_case_insensitively() -> None:
-    from tinarrative.benchmarking.calibration.views import text_matches
+    from tinarrative.benchmarking.calibration.events_view import text_matches
 
     row = {
         "label": "Alien Administration annexed 1 region of Türkiye",
