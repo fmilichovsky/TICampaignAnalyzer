@@ -346,15 +346,7 @@ class NarrativeBuilder:
         scored = score_event(
             kind, event, cited, shares=self._shares.get(intervals[0]), last=self._shares.get(intervals[-1])
         )
-        return replace(
-            event,
-            significance=Significance.of(scored.score),
-            score=scored.score,
-            significance_basis=scored.basis,
-            context_rule=scored.rule,
-            contributions=scored.contributions,
-            own=scored.raised_own,
-        )
+        return scored.applied_to(event)
 
     def summarized(
         self,
