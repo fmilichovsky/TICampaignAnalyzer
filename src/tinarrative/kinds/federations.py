@@ -5,7 +5,7 @@ from __future__ import annotations
 from ..model.entities import EntityDomain, EntityRef
 from ..model.events import Event, Role, Significance
 from ..model.kinds import UNEXAMINED, EventKind, Scaling, ShareOf
-from .narrative import count, narrative_kind, role
+from .narrative import count, role
 from .text import attribute_label, list_changed, plain, subject_label
 
 
@@ -83,7 +83,7 @@ def _lifecycle(event: Event) -> str:
     )
 
 
-LIFECYCLE = narrative_kind(
+LIFECYCLE = EventKind(
     "federation.lifecycle",
     _lifecycle,
     required=frozenset({"members_initial", "member_changes", "members_final", "metric_shifts"}),
@@ -93,6 +93,7 @@ LIFECYCLE = narrative_kind(
     scaling=Scaling.POWER,
     exclusive_constituents=True,
     shared_roles=frozenset({Role.SIDE}),
+    narrative=True,
 )
 
 KINDS = (APPEARED, DISAPPEARED, MEMBERS_CHANGED, RENAMED, NATION_FEDERATION_CHANGED, LIFECYCLE)

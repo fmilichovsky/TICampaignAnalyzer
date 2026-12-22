@@ -289,3 +289,18 @@ def test_the_kinds_declare_how_their_roles_with_several_holders_divide_into_stat
 def test_a_role_is_split_or_shared_on_a_narrative_event_kind_only(declared: dict[str, Any], problem: str) -> None:
     with pytest.raises(ValueError, match=problem):
         replace(KIND, **declared)
+
+
+@pytest.mark.parametrize("narrative", [True, False])
+def test_a_kind_requiring_metric_shifts_allows_their_omission_count(narrative: bool) -> None:
+    kind = EventKind(
+        "fixture.shifts",
+        lambda event: event.id,
+        required=frozenset({"metric_shifts"}),
+        optional=frozenset({"note"}),
+        base=None,
+        reason=UNEXAMINED,
+        narrative=narrative,
+    )
+    assert kind.optional == {"note", "metric_shifts_omitted"}
+    assert "metric_shifts_omitted" not in replace(KIND, optional=frozenset()).optional

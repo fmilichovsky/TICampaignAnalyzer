@@ -11,7 +11,7 @@ from ..model.events import Event, Role, Significance
 from ..model.kinds import UNEXAMINED, EventKind, Reason, Rule, Scaling, ShareOf
 from ..model.principles import Principle
 from ..model.values import Unknown
-from .narrative import TRANSFERRED, count, has_role, narrative_kind, role
+from .narrative import TRANSFERRED, count, has_role, role
 from .text import (
     TRANSITION,
     attribute_label,
@@ -594,7 +594,7 @@ def _ranking_changed(event: Event) -> str:
     return f"Top {attribute_label(event, 'top')} by {attribute_text(event, 'metric')} changed"
 
 
-EXPANSION = narrative_kind(
+EXPANSION = EventKind(
     "nation.expansion",
     _expansion,
     required=frozenset({"losers", "regions", "region_count", "conquered_on", "mode", "metric_shifts"}),
@@ -604,8 +604,9 @@ EXPANSION = narrative_kind(
     scaling=Scaling.POPULATION,
     exclusive_constituents=True,
     split_roles=frozenset({Role.TARGET}),
+    narrative=True,
 )
-CESSION = narrative_kind(
+CESSION = EventKind(
     "nation.cession",
     _cession,
     required=frozenset({"regions", "region_count", "allied", "shared_federation", "metric_shifts"}),
@@ -614,8 +615,9 @@ CESSION = narrative_kind(
     share=ShareOf.REGIONS,
     scaling=Scaling.POPULATION,
     exclusive_constituents=True,
+    narrative=True,
 )
-MERGER = narrative_kind(
+MERGER = EventKind(
     "nation.merger",
     _merger,
     required=frozenset(
@@ -627,12 +629,13 @@ MERGER = narrative_kind(
     scaling=Scaling.POWER,
     exclusive_constituents=True,
     split_roles=frozenset({Role.TARGET}),
+    narrative=True,
 )
 _INDEPENDENCE = frozenset({"parents", "releasing_nation", "executive_faction", "metric_shifts"})
 _FOUNDING = frozenset({"claims"})
 """The regions a nation was formed claiming: its claims changes while it held no regions, up to its independence."""
 # Trivial: the independence or claims change they cite sets their level.
-RELEASE = narrative_kind(
+RELEASE = EventKind(
     "nation.release",
     _release,
     required=_INDEPENDENCE,
@@ -641,8 +644,9 @@ RELEASE = narrative_kind(
     reason=UNEXAMINED,
     share=ShareOf.INDEPENDENT_NATION,
     scaling=Scaling.POWER,
+    narrative=True,
 )
-BREAKAWAY = narrative_kind(
+BREAKAWAY = EventKind(
     "nation.breakaway",
     _breakaway,
     required=_INDEPENDENCE,
@@ -652,8 +656,9 @@ BREAKAWAY = narrative_kind(
     share=ShareOf.INDEPENDENT_NATION,
     scaling=Scaling.POWER,
     split_roles=frozenset({Role.TARGET}),
+    narrative=True,
 )
-CLAIMS_DECLARED = narrative_kind(
+CLAIMS_DECLARED = EventKind(
     "nation.claims_declared",
     _claims_declared,
     required=frozenset({"regions", "metric_shifts"}),
@@ -662,12 +667,13 @@ CLAIMS_DECLARED = narrative_kind(
     share=ShareOf.REGIONS,
     scaling=Scaling.POPULATION,
     split_roles=frozenset({Role.TARGET}),
+    narrative=True,
 )
 
 _BAND_SHIFT = SHIFTED | {"statistic", "before", "after", "from_band", "to_band", "bands_crossed"}
 BAND_SHIFTS: Mapping[str, EventKind] = MappingProxyType(
     {
-        statistic: narrative_kind(
+        statistic: EventKind(
             event_type,
             _band_shift,
             required=_BAND_SHIFT,
@@ -677,6 +683,7 @@ BAND_SHIFTS: Mapping[str, EventKind] = MappingProxyType(
             rule=Rule.BAND_SHIFT,
             share=ShareOf.ACTOR,
             scaling=Scaling.POWER,
+            narrative=True,
         )
         for statistic, event_type in (
             ("unrest", "nation.unrest_shift"),
@@ -690,15 +697,16 @@ BAND_SHIFTS: Mapping[str, EventKind] = MappingProxyType(
 )
 """The band-shift kind of each banded statistic."""
 
-POPULATION_COLLAPSE = narrative_kind(
+POPULATION_COLLAPSE = EventKind(
     "nation.population_collapse",
     _population_collapse,
     required=SHIFTED | {"before", "after", "residual", "relative_change", "nuked_regions", "nuclear_strikes", "causes"},
     base=Significance.MAJOR,
     reason=UNEXAMINED,
     rule=Rule.COLLAPSE_AFTER_STRIKES,
+    narrative=True,
 )
-ECONOMIC_TRAJECTORY = narrative_kind(
+ECONOMIC_TRAJECTORY = EventKind(
     "nation.economic_trajectory",
     _economic_trajectory,
     required=frozenset(
@@ -718,8 +726,9 @@ ECONOMIC_TRAJECTORY = narrative_kind(
     reason=UNEXAMINED,
     share=ShareOf.ACTOR,
     scaling=Scaling.POWER,
+    narrative=True,
 )
-POLLUTION_DECLINE = narrative_kind(
+POLLUTION_DECLINE = EventKind(
     "nation.pollution_decline",
     _pollution_decline,
     required=frozenset({"first_value", "last_value", "gdp_rank"}),
@@ -731,8 +740,9 @@ POLLUTION_DECLINE = narrative_kind(
     ),
     share=ShareOf.ACTOR,
     scaling=Scaling.POWER,
+    narrative=True,
 )
-EMISSIONS_NEUTRAL = narrative_kind(
+EMISSIONS_NEUTRAL = EventKind(
     "nation.emissions_neutral",
     _emissions_neutral,
     required=frozenset({"before", "gdp_rank"}),
@@ -744,8 +754,9 @@ EMISSIONS_NEUTRAL = narrative_kind(
     ),
     share=ShareOf.ACTOR,
     scaling=Scaling.POWER,
+    narrative=True,
 )
-DIPLOMATIC_REALIGNMENT = narrative_kind(
+DIPLOMATIC_REALIGNMENT = EventKind(
     "nation.diplomatic_realignment",
     _diplomatic_realignment,
     required=SHIFTED
@@ -765,12 +776,13 @@ DIPLOMATIC_REALIGNMENT = narrative_kind(
     share=ShareOf.ACTOR,
     scaling=Scaling.POWER,
     split_roles=frozenset({Role.TARGET}),
+    narrative=True,
 )
 _ARSENAL = frozenset({"before", "after", "gdp_rank", "strength_rank"})
 _SPENT = frozenset({"spent"})
 """The warheads the nation's nuclear strikes used, or may have used where a strike names no launcher: part of the
 fall, not dismantled; omitted when none."""
-NUCLEAR_ARMAMENT = narrative_kind(
+NUCLEAR_ARMAMENT = EventKind(
     "nation.nuclear_armament",
     _nuclear_arsenal("armed with nuclear weapons"),
     required=_ARSENAL,
@@ -779,8 +791,9 @@ NUCLEAR_ARMAMENT = narrative_kind(
     reason=UNEXAMINED,
     share=ShareOf.NUCLEAR_ARC,
     scaling=Scaling.NUCLEAR,
+    narrative=True,
 )
-NUCLEAR_BUILDUP = narrative_kind(
+NUCLEAR_BUILDUP = EventKind(
     "nation.nuclear_buildup",
     _nuclear_arsenal("built up its nuclear arsenal"),
     required=_ARSENAL,
@@ -789,8 +802,9 @@ NUCLEAR_BUILDUP = narrative_kind(
     reason=UNEXAMINED,
     share=ShareOf.NUCLEAR_ARC,
     scaling=Scaling.NUCLEAR,
+    narrative=True,
 )
-NUCLEAR_DISARMAMENT = narrative_kind(
+NUCLEAR_DISARMAMENT = EventKind(
     "nation.nuclear_disarmament",
     _nuclear_arsenal("dismantled its nuclear arsenal"),
     required=_ARSENAL,
@@ -799,8 +813,9 @@ NUCLEAR_DISARMAMENT = narrative_kind(
     reason=UNEXAMINED,
     share=ShareOf.NUCLEAR_ARC,
     scaling=Scaling.NUCLEAR,
+    narrative=True,
 )
-NUCLEAR_STRIKE = narrative_kind(
+NUCLEAR_STRIKE = EventKind(
     "nation.nuclear_strike",
     _nuclear_strike,
     required=frozenset({"detonations", "wars"}),
@@ -811,8 +826,9 @@ NUCLEAR_STRIKE = narrative_kind(
         "a nuclear weapon fired at a region shakes the world whoever fires it and wherever it lands",
         revision=1,
     ),
+    narrative=True,
 )
-SPACE_PROGRAM_GROWTH = narrative_kind(
+SPACE_PROGRAM_GROWTH = EventKind(
     "nation.space_program_growth",
     _space_program_growth,
     required=frozenset(
@@ -825,22 +841,25 @@ SPACE_PROGRAM_GROWTH = narrative_kind(
     base=Significance.MINOR,
     reason=UNEXAMINED,
     rule=Rule.ENTERED_TOP,
+    narrative=True,
 )
-SPACE_DEFENCES_ESTABLISHED = narrative_kind(
+SPACE_DEFENCES_ESTABLISHED = EventKind(
     "nation.space_defences_established",
     _space_defences_established,
     required=frozenset({"regions"}),
     optional=TRANSFERRED,
     base=Significance.MAJOR,
     reason=UNEXAMINED,
+    narrative=True,
 )
-RANKING_CHANGED = narrative_kind(
+RANKING_CHANGED = EventKind(
     "world.ranking_changed",
     _ranking_changed,
     required=frozenset({"metric", "top", "entrants", "leavers"}),
     base=Significance.MAJOR,
     reason=UNEXAMINED,
     shared_roles=frozenset({Role.BENEFICIARY, Role.LOSER}),
+    narrative=True,
 )
 
 KINDS = (

@@ -18,7 +18,6 @@ from tests.narrative.support import (
     situation,
     state_change,
 )
-from tinarrative.kinds.narrative import narrative_kind
 from tinarrative.kinds.space import FLEET_BUILDUP
 from tinarrative.model.entities import EntityRef
 from tinarrative.model.events import Confidence, DateBasis, Event, EventSource, EventStatus, Role, Significance
@@ -43,8 +42,8 @@ GERMANY = nation("1", "Germany")
 FRANCE = nation("2", "France")
 RULE = GroupRule("changes", "nation.changed")
 CHANGED_ARC = narrative_fixture_kind("nation.changed.arc")
-SCORED_ARC = narrative_kind(
-    "nation.scored.arc", lambda event: event.id, frozenset(), base=Significance.MAJOR, reason=UNEXAMINED
+SCORED_ARC = EventKind(
+    "nation.scored.arc", lambda event: event.id, frozenset(), base=Significance.MAJOR, reason=UNEXAMINED, narrative=True
 )
 
 
@@ -565,8 +564,13 @@ def test_days_between_measures_game_days() -> None:
     assert days_between("not a date", K1) is None
 
 
-TALLIED_ARC = narrative_kind(
-    "nation.tallied.arc", lambda event: event.id, frozenset({"count"}), base=Significance.TRIVIAL, reason=UNEXAMINED
+TALLIED_ARC = EventKind(
+    "nation.tallied.arc",
+    lambda event: event.id,
+    frozenset({"count"}),
+    base=Significance.TRIVIAL,
+    reason=UNEXAMINED,
+    narrative=True,
 )
 
 

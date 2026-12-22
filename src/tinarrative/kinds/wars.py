@@ -6,7 +6,7 @@ from ..model.entities import EntityDomain
 from ..model.events import Event, Role, Significance
 from ..model.kinds import UNEXAMINED, EventKind, Scaling, ShareOf, Template
 from ..model.values import Unknown
-from .narrative import narrative_kind, role
+from .narrative import role
 from .text import attribute_label, attribute_text, list_changed, plain, region_count, subject_label, transition_label
 
 
@@ -122,7 +122,7 @@ def _war_arc(event: Event) -> str:
     return text
 
 
-ARC = narrative_kind(
+ARC = EventKind(
     "war.arc",
     _war_arc,
     required=frozenset(
@@ -145,6 +145,7 @@ ARC = narrative_kind(
     share=ShareOf.WAR_SIDES,
     scaling=Scaling.POWER,
     shared_roles=frozenset({Role.ACTOR, Role.TARGET}),
+    narrative=True,
 )
 
 KINDS = (
