@@ -155,7 +155,8 @@ _Avoid_: unreleased nation, dormant nation, formable nation
 **World area**:
 A fixed part of the Earth's map, about a continent in size, that every region belongs to, such as Africa or Russia
 and Central Asia. A nation is in the world area of its capital, so a nation that spans several areas still has one,
-and a nation without a capital has none. A takeover wave is one faction's takeovers within one world area.
+and a nation without a capital has none. A takeover wave is one faction's takeovers within one world area. What
+happens in a region, such as alien activity, is in that region's own world area, whatever nation holds it.
 _Avoid_: region (a province of a nation), continent (the Middle East is not one), bloc (a federation)
 
 ### Control of nations
@@ -176,6 +177,25 @@ A councilor mission that redistributes a nation's control points to the factions
 bonus point for the faction that ran it. A takeover it causes, and only that takeover, accounts for the coup's effect
 on the nation's statistics. A regime change, the government a war's winner installs in the loser, is handled the same
 way.
+
+### Alien activity on Earth
+
+**Crashdown**:
+A downed alien craft coming to rest in a region. Only its arrival is told.
+_Avoid_: splashdown, UFO crash site
+
+**Landing**:
+Aliens delivering armies from space into a region, at one point in time. What becomes of the armies is not part of it.
+_Avoid_: invasion, drop
+
+**Megafauna**:
+Alien organisms spawned from alien flora in a region. No one delivers them, so they are neither a landing nor an alien
+army.
+_Avoid_: alien army, monsters
+
+**Alien facility**:
+A structure the aliens build in a region. Its building and its destruction are each told.
+_Avoid_: alien base, alien installation
 
 ### Space warfare
 
