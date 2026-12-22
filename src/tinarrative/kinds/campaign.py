@@ -131,13 +131,17 @@ GLOBAL_VALUES_DISAPPEARED = EventKind(
     base=Significance.MINOR,
     reason=UNEXAMINED,
 )
-# Campaign-wide firsts, nuclear use and climate stages are what a history reports.
+# Nuclear use and climate stages are what a history reports; campaign-wide firsts are episodes it recalls.
 GLOBAL_MILESTONE_RECORDED = EventKind(
     "campaign.global_milestone_recorded",
     _milestone_recorded,
     required=frozenset({"milestone", "faction"}),
-    base=Significance.CAMPAIGN_DEFINING,
-    reason=UNEXAMINED,
+    base=Significance.MAJOR,
+    reason=Reason(
+        Principle.THE_ORDINARY_INSTANCE,
+        "humanity's first base on a new kind of body, recalled for itself while what follows it decides its weight",
+        revision=1,
+    ),
 )
 GLOBAL_MILESTONE_CHANGED = EventKind(
     "campaign.global_milestone_changed",
@@ -263,8 +267,12 @@ FIRST_MILESTONE = EventKind(
     "campaign.first_milestone",
     _first_milestone,
     required=frozenset({"milestone", "faction"}),
-    base=Significance.CAMPAIGN_DEFINING,
-    reason=UNEXAMINED,
+    base=Significance.TRIVIAL,
+    reason=Reason(
+        Principle.ONE_JUDGE_PER_FACT,
+        "it retells the campaign-wide first it cites, dated by the faction's ledger",
+        revision=1,
+    ),
     narrative=True,
 )
 

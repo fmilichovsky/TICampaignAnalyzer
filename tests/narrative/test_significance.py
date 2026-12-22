@@ -292,7 +292,7 @@ def test_table_entries_resolve_without_context() -> None:
         "control_point.controller_changed": Significance.MINOR,
         "nation.renamed": Significance.MAJOR,
         "federation.renamed": Significance.MAJOR,
-        "campaign.global_milestone_recorded": Significance.CAMPAIGN_DEFINING,
+        "campaign.global_milestone_recorded": Significance.MAJOR,
         "nation.disappeared": Significance.CAMPAIGN_DEFINING,
     }
     assert {event_type: significance_of(bare_event(event_type), lookup) for event_type in expected} == expected
