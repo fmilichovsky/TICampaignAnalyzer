@@ -60,10 +60,6 @@ class DiplomaticRealignmentRule:
     reads: frozenset[str] = frozenset({TAKEOVER})
     explains: frozenset[str] = frozenset()
 
-    @property
-    def window_days(self) -> int:
-        return self.settings.realignment_window_days
-
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         days = self.settings.realignment_window_days
         reports = interval_reports(situations)

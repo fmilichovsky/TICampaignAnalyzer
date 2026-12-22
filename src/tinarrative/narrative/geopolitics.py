@@ -290,10 +290,6 @@ class TakeoverRule:
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
 
-    @property
-    def window_days(self) -> int:
-        return self.settings.takeover_consolidation_days
-
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         reports = interval_reports(situations)
         by_nation = by_subject(by_type(stream, NATION_CONTROL))
@@ -618,10 +614,6 @@ class TakeoverWaveRule:
     explains: frozenset[str] = frozenset()
 
     @property
-    def window_days(self) -> int:
-        return self.settings.takeover_wave_window_days
-
-    @property
     def member_gate(self) -> MemberGate:
         return MemberGate(TAKEOVER, self.admitted_levels, self.settings.takeover_wave_min_nations)
 
@@ -705,7 +697,6 @@ class FederationLifecycleRule:
     emitted_types: frozenset[str] = frozenset({FEDERATION_LIFECYCLE})
     reads: frozenset[str] = frozenset({MERGER})
     explains: frozenset[str] = frozenset()
-    window_days: int | None = None
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         types = tuple(
@@ -924,7 +915,6 @@ class CessionRule:
     emitted_types: frozenset[str] = frozenset({CESSION})
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
-    window_days: int | None = 0
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         reports = interval_reports(situations)
@@ -1003,7 +993,6 @@ class MergerRule:
     emitted_types: frozenset[str] = frozenset({MERGER})
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
-    window_days: int | None = 0
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         groups: dict[tuple[EntityId, str], list[Event]] = defaultdict(list)
@@ -1136,10 +1125,6 @@ class IndependenceRule:
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
 
-    @property
-    def window_days(self) -> int:
-        return self.settings.release_window_days
-
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         reports = interval_reports(situations)
         days = self.settings.release_window_days
@@ -1232,7 +1217,6 @@ class ClaimsDeclaredRule:
     emitted_types: frozenset[str] = frozenset({CLAIMS_DECLARED})
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
-    window_days: int | None = 0
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         built = []
@@ -1304,10 +1288,6 @@ class ExpansionRule:
     emitted_types: frozenset[str] = frozenset({EXPANSION})
     reads: frozenset[str] = frozenset({CESSION, MERGER, FEDERATION_LIFECYCLE})
     explains: frozenset[str] = frozenset()
-
-    @property
-    def window_days(self) -> int:
-        return self.settings.expansion_gap_days
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         explained = readings(stream)
@@ -1483,7 +1463,6 @@ class WarArcRule:
     emitted_types: frozenset[str] = frozenset({WAR_ARC})
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
-    window_days: int | None = None
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         reports = interval_reports(situations)

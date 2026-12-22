@@ -81,8 +81,7 @@ class NarrativeRule(Protocol):
     It sees every atomic event and the narrative events of the types it ``reads`` or that ``explains`` its own away,
     in chronological order: the rules emitting those run in an earlier layer. ``explains`` names the types whose
     events keep one of its own from existing. An event the stream says is not ``citable`` is an exclusive constituent
-    of an earlier narrative event of another kind: the rule may read it for context, never cite it. ``window_days`` is
-    ``None`` for the whole sequence.
+    of an earlier narrative event of another kind: the rule may read it for context, never cite it.
     """
 
     @property
@@ -96,9 +95,6 @@ class NarrativeRule(Protocol):
 
     @property
     def explains(self) -> frozenset[str]: ...
-
-    @property
-    def window_days(self) -> int | None: ...
 
     def apply(
         self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder

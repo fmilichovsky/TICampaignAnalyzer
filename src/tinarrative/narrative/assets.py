@@ -92,7 +92,6 @@ class MilitaryBuildupRule:
     emitted_types: frozenset[str] = frozenset({MILITARY_BUILDUP, DEMOBILIZATION})
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
-    window_days: int | None = BUILDUP_WINDOW_DAYS
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         reports = interval_reports(situations)
@@ -198,7 +197,6 @@ class NavyEstablishedRule:
     emitted_types: frozenset[str] = frozenset({NAVY_ESTABLISHED})
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
-    window_days: int | None = 0
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         candidates = [
@@ -248,10 +246,6 @@ class SpaceProgramGrowthRule:
     emitted_types: frozenset[str] = frozenset({SPACE_PROGRAM_GROWTH})
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
-
-    @property
-    def window_days(self) -> int:
-        return self.settings.space_assets_window_days
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         reports = interval_reports(situations)
@@ -358,7 +352,6 @@ class SpaceDefencesEstablishedRule:
     emitted_types: frozenset[str] = frozenset({SPACE_DEFENCES_ESTABLISHED})
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
-    window_days: int | None = 0
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         built = []
@@ -412,7 +405,6 @@ class RankingRule:
     emitted_types: frozenset[str] = frozenset({RANKING_CHANGED})
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
-    window_days: int | None = 0
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         reports = interval_reports(situations)

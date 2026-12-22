@@ -215,10 +215,6 @@ class SpaceCampaignRule:
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
 
-    @property
-    def window_days(self) -> int:
-        return self.settings.campaign_gap_days
-
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         pairs: dict[tuple[EntityId, EntityId], list[Event]] = {}
         refs: dict[EntityId, EntityRef] = {}
@@ -462,10 +458,6 @@ class ColonisationWaveRule:
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
 
-    @property
-    def window_days(self) -> int:
-        return self.settings.colonisation_window_days
-
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         by_faction: dict[EntityId, list[Event]] = {}
         for event in by_type(stream, FIRST_HAB_ON_BODY):
@@ -518,10 +510,6 @@ class FirstMilestoneRule:
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
 
-    @property
-    def window_days(self) -> None:
-        return None
-
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         built = []
         for anchor in by_type(stream, GLOBAL_MILESTONE):
@@ -558,10 +546,6 @@ class FleetBuildupRule:
     emitted_types: frozenset[str] = frozenset({FLEET_BUILDUP})
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
-
-    @property
-    def window_days(self) -> None:
-        return None
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         groups: dict[tuple[str, EntityId, str], list[Event]] = {}
@@ -610,10 +594,6 @@ class TechnologyMilestoneRule:
     emitted_types: frozenset[str] = frozenset({TECHNOLOGY_MILESTONE})
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
-
-    @property
-    def window_days(self) -> None:
-        return None
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         built = []
