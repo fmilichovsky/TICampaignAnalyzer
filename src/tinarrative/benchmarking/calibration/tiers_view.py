@@ -14,6 +14,7 @@ from tinarrative.benchmarking.calibration.counting import (
     grid_of,
     grid_text,
 )
+from tinarrative.benchmarking.calibration.declaration import Declaration, Printing, Shared, Traits, no_options
 
 
 def tiers_view(
@@ -49,3 +50,20 @@ def render_tiers(types: Mapping[str, Any], periods: Sequence[str]) -> list[str]:
     for event_type, entry in types.items():
         lines += ["", f"{event_type}   top-level {cell_text(entry['top_level'])}", *grid_text(entry["grid"])]
     return lines
+
+
+def _build(shared: Shared, options: None) -> dict[str, Any]:
+    return {"types": tiers_view(shared.listing, shared.types, shared.chosen)}
+
+
+def _render(view: Mapping[str, Any], printing: Printing) -> list[str]:
+    return ["", *render_tiers(view["types"], printing.periods)]
+
+
+TIERS_VIEW: Declaration[None] = Declaration(
+    name="tiers",
+    traits=Traits(per_period=True, atomic=True),
+    options=no_options,
+    build=_build,
+    render=_render,
+)

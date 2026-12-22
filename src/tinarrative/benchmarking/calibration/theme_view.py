@@ -5,10 +5,15 @@ views module assembles the inputs; what the view prints is on the command page (
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any, Final
 
+from tinarrative.benchmarking.calibration.counting import ViewError
 from tinarrative.benchmarking.calibration.coverage import Tables, coverage, coverage_label
+from tinarrative.benchmarking.calibration.declaration import Declaration, Given, Printing, Shared, Traits
+from tinarrative.benchmarking.calibration.events_view import reason_of
 from tinarrative.benchmarking.calibration.must_tell import entry_text
+from tinarrative.benchmarking.calibration.period_view import period_view
 from tinarrative.benchmarking.calibration.replay import ReplayState, type_scaling
 from tinarrative.benchmarking.calibration.themes import Theme
 
@@ -179,3 +184,58 @@ def _must_tell_text(found: Mapping[str, Any], code_state: bool) -> list[str]:
     for entry in entries:
         lines += ["", f"  [{entry['relation']}]", *entry_text(entry, code_state)]
     return lines
+
+
+@dataclass(frozen=True)
+class ThemeOptions:
+    """The theme view's options: the themes it reads (``--theme``)."""
+
+    themes: tuple[Theme, ...]
+
+
+def _options(given: Given) -> ThemeOptions:
+    if not given.themes:
+        raise ViewError("the theme view needs --theme")
+    return ThemeOptions(tuple(given.themes))
+
+
+def _build(shared: Shared, options: ThemeOptions) -> dict[str, Any]:
+    themes = options.themes
+    return theme_view(
+        shared.index,
+        shared.tables,
+        shared.tried,
+        themes,
+        campaigns=shared.state.campaigns,
+        reasons={
+            event_type: reason_of(shared.index, event_type) for theme in themes for event_type in theme.event_types
+        },
+        periods={
+            theme.name: {
+                name: period_view(
+                    shared.tables[name],
+                    rows,
+                    found,
+                    frozenset(theme.event_types) & shared.types or frozenset(theme.event_types),
+                    shared.chosen,
+                    shared.state.atomic,
+                )
+                for name, (rows, found) in shared.listing.items()
+            }
+            for theme in themes
+        },
+        must_tell=shared.reading.view["campaigns"],
+    )
+
+
+def _render(view: Mapping[str, Any], printing: Printing) -> list[str]:
+    return ["", *render_theme(view, printing.code_state)]
+
+
+THEME: Declaration[ThemeOptions] = Declaration(
+    name="theme",
+    traits=Traits(per_period=True, atomic=True, must_tell=True),
+    options=_options,
+    build=_build,
+    render=_render,
+)

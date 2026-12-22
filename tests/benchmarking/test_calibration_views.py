@@ -27,6 +27,7 @@ from tests.benchmarking.calibration_support import (
 from tests.benchmarking.calibration_support import INDEX as SUPPORT_INDEX
 from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
+from tinarrative.benchmarking.calibration.counting import campaign_periods, row_tiers
 from tinarrative.benchmarking.calibration.events_view import EVENTS_CAP
 from tinarrative.benchmarking.calibration.periods import SpanSettings
 from tinarrative.benchmarking.calibration.readout import override_state
@@ -34,13 +35,11 @@ from tinarrative.benchmarking.calibration.replay import default_state, replay
 from tinarrative.benchmarking.calibration.views import (
     TIERS,
     ViewError,
-    campaign_periods,
     parse_tiers,
     parse_views,
     refuse_atomic,
     refuse_type_filter,
     render_views,
-    row_tiers,
 )
 
 
@@ -454,6 +453,23 @@ def test_a_view_that_cannot_filter_by_type_refuses_a_type_filter(view: str) -> N
     refuse_type_filter((view,), default_state(index))
     with pytest.raises(ViewError, match=view):
         refuse_type_filter(("events", view), replace(default_state(index), types=(FIRST,)))
+
+
+@pytest.mark.parametrize(
+    ("option", "owners"),
+    [
+        ({"names": ("Japan",)}, "--name belongs to the names and nation-field views"),
+        ({"group": True}, "--group belongs to the blind-spots view"),
+        ({"include_non_standard": True}, "--include-non-standard belongs to the distribution view"),
+    ],
+)
+def test_a_view_flag_without_a_view_that_owns_it_is_refused_naming_its_owners(
+    option: dict[str, Any], owners: str
+) -> None:
+    tables = {"c": table()}
+    index = index_of(tables)
+    with pytest.raises(ViewError, match=f"^{owners}$"):
+        calibration_document(index, tables, None, default_state(index), views=("period",), **option)
 
 
 def member_evidence_table() -> list[dict[str, Any]]:

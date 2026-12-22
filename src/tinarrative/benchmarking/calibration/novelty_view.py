@@ -8,6 +8,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from tinarrative.benchmarking.calibration.coverage import Tables
+from tinarrative.benchmarking.calibration.declaration import Declaration, Printing, Shared, Traits, no_options
 from tinarrative.benchmarking.calibration.replay import Replay, ReplayState, novelties_of
 
 
@@ -113,3 +114,16 @@ def novelty_changes(old: Mapping[str, Any], new: Mapping[str, Any]) -> Sequence[
         f"- `{event_type}`: novelty gone at head" for event_type in old["types"] if event_type not in new["types"]
     ]
     return lines
+
+
+def _build(shared: Shared, options: None) -> dict[str, Any]:
+    return novelty_view(shared.index, shared.tables, shared.state, shared.result, shared.baseline)
+
+
+def _render(view: Mapping[str, Any], printing: Printing) -> list[str]:
+    return ["", *render_novelty(view)]
+
+
+NOVELTY: Declaration[None] = Declaration(
+    name="novelty", traits=Traits(), options=no_options, build=_build, render=_render
+)

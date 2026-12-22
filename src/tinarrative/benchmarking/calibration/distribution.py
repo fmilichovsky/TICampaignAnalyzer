@@ -6,9 +6,11 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any, Final
 
 from tinarrative.benchmarking.calibration.coverage import Tables
+from tinarrative.benchmarking.calibration.declaration import Declaration, Given, Printing, Shared, Traits
 from tinarrative.benchmarking.calibration.readout import restated_text
 from tinarrative.benchmarking.calibration.replay import (
     ReplayState,
@@ -227,3 +229,41 @@ def render_distribution(view: Mapping[str, Any]) -> list[str]:
                 lines.append("  " + header)
                 lines += [_row(point, spread[point], rise, drop) for point in POINTS]
     return lines
+
+
+@dataclass(frozen=True)
+class DistributionOptions:
+    """The distribution view's options: each campaign's non-standard marks from its profile, and whether a marked
+    campaign is kept (``--include-non-standard``)."""
+
+    non_standard: Mapping[str, Sequence[str]]
+    include_non_standard: bool
+
+
+def _options(given: Given) -> DistributionOptions:
+    return DistributionOptions(given.non_standard, given.include_non_standard)
+
+
+def _build(shared: Shared, options: DistributionOptions) -> dict[str, Any]:
+    return distribution_view(
+        shared.index,
+        shared.tables,
+        shared.drafts,
+        shared.state,
+        non_standard=options.non_standard,
+        include_non_standard=options.include_non_standard,
+    )
+
+
+def _render(view: Mapping[str, Any], printing: Printing) -> list[str]:
+    return ["", *render_distribution(view)]
+
+
+DISTRIBUTION: Declaration[DistributionOptions] = Declaration(
+    name="distribution",
+    traits=Traits(),
+    options=_options,
+    build=_build,
+    render=_render,
+    owns=("--include-non-standard",),
+)
