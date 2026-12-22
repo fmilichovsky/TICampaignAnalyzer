@@ -5,6 +5,7 @@ from tests.analyzers.support import (
     AFTER_DATE,
     BEFORE,
     analyze,
+    nation_ref,
     only,
     record_set,
     region_ref,
@@ -76,6 +77,22 @@ def test_a_crashdown_is_named_by_region_dated_by_its_time_record_and_cites_both_
         "after": True,
         "crashdown_time": CRASH_DATE,
     }
+
+
+def test_a_crashdown_carries_the_nation_holding_its_region() -> None:
+    before = snapshot(
+        BEFORE,
+        state(REGION, "40", BEFORE, nation=nation_ref("20")),
+        sub_state(BEFORE, "100", CRASHDOWN, crashdownPresent=False),
+    )
+    after = snapshot(
+        AFTER,
+        state(REGION, "40", AFTER, nation=nation_ref("20")),
+        sub_state(AFTER, "100", CRASHDOWN, crashdownPresent=True),
+    )
+    (event,) = analyze(ANALYZER, before, after)
+    nation = event.attribute("nation")
+    assert isinstance(nation, EntityRef) and str(nation.entity_id) == "nation:20"
 
 
 def test_a_cleared_crashdown_is_interval_dated_and_a_time_only_change_still_yields_the_event() -> None:

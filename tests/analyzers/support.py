@@ -51,6 +51,7 @@ STATE_TYPES = {
 COLLECTIONS_BY_STATE_TYPE = {state_type: collection for _, state_type, collection in NORMALIZED_DOMAINS}
 """Where a state type other than its domain's default lands (a Lagrange point among the space objects)."""
 MEGAFAUNA_STATE_TYPE = "TIMegafaunaArmyState"
+ALIEN_ARMY_STATE_TYPE = "TIAlienArmyState"
 RESEARCH_ID = 150
 
 

@@ -271,7 +271,7 @@ note = "Large ring habitats with bastions officially for Earth's defence, but wi
 [[entries]]
 title = "Alien fleets land war platforms on Earth"
 concerns = ["Aliens"]
-types = ["army.appeared"]
+types = ["region.alien_landing"]
 period = [2031-06-01, 2035-06-16]
 floor = "major"
 source = "recalled"

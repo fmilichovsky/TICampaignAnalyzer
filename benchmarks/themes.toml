@@ -146,6 +146,8 @@ that spreads from them.
 """
 event_types = [
   "region.alien_facility_changed",
+  "region.alien_landing",
+  "region.crashdown",
   "region.crashdown_changed",
   "region.landing_changed",
   "region.xenoforming_changed",

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..config import DEFAULT_SETTINGS, NarrativeSettings
 from .aggregation import MemberGate, NarrativeRule, member_gates
+from .aliens import alien_rules
 from .assets import asset_rules
 from .diplomacy import diplomacy_rules
 from .geopolitics import geopolitical_rules
@@ -18,6 +19,7 @@ def narrative_rules(settings: NarrativeSettings) -> tuple[NarrativeRule, ...]:
         *nation_metric_rules(settings),
         *asset_rules(settings),
         *space_rules(settings.space),
+        *alien_rules(),
     )
 
 

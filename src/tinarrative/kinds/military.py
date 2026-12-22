@@ -17,7 +17,7 @@ def _presence(verb: str) -> Callable[[Event], str]:
     """``<army> <verb> (megafauna, faction <f>, region <r>)``; a missing faction or region is left out."""
 
     def describe(event: Event) -> str:
-        details = ["megafauna"] if event.attribute("megafauna") is True else []
+        details = [name for name in ("megafauna", "invader") if event.attribute(name) is True]
         for label, domain in (("faction", EntityDomain.FACTION), ("region", EntityDomain.REGION)):
             ref = next((ref for ref in event.entities[1:] if ref.entity_id.domain is domain), None)
             if ref is not None:
@@ -95,7 +95,7 @@ APPEARED = EventKind(
     "army.appeared",
     _presence("appeared"),
     required=frozenset({"side"}),
-    optional=frozenset({"deployment_type", "megafauna", "home_nation"}),
+    optional=frozenset({"deployment_type", "megafauna", "invader", "region_nation", "home_nation"}),
     rule=Rule.ARMY_PRESENCE,
     base=Significance.MINOR,
     reason=UNEXAMINED,
@@ -104,7 +104,7 @@ DISAPPEARED = EventKind(
     "army.disappeared",
     _presence("disappeared"),
     required=frozenset({"side"}),
-    optional=frozenset({"deployment_type", "megafauna", "home_nation"}),
+    optional=frozenset({"deployment_type", "megafauna", "invader", "region_nation", "home_nation"}),
     rule=Rule.ARMY_PRESENCE,
     base=Significance.MINOR,
     reason=UNEXAMINED,

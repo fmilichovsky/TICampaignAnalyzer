@@ -182,7 +182,9 @@ body:
         - organization.disappeared
         - organization.faction_orbit_changed
         - region.alien_facility_changed
+        - region.alien_landing
         - region.armies_changed
+        - region.crashdown
         - region.crashdown_changed
         - region.landing_changed
         - region.nation_changed

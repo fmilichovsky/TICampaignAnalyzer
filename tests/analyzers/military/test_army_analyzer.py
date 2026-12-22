@@ -2,6 +2,7 @@
 
 from tests.analyzers.support import (
     AFTER,
+    ALIEN_ARMY_STATE_TYPE,
     BEFORE,
     MEGAFAUNA_STATE_TYPE,
     analyze,
@@ -27,6 +28,7 @@ from tinarrative.analyzers.military.armies import (
 )
 from tinarrative.model.entities import EntityDomain
 from tinarrative.model.events import Confidence, SourceRole
+from tinarrative.model.snapshot import EntityState
 from tinarrative.model.values import Unknown, UnknownReason, freeze
 
 ANALYZER = ArmyAnalyzer()
@@ -153,6 +155,32 @@ def test_presence_cites_every_list_naming_the_army_on_the_existing_side() -> Non
         (SourceRole.CORROBORATING, "region:41"),
     ]
     assert len(events) == 2
+
+
+def test_an_invader_army_is_marked_with_the_nation_holding_its_region_and_a_human_army_is_not() -> None:
+    def invader(save: str, key: str, army_type: str, state_type: str) -> EntityState:
+        return state(
+            ARMY,
+            key,
+            save,
+            state_type=state_type,
+            faction=faction_ref("16"),
+            currentRegion=region_ref("41"),
+            armyType=army_type,
+        )
+
+    before = snapshot(BEFORE, state(REGION, "41", BEFORE, nation=nation_ref("20")))
+    after = snapshot(
+        AFTER,
+        state(REGION, "41", AFTER, nation=nation_ref("20")),
+        invader(AFTER, "120", "AlienInvader", ALIEN_ARMY_STATE_TYPE),
+        invader(AFTER, "121", "Human", "TIArmyState"),
+    )
+    events = analyze(ANALYZER, before, after)
+    appeared = {str(event.entities[0].entity_id): event for event in by_type(events, APPEARED)}
+    assert appeared["army:120"].attribute("invader") is True
+    assert [ref.label() for ref in [appeared["army:120"].attribute("region_nation")] if ref] == ["nation:20"]
+    assert isinstance(appeared["army:121"].attribute("invader"), Unknown)
 
 
 def test_presence_carries_the_literal_deployment_type_of_the_existing_side() -> None:
