@@ -508,6 +508,13 @@ one being tried; a tried base level stands where the kind's own would, so a cont
 overrides it. A novelty can be tried on any event type, or none on one that declares it.
 _Avoid_: scenario, what-if, trial base level
 
+**Calibration view**:
+One way of reading a replay of the calibration table, asked of the calibration report by name, such as the events
+of each period or the must-tell entries with their verdicts. Several can be asked for at once; each reads the same
+replay, the calibration state against the code's. View for short.
+_Avoid_: report (everything the command prints), readout (what the report prints when no view is asked for),
+reading (a narrative event kind)
+
 ### Narration
 
 **Narrator package**:
