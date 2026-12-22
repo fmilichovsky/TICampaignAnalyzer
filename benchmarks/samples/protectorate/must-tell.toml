@@ -197,7 +197,7 @@ note = "Humanity reaches Mars about two years after the Moon, from the lunar bas
 [[entries]]
 title = "Alien megafauna in China are beaten back"
 concerns = ["China"]
-types = ["army.appeared"]
+types = ["nation.megafauna_killed"]
 period = [2029-12-01, 2032-06-11]
 floor = "major"
 source = "recalled"

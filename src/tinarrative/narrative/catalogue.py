@@ -19,7 +19,7 @@ def narrative_rules(settings: NarrativeSettings) -> tuple[NarrativeRule, ...]:
         *nation_metric_rules(settings),
         *asset_rules(settings),
         *space_rules(settings.space),
-        *alien_rules(),
+        *alien_rules(settings.geopolitics.takeover_wave_window_days),
     )
 
 

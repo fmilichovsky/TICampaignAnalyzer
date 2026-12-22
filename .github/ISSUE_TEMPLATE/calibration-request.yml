@@ -111,6 +111,8 @@ body:
         - hab.type_changed
         - hab.under_assault_changed
         - hab.under_bombardment_changed
+        - nation.alien_facilities_built
+        - nation.alien_facilities_destroyed
         - nation.allies_changed
         - nation.annexation
         - nation.appeared
@@ -138,6 +140,8 @@ body:
         - nation.hostile_claims_changed
         - nation.independence
         - nation.inequality_shift
+        - nation.megafauna_killed
+        - nation.megafauna_spawned
         - nation.merger
         - nation.military_buildup
         - nation.miltech_shift

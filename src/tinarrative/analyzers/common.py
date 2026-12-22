@@ -125,6 +125,12 @@ class Lookup:
         """A reference field read from the later snapshot, else the earlier one (context only, never a fact)."""
         return self.ref_field(entity_id, field_name, Side.AFTER) or self.ref_field(entity_id, field_name, Side.BEFORE)
 
+    def template_name(self, entity_id: EntityId, side: Side) -> str | None:
+        """The entity's ``templateName`` on ``side``; ``None`` when absent or not a string."""
+        state = self.state(entity_id, side)
+        name = state.get("templateName") if state is not None else None
+        return name if isinstance(name, str) else None
+
     def record_set(self, owner: EntityId, field_name: str, side: Side) -> RecordSet | None:
         return self._records[side].get((owner, field_name))
 

@@ -141,10 +141,14 @@ event_types = [
 [[themes]]
 name = "Alien activity on Earth"
 description = """
-The aliens' presence on Earth itself: crashdowns, landings, alien facilities built in regions and the xenoforming
-that spreads from them.
+The aliens' presence on Earth itself: crashdowns, landings, alien facilities built and destroyed in regions, the
+xenoforming that spreads from them, and the megafauna that appear and are killed.
 """
 event_types = [
+  "nation.alien_facilities_built",
+  "nation.alien_facilities_destroyed",
+  "nation.megafauna_killed",
+  "nation.megafauna_spawned",
   "region.alien_facility_changed",
   "region.alien_landing",
   "region.crashdown",

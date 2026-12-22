@@ -9,17 +9,16 @@ from ..model.events import Event, Role, Significance
 from ..model.kinds import UNEXAMINED, EventKind, Reason, Scaling, ShareOf
 from ..model.principles import Principle
 from ..model.values import Unknown
-from ..model.world_areas import WorldArea
 from .narrative import count, has_role, narrative_kind, role
 from .text import (
     TRANSITION,
+    area_label,
     attribute_label,
     attribute_text,
     entity,
     name,
     plain,
     refs,
-    render_event_value,
     subject_label,
     transition_label,
 )
@@ -318,14 +317,9 @@ def _consolidation(event: Event) -> str:
     )
 
 
-def _area_label(event: Event) -> str:
-    key = event.attribute("area")
-    return WorldArea(key).label if key in set(WorldArea) else render_event_value(key)
-
-
 def _takeover_wave(event: Event) -> str:
     return (
-        f"{role(event, Role.ACTOR)} took control across {_area_label(event)} in quick succession "
+        f"{role(event, Role.ACTOR)} took control across {area_label(event)} in quick succession "
         f"({count(event.attribute('count'), 'takeover')}): {refs(event, 'nations')}"
     )
 

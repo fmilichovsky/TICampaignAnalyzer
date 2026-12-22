@@ -142,6 +142,11 @@ domain, and the state type on the entity reference distinguishes it (`army.appea
 `megafauna = True` for it). One entry was removed in the third
 older interval and a different one added in the fourth.
 
+Alien facilities and megafauna are told by the world area of the region where they happened, so their events carry
+that region's `templateName` as `region_template` and the nation holding it: `region.alien_facility_changed` as
+`nation`, a megafauna `army.appeared`/`army.disappeared` as `region_nation`, read on the side where the army exists.
+*Observed:* megafauna belong to the alien faction and never leave a region alive, so every disappearance is a kill.
+
 ## `TIOrgState`
 
 Fields: `assignedCouncilor` (councilor reference or `null`), `factionOrbit` (faction reference or `null`),
