@@ -14,6 +14,7 @@ from tests.benchmarking.calibration_support import (
     FIRST,
     POWER,
     SECOND,
+    calibration_document,
     drafted,
     hand_built_index,
     power,
@@ -27,7 +28,7 @@ from tinarrative.benchmarking.calibration.readout import override_state
 from tinarrative.benchmarking.calibration.replay import default_state
 from tinarrative.benchmarking.calibration.stats import percentiles
 from tinarrative.benchmarking.calibration.table import extract_campaign
-from tinarrative.benchmarking.calibration.views import render_views, views_document
+from tinarrative.benchmarking.calibration.views import render_views
 
 GOLDEN = FIXTURES_ROOT / "benchmarking" / "calibration_distribution"
 
@@ -62,7 +63,7 @@ def test_a_kinds_share_percentiles_are_read_at_the_first_save_the_last_and_over_
     rows = spread((FIRST, SECOND), [-10, -8, -6, 0, 2, 4, 10, 12, 14])
     tables = {"c": rows}
     index = index_of(tables)
-    document = views_document(index, tables, None, default_state(index), views=("distribution",))
+    document = calibration_document(index, tables, None, default_state(index), views=("distribution",))
 
     power_scaling = document["views"]["distribution"]["scalings"]["power"]
     kind = power_scaling["kinds"][FIRST]["campaigns"]["c"]
@@ -78,7 +79,7 @@ def test_the_rise_and_drop_shares_are_marked_and_the_median_lands_on_a_level_bes
     rows = spread((FIRST, SECOND), [-30, -30, 0, 0, 30, 30])
     tables = {"c": rows}
     index = index_of(tables)
-    document = views_document(index, tables, None, default_state(index), views=("distribution",))
+    document = calibration_document(index, tables, None, default_state(index), views=("distribution",))
     scaling = document["views"]["distribution"]["scalings"]["power"]
 
     assert scaling["rise"] == index["scalings"]["power"]["rise"]
@@ -98,7 +99,7 @@ def test_a_scalings_reason_comes_with_its_status_and_the_kinds_median_span() -> 
     current = index["principles"][principle]["revision"]
     stale = {"principle": principle, "because": "a regional power", "revision": current - 1, "status": "examined"}
     index = {**index, "scalings": {**index["scalings"], "power": {**index["scalings"]["power"], "reason": stale}}}
-    document = views_document(index, tables, None, default_state(index), views=("distribution",))
+    document = calibration_document(index, tables, None, default_state(index), views=("distribution",))
     scaling = document["views"]["distribution"]["scalings"]["power"]
 
     assert scaling["reason"]["status"] == "stale"
@@ -107,7 +108,7 @@ def test_a_scalings_reason_comes_with_its_status_and_the_kinds_median_span() -> 
         scaling["kinds"][SECOND]["pooled"]["p50"] / scaling["kinds"][FIRST]["pooled"]["p50"]
     )
     assert "unexamined" in render_views(
-        views_document(index_of(tables), tables, None, default_state(index_of(tables)), views=("distribution",))
+        calibration_document(index_of(tables), tables, None, default_state(index_of(tables)), views=("distribution",))
     )
 
 
@@ -116,19 +117,21 @@ def test_a_tried_rise_share_moves_the_marks_and_the_filters_narrow_the_kinds() -
     tables = {"c": rows}
     index = index_of(tables)
     tried = override_state(default_state(index), index, rises=["power=0.001"])
-    document = views_document(index, tables, None, tried, views=("distribution",))
+    document = calibration_document(index, tables, None, tried, views=("distribution",))
     scaling = document["views"]["distribution"]["scalings"]["power"]
 
     assert scaling["rise"] == 0.001
     assert scaling["kinds"][FIRST]["at_rise"] > 1
-    only = views_document(index, tables, None, replace(default_state(index), types=(FIRST,)), views=("distribution",))
+    only = calibration_document(
+        index, tables, None, replace(default_state(index), types=(FIRST,)), views=("distribution",)
+    )
     assert list(only["views"]["distribution"]["scalings"]["power"]["kinds"]) == [FIRST]
 
 
 def test_a_draft_share_gets_its_full_distribution_under_the_scaling_it_reads() -> None:
     rows, shadows = drafted()
     tables = {"one": rows}
-    document = views_document(
+    document = calibration_document(
         DRAFT_INDEX,
         tables,
         {"one": shadows},
@@ -153,8 +156,8 @@ def test_a_sample_marked_non_standard_is_left_out_unless_asked_for() -> None:
     marks = {"odd": ["research_speed"]}
     state = default_state(index)
 
-    default = views_document(index, tables, None, state, views=("distribution",), non_standard=marks)
-    included = views_document(
+    default = calibration_document(index, tables, None, state, views=("distribution",), non_standard=marks)
+    included = calibration_document(
         index, tables, None, state, views=("distribution",), non_standard=marks, include_non_standard=True
     )
 
@@ -174,7 +177,7 @@ def test_the_world_quantity_of_a_measure_stands_beside_its_scaling() -> None:
     world = {"c": {"power": {"first": percentiles([0.01, 0.02, 0.4]), "last": percentiles([0.02]), "moved": None}}}
     tables = {"c": spread((FIRST, SECOND), [0, 0, 0, 0, 0, 0])}
     index = index_of(tables, world=world)
-    document = views_document(index, tables, None, default_state(index), views=("distribution",))
+    document = calibration_document(index, tables, None, default_state(index), views=("distribution",))
 
     assert document["views"]["distribution"]["scalings"]["power"]["world"]["c"]["first"]["n"] == 3
     assert "world quantity - c" in render_views(document)
@@ -206,7 +209,7 @@ def test_the_text_view_is_current(assert_golden: AssertGolden) -> None:
         }
     }
     index = index_of(tables, world=world)
-    document = views_document(
+    document = calibration_document(
         index,
         tables,
         None,

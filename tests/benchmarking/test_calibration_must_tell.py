@@ -15,6 +15,7 @@ from tests.benchmarking.calibration_support import (
     MEMBER,
     SECOND,
     THIRD,
+    calibration_document,
     declared_roles,
     hand_built_index,
     holders,
@@ -34,7 +35,7 @@ from tinarrative.benchmarking.calibration.must_tell import (
 from tinarrative.benchmarking.calibration.readout import override_state
 from tinarrative.benchmarking.calibration.replay import default_state
 from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS, UNEXAMINED_SETTINGS, ReportSettings
-from tinarrative.benchmarking.calibration.views import TIERS, ViewError, render_views, views_document
+from tinarrative.benchmarking.calibration.views import TIERS, ViewError, render_views
 
 GOLDEN = FIXTURES_ROOT / "benchmarking" / "calibration_must_tell"
 SAVES = [
@@ -166,7 +167,7 @@ def view(text: str = LIST, *, bases: tuple[str, ...] = (), rows: list[dict[str, 
     chosen = table() if rows is None else rows
     index = index_of(chosen)
     state = override_state(default_state(index), index, bases=list(bases))
-    document = views_document(index, {"c": chosen}, None, state, views=("must-tell",), must_tell=inputs(text))
+    document = calibration_document(index, {"c": chosen}, None, state, views=("must-tell",), must_tell=inputs(text))
     return document
 
 
@@ -470,7 +471,9 @@ def test_a_campaign_without_a_list_says_so() -> None:
     rows = table()
     index = index_of(rows)
     absent = MustTellInputs(lists={"c": None}, theme_types={}, players={"c": None})
-    document = views_document(index, {"c": rows}, None, default_state(index), views=("must-tell",), must_tell=absent)
+    document = calibration_document(
+        index, {"c": rows}, None, default_state(index), views=("must-tell",), must_tell=absent
+    )
 
     assert document["views"]["must-tell"]["campaigns"]["c"] == {"list": False}
     assert "no must-tell list" in render_views(document)
@@ -544,7 +547,7 @@ def events_document(rows: list[dict[str, Any]], *, atomic: bool = True, **flags:
     """The events view of ``rows``, with the atomic rows asked for unless ``atomic`` is false."""
     index = index_of(rows)
     state = replace(override_state(default_state(index), index, bases=["nation.expansion=major"]), atomic=atomic)
-    return views_document(index, {"c": rows}, None, state, views=("events",), **flags)
+    return calibration_document(index, {"c": rows}, None, state, views=("events",), **flags)
 
 
 def test_the_events_concern_filter_keeps_the_events_linking_every_name_under_the_role_rule() -> None:
@@ -598,7 +601,7 @@ def test_the_concern_filter_belongs_to_the_events_view() -> None:
     rows = table()
     index = index_of(rows)
     with pytest.raises(ViewError, match="--concern"):
-        views_document(index, {"c": rows}, None, default_state(index), views=("tiers",), concerns=["Germany"])
+        calibration_document(index, {"c": rows}, None, default_state(index), views=("tiers",), concerns=["Germany"])
 
 
 def test_the_one_line_layout_prints_one_line_per_event() -> None:
@@ -618,7 +621,7 @@ def test_the_events_view_lists_the_tiers_asked_for_beside_the_must_tell_views() 
     def listed(*views: str) -> set[str]:
         state = default_state(index)
         return events_listed(
-            views_document(index, {"c": rows}, None, state, views=views, must_tell=absent, tiers=TIERS)
+            calibration_document(index, {"c": rows}, None, state, views=views, must_tell=absent, tiers=TIERS)
         )
 
     assert "late" in listed("events")
@@ -659,7 +662,7 @@ def test_an_event_naming_a_known_gap_s_concerns_stays_a_blind_spot() -> None:
     reading_views = ("must-tell", "blind-spots")
     chosen = table()
     index = index_of(chosen)
-    document = views_document(
+    document = calibration_document(
         index, {"c": chosen}, None, default_state(index), views=reading_views, must_tell=inputs(LIST + GAP_ENTRY)
     )
 

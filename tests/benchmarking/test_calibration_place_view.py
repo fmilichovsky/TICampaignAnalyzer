@@ -7,12 +7,12 @@ import json
 from dataclasses import replace
 from typing import Any
 
-from tests.benchmarking.calibration_support import hand_built_index, row, synthetic_kinds
+from tests.benchmarking.calibration_support import calibration_document, hand_built_index, row, synthetic_kinds
 from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
 from tinarrative.benchmarking.calibration.place_view import place_changes
 from tinarrative.benchmarking.calibration.replay import TIER_NAMES, default_state
-from tinarrative.benchmarking.calibration.views import render_views, views_document
+from tinarrative.benchmarking.calibration.views import render_views
 
 GOLDEN = FIXTURES_ROOT / "benchmarking" / "calibration_place"
 PLACED = "atomic.placed"
@@ -37,7 +37,7 @@ def build(
 
 def view(index: dict[str, Any], tables: dict[str, Any], **changes: Any) -> dict[str, Any]:
     state = replace(default_state(index), **changes)
-    document = views_document(index, tables, None, state, views=("place",), state_hash="place")
+    document = calibration_document(index, tables, None, state, views=("place",), state_hash="place")
     found: dict[str, Any] = document["views"]["place"]
     return found
 
@@ -105,7 +105,7 @@ def test_the_text_and_json_views_are_current(assert_golden: AssertGolden) -> Non
         {"one": rows(("frontier", "notable", "ordinary", None)), "two": rows(("frontier",))}, FRONTIER
     )
     state = replace(default_state(index), body_adjustments={PLACED: {"ordinary": -1, "frontier": 1}})
-    document = views_document(index, tables, None, state, views=("place",), state_hash="place")
+    document = calibration_document(index, tables, None, state, views=("place",), state_hash="place")
 
     assert_golden(render_views(document), GOLDEN / "tried.txt")
     assert_golden(json.dumps(document, indent=2) + "\n", GOLDEN / "tried.json")

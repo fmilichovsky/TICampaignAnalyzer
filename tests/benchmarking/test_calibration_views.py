@@ -16,6 +16,7 @@ from tests.benchmarking.calibration_support import (
     MEMBER,
     SECOND,
     base,
+    calibration_document,
     hand_built_index,
     members,
     power,
@@ -40,7 +41,6 @@ from tinarrative.benchmarking.calibration.views import (
     refuse_type_filter,
     render_views,
     row_tiers,
-    views_document,
 )
 
 
@@ -149,9 +149,9 @@ def test_the_period_view_counts_every_period_with_deltas_only_away_from_the_code
     rows = table()
     tables = {"c": rows}
     index = index_of(tables)
-    code = views_document(index, tables, None, default_state(index), views=("period",), settings=SETTINGS)
+    code = calibration_document(index, tables, None, default_state(index), views=("period",), settings=SETTINGS)
     lowered = override_state(default_state(index), index, bases=[f"{SECOND}=minor"])
-    tried = views_document(index, tables, None, lowered, views=("period",), state_hash="h", settings=SETTINGS)
+    tried = calibration_document(index, tables, None, lowered, views=("period",), state_hash="h", settings=SETTINGS)
 
     campaign = code["views"]["period"]["campaigns"]["c"]
     assert code["code_state"] and [entry["key"] for entry in campaign["periods"]] == ["2030", "2031", "2032"]
@@ -171,7 +171,9 @@ def test_the_text_views_are_current(name: str, assert_golden: AssertGolden) -> N
     state = default_state(index)
     if name == "lowered":
         state = override_state(state, index, bases=[f"{SECOND}=minor"])
-    document = views_document(index, tables, None, state, views=("period", "tiers"), state_hash=name, settings=SETTINGS)
+    document = calibration_document(
+        index, tables, None, state, views=("period", "tiers"), state_hash=name, settings=SETTINGS
+    )
 
     assert_golden(render_views(document), GOLDEN / f"{name}.txt")
     assert_golden(json.dumps(document, indent=2) + "\n", GOLDEN / f"{name}.json")
@@ -180,8 +182,10 @@ def test_the_text_views_are_current(name: str, assert_golden: AssertGolden) -> N
 def test_a_period_filter_prints_only_its_periods_and_the_campaign_line_counts_the_full_window() -> None:
     tables = {"c": table()}
     index = index_of(tables)
-    whole = views_document(index, tables, None, default_state(index), views=("period", "tiers"), settings=SETTINGS)
-    only = views_document(
+    whole = calibration_document(
+        index, tables, None, default_state(index), views=("period", "tiers"), settings=SETTINGS
+    )
+    only = calibration_document(
         index, tables, None, default_state(index), views=("period", "tiers"), periods=["2030"], settings=SETTINGS
     )
 
@@ -190,7 +194,7 @@ def test_a_period_filter_prints_only_its_periods_and_the_campaign_line_counts_th
     assert campaign["top_level"] == whole["views"]["period"]["campaigns"]["c"]["top_level"]
     assert set(only["views"]["tiers"]["types"]) < set(whole["views"]["tiers"]["types"])
     with pytest.raises(ViewError, match="unknown period"):
-        views_document(
+        calibration_document(
             index, tables, None, default_state(index), views=("period",), periods=["1999"], settings=SETTINGS
         )
 
@@ -199,7 +203,7 @@ def test_the_tiers_view_agrees_with_the_period_view_and_follows_the_type_filter(
     tables = {"c": table()}
     index = index_of(tables)
     every = replace(default_state(index), atomic=True)
-    document = views_document(index, tables, None, every, views=("period", "tiers"), settings=SETTINGS)
+    document = calibration_document(index, tables, None, every, views=("period", "tiers"), settings=SETTINGS)
 
     def total(grids: list[dict[str, Any]]) -> dict[tuple[str, str], int]:
         summed: dict[tuple[str, str], int] = {}
@@ -213,7 +217,7 @@ def test_the_tiers_view_agrees_with_the_period_view_and_follows_the_type_filter(
     types = [entry["grid"] for entry in document["views"]["tiers"]["types"].values()]
     assert total(periods) == total(types)
     assert {tier for _, tier in total(types)} == set(TIERS)
-    filtered = views_document(
+    filtered = calibration_document(
         index, tables, None, replace(default_state(index), types=(GROUP,)), views=("period", "tiers")
     )
     assert list(filtered["views"]["tiers"]["types"]) == [GROUP]
@@ -256,7 +260,7 @@ def events_of(document: dict[str, Any]) -> dict[str, dict[str, Any]]:
 def test_the_events_view_says_what_set_each_events_level_and_dates_what_falls_outside_the_period() -> None:
     tables = {"c": events_table()}
     index = index_of(tables)
-    document = views_document(index, tables, None, default_state(index), views=("events",), settings=SETTINGS)
+    document = calibration_document(index, tables, None, default_state(index), views=("events",), settings=SETTINGS)
     found = events_of(document)
 
     assert found["own"]["decided_by"]["kind"] == "share"
@@ -275,7 +279,7 @@ def test_a_top_level_event_a_context_rule_decides_names_the_rule() -> None:
     rows = [row("ruled", SECOND, tier="narrative", level="major", rule="rule.named")]
     tables = {"c": spaced(rows, [3])}
     index = index_of(tables)
-    document = views_document(index, tables, None, default_state(index), views=("events",), settings=SETTINGS)
+    document = calibration_document(index, tables, None, default_state(index), views=("events",), settings=SETTINGS)
 
     assert events_of(document)["ruled"]["decided_by"] == {"kind": "rule", "rule": "rule.named"}
     assert "decided by context rule rule.named" in render_views(document)
@@ -285,17 +289,17 @@ def test_the_events_view_shows_the_code_level_beside_the_tried_one_and_filters()
     tables = {"c": events_table()}
     index = index_of(tables)
     lowered = override_state(default_state(index), index, bases=[f"{FIRST}=minor"])
-    document = views_document(index, tables, None, lowered, views=("events",), settings=SETTINGS)
+    document = calibration_document(index, tables, None, lowered, views=("events",), settings=SETTINGS)
     found = events_of(document)
 
     assert (found["own"]["level"], found["own"]["code_level"]) == ("minor", "major")
     assert found["own"]["tier"] == {"replay": "below", "code": "top-level"}
     assert "(code: major)" in render_views(document) and "(code: top-level)" in render_views(document)
-    only = views_document(
+    only = calibration_document(
         index, tables, None, replace(default_state(index), types=(FIRST,)), views=("events",), settings=SETTINGS
     )
     assert {event["type"] for event in events_of(only).values()} == {FIRST}
-    only_2030 = views_document(
+    only_2030 = calibration_document(
         index, tables, None, default_state(index), views=("events",), periods=["2030"], settings=SETTINGS
     )
     assert all(entry["key"] == "2030" for entry in only_2030["views"]["events"]["campaigns"]["c"]["periods"])
@@ -306,7 +310,7 @@ def test_the_events_view_cuts_long_lists_in_text_and_not_in_json() -> None:
     rows = [row(f"e{n}", FIRST, tier="narrative", level="major", shares=power(n)) for n in range(total)]
     tables = {"c": spaced(rows, [3] * total)}
     index = index_of(tables)
-    document = views_document(index, tables, None, default_state(index), views=("events",), settings=SETTINGS)
+    document = calibration_document(index, tables, None, default_state(index), views=("events",), settings=SETTINGS)
 
     text = render_views(document)
     assert len(events_of(document)) == total
@@ -326,7 +330,7 @@ def test_the_events_view_reads_each_types_reason_from_the_index(status: str) -> 
     if status == "unexamined":
         kind["reason"] = {"principle": None, "because": None, "revision": None, "status": "unexamined"}
     index = {**index, "kinds": {**index["kinds"], FIRST: kind}}
-    document = views_document(index, tables, None, default_state(index), views=("events",), settings=SETTINGS)
+    document = calibration_document(index, tables, None, default_state(index), views=("events",), settings=SETTINGS)
 
     found = document["views"]["events"]["reasons"][FIRST]
     assert found["status"] == status
@@ -342,9 +346,11 @@ def test_the_events_view_lists_the_events_of_the_tiers_asked_for_as_the_tiers_vi
     tables = {"c": table()}
     index = index_of(tables)
     state = replace(default_state(index), atomic=True)
-    top = views_document(index, tables, None, state, views=("events",), settings=SETTINGS)
-    every = views_document(index, tables, None, state, views=("events", "tiers"), tiers=TIERS, settings=SETTINGS)
-    cited = views_document(index, tables, None, state, views=("events",), tiers=("cited only",), settings=SETTINGS)
+    top = calibration_document(index, tables, None, state, views=("events",), settings=SETTINGS)
+    every = calibration_document(index, tables, None, state, views=("events", "tiers"), tiers=TIERS, settings=SETTINGS)
+    cited = calibration_document(
+        index, tables, None, state, views=("events",), tiers=("cited only",), settings=SETTINGS
+    )
 
     assert set(events_of(top)) == {"headline", "kept-group"}
     # Every counted row, atomic evidence and trivial narrative rows alike; the unused atomic row is counted nowhere.
@@ -370,7 +376,7 @@ def listing(state_changes: dict[str, Any], *, types: tuple[str, ...] = ()) -> di
     tables = {"c": table()}
     index = index_of(tables)
     state = replace(default_state(index), types=types, **state_changes)
-    return views_document(
+    return calibration_document(
         index, tables, None, state, views=("period", "tiers", "events"), tiers=TIERS, settings=SETTINGS
     )
 
@@ -436,7 +442,7 @@ def test_tiers_parse_from_the_command_line_spelling_and_belong_to_the_events_vie
     tables = {"c": table()}
     index = index_of(tables)
     with pytest.raises(ViewError, match="--tier"):
-        views_document(index, tables, None, default_state(index), views=("tiers",), tiers=("below",))
+        calibration_document(index, tables, None, default_state(index), views=("tiers",), tiers=("below",))
 
 
 @pytest.mark.parametrize("view", ["must-tell", "blind-spots", "names", "narrative"])
@@ -463,7 +469,7 @@ def test_the_deciders_view_counts_evidence_cited_only_by_a_member() -> None:
     tables = {"c": member_evidence_table()}
     index = index_of(tables)
     state = default_state(index)
-    document = views_document(index, tables, None, state, views=("tiers", "deciders"), settings=SETTINGS)
+    document = calibration_document(index, tables, None, state, views=("tiers", "deciders"), settings=SETTINGS)
 
     assert "atomic.strong" not in document["views"]["tiers"]["types"]
     found = document["views"]["deciders"]["types"]
@@ -485,8 +491,10 @@ def test_the_deciders_view_follows_the_type_filter_and_shows_deltas(assert_golde
     tables = {"c": member_evidence_table()}
     index = index_of(tables)
     lowered = override_state(default_state(index), index, bases=["atomic.strong=minor"])
-    every = views_document(index, tables, None, lowered, views=("deciders",), state_hash="lowered", settings=SETTINGS)
-    filtered = views_document(
+    every = calibration_document(
+        index, tables, None, lowered, views=("deciders",), state_hash="lowered", settings=SETTINGS
+    )
+    filtered = calibration_document(
         index, tables, None, replace(lowered, types=("atomic.strong",)), views=("deciders",), settings=SETTINGS
     )
 

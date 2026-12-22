@@ -6,12 +6,12 @@ import json
 from dataclasses import replace
 from typing import Any
 
-from tests.benchmarking.calibration_support import hand_built_index, row, synthetic_kinds
+from tests.benchmarking.calibration_support import calibration_document, hand_built_index, row, synthetic_kinds
 from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
 from tinarrative.benchmarking.calibration.readout import override_state
 from tinarrative.benchmarking.calibration.replay import default_state
-from tinarrative.benchmarking.calibration.views import render_views, views_document
+from tinarrative.benchmarking.calibration.views import render_views
 
 GOLDEN = FIXTURES_ROOT / "benchmarking" / "calibration_novelty"
 NOVEL = "atomic.novel"
@@ -34,7 +34,7 @@ def build(counts: dict[str, int], lasts: int | None) -> tuple[dict[str, Any], di
 
 def view(index: dict[str, Any], tables: dict[str, Any], **changes: Any) -> dict[str, Any]:
     state = replace(default_state(index), **changes)
-    document = views_document(index, tables, None, state, views=("novelty",), state_hash="novelty")
+    document = calibration_document(index, tables, None, state, views=("novelty",), state_hash="novelty")
     found: dict[str, Any] = document["views"]["novelty"]
     return found
 
@@ -94,7 +94,7 @@ def test_the_type_filter_narrows_the_view() -> None:
 def test_the_text_and_json_views_are_current(assert_golden: AssertGolden) -> None:
     index, tables = build({"one": 5, "two": 2}, 3)
     state = override_state(default_state(index), index, novelties=[f"{NOVEL}=6"])
-    document = views_document(index, tables, None, state, views=("novelty",), state_hash="novelty")
+    document = calibration_document(index, tables, None, state, views=("novelty",), state_hash="novelty")
 
     assert_golden(render_views(document), GOLDEN / "tried.txt")
     assert_golden(json.dumps(document, indent=2) + "\n", GOLDEN / "tried.json")
