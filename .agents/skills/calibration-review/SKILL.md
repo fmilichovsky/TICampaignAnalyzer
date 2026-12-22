@@ -131,7 +131,7 @@ Take the rows one by one:
 1. **Read the events** behind the smell:
 
    ```sh
-   tinarrative benchmark calibrate report --view events --type <type> --campaign <campaign> --periods <period>
+   tinarrative benchmark calibrate report --view events --type <type> --campaign <campaign> --in-period <period>
    tinarrative benchmark calibrate report --view must-tell --campaign <campaign> --entry "<title>"
    ```
 

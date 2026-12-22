@@ -91,7 +91,7 @@ Done when every smell the views print sits in a row and every entry at stake is 
 For a smell row, read its events at one period of one campaign that raised it, as JSON:
 
 ```sh
-tinarrative benchmark calibrate report --view events --type <type> --campaign <campaign> --periods <period> \
+tinarrative benchmark calibrate report --view events --type <type> --campaign <campaign> --in-period <period> \
     --format json
 ```
 

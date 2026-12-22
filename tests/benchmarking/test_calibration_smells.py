@@ -423,7 +423,7 @@ def test_the_view_needs_the_must_tell_lists_and_takes_no_periods_filter() -> Non
 
     with pytest.raises(ViewError, match="no must-tell lists"):
         calibration_document(index, {"c": rows}, None, default_state(index), views=("smells",))
-    with pytest.raises(ViewError, match="--periods filters"):
+    with pytest.raises(ViewError, match="--in-period filters"):
         views(rows, periods=("2030",))
 
 

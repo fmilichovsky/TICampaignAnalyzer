@@ -282,7 +282,7 @@ EXIT_CODES: dict[str, ExitCodes] = {
             "share that is not a positive number or a drop share at or above its rise share, a scaling on another "
             "measure than its type's, a base level that is not a level, an invalid --state (a link with ref= was "
             "made before scalings), a scaling or switched type given twice, an unknown or repeated view, an unknown "
-            "period or tier, --period or --periods without --view, --name without the names or nation-field view, "
+            "period or tier, --period or --in-period without --view, --name without the names or nation-field view, "
             "--field without the nation-field view, the nation-field view without --field or --name, "
             "an unknown or map field, a name that is no nation, --entry without "
             "the must-tell view or naming no entry or draft, --tier, "
@@ -1265,7 +1265,7 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
             calibration_views.Flags(
                 views=cast("list[str] | None", args.view) or [],
                 period=cast("str | None", args.period),
-                periods=cast("list[str] | None", args.periods) or [],
+                periods=cast("list[str] | None", args.in_period) or [],
                 themes=cast("list[str] | None", args.theme) or [],
                 names=cast("list[str] | None", args.name) or [],
                 concerns=cast("list[str] | None", args.concern) or [],
@@ -3077,7 +3077,7 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
         help="The periods a view counts by (default: from each campaign's span).",
     )
     report.add_argument(
-        "--periods",
+        "--in-period",
         action="append",
         metavar="KEY",
         help="Print only these periods of a view, such as 2031 or 2031-H1; comma-separated, repeatable (default: all).",
