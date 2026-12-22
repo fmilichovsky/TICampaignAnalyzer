@@ -223,10 +223,13 @@ Everything filed goes under the item in review, or under the review issue for a 
   issue, and every proposal and finding with its link.
 
 End the review: `python scripts/calibration_registry.py record <number> --body-file record.md --end`. The item stays
-open while anything it led to is open; whoever lands or declines the last of them closes it.
+open while anything it led to is open; whoever lands or declines the last of them closes it by hand with
+`gh issue close <number>`, since no single PR knows it is the last. The record ends on a **Closing** line naming the
+open items it waits on and that command, and your final message to the dev repeats it. With nothing left open, close
+the item yourself.
 
-Done when every row of the triage table is filed, commented, waiting or left alone in the record, and the review has
-ended.
+Done when every row of the triage table is filed, commented, waiting or left alone in the record, the review has
+ended, and the item is closed or its Closing line is in the record and your final message.
 
 ## Friction
 
