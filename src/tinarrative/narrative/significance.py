@@ -27,7 +27,7 @@ from ..model.kinds import EventKind, Measure, PlaceOf, Rule, Scaling, ShareOf
 from ..model.snapshot import SaveSnapshot, is_established
 from ..model.values import FrozenMap, Observed, number
 from .contributions import body_points, counted, highest_tier, kept_own, own_score
-from .milestones import MILESTONE_TEMPLATES, milestone_of
+from .milestones import MILESTONE_TEMPLATES
 from .novelty import lift
 from .scalings import SCALINGS, ScalingSpec, decided_outright, scale
 from .shares import ALIEN_MASS_WEIGHT, FLEET_SATURATION, SaveShares, contested_mass, total
@@ -108,12 +108,6 @@ def _space_assets_changed(event: Event) -> Significance | None:
     return Significance.MAJOR if first else Significance.MINOR
 
 
-def _completion(event: Event) -> Significance | None:
-    """An unlisted completion is minor: many technologies and projects are routine unlocks."""
-    milestone = milestone_of(event)
-    return milestone.significance if milestone is not None else Significance.MINOR
-
-
 def _staked_hab(event: Event, lookup: Lookup) -> Significance | None:
     """An event of a hab not known to be established (its later state, else its earlier) is trivial: a staked site
     enters the history once its core completes."""
@@ -192,7 +186,6 @@ RULE_IMPLEMENTATIONS: Mapping[Rule, ContextRule] = {
     Rule.CLAIMS_CHANGED: _from_snapshots(_claims_changed),
     Rule.POPULATION_CHANGED: _from_event(_population_changed),
     Rule.SPACE_ASSETS_CHANGED: _from_event(_space_assets_changed),
-    Rule.COMPLETION: _from_event(_completion),
     Rule.STAKED_HAB: _from_snapshots(_staked_hab),
     Rule.STAKED_HAB_DESTROYED: _from_snapshots(_staked_hab_destroyed),
     Rule.BAND_SHIFT: _from_event(_band_shift),

@@ -586,7 +586,9 @@ class TechnologyMilestoneRule:
     """``technology.milestone``: a completion whose template name is in ``MILESTONE_TEMPLATES``, at its tier.
 
     A technology is campaign-wide, so it has no actor; a project's faction is part of the identity, as factions
-    complete projects independently.
+    complete projects independently. Only the campaign's first completion of a project is a milestone: the public
+    meets what it brings once, and another faction completing it later tells nothing new. Completions on the same
+    date are ordered by the event's sort key, so the first is the same on every run.
     """
 
     settings: SpaceSettings
@@ -597,11 +599,17 @@ class TechnologyMilestoneRule:
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
         built = []
-        for event in by_type(stream, TECHNOLOGY_COMPLETED, PROJECT_COMPLETED):
+        completed_projects: set[str] = set()
+        completions = sorted(by_type(stream, TECHNOLOGY_COMPLETED, PROJECT_COMPLETED), key=lambda event: event.sort_key)
+        for event in completions:
             ref, milestone, name = subject(event), milestone_of(event), completed_template(event)
             if ref is None or milestone is None or name is None:
                 continue
             is_project = event.event_type == PROJECT_COMPLETED
+            if is_project:
+                if name in completed_projects:
+                    continue
+                completed_projects.add(name)
             built.append(
                 build.event(
                     TECHNOLOGY_MILESTONE_KIND,

@@ -20,7 +20,6 @@ class Rule(StrEnum):
     CLAIMS_CHANGED = "claims_changed"
     POPULATION_CHANGED = "population_changed"
     SPACE_ASSETS_CHANGED = "space_assets_changed"
-    COMPLETION = "completion"
     STAKED_HAB = "staked_hab"
     """An event of a hab whose core is not known to be complete, a staked site not yet established: trivial."""
     STAKED_HAB_DESTROYED = "staked_hab_destroyed"

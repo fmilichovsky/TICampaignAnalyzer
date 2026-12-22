@@ -232,6 +232,14 @@ _Avoid_: tech (in prose), research (the act)
 A research one faction completes for itself; several factions can complete the same one.
 _Avoid_: technology
 
+**One-time project**:
+A project the game lets only one faction ever complete: once it is done, no other faction can.
+_Avoid_: unique project, global project
+
+**Mega-engineering project**:
+A one-time project that builds a crossing on Earth everyone can see, such as a bridge across a strait or a tunnel.
+_Avoid_: infrastructure project, wonder
+
 **Milestone**:
 A technology or project completion the curated milestone list names, at the level the list gives it. A technology
 milestone is major only when its completion is a change the public would notice in the world by itself, and no other

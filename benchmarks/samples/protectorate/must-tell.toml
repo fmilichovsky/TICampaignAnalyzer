@@ -332,15 +332,6 @@ source = "recalled"
 note = "Governments aligned with the Servants rapidly cede parts of their territory to the Alien Administration. See recollection/protectorate_recollection.md#2032-2034-alien-administration-crisis: 'rapidly ceding parts of their territory to the AA'."
 
 [[entries]]
-title = "The Servants proclaim humanity's submission to the aliens"
-concerns = ["Servants"]
-types = ["technology.milestone"]
-period = [2032-11-01, 2032-11-01]
-floor = "major"
-source = "added"
-note = "The Servants' endgame proclaimed, as the Alien Administration takes shape."
-
-[[entries]]
 title = "Malaysia unites the Malay world as the United Malay Nation"
 concerns = ["Malaysia"]
 types = ["federation.lifecycle", "nation.claims_declared", "nation.expansion", "nation.merger"]

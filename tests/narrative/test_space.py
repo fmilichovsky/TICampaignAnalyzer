@@ -564,6 +564,7 @@ def completion(name: str) -> Event:
     """A completion as the significance pass ranks it: a technology of its own, a project of ``UNION``."""
     tier = MILESTONE_TEMPLATES[name].significance if name in MILESTONE_TEMPLATES else Significance.MINOR
     if name.startswith("Project_"):
+        tier = Significance.TRIVIAL
         return make(
             f"faction.project_completed/faction:15/{name}",
             K1,
@@ -582,13 +583,13 @@ def completion(name: str) -> Event:
 
 
 def test_listed_completions_are_milestones_at_their_tier_and_others_are_not() -> None:
-    names = ["DeuteriumTritiumFusion", "Project_Warships", "PrinciplesofSpaceWarfare", "Project_SpaceTugs"]
+    names = ["DeuteriumTritiumFusion", "Project_MalaccaStraitBridge", "PrinciplesofSpaceWarfare", "Project_SpaceTugs"]
 
     found = of_type(built([completion(name) for name in names]), "technology.milestone")
 
     assert {str(item.attribute("template")): item.significance for item in found} == {
         "DeuteriumTritiumFusion": Significance.CAMPAIGN_DEFINING,
-        "Project_Warships": Significance.MAJOR,
+        "Project_MalaccaStraitBridge": Significance.MAJOR,
         "PrinciplesofSpaceWarfare": Significance.MINOR,
     }
     assert all(
@@ -596,28 +597,41 @@ def test_listed_completions_are_milestones_at_their_tier_and_others_are_not() ->
     )
 
 
-def test_factions_completing_one_project_together_are_separate_milestones() -> None:
-    academy = replace(
-        completion("Project_TheirSignatures"),
-        id=completion("Project_TheirSignatures").id.replace("faction:15", "faction:17"),
-        entities=(ACADEMY,),
+def test_only_the_first_faction_to_complete_a_project_makes_a_milestone() -> None:
+    later = make(
+        "faction.project_completed/faction:17/Project_CivilianFusionReactors",
+        K2,
+        [ACADEMY],
+        [("project", "Project_CivilianFusionReactors")],
+        EventStatus.OBJECTIVE,
+        significance=Significance.TRIVIAL,
     )
 
-    found = of_type(built([completion("Project_TheirSignatures"), academy]), "technology.milestone")
+    found = of_type(built([later, completion("Project_CivilianFusionReactors")]), "technology.milestone")
 
-    assert sorted(str(ref.entity_id) for item in found for role, ref in item.roles if role is Role.ACTOR) == [
-        "faction:15",
-        "faction:17",
-    ]
+    assert [str(ref.entity_id) for item in found for role, ref in item.roles if role is Role.ACTOR] == ["faction:15"]
+
+
+def test_factions_completing_one_project_on_the_same_date_make_one_milestone() -> None:
+    first = completion("Project_CivilianFusionReactors")
+    academy = replace(first, id=first.id.replace("faction:15", "faction:17"), entities=(ACADEMY,))
+
+    once = of_type(built([first, academy]), "technology.milestone")
+    reversed_order = of_type(built([academy, first]), "technology.milestone")
+
+    assert len(once) == 1
+    assert [item.roles for item in once] == [item.roles for item in reversed_order]
 
 
 def test_a_project_milestone_names_its_faction_and_a_technology_milestone_has_no_actor() -> None:
-    found = of_type(built([completion("Project_Warships"), completion("SpaceNavies")]), "technology.milestone")
+    found = of_type(
+        built([completion("Project_CivilianFusionReactors"), completion("SpaceNavies")]), "technology.milestone"
+    )
     actors = {
         str(item.attribute("template")): [ref for role, ref in item.roles if role is Role.ACTOR] for item in found
     }
 
-    assert actors == {"Project_Warships": [UNION], "SpaceNavies": []}
+    assert actors == {"Project_CivilianFusionReactors": [UNION], "SpaceNavies": []}
 
 
 # --- All rules ---------------------------------------------------------------------------------------------------
