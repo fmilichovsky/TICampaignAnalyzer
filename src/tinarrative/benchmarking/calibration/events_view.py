@@ -5,7 +5,7 @@ calibrate report``, Views) says what a reader takes from it."""
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import Any, Final, NamedTuple
 
 from tinarrative.benchmarking.calibration.concerns import links
@@ -18,6 +18,7 @@ from tinarrative.benchmarking.calibration.counting import (
     items_of,
 )
 from tinarrative.benchmarking.calibration.coverage import Tables
+from tinarrative.benchmarking.calibration.declaration import Declaration, Given, Printing, Shared, Traits
 from tinarrative.benchmarking.calibration.must_tell import CampaignNames, event_date
 from tinarrative.benchmarking.calibration.readout import reason_text
 from tinarrative.benchmarking.calibration.replay import (
@@ -269,3 +270,47 @@ def _decided_text(decided: Mapping[str, Any]) -> str:
         drop = "" if decided["drop"] is None else f", drop {decided['drop']:.3g}"
         text += f" (rise {decided['rise']:.3g}{drop})"
     return text
+
+
+@dataclass(frozen=True)
+class EventsOptions:
+    """The events view's options: the names it keeps the events of (``--concern``), the tiers it lists (``--tier``)
+    and the words it keeps the events of (``--text``)."""
+
+    concerns: tuple[str, ...]
+    tiers: frozenset[str]
+    words: tuple[str, ...]
+
+
+def _options(given: Given) -> EventsOptions:
+    return EventsOptions(tuple(given.concerns), frozenset(given.tiers), tuple(words_of(given.text)))
+
+
+def _build(shared: Shared, options: EventsOptions) -> dict[str, Any]:
+    return events_view(
+        shared.index,
+        shared.tables,
+        shared.state,
+        shared.result,
+        shared.baseline,
+        shared.listing,
+        shared.types,
+        shared.chosen,
+        options.concerns,
+        options.tiers,
+        options.words,
+    )
+
+
+def _render(view: Mapping[str, Any], printing: Printing) -> list[str]:
+    return ["", *render_events(view, printing.one_line)]
+
+
+EVENTS: Declaration[EventsOptions] = Declaration(
+    name="events",
+    traits=Traits(per_period=True, atomic=True),
+    options=_options,
+    build=_build,
+    render=_render,
+    owns=("--text", "--concern", "--tier"),
+)

@@ -9,6 +9,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from tinarrative.benchmarking.calibration.coverage import Tables
+from tinarrative.benchmarking.calibration.declaration import Declaration, Printing, Shared, Traits, no_options
 from tinarrative.benchmarking.calibration.replay import (
     LEVELS,
     TIER_NAMES,
@@ -161,3 +162,14 @@ def place_changes(old: Mapping[str, Any], new: Mapping[str, Any]) -> Sequence[st
         if event_type not in new["types"]
     ]
     return lines
+
+
+def _build(shared: Shared, options: None) -> dict[str, Any]:
+    return place_view(shared.index, shared.tables, shared.state, shared.result, shared.baseline)
+
+
+def _render(view: Mapping[str, Any], printing: Printing) -> list[str]:
+    return ["", *render_place(view)]
+
+
+PLACE: Declaration[None] = Declaration(name="place", traits=Traits(), options=no_options, build=_build, render=_render)

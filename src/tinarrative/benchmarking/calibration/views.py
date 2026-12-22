@@ -9,92 +9,61 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Any, Final
 
-from tinarrative.benchmarking.calibration.counting import (
-    TIERS,
-    CampaignPeriods,
-    Counted,
-    campaign_periods,
-    count_campaign,
-    items_of,
-    narrative_rows,
-    row_tiers,
-)
+from tinarrative.benchmarking.calibration.counting import TIERS, items_of
 from tinarrative.benchmarking.calibration.counting import ViewError as ViewError
 from tinarrative.benchmarking.calibration.coverage import Tables
-from tinarrative.benchmarking.calibration.crowding import (
-    Placement,
-    crowding_view,
-    narrative_view,
-    render_crowding,
-    render_narrative,
+from tinarrative.benchmarking.calibration.deciders_view import DECIDERS
+from tinarrative.benchmarking.calibration.declaration import Declaration, Given, NationSaves, Printing, Shared
+from tinarrative.benchmarking.calibration.distribution import DISTRIBUTION
+from tinarrative.benchmarking.calibration.events_view import EVENTS
+from tinarrative.benchmarking.calibration.must_tell import MustTellInputs
+from tinarrative.benchmarking.calibration.must_tell_views import (
+    BLIND_SPOTS,
+    CROWDING,
+    MUST_TELL,
+    NAMES,
+    NARRATIVE,
+    SMELLS,
 )
-from tinarrative.benchmarking.calibration.deciders_view import atomic_deciders, deciders_view, render_deciders
-from tinarrative.benchmarking.calibration.distribution import distribution_view, render_distribution
-from tinarrative.benchmarking.calibration.events_view import events_view, reason_of, render_events, words_of
-from tinarrative.benchmarking.calibration.must_tell import (
-    MustTellInputs,
-    group_blind_spots,
-    must_tell_reading,
-    must_tell_view,
-    names_view,
-    only_entry,
-    render_blind_spots,
-    render_must_tell,
-    render_names,
-)
-from tinarrative.benchmarking.calibration.nation_field_view import (
-    NationFieldError,
-    NationSaves,
-    nation_field_view,
-    render_nation_field,
-)
-from tinarrative.benchmarking.calibration.novelty_view import novelty_view, render_novelty
-from tinarrative.benchmarking.calibration.period_view import period_view, render_period
+from tinarrative.benchmarking.calibration.nation_field_view import NATION_FIELD
+from tinarrative.benchmarking.calibration.novelty_view import NOVELTY
+from tinarrative.benchmarking.calibration.period_view import PERIOD
 from tinarrative.benchmarking.calibration.periods import SpanSettings, period_bounds
-from tinarrative.benchmarking.calibration.place_view import place_view, render_place
-from tinarrative.benchmarking.calibration.replay import (
-    SCHEMA_VERSION,
-    Replay,
-    ReplayState,
-    default_state,
-    replay,
-)
-from tinarrative.benchmarking.calibration.smells import Placement as SmellPlacement
-from tinarrative.benchmarking.calibration.smells import Reading, render_smells, smells_view
-from tinarrative.benchmarking.calibration.theme_view import render_theme, theme_view
+from tinarrative.benchmarking.calibration.place_view import PLACE
+from tinarrative.benchmarking.calibration.replay import SCHEMA_VERSION, ReplayState
+from tinarrative.benchmarking.calibration.theme_view import THEME
 from tinarrative.benchmarking.calibration.themes import Theme
-from tinarrative.benchmarking.calibration.tiers_view import render_tiers, tiers_view
+from tinarrative.benchmarking.calibration.tiers_view import TIERS_VIEW
 
-VIEWS: Final = (
-    "period",
-    "tiers",
-    "must-tell",
-    "blind-spots",
-    "names",
-    "nation-field",
-    "theme",
-    "crowding",
-    "smells",
-    "events",
-    "deciders",
-    "distribution",
-    "novelty",
-    "place",
-    "narrative",
+TABLE: Final[tuple[Declaration[Any], ...]] = (
+    PERIOD,
+    TIERS_VIEW,
+    MUST_TELL,
+    BLIND_SPOTS,
+    NAMES,
+    NATION_FIELD,
+    THEME,
+    CROWDING,
+    SMELLS,
+    EVENTS,
+    DECIDERS,
+    DISTRIBUTION,
+    NOVELTY,
+    PLACE,
+    NARRATIVE,
 )
+"""Every view, in the order they print. Adding a view is declaring it in its module and listing it here."""
+VIEWS: Final = tuple(declaration.name for declaration in TABLE)
 """The views ``--view`` takes, in the order they print."""
-PERIOD_VIEWS: Final = ("period", "tiers", "theme", "crowding", "events")
+PERIOD_VIEWS: Final = tuple(declaration.name for declaration in TABLE if declaration.traits.per_period)
 """The views that count events per period; ``--periods`` filters these."""
-PLACED_VIEWS: Final = (*PERIOD_VIEWS, "smells", "narrative")
-"""The views that place events in periods; ``--period`` applies to these."""
-ATOMIC_VIEWS: Final = ("period", "tiers", "theme", "events")
+ATOMIC_VIEWS: Final = tuple(declaration.name for declaration in TABLE if declaration.traits.atomic)
 """The views that list the atomic and reconstructed rows when asked (``--include-atomic``); the others list narrative
 events only or show atomic kinds always."""
-MUST_TELL_VIEWS: Final = ("must-tell", "blind-spots", "theme", "crowding", "smells", "narrative")
+MUST_TELL_VIEWS: Final = tuple(declaration.name for declaration in TABLE if declaration.traits.must_tell)
 """The views that read the must-tell lists."""
-UNTYPED_VIEWS: Final = ("must-tell", "blind-spots", "names", "nation-field", "narrative")
-"""The views that read every event type: a type filter (``--type``, ``--theme``) is refused with them. The narrative
-view stays whole as ``benchmark calibrate compare`` pairs base and head by all of it."""
+UNTYPED_VIEWS: Final = tuple(declaration.name for declaration in TABLE if declaration.traits.untyped)
+"""The views that read every event type: a type filter (``--type``, ``--theme``) is refused with them."""
 TIER_FLAGS: Final = {tier.replace(" ", "-"): tier for tier in TIERS}
 """Each tier by its ``--tier`` spelling, a hyphen for a space."""
 
@@ -151,7 +120,7 @@ def refuse_atomic(views: Sequence[str]) -> None:
 
 
 def _names(views: Sequence[str]) -> str:
-    return f"{', '.join(views[:-1])} and {views[-1]}"
+    return views[0] if len(views) == 1 else f"{', '.join(views[:-1])} and {views[-1]}"
 
 
 def themed_state(state: ReplayState, themes: Sequence[Theme], tables: Tables) -> ReplayState:
@@ -194,223 +163,67 @@ def views_document(
     text: Sequence[str] = (),
     group: bool = False,
 ) -> dict[str, Any]:
-    """The JSON document of ``views`` at ``state`` against the code's state on the same campaigns and types.
+    """The JSON document of ``views`` at ``state`` against the code's state on the same campaigns and types: each
+    view of ``TABLE`` asked for, built from the options it takes of the values given.
 
+    A view flag's value given without a view that owns it is a ``ViewError``, and so is a view without what it needs.
     ``periods`` (comma-separated, repeatable keys) filters the periods printed; a campaign's headline still counts
-    its full window. ``ViewError`` for a period key no enabled campaign has. ``non_standard`` is each campaign's
-    non-standard marks from its profile; the distribution view leaves a marked campaign out unless
-    ``include_non_standard``. ``must_tell`` is what the must-tell view reads besides the table; ``ViewError`` when
-    one of ``MUST_TELL_VIEWS`` is asked for without it. ``themes`` are the themes the theme view reads, from
-    ``--theme``; ``ViewError`` when that view is asked for without one. The theme filter on the other views is
-    ``themed_state``'s, applied to ``state`` beforehand. ``names`` are the names the names view looks up, from
-    ``--name``; ``ViewError`` when they come without it. ``concerns`` are the names the events view keeps the events
-    of, from ``--concern``; ``ViewError`` when they come without that view or one stands for no entity. ``tiers``
-    are the tiers the events view lists, from ``--tier``; ``ViewError`` when other than top-level without that view.
-    ``entry`` keeps only the must-tell view's entry or draft of that title, from ``--entry``; ``ViewError`` without
-    that view. ``field`` is the nation field the nation-field view gives, from ``--field``, and ``nations`` the saves'
-    nation values it reads (``table.read_nation_fields``); ``ViewError`` for a field without that view, or that view
-    without a field, a name or the values, or for a field or name it cannot answer. ``text`` are the words the events
-    view keeps the events of, from ``--text``: an event is kept when any occurs, in any case, in its label or the
-    name of any of its entities; ``ViewError`` when they come without that view or one is empty. ``group`` adds to
-    the blind-spots view each campaign's spots nested by type, then party, from ``--group``; ``ViewError`` without
-    that view.
+    its full window. ``ViewError`` for a period key no enabled campaign has, or with no view counting per period.
+    ``non_standard`` is each campaign's non-standard marks from its profile; the distribution view leaves a marked
+    campaign out unless ``include_non_standard``. ``must_tell`` is what the views reading the must-tell lists read
+    besides the table; ``ViewError`` when one of ``MUST_TELL_VIEWS`` is asked for without it. ``themes`` are the
+    themes the theme view reads, from ``--theme``; the theme filter on the other views is ``themed_state``'s, applied
+    to ``state`` beforehand. ``names`` are the names the names and nation-field views look up, from ``--name``.
+    ``concerns``, ``tiers`` and ``text`` are the events view's ``--concern``, ``--tier`` and ``--text``; ``entry`` the
+    must-tell view's ``--entry``; ``field`` the nation-field view's ``--field`` and ``nations`` the saves' nation
+    values it reads (``table.read_nation_fields``); ``group`` the blind-spots view's ``--group``.
     """
-    words = words_of(text)
-    if text and "events" not in views:
-        raise ViewError("--text belongs to the events view")
-    if group and "blind-spots" not in views:
-        raise ViewError("--group belongs to the blind-spots view")
-    if "theme" in views and not themes:
-        raise ViewError("the theme view needs --theme")
-    if names and "names" not in views and "nation-field" not in views:
-        raise ViewError("--name belongs to the names and nation-field views")
-    if field is not None and "nation-field" not in views:
-        raise ViewError("--field belongs to the nation-field view")
-    if "nation-field" in views and (field is None or not names):
-        raise ViewError("the nation-field view needs --field and --name")
-    if concerns and "events" not in views:
-        raise ViewError("--concern belongs to the events view")
-    if tuple(tiers) != ("top-level",) and "events" not in views:
-        raise ViewError("--tier belongs to the events view")
-    if entry is not None and "must-tell" not in views:
-        raise ViewError("--entry belongs to the must-tell view")
-    tried = replace(state, types=(), focus=None)
-    code = replace(default_state(index), campaigns=state.campaigns, atomic=state.atomic)
-    result = replay(index, tables, tried, drafts)
-    baseline = result if tried == code else replay(index, tables, code, drafts)
-    types = frozenset(state.types)
-    keys = items_of(periods)
-    counted = {
-        name: count_campaign(
-            index, tables[name], result, baseline, name, campaign_periods(tables[name], period, settings)
-        )
-        for name in state.campaigns
-        if any(view in views for view in PLACED_VIEWS)
-    }
-    if keys and not any(view in views for view in PERIOD_VIEWS):
-        raise ViewError(f"--periods filters the {_names(PERIOD_VIEWS)} views; the other views have no periods")
-    known = {key for _, found in counted.values() for key in found.keys}
-    unknown = [key for key in keys if key not in known]
-    if unknown:
-        raise ViewError(
-            f"unknown period(s): {', '.join(unknown)} (known: {', '.join(sorted(known, key=period_bounds))})"
-        )
-    chosen = frozenset(keys)
-    listing = (
-        counted if state.atomic else {name: (narrative_rows(rows), found) for name, (rows, found) in counted.items()}
+    given = Given(
+        themes=themes,
+        names=names,
+        concerns=concerns,
+        entry=entry,
+        tiers=tiers,
+        field=field,
+        nations=nations,
+        text=text,
+        group=group,
+        non_standard=non_standard or {},
+        include_non_standard=include_non_standard,
     )
-    document: dict[str, Any] = {
+    chosen = [declaration for declaration in TABLE if declaration.name in views]
+    for flag in given.flags():
+        owners = [declaration.name for declaration in TABLE if flag in declaration.owns]
+        if not any(flag in declaration.owns for declaration in chosen):
+            raise ViewError(f"{flag} belongs to the {_names(owners)} view{'s' if len(owners) > 1 else ''}")
+    options = {declaration.name: declaration.options(given) for declaration in chosen}
+    keys = items_of(periods)
+    if keys and not any(declaration.traits.per_period for declaration in chosen):
+        raise ViewError(f"--periods filters the {_names(PERIOD_VIEWS)} views; the other views have no periods")
+    if must_tell is None and any(declaration.traits.must_tell for declaration in chosen):
+        raise ViewError(f"the {_names(MUST_TELL_VIEWS)} views need the must-tell lists")
+    shared = Shared(
+        index, tables, drafts, state, period=period, settings=settings, chosen=frozenset(keys), must_tell=must_tell
+    )
+    if keys:
+        known = {key for _, found in shared.counted.values() for key in found.keys}
+        unknown = [key for key in keys if key not in known]
+        if unknown:
+            raise ViewError(
+                f"unknown period(s): {', '.join(unknown)} (known: {', '.join(sorted(known, key=period_bounds))})"
+            )
+    return {
         "schema_version": SCHEMA_VERSION,
         "key": index["key"],
         "hash": state_hash,
-        "code_state": tried == code,
-        "state": result["state"],
+        "code_state": shared.code_state,
+        "state": shared.result["state"],
         "periods": keys,
-        "atomic_types": _atomic_types(tables, state) if any(view in views for view in ATOMIC_VIEWS) else [],
-        "views": {},
+        "atomic_types": (
+            _atomic_types(tables, state) if any(declaration.traits.atomic for declaration in chosen) else []
+        ),
+        "views": {declaration.name: declaration.build(shared, options[declaration.name]) for declaration in chosen},
     }
-    if "period" in views:
-        document["views"]["period"] = {
-            "campaigns": {
-                name: period_view(tables[name], rows, found, types, chosen, state.atomic)
-                for name, (rows, found) in listing.items()
-            }
-        }
-    if "tiers" in views:
-        document["views"]["tiers"] = {"types": tiers_view(listing, types, chosen)}
-    if any(view in views for view in MUST_TELL_VIEWS):
-        if must_tell is None:
-            raise ViewError(f"the {_names(MUST_TELL_VIEWS)} views need the must-tell lists")
-        tiers_by_campaign = {
-            name: (
-                row_tiers(index, tables[name], result["campaigns"][name]),
-                row_tiers(index, tables[name], baseline["campaigns"][name]),
-            )
-            for name in state.campaigns
-        }
-        reading = must_tell_reading(index, tables, result, baseline, state.campaigns, must_tell, tiers_by_campaign)
-        matched = reading.view
-        if "must-tell" in views:
-            document["views"]["must-tell"] = matched if entry is None else only_entry(matched, entry)
-        if "blind-spots" in views:
-            document["views"]["blind-spots"] = _grouped(reading.blind_spots) if group else reading.blind_spots
-        if "theme" in views:
-            document["views"]["theme"] = theme_view(
-                index,
-                tables,
-                tried,
-                themes,
-                campaigns=state.campaigns,
-                reasons={
-                    event_type: reason_of(index, event_type) for theme in themes for event_type in theme.event_types
-                },
-                periods={
-                    theme.name: {
-                        name: period_view(
-                            tables[name],
-                            rows,
-                            found,
-                            frozenset(theme.event_types) & types or frozenset(theme.event_types),
-                            chosen,
-                            state.atomic,
-                        )
-                        for name, (rows, found) in listing.items()
-                    }
-                    for theme in themes
-                },
-                must_tell=matched["campaigns"],
-            )
-        placements = {
-            name: Placement(
-                periods={item.id: item.period for item in rows},
-                keys=found.keys,
-                replayed={item.id: item.replayed for item in rows},
-            )
-            for name, (rows, found) in counted.items()
-        }
-        if "crowding" in views:
-            document["views"]["crowding"] = crowding_view(
-                index, tables, result, baseline, placements, matched["campaigns"], types=types, chosen=chosen
-            )
-        if "narrative" in views:
-            document["views"]["narrative"] = narrative_view(index, tables, result, placements, matched["campaigns"])
-        if "smells" in views:
-            document["views"]["smells"] = _smells_view(
-                index, tables, state.campaigns, result, baseline, counted, tiers_by_campaign, matched, must_tell, types
-            )
-    if "names" in views:
-        document["views"]["names"] = names_view(index, tables, state.campaigns, items_of(names))
-    if "nation-field" in views:
-        if nations is None or field is None:
-            raise ViewError("the nation-field view needs the saves' nation values")
-        try:
-            document["views"]["nation-field"] = nation_field_view(
-                index, tables, nations, state.campaigns, items_of(names), field
-            )
-        except NationFieldError as error:
-            raise ViewError(str(error)) from error
-    if "events" in views:
-        document["views"]["events"] = events_view(
-            index, tables, state, result, baseline, listing, types, chosen, concerns, frozenset(tiers), words
-        )
-    if "deciders" in views:
-        document["views"]["deciders"] = {
-            "types": deciders_view(index, tables, state.campaigns, result, baseline, types)
-        }
-    if "distribution" in views:
-        document["views"]["distribution"] = distribution_view(
-            index,
-            tables,
-            drafts,
-            state,
-            non_standard=non_standard or {},
-            include_non_standard=include_non_standard,
-        )
-    if "novelty" in views:
-        document["views"]["novelty"] = novelty_view(index, tables, state, result, baseline)
-    if "place" in views:
-        document["views"]["place"] = place_view(index, tables, state, result, baseline)
-    return document
-
-
-def _smells_view(
-    index: Mapping[str, Any],
-    tables: Tables,
-    campaigns: Sequence[str],
-    result: Replay,
-    baseline: Replay,
-    counted: Mapping[str, tuple[Counted, CampaignPeriods]],
-    tiers: Mapping[str, tuple[list[tuple[str, str] | None], list[tuple[str, str] | None]]],
-    matched: Mapping[str, Any],
-    must_tell: MustTellInputs,
-    types: frozenset[str],
-) -> dict[str, Any]:
-    """The smells view at the replayed state, raised and cleared against the code's unless the two are one; the
-    code's must-tell reading is matched afresh, as the must-tell view reads only the replayed state in full."""
-
-    def readings(replayed: Replay, read: Mapping[str, Any], at: int) -> dict[str, Reading]:
-        return {
-            name: Reading(
-                placed={row["id"]: tier for row, tier in zip(tables[name], tiers[name][at], strict=True)},
-                events={event["id"]: event for event in replayed["campaigns"][name]["events"]},
-                must_tell=read["campaigns"][name],
-                deciding=atomic_deciders(tables[name], tiers[name][at], replayed["campaigns"][name]),
-            )
-            for name in campaigns
-        }
-
-    now = readings(result, matched, 0)
-    then = None
-    if baseline is not result:
-        coded = {name: (pair[1], pair[1]) for name, pair in tiers.items()}
-        then = readings(baseline, must_tell_view(index, tables, baseline, baseline, campaigns, must_tell, coded), 1)
-    placements = {
-        name: SmellPlacement(
-            periods={item.id: item.period for item in rows}, keys=found.keys, low_resolution=found.low_resolution
-        )
-        for name, (rows, found) in counted.items()
-    }
-    return smells_view(tables, placements, now, then, types=types)
 
 
 def _atomic_types(tables: Tables, state: ReplayState) -> list[str]:
@@ -420,19 +233,6 @@ def _atomic_types(tables: Tables, state: ReplayState) -> list[str]:
         return []
     narrative = {row["type"] for rows in tables.values() for row in rows if row["tier"] == "narrative"}
     return [event_type for event_type in sorted(state.types) if event_type not in narrative]
-
-
-def _grouped(view: Mapping[str, Any]) -> dict[str, Any]:
-    """The blind-spots view with each campaign that has a list carrying its blocks nested by type, then party."""
-    campaigns = {
-        name: (
-            {**campaign, "grouped": {block: group_blind_spots(campaign[block]) for block in ("within", "past")}}
-            if campaign["list"]
-            else campaign
-        )
-        for name, campaign in view["campaigns"].items()
-    }
-    return {**view, "campaigns": campaigns}
 
 
 def render_views(document: Mapping[str, Any], *, one_line: bool = False) -> str:
@@ -445,36 +245,8 @@ def render_views(document: Mapping[str, Any], *, one_line: bool = False) -> str:
         f"{event_type} is atomic: its rows are listed with --include-atomic, and what it decides in --view deciders"
         for event_type in document.get("atomic_types", ())
     ]
-    views = document["views"]
-    if "period" in views:
-        for name, campaign in views["period"]["campaigns"].items():
-            lines += ["", *render_period(name, campaign)]
-    if "tiers" in views:
-        lines += ["", *render_tiers(views["tiers"]["types"], document["periods"])]
-    if "must-tell" in views:
-        lines += ["", *render_must_tell(views["must-tell"], document["code_state"])]
-    if "blind-spots" in views:
-        lines += ["", *render_blind_spots(views["blind-spots"])]
-    if "names" in views:
-        lines += ["", *render_names(views["names"])]
-    if "nation-field" in views:
-        lines += ["", *render_nation_field(views["nation-field"])]
-    if "theme" in views:
-        lines += ["", *render_theme(views["theme"], document["code_state"])]
-    if "crowding" in views:
-        lines += ["", *render_crowding(views["crowding"], document["code_state"])]
-    if "smells" in views:
-        lines += ["", *render_smells(views["smells"], document["code_state"])]
-    if "events" in views:
-        lines += ["", *render_events(views["events"], one_line)]
-    if "deciders" in views:
-        lines += ["", *render_deciders(views["deciders"]["types"])]
-    if "distribution" in views:
-        lines += ["", *render_distribution(views["distribution"])]
-    if "novelty" in views:
-        lines += ["", *render_novelty(views["novelty"])]
-    if "place" in views:
-        lines += ["", *render_place(views["place"])]
-    if "narrative" in views:
-        lines += ["", *render_narrative(views["narrative"])]
+    printing = Printing(document["code_state"], document["periods"], one_line)
+    for declaration in TABLE:
+        if declaration.name in document["views"]:
+            lines += declaration.render(document["views"][declaration.name], printing)
     return "\n".join(lines) + "\n"

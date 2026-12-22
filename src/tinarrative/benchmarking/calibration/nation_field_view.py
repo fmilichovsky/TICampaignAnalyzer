@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any, Final
 
+from tinarrative.benchmarking.calibration.counting import ViewError, items_of
 from tinarrative.benchmarking.calibration.coverage import Tables
+from tinarrative.benchmarking.calibration.declaration import Declaration, Given, NationSaves, Printing, Shared, Traits
 from tinarrative.benchmarking.calibration.must_tell import CampaignNames
 from tinarrative.parsing.nation_values import (
     EXECUTIVE_HOLDER,
@@ -23,9 +26,6 @@ UNKNOWN: Final = "unknown"
 """The nation is in the save but the save lacks the field."""
 NATION_DOMAIN: Final = "nation:"
 FACTION_DOMAIN: Final = "faction:"
-
-NationSaves = Mapping[str, Sequence[Mapping[str, Any]]]
-"""Per campaign, its saves' ``nation_fields`` entries (``table.nation_field_saves``)."""
 
 
 class NationFieldError(ValueError):
@@ -145,3 +145,44 @@ def _text(value: Any) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
     return str(value)
+
+
+@dataclass(frozen=True)
+class NationFieldOptions:
+    """The nation-field view's options: the field it gives (``--field``), the names of its nations (``--name``) and
+    the saves' nation values it reads."""
+
+    field: str
+    names: tuple[str, ...]
+    nations: NationSaves
+
+
+def _options(given: Given) -> NationFieldOptions:
+    if given.field is None or not given.names:
+        raise ViewError("the nation-field view needs --field and --name")
+    if given.nations is None:
+        raise ViewError("the nation-field view needs the saves' nation values")
+    return NationFieldOptions(given.field, tuple(items_of(given.names)), given.nations)
+
+
+def _build(shared: Shared, options: NationFieldOptions) -> dict[str, Any]:
+    try:
+        return nation_field_view(
+            shared.index, shared.tables, options.nations, shared.state.campaigns, options.names, options.field
+        )
+    except NationFieldError as error:
+        raise ViewError(str(error)) from error
+
+
+def _render(view: Mapping[str, Any], printing: Printing) -> list[str]:
+    return ["", *render_nation_field(view)]
+
+
+NATION_FIELD: Declaration[NationFieldOptions] = Declaration(
+    name="nation-field",
+    traits=Traits(untyped=True),
+    options=_options,
+    build=_build,
+    render=_render,
+    owns=("--name", "--field"),
+)

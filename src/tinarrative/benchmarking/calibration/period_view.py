@@ -14,6 +14,7 @@ from tinarrative.benchmarking.calibration.counting import (
     grid_of,
     grid_text,
 )
+from tinarrative.benchmarking.calibration.declaration import Declaration, Printing, Shared, Traits, no_options
 
 
 def period_view(
@@ -60,3 +61,25 @@ def render_period(name: str, campaign: Mapping[str, Any]) -> list[str]:
             headline += f"   low resolution: saves {entry['low_resolution']} days apart, no density conclusion"
         lines += ["", headline, *grid_text(entry["grid"])]
     return lines
+
+
+def _build(shared: Shared, options: None) -> dict[str, Any]:
+    return {
+        "campaigns": {
+            name: period_view(shared.tables[name], rows, found, shared.types, shared.chosen, shared.state.atomic)
+            for name, (rows, found) in shared.listing.items()
+        }
+    }
+
+
+def _render(view: Mapping[str, Any], printing: Printing) -> list[str]:
+    return [line for name, campaign in view["campaigns"].items() for line in ("", *render_period(name, campaign))]
+
+
+PERIOD: Declaration[None] = Declaration(
+    name="period",
+    traits=Traits(per_period=True, atomic=True),
+    options=no_options,
+    build=_build,
+    render=_render,
+)

@@ -12,6 +12,7 @@ from typing import Any, Final
 
 from tinarrative.benchmarking.calibration.counting import Cell, cell_text, row_tiers
 from tinarrative.benchmarking.calibration.coverage import Tables
+from tinarrative.benchmarking.calibration.declaration import Declaration, Printing, Shared, Traits, no_options
 from tinarrative.benchmarking.calibration.replay import CampaignResult, Replay
 
 _STATES: Final = ("replay", "code")
@@ -126,3 +127,20 @@ def render_deciders(types: Mapping[str, Any]) -> list[str]:
             own, cited = cell_text(counts["own"]), cell_text(counts["cited"])
             lines.append(f"  {name:24}{own:>10}{cited:>14}   {deciders or '-'}".rstrip())
     return lines
+
+
+def _build(shared: Shared, options: None) -> dict[str, Any]:
+    return {
+        "types": deciders_view(
+            shared.index, shared.tables, shared.state.campaigns, shared.result, shared.baseline, shared.types
+        )
+    }
+
+
+def _render(view: Mapping[str, Any], printing: Printing) -> list[str]:
+    return ["", *render_deciders(view["types"])]
+
+
+DECIDERS: Declaration[None] = Declaration(
+    name="deciders", traits=Traits(), options=no_options, build=_build, render=_render
+)
