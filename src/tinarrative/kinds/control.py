@@ -9,7 +9,7 @@ from ..model.events import Event, Role, Significance
 from ..model.kinds import UNEXAMINED, EventKind, Reason, Scaling, ShareOf
 from ..model.principles import Principle
 from ..model.values import Unknown
-from .narrative import count, has_role, narrative_kind, role
+from .narrative import count, has_role, role
 from .text import (
     TRANSITION,
     area_label,
@@ -324,7 +324,7 @@ def _takeover_wave(event: Event) -> str:
     )
 
 
-TAKEOVER = narrative_kind(
+TAKEOVER = EventKind(
     "faction.takeover",
     _takeover,
     required=frozenset(
@@ -348,8 +348,9 @@ TAKEOVER = narrative_kind(
     ),
     share=ShareOf.TARGETS,
     scaling=Scaling.FACTION_TAKEOVER,
+    narrative=True,
 )
-CONSOLIDATION = narrative_kind(
+CONSOLIDATION = EventKind(
     "faction.consolidation",
     _consolidation,
     required=frozenset({"point_count"}),
@@ -359,8 +360,9 @@ CONSOLIDATION = narrative_kind(
         "the faction already governed the nation and only took the points it lacked; its government did not change",
         revision=1,
     ),
+    narrative=True,
 )
-TAKEOVER_WAVE = narrative_kind(
+TAKEOVER_WAVE = EventKind(
     "faction.takeover_wave",
     _takeover_wave,
     required=frozenset({"nations", "count", "area"}),
@@ -375,6 +377,7 @@ TAKEOVER_WAVE = narrative_kind(
     scaling=Scaling.FACTION_TAKEOVER_WAVE,
     digests_members=True,
     split_roles=frozenset({Role.TARGET}),
+    narrative=True,
 )
 
 KINDS = (

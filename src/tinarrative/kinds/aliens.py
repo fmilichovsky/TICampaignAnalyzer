@@ -7,7 +7,7 @@ from ..model.events import Event, Role, Significance
 from ..model.kinds import UNEXAMINED, EventKind, Novelty, Reason
 from ..model.principles import Principle
 from ..model.values import Unknown
-from .narrative import count, has_role, narrative_kind, role
+from .narrative import count, has_role, role
 from .text import TRANSITION, area_label, attribute_text, plain, refs, subject_label, transition_label
 
 
@@ -69,7 +69,7 @@ def _landing_told(event: Event) -> str:
     return f"{role(event, Role.ACTOR)} landed {armies} armies in {role(event, Role.LOCATION)}{_held_by(event)}"
 
 
-CRASHDOWN = narrative_kind(
+CRASHDOWN = EventKind(
     "region.crashdown",
     _crashdown_told,
     required=frozenset(),
@@ -87,8 +87,9 @@ CRASHDOWN = narrative_kind(
             revision=1,
         ),
     ),
+    narrative=True,
 )
-ALIEN_LANDING = narrative_kind(
+ALIEN_LANDING = EventKind(
     "region.alien_landing",
     _landing_told,
     required=frozenset({"armies"}),
@@ -107,6 +108,7 @@ ALIEN_LANDING = narrative_kind(
         ),
     ),
     exclusive_constituents=True,
+    narrative=True,
 )
 
 
@@ -139,7 +141,7 @@ def _megafauna_killed_told(event: Event) -> str:
 
 
 _GROUP = frozenset({"nations", "count", "area"})
-ALIEN_FACILITIES_BUILT = narrative_kind(
+ALIEN_FACILITIES_BUILT = EventKind(
     "nation.alien_facilities_built",
     _facilities_built_told,
     required=_GROUP,
@@ -158,8 +160,9 @@ ALIEN_FACILITIES_BUILT = narrative_kind(
         ),
     ),
     shared_roles=frozenset({Role.TARGET}),
+    narrative=True,
 )
-ALIEN_FACILITIES_DESTROYED = narrative_kind(
+ALIEN_FACILITIES_DESTROYED = EventKind(
     "nation.alien_facilities_destroyed",
     _facilities_destroyed_told,
     required=_GROUP,
@@ -178,8 +181,9 @@ ALIEN_FACILITIES_DESTROYED = narrative_kind(
         ),
     ),
     shared_roles=frozenset({Role.TARGET}),
+    narrative=True,
 )
-MEGAFAUNA_SPAWNED = narrative_kind(
+MEGAFAUNA_SPAWNED = EventKind(
     "nation.megafauna_spawned",
     _megafauna_spawned_told,
     required=_GROUP,
@@ -198,8 +202,9 @@ MEGAFAUNA_SPAWNED = narrative_kind(
         ),
     ),
     shared_roles=frozenset({Role.TARGET}),
+    narrative=True,
 )
-MEGAFAUNA_KILLED = narrative_kind(
+MEGAFAUNA_KILLED = EventKind(
     "nation.megafauna_killed",
     _megafauna_killed_told,
     required=_GROUP,
@@ -218,6 +223,7 @@ MEGAFAUNA_KILLED = narrative_kind(
         ),
     ),
     shared_roles=frozenset({Role.TARGET}),
+    narrative=True,
 )
 
 KINDS = (

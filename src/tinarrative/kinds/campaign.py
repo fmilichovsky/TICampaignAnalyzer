@@ -9,7 +9,7 @@ from ..model.kinds import UNEXAMINED, EventKind, Reason
 from ..model.plain import is_plain, plain_timestamp
 from ..model.principles import Principle
 from ..model.values import Unknown
-from .narrative import narrative_kind, role
+from .narrative import role
 from .text import (
     attribute_label,
     attribute_text,
@@ -259,12 +259,13 @@ def _first_milestone(event: Event) -> str:
     return f"{attribute_text(event, 'milestone')} campaign milestone for {role(event, Role.ACTOR)}"
 
 
-FIRST_MILESTONE = narrative_kind(
+FIRST_MILESTONE = EventKind(
     "campaign.first_milestone",
     _first_milestone,
     required=frozenset({"milestone", "faction"}),
     base=Significance.CAMPAIGN_DEFINING,
     reason=UNEXAMINED,
+    narrative=True,
 )
 
 KINDS = (

@@ -11,7 +11,7 @@ from ..model.kinds import UNEXAMINED, BodyAdjustment, EventKind, PlaceOf, Reason
 from ..model.principles import Principle
 from ..model.values import FrozenMap, Observed, Unknown
 from .narrative import count as _count
-from .narrative import narrative_kind, role
+from .narrative import role
 from .text import (
     attribute_label as _attr,
 )
@@ -504,7 +504,7 @@ def _fleet_buildup(event: Event) -> str:
     )
 
 
-SPACE_CAMPAIGN = narrative_kind(
+SPACE_CAMPAIGN = EventKind(
     "faction.space_campaign",
     _space_campaign,
     required=frozenset(
@@ -541,8 +541,9 @@ SPACE_CAMPAIGN = narrative_kind(
             revision=1,
         ),
     ),
+    narrative=True,
 )
-COLONISATION_WAVE = narrative_kind(
+COLONISATION_WAVE = EventKind(
     "faction.colonisation_wave",
     _colonisation_wave,
     required=frozenset({"bodies", "hab_count", "habs", "first_of_any_faction"}),
@@ -550,8 +551,9 @@ COLONISATION_WAVE = narrative_kind(
     reason=UNEXAMINED,
     share=ShareOf.COLONY,
     scaling=Scaling.HAB,
+    narrative=True,
 )
-FLEET_BUILDUP = narrative_kind(
+FLEET_BUILDUP = EventKind(
     "faction.fleet_buildup",
     _fleet_buildup,
     required=frozenset({"hull", "count"}),
@@ -559,6 +561,7 @@ FLEET_BUILDUP = narrative_kind(
     reason=UNEXAMINED,
     share=ShareOf.NEW_SHIPS,
     scaling=Scaling.FLEET,
+    narrative=True,
 )
 
 KINDS = (

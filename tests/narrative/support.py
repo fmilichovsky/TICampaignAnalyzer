@@ -11,7 +11,6 @@ from typing import Any
 from tinarrative.config import PowerSettings
 from tinarrative.kinds import attributes as kind_attributes
 from tinarrative.kinds import kind_for
-from tinarrative.kinds.narrative import narrative_kind
 from tinarrative.model.changes import StateChange
 from tinarrative.model.entities import EntityDomain, EntityId, EntityRef, IdentityConfidence
 from tinarrative.model.events import (
@@ -46,7 +45,7 @@ UNKNOWN = Unknown()
 
 def narrative_fixture_kind(event_type: str, base: Significance = Significance.TRIVIAL) -> EventKind:
     """A throwaway narrative-event kind without attributes, scored from ``base``."""
-    return narrative_kind(event_type, lambda event: event.id, frozenset(), base=base, reason=UNEXAMINED)
+    return EventKind(event_type, lambda event: event.id, frozenset(), base=base, reason=UNEXAMINED, narrative=True)
 
 
 TEST_CITING = narrative_fixture_kind("test.citing")

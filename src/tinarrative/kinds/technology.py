@@ -5,7 +5,7 @@ from __future__ import annotations
 from ..model.events import Event, Role, Significance
 from ..model.kinds import UNEXAMINED, EventKind, Rule
 from ..model.values import Unknown
-from .narrative import has_role, narrative_kind, role
+from .narrative import has_role, role
 from .text import attribute_label, attribute_text, plain, subject_label, transition_label
 
 
@@ -105,13 +105,14 @@ def _milestone(event: Event) -> str:
     return f"{who} {attribute_text(event, 'template')}: {attribute_text(event, 'rationale')}"
 
 
-MILESTONE = narrative_kind(
+MILESTONE = EventKind(
     "technology.milestone",
     _milestone,
     required=frozenset({"template", "rationale"}),
     base=Significance.MINOR,
     reason=UNEXAMINED,  # Only the fallback: a rule builds this kind for curated names, whose tier sets the level.
     rule=Rule.MILESTONE_TIER,
+    narrative=True,
 )
 
 KINDS = (

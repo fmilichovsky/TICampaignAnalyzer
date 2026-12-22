@@ -8,7 +8,6 @@ from dataclasses import dataclass, replace
 import pytest
 
 from tests.narrative.support import atomic, narrative_fixture_kind, nation
-from tinarrative.kinds.narrative import narrative_kind
 from tinarrative.model.contributions import Contribution, Source
 from tinarrative.model.entities import EntityDomain, EntityId
 from tinarrative.model.events import SCORE_MAX, Event, Significance
@@ -228,13 +227,14 @@ class GatherRule:
 
 
 def arc_kind(lasts: int) -> EventKind:
-    return narrative_kind(
+    return EventKind(
         ARC,
         lambda event: event.id,
         frozenset(),
         base=Significance.MINOR,
         reason=UNEXAMINED,
         novelty=Novelty(lasts, UNEXAMINED),
+        narrative=True,
     )
 
 

@@ -9,7 +9,7 @@ from ..model.entities import EntityDomain
 from ..model.events import Event, Role, Significance
 from ..model.kinds import UNEXAMINED, EventKind, Reason, Scaling, ShareOf
 from ..model.principles import Principle
-from .narrative import TRANSFERRED, count, narrative_kind, role
+from .narrative import TRANSFERRED, count, role
 from .text import TRANSITION, attribute_label, contextual, list_changed, subject_label, transition_label
 
 
@@ -149,7 +149,7 @@ def _navy_established(event: Event) -> str:
 
 
 _ARMY_COUNT = frozenset({"before", "after", "gdp_rank", "strength_rank"})
-MILITARY_BUILDUP = narrative_kind(
+MILITARY_BUILDUP = EventKind(
     "nation.military_buildup",
     _army_count("built up"),
     required=_ARMY_COUNT,
@@ -158,8 +158,9 @@ MILITARY_BUILDUP = narrative_kind(
     reason=UNEXAMINED,
     share=ShareOf.ACTOR,
     scaling=Scaling.POWER,
+    narrative=True,
 )
-DEMOBILIZATION = narrative_kind(
+DEMOBILIZATION = EventKind(
     "nation.demobilization",
     _army_count("demobilized"),
     required=_ARMY_COUNT,
@@ -168,6 +169,7 @@ DEMOBILIZATION = narrative_kind(
     reason=UNEXAMINED,
     share=ShareOf.ACTOR,
     scaling=Scaling.POWER,
+    narrative=True,
 )
 NUCLEAR_DETONATIONS_CHANGED = EventKind(
     "region.nuclear_detonations_changed",
@@ -176,7 +178,7 @@ NUCLEAR_DETONATIONS_CHANGED = EventKind(
     base=Significance.TRIVIAL,
     reason=Reason(Principle.TRIVIAL_IS_A_ROLE, "evidence for the nuclear strikes that cite the count", revision=1),
 )
-NAVY_ESTABLISHED = narrative_kind(
+NAVY_ESTABLISHED = EventKind(
     "nation.navy_established",
     _navy_established,
     required=frozenset({"navies", "gdp_rank", "strength_rank"}),
@@ -184,6 +186,7 @@ NAVY_ESTABLISHED = narrative_kind(
     reason=UNEXAMINED,
     share=ShareOf.ACTOR,
     scaling=Scaling.POWER,
+    narrative=True,
 )
 
 KINDS = (

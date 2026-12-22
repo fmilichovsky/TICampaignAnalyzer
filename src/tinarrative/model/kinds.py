@@ -213,6 +213,10 @@ class BodyAdjustment:
         return dict(self.levels).get(tier, 0)
 
 
+METRIC_SHIFTS_OMITTED = frozenset({"metric_shifts_omitted"})
+"""How many shifts the bound cut; present only when it cut any. Any kind that requires ``metric_shifts`` allows it."""
+
+
 @dataclass(frozen=True)
 class EventKind:
     """The single declaration of one event type.
@@ -263,6 +267,8 @@ class EventKind:
         return self.event_type.removesuffix("*")
 
     def __post_init__(self) -> None:
+        if "metric_shifts" in self.required:
+            object.__setattr__(self, "optional", self.optional | METRIC_SHIFTS_OMITTED)
         shared = self.required & self.optional
         if shared:
             raise ValueError(f"kind {self.event_type}: {sorted(shared)} are both required and optional")
