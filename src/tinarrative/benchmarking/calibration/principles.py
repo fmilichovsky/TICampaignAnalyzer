@@ -41,8 +41,8 @@ class PrincipleRecord:
 
 @dataclass(frozen=True)
 class Citation:
-    """A stated reason: what owns it (``kind <type>``, ``novelty <type>`` or ``scaling <name>``), its principle, its
-    revision and what applies it."""
+    """A stated reason: what owns it (``kind <type>``, ``novelty <type>``, ``body adjustment <type>`` or
+    ``scaling <name>``), its principle, its revision and what applies it."""
 
     owner: str
     principle: str
@@ -173,13 +173,18 @@ def load_records(path: Path) -> dict[str, PrincipleRecord]:
 
 
 def citations() -> list[Citation]:
-    """Every stated reason of the code's kinds, their novelties and the scalings."""
+    """Every stated reason of the code's kinds, their novelties and body adjustments, and the scalings."""
     from tinarrative.kinds.registry import KINDS
     from tinarrative.model.kinds import Reason
     from tinarrative.narrative.scalings import SCALINGS
 
     owned = [(f"kind {event_type}", kind.reason) for event_type, kind in KINDS.items()]
     owned += [(f"novelty {event_type}", kind.novelty.reason) for event_type, kind in KINDS.items() if kind.novelty]
+    owned += [
+        (f"body adjustment {event_type}", kind.body_adjustment.reason)
+        for event_type, kind in KINDS.items()
+        if kind.body_adjustment
+    ]
     owned += [(f"scaling {scaling.value}", spec.reason) for scaling, spec in SCALINGS.items()]
     return [
         Citation(owner, reason.principle.identifier, reason.revision, reason.because)

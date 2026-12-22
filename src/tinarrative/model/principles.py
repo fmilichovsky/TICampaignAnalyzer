@@ -33,14 +33,14 @@ class Principle(Enum):
         "no-compromise-level",
         "No compromise level",
         2,
-        "13fee08020446c48",
+        "ebc13413d0d989a8",
     )
 
-    THREE_SOURCES_OF_VARIATION = (
-        "three-sources-of-variation",
-        "Three sources of variation",
-        2,
-        "0719b389f9d98814",
+    SOURCES_OF_VARIATION = (
+        "sources-of-variation",
+        "Sources of variation",
+        1,
+        "5bbf6f3c3d02e820",
     )
 
     ATOMIC_KINDS_ARE_JUDGED_ALONE = (
@@ -113,6 +113,13 @@ class Principle(Enum):
         "e240953c4ef87a88",
     )
 
+    WHERE_IT_HAPPENED = (
+        "where-it-happened",
+        "Where it happened",
+        1,
+        "1be694b4927dd38f",
+    )
+
     NO_DENSITY = (
         "no-density",
         "No density",
@@ -166,5 +173,5 @@ class Principle(Enum):
         "one-reason-per-kind-and-scaling",
         "One reason per kind and scaling",
         1,
-        "e96225ce7676b4c9",
+        "9e3f184321158a35",
     )

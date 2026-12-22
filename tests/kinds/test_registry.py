@@ -212,6 +212,11 @@ def test_the_merger_the_cession_the_expansion_and_the_federation_own_their_const
 def test_every_stated_reason_names_a_principle_at_a_revision_it_has_and_says_what_applies_it() -> None:
     stated = [kind.reason for kind in KINDS.values() if kind.reason is not UNEXAMINED]
     stated += [kind.novelty.reason for kind in KINDS.values() if kind.novelty and kind.novelty.reason is not UNEXAMINED]
+    stated += [
+        kind.body_adjustment.reason
+        for kind in KINDS.values()
+        if kind.body_adjustment and kind.body_adjustment.reason is not UNEXAMINED
+    ]
     stated += [spec.reason for spec in SCALINGS.values() if spec.reason is not UNEXAMINED]
     assert stated
     # A Reason checks its own text and revision when it is built, so a bad one fails at import.

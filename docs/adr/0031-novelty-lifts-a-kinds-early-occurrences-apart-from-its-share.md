@@ -12,10 +12,11 @@ is the third lever:
 - **One level at the first, falling evenly.** The first occurrence rises one level and each repeat an even step
   less, until the novelty has lasted and an event scores as any other of its kind. A kind declares one number: how
   many occurrences its novelty lasts. Its reason says, in game terms, how many times the thing stays news.
-- **On top of the score.** The lift is added to what the event's share and the events it cites made of its score.
-  A share orders a kind's events by size and a novelty raises the early ones, so neither is tuned against the
-  other. A first that is also large can rise two levels, for its size and its novelty together. No first is
-  campaign-defining by rule.
+- **Into the own score.** The lift is added to the event's own score beside its share, before the highest score it
+  cites is taken again, and never on top of that cited score
+  ([ADR-0036](0036-an-events-own-score-is-the-sum-of-its-contributions.md)). A share orders a kind's events by size
+  and a novelty raises the early ones, so neither is tuned against the other. A first that is also large can rise
+  two levels, for its size and its novelty together. No first is campaign-defining by rule.
 - **One count per kind, by occurrence alone.** An occurrence is counted over the whole line of a campaign, not per
   faction, nation or body. Time since the first never restores a novelty, so an event's lift depends only on what
   came before it.

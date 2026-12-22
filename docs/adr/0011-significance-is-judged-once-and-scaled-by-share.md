@@ -19,7 +19,9 @@ judged to deliver it is in the [calibration principles](../calibration-principle
   - Each scaled kind has a scaling: the share at which its event rises a level above its starting level and,
     unless it keeps the default width, the share at which it drops one. Further levels are as wide, and the score
     runs evenly in log share across each band. Kinds share a scaling only when the same reason holds for both.
-  - A share never moves an event below minor: size is never a reason to drop out of the story.
+  - No drop moves an event below minor: size is never a reason to drop out of the story. The drops of every
+    contribution are floored there before the rises are added
+    ([ADR-0036](0036-an-events-own-score-is-the-sum-of-its-contributions.md)).
   - A measure of what the event moved, not only who acted. It is read on the interval's earlier side.
   - Only the types whose impact grows with the share are scaled; movement and churn never are.
   - Shares add, so a war side, a federation or a faction's holdings are sums.
@@ -36,8 +38,9 @@ judged to deliver it is in the [calibration principles](../calibration-principle
   it always holds the moved warheads and a buildup from a near-empty world is a share of at most one. A single
   warhead shift is evidence, so a great power's token buildup does not inherit the power share of the shift it
   cites.
-- **The maximum, never a sum.** A narrative event scores the higher of its rule's base plus its own share and the
-  highest score among the events it cites. One fact is often recorded several times, so a sum would rank events
+- **The maximum, never a sum.** A narrative event scores the higher of its own score, its rule's base moved by its
+  contributions ([ADR-0036](0036-an-events-own-score-is-the-sum-of-its-contributions.md)), and the highest score
+  among the events it cites. One fact is often recorded several times, so a sum would rank events
   by how often they were recorded.
 - **Shares are computed once per save, and one path scores every event.** Two scoring paths drifted apart whenever
   one was fixed; the tiers differ only in where an event's entities are read from. Only a narrative event is lifted

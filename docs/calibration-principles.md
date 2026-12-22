@@ -1,11 +1,12 @@
 # Calibration principles
 
-How a base level, a scaling, a novelty and the spread of levels in a narrator package are judged. What each level
-means to a reader is in the [editorial direction](editorial-direction.md), the areas a history follows are the
-[themes](../benchmarks/themes.toml), how a share becomes a score is in
-[ADR-0011](adr/0011-significance-is-judged-once-and-scaled-by-share.md), and how a novelty lifts a kind's early
-occurrences is in [ADR-0031](adr/0031-novelty-lifts-a-kinds-early-occurrences-apart-from-its-share.md). Terms are
-defined in
+How a base level, a scaling, a novelty, a body adjustment and the spread of levels in a narrator package are judged.
+What each level means to a reader is in the [editorial direction](editorial-direction.md), the areas a history
+follows are the [themes](../benchmarks/themes.toml), how a share becomes a score is in
+[ADR-0011](adr/0011-significance-is-judged-once-and-scaled-by-share.md), how a novelty lifts a kind's early
+occurrences is in [ADR-0031](adr/0031-novelty-lifts-a-kinds-early-occurrences-apart-from-its-share.md), and how the
+contributions of size, place and novelty make one own score is in
+[ADR-0036](adr/0036-an-events-own-score-is-the-sum-of-its-contributions.md). Terms are defined in
 [CONTEXT.md](../CONTEXT.md).
 
 A proposal's reason and a kind's or scaling's reason cite a principle by its name. A line marked _Avoid_ names the
@@ -35,18 +36,21 @@ raises the case to the dev instead of picking.
   tells them apart, no base level is right. The answer is a scoring proposal that gives the event something to
   tell them apart by, or a structural finding that the kind should be split. Until that lands the base stays
   where it is: the level is known to be broken and is left alone. Where what separates the instances is novelty,
-  the kind's novelty tells them apart: see *Three sources of variation*.\
+  the kind's novelty tells them apart: see *Sources of variation*.\
   _Avoid_: a level in between. It places both groups wrongly, and it puts events at a level whose meaning they do
   not fully meet.
-- **Three sources of variation.** <!-- principle three-sources-of-variation r2 -->
-  Instances of one kind differ by size, by cause and by novelty, and each has its
-  own lever. Size is handled by the scaling. Cause is handled by a context rule. Novelty is handled by the kind's
-  novelty: a first occurrence outranks its repeats, and the repeats fade until they score as any other instance.
-  Where a first occurrence deserves more than its repeats, for instance a must-tell list that names the first and
-  gives the later ones less and less weight, that is a value proposal: a novelty for the kind, its length judged
-  under *How long a novelty lasts*. It changes no share.\
-  _Avoid_: moving a base level to make up for size, cause or novelty, which misplaces the ordinary instance. A
-  first occurrence is not campaign-defining just for being first.
+- **Sources of variation.** <!-- principle sources-of-variation r1 -->
+  Instances of one kind differ by size, by cause, by place and by novelty, and each has its own lever. Size is
+  handled by the scaling. Cause is handled by a context rule. Place is handled by the kind's body adjustment, judged
+  under *Where it happened*. Novelty is handled by the kind's novelty: a first occurrence outranks its repeats, and
+  the repeats fade until they score as any other instance. Each lever answers its own question, so each value is
+  judged against its own reason and never against another's. Where a first occurrence deserves more than its
+  repeats, for instance a must-tell list that names the first and gives the later ones less and less weight, that
+  is a value proposal: a novelty for the kind, its length judged under *How long a novelty lasts*. It changes no
+  share.\
+  _Avoid_: moving a base level to make up for size, cause, place or novelty, which misplaces the ordinary instance.
+  A first occurrence is not campaign-defining just for being first. A second share for what one share already
+  measures: two fractions of size are one judgement, a composite measure, and that is a scoring proposal.
 - **Atomic kinds are judged alone.** <!-- principle atomic-kinds-are-judged-alone r1 -->
   An atomic kind's level is judged as if its single transition were told by
   itself, with no narrative event above it. Major then means that the lone transition is already an episode a
@@ -138,6 +142,19 @@ raises the case to the dev instead of picking.
   novelty that lifts every event of the kind, which is a higher base under another name; a novelty for a large
   first, which its share already raises; a length chosen so a sample's first or second reaches a level.
 
+## Where it happened
+
+- **Where it happened.** <!-- principle where-it-happened r1 -->
+  A body adjustment moves a kind's events by whole levels for the body significance of their most significant
+  theatre. The reason says in game terms why an event of this kind matters more or less for where it happened ("a
+  fight over how far out humanity may reach"). The tier of the kind's ordinary instance moves nothing, so the
+  adjustment names only the tiers above or below it; one below lowers its events, never below minor (*Both ways*).
+  Its check is the samples: an adjustment that moves every event of the kind in them is a base level under another
+  name. A kind without a place reading needs that code first, a scoring proposal; the adjustment itself is a value
+  proposal.\
+  _Avoid_: an adjustment for what the share already measures, such as a rich body's larger habs; an adjustment
+  that moves every event of the kind.
+
 ## The spread of levels
 
 - **No density.** <!-- principle no-density r1 -->
@@ -195,11 +212,12 @@ raises the case to the dev instead of picking.
 
 - **One reason per kind and scaling.** <!-- principle one-reason-per-kind-and-scaling r1 -->
   Every kind declaration, atomic or narrative, carries the reason for its base level, every scaling the reason
-  for its shares, and every novelty the reason for its length, or the marker `unexamined`. A reason names one
+  for its shares, every novelty the reason for its length and every body adjustment the reason for its levels, or
+  the marker `unexamined`. A reason names one
   principle and says, in game terms, what applies it: under *The ordinary instance*, the instance ("the takeover of
   a regional power"); under *No compromise level*, the groups it cannot tell apart and what would tell them apart;
   under *A share is a game quantity*, the game quantity the shares stand for; under *How long a novelty lasts*,
-  how many of the thing stay news. It records the principle's revision it was judged under. The reason sits beside
+  how many of the thing stay news; under *Where it happened*, why the place matters to the kind. It records the principle's revision it was judged under. The reason sits beside
   the value so the two change together. `unexamined` is a starting state, and so is _stale_: a reason judged under
   an earlier revision of its principle, listed for review like an unexamined one. Neither is a fault.\
   _Avoid_: restating the principle or the level ("Trivial is a role: trivial, as churn"), and issue numbers, counts

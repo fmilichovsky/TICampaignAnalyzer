@@ -9,6 +9,7 @@ import pytest
 
 from tests.narrative.support import atomic, narrative_fixture_kind, nation
 from tinarrative.kinds.narrative import narrative_kind
+from tinarrative.model.contributions import Contribution, Source
 from tinarrative.model.entities import EntityDomain, EntityId
 from tinarrative.model.events import SCORE_MAX, Event, Significance
 from tinarrative.model.kinds import UNEXAMINED, EventKind, Novelty, Scaling, ShareOf
@@ -70,6 +71,12 @@ def test_a_novelty_that_lasts_once_lifts_only_the_first() -> None:
     assert [lift(Novelty(1, UNEXAMINED), occurrence) for occurrence in (1, 2)] == [LEVEL_POINTS, 0]
 
 
+def points(event: Event) -> int:
+    """The points the event's novelty contribution added; 0 without one."""
+    found = event.contribution(Source.NOVELTY)
+    return 0 if found is None else found.points
+
+
 # --- Atomic events ----------------------------------------------------------------------------------------
 
 
@@ -80,12 +87,12 @@ def test_the_first_occurrences_of_an_atomic_kind_are_lifted_and_later_ones_are_n
     result = lifted(events, registry(novel_kind(lasts)))
 
     assert [event.occurrence for event in result] == list(range(1, lasts + 3))
-    assert [event.lift for event in result] == [lift(Novelty(lasts, UNEXAMINED), n) for n in range(1, lasts + 3)]
+    assert [points(event) for event in result] == [lift(Novelty(lasts, UNEXAMINED), n) for n in range(1, lasts + 3)]
     for before, after in zip(events, result, strict=True):
-        assert after.score == before.score + after.lift
+        assert after.score == before.score + points(after)
         assert after.significance is Significance.of(after.score)
     assert result[0].significance is Significance.MAJOR
-    assert result[-1] == replace(events[-1], occurrence=lasts + 2)
+    assert result[-1] == replace(events[-1], contributions=(Contribution(Source.NOVELTY, lasts + 2, 0),))
 
 
 def test_no_lift_takes_a_score_past_one_hundred() -> None:
@@ -94,7 +101,7 @@ def test_no_lift_takes_a_score_past_one_hundred() -> None:
     result = lifted(events, registry(novel_kind(2, Significance.CAMPAIGN_DEFINING)))
 
     assert [event.score for event in result] == [SCORE_MAX, SCORE_MAX]
-    assert all(event.lift > 0 for event in result)
+    assert all(points(event) > 0 for event in result)
 
 
 def test_a_kind_without_a_novelty_is_never_lifted() -> None:
@@ -113,7 +120,7 @@ def test_a_trivial_event_is_neither_counted_nor_lifted() -> None:
 
     assert result[0] == staked and staked.occurrence is None
     assert [event.occurrence for event in result[1:]] == [1, 2]
-    assert result[1].lift == LEVEL_POINTS
+    assert points(result[1]) == LEVEL_POINTS
 
 
 def test_a_lift_adds_to_a_score_a_share_has_moved() -> None:
@@ -130,6 +137,17 @@ def test_a_lift_adds_to_a_score_a_share_has_moved() -> None:
 
     assert result.score == min(SCORE_MAX, moved.score + LEVEL_POINTS)
     assert result.significance_basis == moved.basis
+
+
+def test_a_lift_goes_into_the_own_score_before_the_cited_maximum_is_taken_again() -> None:
+    own = Significance.MINOR.base
+    cited_max = Significance.MAJOR.band[1]
+    raised_by_citation = replace(happening(0, level=Significance.MAJOR, score=cited_max), own=own)
+
+    [result] = lifted([raised_by_citation], registry(novel_kind(1)))
+
+    assert result.own_score == own + LEVEL_POINTS
+    assert result.score == cited_max  # the lift adds nothing on top of the cited score
 
 
 def test_events_no_date_tells_apart_take_the_streams_order_on_every_run() -> None:
@@ -229,7 +247,7 @@ def test_a_narrative_kinds_events_are_lifted_the_same_way() -> None:
     built = aggregate(stream, (), [EachRule("arcs", kind, "test.source")], kinds=registry(kind))
 
     assert [event.occurrence for event in built] == [1, 2, 3]
-    assert [event.lift for event in built] == [lift(Novelty(2, UNEXAMINED), n) for n in (1, 2, 3)]
+    assert [points(event) for event in built] == [lift(Novelty(2, UNEXAMINED), n) for n in (1, 2, 3)]
     assert built[0].score == Significance.MINOR.base + LEVEL_POINTS
 
 
@@ -252,7 +270,7 @@ def test_a_narrative_event_is_lifted_before_a_rule_that_reads_it_runs() -> None:
     built = aggregate(stream, (), [EachRule("arcs", kind, "test.source"), reader], kinds=registry(kind))
 
     arcs = [event for event in reader.seen if event.event_type == ARC]
-    assert [event.lift > 0 for event in arcs] == [True, False]
+    assert [points(event) > 0 for event in arcs] == [True, False]
     [gathered] = [event for event in built if event.event_type == GATHERED]
     assert gathered.constituents == (arcs[0].id,)
 

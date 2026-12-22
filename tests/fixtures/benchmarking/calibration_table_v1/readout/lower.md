@@ -22,6 +22,8 @@ Every event type keeps its context rule.
 
 No event type has a novelty.
 
+No event type has a body adjustment.
+
 - Campaigns: alpha, beta
 - Types: all
 - Cache key: `golden`
@@ -29,7 +31,7 @@ No event type has a novelty.
 
 ## Summary
 
-Scalings: power rise 0.11220184543019635 (code 0.1778279410038923), faction rise 0.0000001 (code 2.540399157198461); every other scaling at the code's. Kinds: every type on its code scaling. Base levels: every type at the code's. Context rules: every rule on. Novelties: every type at the code's. Campaigns: alpha, beta. Types: all. 2 events move level; the narrator package goes from 14 to 13 events at major or above (-1); 2 events with members change. What moves: faction.takeover major -> campaign_defining 2. Drafts: held (#1) at base minor: 3 events (minor 2, major 1), 2 set by a cited event; moved (#2) at base trivial: 1 event (minor 1), 1 set by a cited event.
+Scalings: power rise 0.11220184543019635 (code 0.1778279410038923), faction rise 0.0000001 (code 2.540399157198461); every other scaling at the code's. Kinds: every type on its code scaling. Base levels: every type at the code's. Context rules: every rule on. Novelties: every type at the code's. Body adjustments: every type at the code's. Campaigns: alpha, beta. Types: all. 2 events move level; the narrator package goes from 14 to 13 events at major or above (-1); 2 events with members change. What moves: faction.takeover major -> campaign_defining 2. Drafts: held (#1) at base minor: 3 events (minor 2, major 1), 2 set by a cited event; moved (#2) at base trivial: 1 event (minor 1), 1 set by a cited event.
 
 ## Level counts
 

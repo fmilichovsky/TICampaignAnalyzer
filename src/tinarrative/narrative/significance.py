@@ -19,16 +19,22 @@ from ..kinds.nations import REGION_NATION_CHANGED
 from ..kinds.space import SHIP_APPEARED
 from ..log import fields as log_fields
 from ..log import get_logger
+from ..model.body_significance import BodySignificance
+from ..model.contributions import Contribution, Source
 from ..model.entities import EntityDomain, EntityId, EntityRef
-from ..model.events import SCORE_MAX, SIGNIFICANCE_ORDER, Event, Role, Significance, SignificanceBasis
-from ..model.kinds import EventKind, Measure, Rule, Scaling, ShareOf
+from ..model.events import SIGNIFICANCE_ORDER, Event, Role, Significance, SignificanceBasis
+from ..model.kinds import EventKind, Measure, PlaceOf, Rule, Scaling, ShareOf
 from ..model.snapshot import SaveSnapshot, is_established
 from ..model.values import FrozenMap, Observed, number
+from .contributions import body_points, counted, highest_tier, own_score
 from .milestones import MILESTONE_TEMPLATES, milestone_of
-from .scalings import LEVEL_POINTS, SCALINGS, ScalingSpec, decided_outright, own_score, scale
+from .novelty import lift
+from .scalings import SCALINGS, ScalingSpec, decided_outright, scale
 from .shares import ALIEN_MASS_WEIGHT, FLEET_SATURATION, SaveShares, contested_mass, total
 
 __all__ = [
+    "CONTRIBUTORS",
+    "PLACE_IMPLEMENTATIONS",
     "RULE_IMPLEMENTATIONS",
     "SIGNIFICANCE_ORDER",
     "SHARE_IMPLEMENTATIONS",
@@ -38,10 +44,10 @@ __all__ = [
     "ShareReading",
     "ShareVariant",
     "Significance",
-    "arithmetic",
     "assign_significance",
     "decide",
     "own_score",
+    "place_tier",
     "scale",
     "score_event",
     "settled_score",
@@ -502,20 +508,92 @@ def settled_score(own: int, cited_scores: Iterable[int]) -> int:
     return max([own, *cited_scores])
 
 
-def arithmetic(
-    level: Significance, basis: SignificanceBasis | None, cited_scores: Iterable[int]
-) -> tuple[int, Significance]:
-    """The score and its level from the starting ``level``, the share's ``basis`` (``None`` for no share) and the
-    scores of the cited events (ADR-0011): the higher of the level's base moved by the share and the highest cited
-    score. The plain-number steps are ``own_score`` and ``settled_score``."""
-    own = level.base if basis is None else own_score(basis.base, (basis.scale,))
-    score = settled_score(own, cited_scores)
-    return score, Significance.of(score)
-
-
 def starting_scaling(measure: Measure) -> ScalingSpec:
     """The measure's starting scaling: the one named after it."""
     return SCALINGS[Scaling(measure.value)]
+
+
+# --- Place ------------------------------------------------------------------------------------------------
+
+TheatresOf = Callable[[Event, SaveShares], Iterable[EntityId]]
+"""An event and the shares of one save, the theatres the event names in that save."""
+
+
+def _role_theatres(event: Event, save: SaveShares) -> Iterable[EntityId]:
+    return (ref.entity_id for role, ref in event.roles if role is Role.THEATRE)
+
+
+def _body_theatre(event: Event, save: SaveShares) -> Iterable[EntityId]:
+    body = event.attribute("body")
+    theatre = save.placed.get(body.entity_id) if isinstance(body, EntityRef) else None
+    return () if theatre is None else (theatre,)
+
+
+PLACE_IMPLEMENTATIONS: Mapping[PlaceOf, TheatresOf] = {
+    PlaceOf.THEATRES: _role_theatres,
+    PlaceOf.BODY: _body_theatre,
+}
+"""Every ``PlaceOf``'s implementation; any kind may declare any of them."""
+
+
+def place_tier(
+    place: PlaceOf, event: Event, shares: IntervalShares | None, last: IntervalShares | None = None
+) -> BodySignificance | None:
+    """The most significant tier among the theatres ``place`` reads of ``event``, by the body significance of any save
+    of its first interval (``shares``) or its last (``last``): a body can enter the save after a campaign begins.
+    ``None`` without shares or a theatre the saves know."""
+    if shares is None:
+        return None
+    saves = [interval.save(side) for interval in (shares, last or shares) for side in (Side.BEFORE, Side.AFTER)]
+    theatres = PLACE_IMPLEMENTATIONS[place]
+    return highest_tier(
+        tier for save in saves for theatre in theatres(event, save) if (tier := save.theatres.get(theatre)) is not None
+    )
+
+
+# --- Contributions ----------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class _Reading:
+    """What one event's contributions are read from."""
+
+    kind: EventKind
+    event: Event
+    basis: SignificanceBasis | None
+    shares: IntervalShares | None
+    last: IntervalShares | None
+    occurrence: int | None
+
+
+def _size(reading: _Reading) -> Contribution | None:
+    basis = reading.basis
+    return None if basis is None else Contribution(Source.SIZE, basis.share, basis.scale)
+
+
+def _place(reading: _Reading) -> Contribution | None:
+    kind = reading.kind
+    if kind.place is None or kind.body_adjustment is None:
+        return None
+    tier = place_tier(kind.place, reading.event, reading.shares, reading.last)
+    if tier is None:
+        return None
+    return Contribution(Source.PLACE, tier.value, body_points(dict(kind.body_adjustment.levels), tier))
+
+
+def _novelty(reading: _Reading) -> Contribution | None:
+    novelty, occurrence = reading.kind.novelty, reading.occurrence
+    if novelty is None or occurrence is None:
+        return None
+    return Contribution(Source.NOVELTY, occurrence, lift(novelty, occurrence))
+
+
+CONTRIBUTORS: Mapping[Source, Callable[[_Reading], Contribution | None]] = {
+    Source.SIZE: _size,
+    Source.PLACE: _place,
+    Source.NOVELTY: _novelty,
+}
+"""How each source's contribution is read from an event, ``None`` where it has none (ADR-0036)."""
 
 
 # --- Entry points -----------------------------------------------------------------------------------------
@@ -559,14 +637,20 @@ class EventScore:
     rule: Rule | None
     """The kind's context rule that decided ``level``; ``None`` when the base level stood."""
     level: Significance
-    """The level the own score starts from, before the share moves it."""
-    body_lift: int = 0
-    """The points the body significance of the event's theatres lifted ``score`` by, up to 100."""
+    """The level the own score starts from, before the contributions move it."""
+    own: int
+    """The own score: ``level``'s base moved by the ``contributions`` (ADR-0036)."""
+    contributions: tuple[Contribution, ...] = ()
 
     @property
     def ruled(self) -> bool:
         """The kind's context rule decided ``level``; the base did not apply."""
         return self.rule is not None
+
+    @property
+    def raised_own(self) -> int | None:
+        """The own score where the cited events raised ``score`` above it, as ``Event.own`` holds it."""
+        return self.own if self.own < self.score else None
 
 
 def score_event(
@@ -581,18 +665,20 @@ def score_event(
     scaling: ScalingSpec | None = None,
     base: Significance | None = None,
     floored: bool = True,
+    occurrence: int | None = None,
 ) -> EventScore:
-    """The one scoring path of every event: the kind's context rule, else its base level, moved by its share through
-    its scaling, never below the highest score among the ``cited`` events (ADR-0011). A context rule that names
-    trivial decides outright: trivial is a role, so no share moves it.
+    """The one scoring path of every event: the kind's context rule, else its base level, moved by its contributions
+    into its own score, never below the highest score among the ``cited`` events (ADR-0011, ADR-0036). A context
+    rule that names trivial decides outright: trivial is a role, so nothing moves it.
 
-    ``shares`` are the saves' shares of the event's first interval, without them there is no basis; ``last`` those of
-    its last interval (by default the first's), read only by the nuclear share. ``lookup`` is the snapshots' lookup,
-    for the rules that need it. ``reading``, ``scaling`` and ``base`` override the kind's own share, scaling and base
-    level; the context rule still decides first, ``base`` applying only where it defers. A ``reading`` without a
-    ``scaling`` takes the measure's starting scaling. ``floored`` is false where
-    the cited events only locate the share's entities and their scores must not lift the event: an atomic event's
-    evidence.
+    ``shares`` are the saves' shares of the event's first interval, without them there is no size or place; ``last``
+    those of its last interval (by default the first's), read by the nuclear share and the place. ``lookup`` is the
+    snapshots' lookup, for the rules that need it. ``reading``, ``scaling`` and ``base`` override the kind's own
+    share, scaling and base level; the context rule still decides first, ``base`` applying only where it defers. A
+    ``reading`` without a ``scaling`` takes the measure's starting scaling. ``floored`` is false where the cited
+    events only locate the share's entities and their scores must not lift the event: an atomic event's evidence.
+    ``occurrence`` is the event's occurrence where it is known while scoring; the pipeline reads it over the whole
+    line afterwards (``novelty.lifted``).
     """
     cited = tuple(cited)
     decided, rule = decide(kind, event, lookup)
@@ -609,36 +695,12 @@ def score_event(
         if reading is not None and scaling is not None and shares is not None and not outright
         else None
     )
-    score, _ = arithmetic(level, basis, (item.score for item in cited) if floored else ())
-    lifted = body_lifted(score, body_lift_levels(kind, event, shares, last or shares))
-    return EventScore(lifted, basis, rule, level, lifted - score)
-
-
-def body_lift_levels(
-    kind: EventKind, event: Event, shares: IntervalShares | None, last: IntervalShares | None = None
-) -> int:
-    """The levels the kind lifts ``event`` by for the most significant theatre among its ``theatre`` role holders,
-    by the body significance of any save of its first interval (``shares``) or its last (``last``): a body can enter
-    the save after a campaign begins. 0 without a body lift or shares."""
-    if kind.body_lift is None or shares is None:
-        return 0
-    intervals = (shares, last or shares)
-    tiers = [
-        tier
-        for role, ref in event.roles
-        if role is Role.THEATRE
-        for interval in intervals
-        for side in (Side.BEFORE, Side.AFTER)
-        if (tier := interval.save(side).theatres.get(ref.entity_id)) is not None
-    ]
-    return max((kind.body_lift.of(tier) for tier in tiers), default=0)
-
-
-def body_lifted(score: int, levels: int) -> int:
-    """``score`` lifted by ``levels`` whole levels, never past 100; a trivial score is never lifted."""
-    if levels <= 0 or Significance.of(score) is Significance.TRIVIAL:
-        return score
-    return min(SCORE_MAX, score + levels * LEVEL_POINTS)
+    read = _Reading(kind, event, basis, shares, last or shares, occurrence)
+    sources = () if outright else counted(level.base, CONTRIBUTORS)
+    contributions = tuple(found for source in sources if (found := CONTRIBUTORS[source](read)) is not None)
+    own = own_score(level.base, ((item.source, item.points) for item in contributions))
+    score = settled_score(own, (item.score for item in cited) if floored else ())
+    return EventScore(score, basis, rule, level, own, contributions)
 
 
 def assign_significance(
@@ -678,4 +740,6 @@ def _ranked(event: Event, known: Mapping[str, Event], shares: IntervalShares, lo
         score=scored.score,
         significance_basis=scored.basis,
         context_rule=scored.rule,
+        contributions=scored.contributions,
+        own=scored.raised_own,
     )

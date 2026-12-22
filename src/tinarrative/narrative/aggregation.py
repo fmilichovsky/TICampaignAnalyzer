@@ -356,6 +356,8 @@ class NarrativeBuilder:
             score=scored.score,
             significance_basis=scored.basis,
             context_rule=scored.rule,
+            contributions=scored.contributions,
+            own=scored.raised_own,
         )
 
     def summarized(

@@ -283,6 +283,8 @@ def test_flags_override_the_state_and_accumulate() -> None:
         ({"novelties": ["atomic.thing=0"]}, "positive whole number"),
         ({"novelties": ["atomic.thing=2.5"]}, "positive whole number"),
         ({"novelties": ["atomic.thing=3", "atomic.thing=none"]}, "'atomic.thing' is given twice"),
+        ({"adjustments": ["atomic.thing"]}, "TYPE=TIER+LEVELS/..."),
+        ({"adjustments": ["atomic.thing=frontier+1"]}, "without a place reading"),
     ],
 )
 def test_invalid_flags_fail_with_a_clear_error(flags: dict[str, Any], message: str) -> None:
@@ -420,6 +422,42 @@ def test_a_tried_novelty_moves_the_level_counts_and_what_moves_and_the_summary_a
     )
     assert shared_paragraph(index, result) != shared_paragraph(index, code)
     assert {line.split(":")[0] for line in snippet(index, result).splitlines()} == {"# atomic.near", "# atomic.thing"}
+
+
+def placed_index(declared: dict[str, int] | None) -> dict[str, Any]:
+    """The golden index with ``atomic.near`` and ``atomic.thing`` given a place reading, ``atomic.near`` declaring
+    the body adjustment ``declared``."""
+    kinds = {
+        name: {**kind, "place": "theatres"} if name in {"atomic.near", "atomic.thing"} else kind
+        for name, kind in INDEX["kinds"].items()
+    }
+    kinds["atomic.near"] = {**kinds["atomic.near"], "body_adjustment": declared}
+    return {**INDEX, "kinds": kinds}
+
+
+def test_body_adjustment_flags_try_levels_or_none_and_one_at_the_declared_adjustment_clears_it() -> None:
+    index = placed_index({"frontier": 1})
+
+    state = override_state(CODE, index, adjustments=["atomic.thing=frontier+2/ordinary-1,atomic.near=none"])
+
+    assert state.body_adjustments == {"atomic.near": None, "atomic.thing": {"ordinary": -1, "frontier": 2}}
+    assert override_state(state, index, adjustments=["atomic.near=frontier+1", "atomic.thing=none"]) == CODE
+    assert encode_state(state, index) == "body=atomic.near:none,atomic.thing:ordinary-1/frontier+2"
+
+
+def test_the_readout_names_each_body_adjustment_and_prints_the_declaration_to_paste() -> None:
+    index = placed_index({"frontier": 1})
+    state = replace(CODE, body_adjustments={"atomic.thing": {"frontier": 2}, "atomic.near": None})
+    result = replay(index, TABLES, state, DRAFTS)
+    text = render_text(index, TABLES, result, state_hash="", drafts=DRAFTS)
+    rows = {line.split(" | ")[0].strip("| "): line for line in section_of(text, "Calibration state").splitlines()}
+
+    assert "tried" in rows["atomic.thing"] and "frontier+2" in rows["atomic.thing"]
+    assert "atomic.thing frontier+2 (code none)" in shared_paragraph(index, result)
+    assert snippet(index, result).splitlines()[-2:] == [
+        "# atomic.near: remove body_adjustment=BodyAdjustment(...) from the kind",
+        "# atomic.thing: body_adjustment=BodyAdjustment(((BodySignificance.FRONTIER, 2),), ...)",
+    ]
 
 
 def section_of(text: str, heading: str) -> str:

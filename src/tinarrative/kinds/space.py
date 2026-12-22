@@ -7,7 +7,7 @@ from ..diff.render import render_value
 from ..model.body_significance import BodySignificance
 from ..model.entities import EntityDomain, EntityId, EntityRef
 from ..model.events import Event, Role, Significance
-from ..model.kinds import UNEXAMINED, BodyLift, EventKind, Reason, Rule, Scaling, ShareOf, Template
+from ..model.kinds import UNEXAMINED, BodyAdjustment, EventKind, PlaceOf, Reason, Rule, Scaling, ShareOf, Template
 from ..model.principles import Principle
 from ..model.values import FrozenMap, Observed, Unknown
 from .narrative import count as _count
@@ -531,10 +531,11 @@ SPACE_CAMPAIGN = narrative_kind(
     share=ShareOf.SPACE_CAMPAIGN,
     scaling=Scaling.FACTION_SPACE_CAMPAIGN,
     shared_roles=frozenset({Role.SIDE}),
-    body_lift=BodyLift(
+    place=PlaceOf.THEATRES,
+    body_adjustment=BodyAdjustment(
         ((BodySignificance.FRONTIER, 1),),
         Reason(
-            Principle.A_REASON_OF_ITS_OWN,
+            Principle.WHERE_IT_HAPPENED,
             "a fight around a giant planet or a far dwarf planet is a fight over how far out humanity may reach, "
             "however little it cost",
             revision=1,

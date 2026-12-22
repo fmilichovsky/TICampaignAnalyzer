@@ -1,5 +1,5 @@
 {
-  "schema_version": 15,
+  "schema_version": 16,
   "key": "golden",
   "hash": "novelty=atomic.thing:2&atomic=yes",
   "state": {
@@ -30,6 +30,7 @@
     "novelties": {
       "atomic.thing": 2
     },
+    "body_adjustments": {},
     "atomic": true,
     "focus": null
   },

@@ -210,10 +210,17 @@ of confidence.
 _Avoid_: importance, priority, weight
 
 **Base level**:
-The significance an event kind starts from before its share or its novelty moves it: the level of the kind's
-ordinary instance, neither the largest nor the smallest it records, nor an early occurrence. Every event kind
-declares one.
+The significance an event kind starts from before its contributions move it: the level of the kind's ordinary
+instance, neither the largest nor the smallest it records, nor an early occurrence, nor one in an unusual place.
+Every event kind declares one.
 _Avoid_: default level, ceiling, floor
+
+**Contribution**:
+What one source of variation adds to or takes from an event's own score, in points: its size through the kind's
+share, its place through the body significance of its theatres, its novelty through its occurrence. A kind has at
+most one per source. The contributions sum, the drops held at minor before the rises are added, into the own score;
+the highest score the event cites comes after.
+_Avoid_: share (a share is only what the size contribution is read from), lift (a lift only raises), modifier
 
 **Context rule**:
 A named judgement that sets an event's level from what the event itself says, overriding its base level.
@@ -222,8 +229,14 @@ _Avoid_: override, special case
 **Body significance**:
 How much a theatre matters to a campaign history on its own account, apart from what happens there, such as Jupiter
 beyond the asteroid belt: ordinary, notable or frontier. One judgement of the theatre, shared by every event kind
-that reads it; each kind declares how many levels each tier lifts its events by.
+that reads it; a kind's body adjustment says what each tier does to its events.
 _Avoid_: body weight, location weight
+
+**Body adjustment**:
+The whole levels an event kind moves its events by for the body significance of their most significant theatre, up
+or down: the place contribution. A tier the kind does not name moves nothing, so the tier of its ordinary instance
+is left out.
+_Avoid_: body lift (it may lower), place share
 
 **Share**:
 What an event's level scales with: the fraction of a measure held or moved by what the event concerns, in the same
@@ -254,8 +267,8 @@ _Avoid_: threshold, band edge
 **Novelty**:
 What lifts the early occurrences of an event kind above what they would otherwise score: the first rises one
 level, each repeat rises less by an even step, and after the number of occurrences the novelty lasts an event
-scores as any other of its kind. The lift comes on top of what the event's share made of its score, and a novelty
-never lowers an event. A kind whose every event is a first by nature declares none.
+scores as any other of its kind. It is the novelty contribution, added to the event's own score beside its share,
+and never lowers an event. A kind whose every event is a first by nature declares none.
 _Avoid_: freshness, decay (nothing sinks below what it would otherwise score), first bonus
 
 **Occurrence**:
@@ -388,8 +401,8 @@ what the review led to.
 _Avoid_: claimed (a nation's claim is something else), assigned, locked
 
 **Deciding kind**:
-The event kind whose base level, share or context rule set an event's level: the event's own kind, or the kind of
-the cited event that decided it. A calibration review judges a level at its deciding kind, since changing the
+The event kind whose base level, contributions or context rule set an event's level: the event's own kind, or the
+kind of the cited event that decided it. A calibration review judges a level at its deciding kind, since changing the
 visible kind moves nothing the deciding kind holds.
 _Avoid_: judging kind, responsible kind, root kind
 
@@ -419,14 +432,15 @@ raises none. It decides only when a review looks and describes no healthy packag
 _Avoid_: bound, limit, target, guard rail
 
 **Value proposal**:
-A proposed change to a base level, a rise or drop share, the scaling an event kind uses, or its novelty (how
-many occurrences it lasts, or none): anything a calibration state can try before any code changes. It covers one
+A proposed change to a base level, a rise or drop share, the scaling an event kind uses, its novelty (how many
+occurrences it lasts, or none) or its body adjustment (the levels each tier moves its events by, or none): anything
+a calibration state can try before any code changes. It covers one
 shift, or a group of related shifts, under one reason stated about a class of events.
 _Avoid_: tier (a) proposal, tuning change, tweak
 
 **Scoring proposal**:
-A proposed change to how a level is computed: where a share is read from, a measure, a context rule or how a
-scaling turns a share into a score. The dev agrees to it before it changes any real score.
+A proposed change to how a level is computed: where a share or a place is read from, a measure, a context rule or
+how a contribution turns its input into points. The dev agrees to it before it changes any real score.
 _Avoid_: tier (b) proposal, rule change (a narrative rule is not scoring)
 
 **Structural finding**:

@@ -13,6 +13,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Final
 
 from .changes import StateChange
+from .contributions import Contribution, Source
 from .entities import EntityRef
 from .evidence import SourceLocation
 from .values import FieldValue, Observed, Unknown, to_jsonable
@@ -232,8 +233,10 @@ class Event:
     ``significance`` and ``score`` are set by the narrative stage; analyzers leave the defaults. A score left
     ``UNSCORED`` becomes the level's base, and one outside the level's band raises ``ValueError``. The stage also sets
     ``context_rule``, the kind's context rule when it decided the level (``None`` when the base level stood); it is not
-    part of ``to_dict``. Only a narrative event has non-empty ``intervals``; for every other event the span, ``open``,
-    ``roles`` and ``standings`` fields keep their defaults. ``standings`` are in interval order.
+    part of ``to_dict``. It sets ``contributions``, what each source of variation added to the event's own score, and
+    ``own`` where the events it cites raised ``score`` above that own score (ADR-0036). Only a narrative event has
+    non-empty ``intervals``; for every other event the span, ``open``, ``roles`` and ``standings`` fields keep their
+    defaults. ``standings`` are in interval order.
     """
 
     id: str
@@ -259,23 +262,44 @@ class Event:
     intervals: tuple[str, ...] = ()
     roles: tuple[tuple[Role, EntityRef], ...] = ()
     standings: tuple[Standing, ...] = ()
-    occurrence: int | None = None
-    """The event's occurrence, set where its kind declares a novelty (ADR-0031); ``None`` otherwise."""
-    lift: int = 0
-    """The points the novelty lifts the event by at its occurrence; ``score`` holds them up to 100."""
+    contributions: tuple[Contribution, ...] = ()
+    """One per source of variation that read an input for this event, in source order; its points may be zero."""
+    own: int | None = None
+    """The own score, below ``score`` when a cited event raised it; ``None`` when ``score`` is the own score."""
 
     def __post_init__(self) -> None:
-        if self.lift < 0 or (self.lift and self.occurrence is None):
-            raise ValueError(f"event {self.id}: a lift of {self.lift} needs an occurrence and is never negative")
+        sources = [contribution.source for contribution in self.contributions]
+        if len(set(sources)) != len(sources):
+            raise ValueError(f"event {self.id}: one contribution per source, not {[str(item) for item in sources]}")
         if self.score == UNSCORED:
             object.__setattr__(self, "score", self.significance.base)
         elif Significance.of(self.score) is not self.significance:
             raise ValueError(f"event {self.id}: score {self.score} is outside the {self.significance} band")
+        if self.own is not None and not SCORE_MIN <= self.own < self.score:
+            raise ValueError(f"event {self.id}: an own score of {self.own} is not below its score of {self.score}")
         object.__setattr__(self, "sources", tuple(sorted(self.sources, key=lambda source: source.sort_key)))
         object.__setattr__(self, "constituents", tuple(sorted(set(self.constituents))))
         object.__setattr__(self, "entities", _unique(self.entities))
         object.__setattr__(self, "attributes", tuple(sorted(self.attributes, key=lambda item: item[0])))
         object.__setattr__(self, "roles", _sorted_roles(self.roles))
+        order = list(Source)
+        object.__setattr__(
+            self, "contributions", tuple(sorted(self.contributions, key=lambda item: order.index(item.source)))
+        )
+
+    @property
+    def own_score(self) -> int:
+        """The score the event's own contributions made, before the events it cites raised it (ADR-0011)."""
+        return self.score if self.own is None else self.own
+
+    @property
+    def occurrence(self) -> int | None:
+        """The occurrence its novelty contribution read; ``None`` without one."""
+        found = self.contribution(Source.NOVELTY)
+        return None if found is None else int(found.input)
+
+    def contribution(self, source: Source) -> Contribution | None:
+        return next((item for item in self.contributions if item.source is source), None)
 
     @property
     def is_narrative(self) -> bool:
@@ -313,8 +337,8 @@ class Event:
         }
         if self.significance_basis is not None:
             document["significance_basis"] = self.significance_basis.to_dict()
-        if self.occurrence is not None:
-            document["novelty"] = {"occurrence": self.occurrence, "lift": self.lift}
+        if self.contributions:
+            document["contributions"] = [contribution.to_dict() for contribution in self.contributions]
         if self.is_narrative:
             document.update(
                 {

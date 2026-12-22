@@ -19,6 +19,7 @@ from tinarrative.io.save_loader import load_raw_save
 from tinarrative.kinds import kind_for
 from tinarrative.kinds.nations import REGION_NATION_CHANGED
 from tinarrative.model.changes import StateDiff
+from tinarrative.model.contributions import Source
 from tinarrative.model.events import Event, EventStatus, Significance
 from tinarrative.model.kinds import UNEXAMINED, Novelty
 from tinarrative.model.snapshot import SaveSnapshot
@@ -240,7 +241,10 @@ def test_a_kinds_occurrences_are_counted_across_intervals_once_every_interval_ha
     region = [event for event in event_stream(intervals) if event.event_type == novel.event_type]
     counted = [event for event in region if event.significance is not Significance.TRIVIAL]
     assert {event.date for event in counted} == {DATES[1], DATES[2]}
-    assert [(event.occurrence, event.lift > 0) for event in counted] == [(1, True), (2, False)]
+    assert [(item.input, item.points > 0) for event in counted if (item := event.contribution(Source.NOVELTY))] == [
+        (1, True),
+        (2, False),
+    ]
     assert {event.event_type for interval in intervals for event in interval.events() if event.occurrence} == {
         novel.event_type
     }

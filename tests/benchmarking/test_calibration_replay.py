@@ -20,7 +20,6 @@ from tests.benchmarking.calibration_support import (
     MEMBER,
     POPULATION,
     POWER,
-    SECOND,
     base,
     chain,
     check_parity,
@@ -681,22 +680,137 @@ def test_a_switched_off_rule_is_in_the_state_the_hash_and_refused_for_an_unruled
             replay(index, {"one": rows}, replace(default_state(index), rules_off=refused))
 
 
-# --- Body lifts -------------------------------------------------------------------------------------------
+# --- Body adjustments -------------------------------------------------------------------------------------
+
+PLACED = "atomic.placed"
+"""A synthetic type with a place reading, which the body adjustment tests declare an adjustment on or leave
+without one."""
+ADJUSTED = {"ordinary": -1, "frontier": 1}
+"""A tried adjustment, the ordinary instance notable: in tier order, as the state result writes it."""
 
 
-def test_a_rows_body_lift_raises_it_whole_levels_on_top_of_its_score_and_never_a_trivial_row() -> None:
-    plain = [
-        row("far", FIRST, tier="narrative", shares=power(-2)),
-        row("idle", FIRST, tier="narrative", level="trivial"),
-        row("arc", SECOND, tier="narrative", level="trivial", cited=("far",)),
-    ]
-    lifted = [{**item, "body_lift": 1} if item["id"] in {"far", "idle"} else item for item in plain]
+def placed_rows() -> list[dict[str, Any]]:
+    """Rows of ``PLACED`` at each tier, without one and trivial, a narrative wrapper citing the frontier one and a
+    frontier narrative row a campaign-defining row raises, all at the code's replay without an adjustment."""
+    return with_oracle(
+        [
+            row("far", PLACED, shares=power(-2), theatre_tier="frontier"),
+            row("near", PLACED, theatre_tier="notable"),
+            row("rock", PLACED, level="major", theatre_tier="ordinary"),
+            row("nowhere", PLACED),
+            row("idle", PLACED, level="trivial", theatre_tier="frontier"),
+            row("huge", "atomic.huge", level="campaign_defining"),
+            row("wrapper", FIRST, tier="narrative", level="trivial", cited=("far",)),
+            row("raised", FIRST, tier="narrative", theatre_tier="frontier", cited=("huge",)),
+        ]
+    )
 
-    code, raised = (based_events(run_based(rows)) for rows in (plain, lifted))
 
-    assert raised["far"]["score"] == code["far"]["score"] + LEVEL_POINTS
-    assert raised["idle"] == code["idle"]
-    assert raised["arc"]["score"] == raised["far"]["score"]
+def placed_index(rows: list[dict[str, Any]], adjustment: dict[str, int] | None) -> dict[str, Any]:
+    index = based_index(rows)
+    for event_type in (PLACED, FIRST):
+        index["kinds"][event_type] = {**index["kinds"][event_type], "place": "theatres"}
+    index["kinds"][PLACED]["body_adjustment"] = adjustment
+    return index
+
+
+def run_placed(rows: list[dict[str, Any]], adjustment: dict[str, int] | None, **changes: Any) -> Replay:
+    index = placed_index(rows, adjustment)
+    return replay(index, {"one": rows}, replace(default_state(index), **changes))
+
+
+def test_a_tried_body_adjustment_moves_each_row_by_its_tier_and_never_a_trivial_one() -> None:
+    rows = placed_rows()
+    code = based_events(run_placed(rows, None))
+
+    result = run_placed(rows, None, body_adjustments={PLACED: ADJUSTED}, atomic=True)
+    tried = based_events(result)
+
+    assert tried["far"]["score"] == code["far"]["score"] + LEVEL_POINTS
+    assert tried["rock"]["score"] == code["rock"]["score"] - LEVEL_POINTS
+    assert tried["near"] == code["near"] and tried["nowhere"] == code["nowhere"] and tried["idle"] == code["idle"]
+    assert tried["wrapper"]["score"] == tried["far"]["score"] and tried["wrapper"]["decided_by"] == "far"
+    assert result["state"]["body_adjustments"] == {PLACED: ADJUSTED}
+    assert any(move["type"] == PLACED for move in result["moves"])
+
+
+def test_a_place_moves_a_narrative_rows_own_score_and_the_cited_maximum_comes_after() -> None:
+    rows = placed_rows()
+    index = placed_index(rows, None)
+    index["kinds"][FIRST]["body_adjustment"] = {"frontier": 1}
+
+    raised = based_events(replay(index, {"one": rows}, default_state(index)))["raised"]
+
+    assert (raised["score"], raised["decided_by"]) == (base("campaign_defining"), "huge")
+
+
+def test_at_the_codes_state_a_declared_body_adjustment_replays_as_the_same_one_tried() -> None:
+    rows = placed_rows()
+    tried = run_placed(rows, None, body_adjustments={PLACED: ADJUSTED})
+
+    declared = run_placed(rows, ADJUSTED)
+
+    assert based_events(declared) == based_events(tried)
+    assert declared["state"]["body_adjustments"] == {}
+
+
+def test_trying_no_body_adjustment_on_a_type_that_declares_one_takes_it_away() -> None:
+    rows = placed_rows()
+
+    result = run_placed(rows, ADJUSTED, body_adjustments={PLACED: None})
+
+    assert based_events(result) == based_events(run_placed(rows, None))
+    assert result["state"]["body_adjustments"] == {PLACED: None}
+
+
+def test_a_tried_body_adjustment_round_trips_through_the_hash_and_the_codes_state_keeps_its_hash() -> None:
+    index = placed_index(placed_rows(), {"frontier": 1})
+    code = default_state(index)
+    other = replace(code, body_adjustments={PLACED: {"frontier": 2, "ordinary": -1}, FIRST: {"notable": 1}})
+    none = replace(code, body_adjustments={PLACED: None})
+
+    assert encode_state(other, index) == f"body={PLACED}:ordinary-1/frontier+2,{FIRST}:notable+1"
+    assert decode_state(encode_state(other, index), index) == replace(
+        other, body_adjustments={FIRST: {"notable": 1}, PLACED: {"ordinary": -1, "frontier": 2}}
+    )
+    assert encode_state(none, index) == f"body={PLACED}:none"
+    assert decode_state(f"body={PLACED}:none", index) == none
+    assert decode_state(f"body={PLACED}:frontier+1", index) == code
+    assert encode_state(replace(code, body_adjustments={PLACED: {"frontier": 1}}), index) == ""
+
+
+@pytest.mark.parametrize(
+    "text, message",
+    [
+        ("body=", "lists no body adjustment"),
+        (f"body={PLACED}", "type:adjustment"),
+        (f"body={PLACED}:frontier", "<tier><\\+levels>"),
+        (f"body={PLACED}:frontier+0", "<tier><\\+levels>"),
+        (f"body={PLACED}:moon+1", "unknown tier 'moon'"),
+        (f"body={PLACED}:frontier+1/frontier-1", "names frontier twice"),
+        (f"body={PLACED}:none,{PLACED}:frontier+1", "repeated"),
+        ("body=nobody:frontier+1", "unknown event type"),
+        ("body=atomic.huge:frontier+1", "without a place reading"),
+    ],
+)
+def test_an_invalid_tried_body_adjustment_in_the_hash_is_refused(text: str, message: str) -> None:
+    with pytest.raises(ReplayStateError, match=message):
+        decode_state(text, placed_index(placed_rows(), None))
+
+
+@pytest.mark.parametrize(
+    "adjustment, message",
+    [
+        ({"frontier": 0}, "non-zero whole number"),
+        ({"frontier": True}, "non-zero whole number"),
+        ({"frontier": 1.5}, "non-zero whole number"),
+        ({"moon": 1}, "unknown tier"),
+        ({}, "names a tier or is none"),
+    ],
+)
+def test_an_invalid_tried_body_adjustment_in_a_state_is_refused(adjustment: Any, message: str) -> None:
+    with pytest.raises(ReplayStateError, match=message):
+        run_placed(placed_rows(), None, body_adjustments={PLACED: adjustment})
 
 
 # --- Novelties ---------------------------------------------------------------------------------------------

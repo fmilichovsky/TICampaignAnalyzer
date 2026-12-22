@@ -11,6 +11,7 @@ from tinarrative.model.entities import EntityDomain, EntityRef
 from tinarrative.model.snapshot import EntityState
 from tinarrative.model.theatres import Theatres
 from tinarrative.model.values import Unknown
+from tinarrative.narrative.shares import theatre_places
 
 BODY = EntityDomain.SPACE_BODY
 POINT = EntityDomain.SPACE_OBJECT
@@ -102,3 +103,18 @@ def test_a_place_the_save_does_not_place_gives_no_theatre() -> None:
     assert found.of(unnamed.ref) is None
     assert found.of(body_ref("99")) is None
     assert found.of("not a place") is None
+
+
+def test_the_save_shares_place_each_body_and_point_in_the_theatre_it_lies_in() -> None:
+    bodies = [
+        state(BODY, key, BEFORE, barycenter=body_ref(parent) if parent is not None else None)
+        for key, parent in BODIES.items()
+    ]
+    save = snapshot(BEFORE, *bodies, *(point(key) for key in POINTS))
+    found = Theatres(save)
+    expected = {
+        ref.entity_id: theatre.entity_id
+        for ref in (*(body.ref for body in bodies), *(point_ref(key) for key in POINTS))
+        if (theatre := found.of(ref)) is not None
+    }
+    assert theatre_places(save) == expected and body_ref("1").entity_id not in expected

@@ -181,21 +181,36 @@ class Novelty:
             raise ValueError(f"a novelty lasts a positive whole number of occurrences, not {self.lasts!r}")
 
 
+class PlaceOf(StrEnum):
+    """Where an event's place contribution reads the theatres whose body significance it judges (ADR-0036)."""
+
+    THEATRES = "theatres"
+    """The holders of the event's theatre role."""
+    BODY = "body"
+    """The theatre the body or Lagrange point of the event's ``body`` attribute lies in."""
+
+
 @dataclass(frozen=True)
-class BodyLift:
-    """How many levels a kind lifts an event by for the body significance of the most significant theatre it names,
-    and why: on top of the score its share and the events it cites made, never past 100 and never on a trivial event.
-    A stop-gap lever until several shares can contribute to one level; a tier not named lifts nothing."""
+class BodyAdjustment:
+    """The whole levels a kind moves its events by for the body significance of their most significant theatre, up or
+    down, and why (ADR-0036). A tier the kind does not name moves nothing, so the tier of its ordinary instance is
+    left out."""
 
     levels: tuple[tuple[BodySignificance, int], ...]
     reason: Reason | Unexamined
+    """Why events of the kind matter more or less for where they happened, or ``UNEXAMINED``."""
 
     def __post_init__(self) -> None:
-        if any(isinstance(count, bool) or not isinstance(count, int) or count < 1 for _, count in self.levels):
-            raise ValueError(f"a body lift raises a tier by a positive whole number of levels, not {self.levels!r}")
+        tiers = [tier for tier, _ in self.levels]
+        if not tiers or len(set(tiers)) != len(tiers):
+            raise ValueError(f"a body adjustment names each tier it moves once, not {self.levels!r}")
+        if any(isinstance(count, bool) or not isinstance(count, int) or count == 0 for _, count in self.levels):
+            raise ValueError(
+                f"a body adjustment moves a tier by a non-zero whole number of levels, not {self.levels!r}"
+            )
 
     def of(self, tier: BodySignificance) -> int:
-        """The levels ``tier`` lifts by; 0 for a tier the kind does not name."""
+        """The levels ``tier`` moves by; 0 for a tier the kind does not name."""
         return dict(self.levels).get(tier, 0)
 
 
@@ -210,8 +225,9 @@ class EventKind:
     as a digest under it. A narrative-event kind with ``exclusive_constituents`` cites them as its own: no
     narrative event of another kind may cite them (ADR-0002). A narrative-event kind declares how the holders of
     each role with several divide it into statements: a ``split_roles`` holder each makes a statement of its own,
-    the ``shared_roles`` holders are all part of one statement (ADR-0027). A kind with a ``novelty`` has its early
-    occurrences lifted (ADR-0031); one without is never lifted.
+    the ``shared_roles`` holders are all part of one statement (ADR-0027). An event's own score is its base level moved
+    by its contributions (ADR-0036): its size through its ``share`` and ``scaling``, its place through its
+    ``body_adjustment``, read where its ``place`` reading says, and its novelty through its ``novelty`` (ADR-0031).
     """
 
     event_type: str
@@ -233,8 +249,10 @@ class EventKind:
     shared_roles: frozenset[Role] = frozenset()
     """The roles whose holders all share one statement (a war's attackers)."""
     novelty: Novelty | None = None
-    body_lift: BodyLift | None = None
-    """The levels the body significance of the event's theatres lifts it by; ``None`` for none."""
+    place: PlaceOf | None = None
+    """Where the theatres of the event are read; the calibration table records their tier wherever it is declared."""
+    body_adjustment: BodyAdjustment | None = None
+    """The levels the body significance of the event's theatres moves it by; declared only with ``place``."""
 
     @property
     def is_prefix(self) -> bool:
@@ -251,6 +269,8 @@ class EventKind:
             raise ValueError(f"kind {self.event_type}: {sorted(shared)} are both required and optional")
         if (self.share is None) != (self.scaling is None):
             raise ValueError(f"kind {self.event_type}: a share and a scaling are declared together or not at all")
+        if self.body_adjustment is not None and self.place is None:
+            raise ValueError(f"kind {self.event_type}: a body adjustment needs a place reading")
         both = self.split_roles & self.shared_roles
         if both:
             raise ValueError(f"kind {self.event_type}: {sorted(both)} are both split and shared roles")

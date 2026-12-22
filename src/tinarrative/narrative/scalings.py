@@ -6,7 +6,7 @@ No scaling is a setting.
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final
 
@@ -27,7 +27,6 @@ __all__ = [
     "drop_share",
     "floor",
     "midpoint",
-    "own_score",
     "scale",
 ]
 
@@ -98,8 +97,8 @@ def cut_off(step: int, rise: float, drop: float | None = None) -> float:
 
 
 def floor(base: int) -> int:
-    """The lowest score a share can move ``base`` to: the bottom of minor, or of trivial for an event that starts
-    there. Size never drops an event below minor."""
+    """The lowest score the drops of an event's contributions can move ``base`` to: the bottom of minor, or of
+    trivial for an event that starts there (ADR-0036)."""
     if Significance.of(base) is Significance.TRIVIAL:
         return SCORE_MIN
     return SCORE_BANDS[Significance.MINOR][0]
@@ -109,12 +108,6 @@ def decided_outright(ruled: bool, start: int) -> bool:
     """Whether a context rule decided the level outright: a rule that names trivial does, since trivial is a role and
     no share moves it."""
     return ruled and Significance.of(start) is Significance.TRIVIAL
-
-
-def own_score(base: int, scales: Iterable[int]) -> int:
-    """``base`` moved by the highest of ``scales``, clipped at 100 and at the ``floor``; no scale leaves the base."""
-    moved = max(scales, default=None)
-    return base if moved is None else max(floor(base), min(SCORE_MAX, base + moved))
 
 
 def _starting(midpoint: float, measure: Measure) -> ScalingSpec:

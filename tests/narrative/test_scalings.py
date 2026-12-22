@@ -7,8 +7,10 @@ import math
 import pytest
 
 from tinarrative.kinds import KINDS
+from tinarrative.model.contributions import Source
 from tinarrative.model.events import SCORE_BANDS, SCORE_MAX, SCORE_MIN, Significance
 from tinarrative.model.kinds import Measure, Scaling
+from tinarrative.narrative.contributions import own_score
 from tinarrative.narrative.scalings import (
     DEFAULT_WIDTH,
     SCALINGS,
@@ -18,7 +20,6 @@ from tinarrative.narrative.scalings import (
     drop_share,
     floor,
     midpoint,
-    own_score,
     scale,
 )
 from tinarrative.narrative.significance import SHARE_IMPLEMENTATIONS
@@ -27,8 +28,12 @@ MINOR = Significance.MINOR.base
 MAJOR_LOW = SCORE_BANDS[Significance.MAJOR][0]
 
 
+def sized(base: int, points: int) -> int:
+    return own_score(base, ((Source.SIZE, points),))
+
+
 def level(base: int, share: float, rise: float, drop: float | None = None) -> Significance:
-    return Significance.of(own_score(base, (scale(share, rise, drop),)))
+    return Significance.of(sized(base, scale(share, rise, drop)))
 
 
 def test_every_scaling_has_exactly_one_registry_entry() -> None:
@@ -78,7 +83,7 @@ def test_a_rise_past_two_levels_is_as_wide_as_the_first() -> None:
 
 
 def test_the_score_is_clipped_at_100_and_never_bounded_by_a_clamp() -> None:
-    assert own_score(MINOR, (scale(1e9, 0.1),)) == SCORE_MAX
+    assert sized(MINOR, scale(1e9, 0.1)) == SCORE_MAX
     assert scale(0.1 * DEFAULT_WIDTH**2, 0.1) > 15
 
 
@@ -97,13 +102,13 @@ def test_size_never_drops_an_event_below_minor() -> None:
     assert floor(Significance.CAMPAIGN_DEFINING.base) == SCORE_BANDS[Significance.MINOR][0]
     assert level(MINOR, 1e-12, 0.1) is Significance.MINOR
     assert level(Significance.CAMPAIGN_DEFINING.base, 1e-12, 0.1) is Significance.MINOR
-    assert own_score(MINOR, (scale(0.0, 0.1),)) == SCORE_BANDS[Significance.MINOR][0]
+    assert sized(MINOR, scale(0.0, 0.1)) == SCORE_BANDS[Significance.MINOR][0]
 
 
 def test_a_trivial_base_scales_from_trivial_and_cannot_drop_below_it() -> None:
     trivial = Significance.TRIVIAL.base
     assert floor(trivial) == SCORE_MIN
-    assert own_score(trivial, (scale(1e-12, 0.1),)) == SCORE_MIN
+    assert sized(trivial, scale(1e-12, 0.1)) == SCORE_MIN
 
 
 def test_a_scaling_checks_its_shares() -> None:

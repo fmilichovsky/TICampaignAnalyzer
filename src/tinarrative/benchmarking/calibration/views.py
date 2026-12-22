@@ -49,6 +49,7 @@ from tinarrative.benchmarking.calibration.periods import (
     period_label,
     span_period,
 )
+from tinarrative.benchmarking.calibration.place_view import place_view, render_place
 from tinarrative.benchmarking.calibration.readout import reason_text
 from tinarrative.benchmarking.calibration.replay import (
     LEVELS,
@@ -83,6 +84,7 @@ VIEWS: Final = (
     "deciders",
     "distribution",
     "novelty",
+    "place",
     "narrative",
 )
 """The views ``--view`` takes, in the order they print."""
@@ -552,6 +554,8 @@ def views_document(
         )
     if "novelty" in views:
         document["views"]["novelty"] = novelty_view(index, tables, state, result, baseline)
+    if "place" in views:
+        document["views"]["place"] = place_view(index, tables, state, result, baseline)
     return document
 
 
@@ -1032,6 +1036,8 @@ def render_views(document: Mapping[str, Any], *, one_line: bool = False) -> str:
         lines += ["", *render_distribution(views["distribution"])]
     if "novelty" in views:
         lines += ["", *render_novelty(views["novelty"])]
+    if "place" in views:
+        lines += ["", *render_place(views["place"])]
     if "narrative" in views:
         lines += ["", *render_narrative(views["narrative"])]
     return "\n".join(lines) + "\n"

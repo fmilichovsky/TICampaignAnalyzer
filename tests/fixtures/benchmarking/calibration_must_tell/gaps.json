@@ -1,5 +1,5 @@
 {
-  "schema_version": 15,
+  "schema_version": 16,
   "key": "must-tell",
   "hash": "gaps",
   "code_state": false,
@@ -27,6 +27,7 @@
     },
     "rules_off": [],
     "novelties": {},
+    "body_adjustments": {},
     "atomic": false,
     "focus": null
   },

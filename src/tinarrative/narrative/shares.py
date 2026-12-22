@@ -20,6 +20,7 @@ from ..model.body_significance import BODY_SIGNIFICANCE, BodySignificance
 from ..model.entities import EntityId, EntityRef
 from ..model.kinds import Measure
 from ..model.snapshot import SaveSnapshot
+from ..model.theatres import Theatres
 from ..model.values import Observed, number
 from ..reconstruction.common import control_points
 
@@ -204,6 +205,8 @@ class SaveShares:
     theatres: Mapping[EntityId, BodySignificance] = field(default_factory=dict)
     """The body significance of each body and Lagrange point whose ``templateName`` the table lists; a theatre it does
     not list is ordinary."""
+    placed: Mapping[EntityId, EntityId] = field(default_factory=dict)
+    """The theatre each body and Lagrange point lies in (ADR-0034), by ID; one at Sol, or unclear, is not a key."""
 
     def of(self, measure: Measure) -> Mapping[EntityId, float]:
         """The shares of a measure; a battle share is read from a combat record and a nuclear one is an arc's net move,
@@ -275,7 +278,18 @@ def build_shares(snapshot: SaveSnapshot, settings: SignificanceSettings) -> Save
             for entity, kind in kinds.items()
         ),
         theatres=theatre_significance(snapshot),
+        placed=theatre_places(snapshot),
     )
+
+
+def theatre_places(snapshot: SaveSnapshot) -> dict[EntityId, EntityId]:
+    """The theatre of each body and Lagrange point of ``snapshot``, by ID, where the save places it in one."""
+    theatres = Theatres(snapshot)
+    return {
+        state.ref.entity_id: theatre.entity_id
+        for state in (*snapshot.space_bodies, *snapshot.lagrange_points)
+        if (theatre := theatres.of(state.ref)) is not None
+    }
 
 
 def theatre_significance(snapshot: SaveSnapshot) -> dict[EntityId, BodySignificance]:

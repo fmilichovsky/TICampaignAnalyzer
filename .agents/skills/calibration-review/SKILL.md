@@ -149,7 +149,7 @@ Take the rows one by one:
 4. **Classify** against the direction's level meanings:
    - **Value proposal**: the deciding kind's measure orders the instances right; only a base level or a share sits
      wrong, or a context rule overrides them that should be retired. A first that deserves more than its repeats is
-     one too: a novelty for the kind, or a different length for the one it declares ("Three sources of
+     one too: a novelty for the kind, or a different length for the one it declares ("Sources of
      variation"), never a structural finding.
    - **Scoring proposal**: nothing the deciding kind reads tells the instances apart, or it reads the wrong quantity,
      or a context rule decides them that should be reshaped.
