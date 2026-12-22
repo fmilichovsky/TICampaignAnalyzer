@@ -31,15 +31,15 @@ def test_a_completion_names_its_technology_or_its_project() -> None:
         attributes=[("side", "after")],
     )
     project = atomic(
-        "faction.project_completed/faction:15/Project_Warships",
+        "faction.project_completed/faction:15/Project_MalaccaStraitBridge",
         K1,
         entities=[faction("15")],
-        attributes=[("project", "Project_Warships")],
+        attributes=[("project", "Project_MalaccaStraitBridge")],
     )
     other = atomic("fleet.disappeared/fleet:1", K1, entities=[ref(EntityDomain.FLEET, "1")])
 
     assert completed_template(tech) == "SpaceNavies"
-    assert completed_template(project) == "Project_Warships"
+    assert completed_template(project) == "Project_MalaccaStraitBridge"
     assert completed_template(other) is None
-    assert milestone_of(project) is MILESTONE_TEMPLATES["Project_Warships"]
+    assert milestone_of(project) is MILESTONE_TEMPLATES["Project_MalaccaStraitBridge"]
     assert milestone_of(other) is None

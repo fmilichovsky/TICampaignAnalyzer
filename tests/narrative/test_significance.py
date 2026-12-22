@@ -284,7 +284,7 @@ def test_table_entries_resolve_without_context() -> None:
         "hab.tier_changed": Significance.MINOR,
         "nation.regions_changed": Significance.MINOR,
         "nation.hostile_claims_changed": Significance.MINOR,
-        "faction.finished_project_names_changed": Significance.MINOR,
+        "faction.finished_project_names_changed": Significance.TRIVIAL,
         "nation.unrest_attempts_changed": Significance.MINOR,
         "nation.new_government_recorded": Significance.MINOR,
         "nation.nuclear_program_changed": Significance.MINOR,
@@ -298,7 +298,7 @@ def test_table_entries_resolve_without_context() -> None:
     assert {event_type: significance_of(bare_event(event_type), lookup) for event_type in expected} == expected
 
 
-def test_a_project_takes_its_curated_tier_and_a_technology_completion_is_evidence() -> None:
+def test_a_completion_is_evidence_for_its_milestone() -> None:
     lookup = empty_lookup()
 
     def technology(name: str) -> Event:
@@ -310,10 +310,10 @@ def test_a_project_takes_its_curated_tier_and_a_technology_completion_is_evidenc
     assert significance_of(technology("DeuteriumTritiumFusion"), lookup) is Significance.TRIVIAL
     assert significance_of(technology("CleanEnergy"), lookup) is Significance.TRIVIAL
     assert significance_of(technology("KineticsWarfareDoctrine"), lookup) is Significance.TRIVIAL
-    assert significance_of(project("Project_KilltheHive"), lookup) is Significance.CAMPAIGN_DEFINING
-    assert significance_of(project("Project_Warships"), lookup) is Significance.MAJOR
-    assert significance_of(project("Project_SpaceTugs"), lookup) is Significance.MINOR
-    assert significance_of(bare_event("faction.project_completed"), lookup) is Significance.MINOR
+    assert significance_of(project("Project_CoexistencePact"), lookup) is Significance.TRIVIAL
+    assert significance_of(project("Project_KilltheHive"), lookup) is Significance.TRIVIAL
+    assert significance_of(project("Project_SpaceTugs"), lookup) is Significance.TRIVIAL
+    assert significance_of(bare_event("faction.project_completed"), lookup) is Significance.TRIVIAL
 
 
 def test_the_pass_gives_every_event_the_base_score_of_its_level() -> None:

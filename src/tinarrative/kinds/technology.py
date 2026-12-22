@@ -91,17 +91,25 @@ FACTION_PROJECT_COMPLETED = EventKind(
     _project_completed,
     required=frozenset({"project"}),
     optional=frozenset({"completions"}),
-    rule=Rule.COMPLETION,
-    base=Significance.MINOR,
-    reason=UNEXAMINED,
+    base=Significance.TRIVIAL,
+    reason=Reason(
+        Principle.TRIVIAL_IS_A_ROLE,
+        "a faction finishing a project for itself, evidence for what it did next; a project the public saw is told by "
+        "the milestone that cites it",
+        revision=1,
+    ),
 )
 FACTION_FINISHED_PROJECT_NAMES_CHANGED = EventKind(
     "faction.finished_project_names_changed",
     _finished_projects_changed,
     required=frozenset({"transition"}),
     optional=frozenset({"member", "before", "after", "count"}),
-    base=Significance.MINOR,
-    reason=UNEXAMINED,
+    base=Significance.TRIVIAL,
+    reason=Reason(
+        Principle.TRIVIAL_IS_A_ROLE,
+        "bookkeeping of a faction's finished project list, evidence for its completions",
+        revision=1,
+    ),
 )
 
 
