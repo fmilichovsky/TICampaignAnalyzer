@@ -1,4 +1,5 @@
-"""The calibration table extracts every sample campaign with a consistent row schema and replays to the pipeline."""
+"""The calibration table extracts every sample campaign with a consistent row schema and replays to the pipeline, and
+the report's views agree on it."""
 
 from __future__ import annotations
 
