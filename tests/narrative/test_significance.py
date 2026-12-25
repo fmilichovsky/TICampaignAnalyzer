@@ -283,6 +283,7 @@ def test_table_entries_resolve_without_context() -> None:
         "ship.fleet_changed": Significance.TRIVIAL,
         "hab.tier_changed": Significance.MINOR,
         "nation.regions_changed": Significance.MINOR,
+        "nation.claims_changed": Significance.MINOR,
         "nation.hostile_claims_changed": Significance.MINOR,
         "faction.finished_project_names_changed": Significance.TRIVIAL,
         "nation.unrest_attempts_changed": Significance.MINOR,
@@ -418,18 +419,6 @@ def test_serialization_carries_the_level_and_score() -> None:
     assert event.to_dict()["score"] == Significance.MINOR.base
 
 
-def test_the_alien_administrations_claims_are_minor_and_a_human_nations_are_major() -> None:
-    claims = replace(bare_event("nation.claims_changed"), entities=(nation_ref("21"),))
-    for alien, expected in ((True, Significance.MINOR), (False, Significance.MAJOR)):
-        lookup = Lookup(
-            snapshot(BEFORE, state(NATION, "21", BEFORE, alienNation=alien)),
-            snapshot(AFTER, state(NATION, "21", AFTER, alienNation=alien)),
-        )
-        assert significance_of(claims, lookup) is expected, alien
-    assert significance_of(claims, empty_lookup()) is Significance.MAJOR
-    assert significance_of(bare_event("nation.claims_changed"), empty_lookup()) is Significance.MAJOR
-
-
 # --- Entity-scaled score ----------------------------------------------------------------------------------
 
 BIG, MICRO, OTHER = "20", "21", "22"
@@ -477,7 +466,6 @@ NATION_TYPES = (
     "nation.disappeared",
     "nation.statistic_shifted",
     "nation.federation_changed",
-    "nation.claims_changed",
     "faction.nation_control_changed",
 )
 
