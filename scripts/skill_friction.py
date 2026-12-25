@@ -585,6 +585,10 @@ def reproduce_command(arguments: argparse.Namespace, execute: Executor) -> int:
     commit = arguments.at.removesuffix("-dirty")
     if commit != arguments.at:
         print(f"note: {arguments.at} was dirty; reproducing at its base {commit}")
+    status, output = execute(["make", "-s", "env"], ROOT)
+    if status != 0:
+        print(f"skill_friction: .venv setup failed: {output.strip()}", file=sys.stderr)
+        return EXIT_INVALID
     python = ROOT / ".venv" / "bin" / "python"
     interpreter = str(python) if python.exists() else sys.executable
     runs = [[*_without_campaign(tinarrative), "--campaign", campaign] for campaign in arguments.campaign] or [
