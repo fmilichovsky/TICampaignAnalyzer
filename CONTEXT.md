@@ -527,11 +527,18 @@ empty cache and a rebuild of an outdated table are the same work.
 _Avoid_: calibration cache (the cache is where the table is kept), dataset, build
 
 **Calibration state**:
-What a replay of the calibration table is asked: the rise share and any drop share of each scaling, a scaling, a
-base level and a **Novelty** per event type, the enabled campaigns and a type filter. Each is either the code's or
-one being tried; a tried base level stands where the kind's own would, so a context rule that decides still
-overrides it. A novelty can be tried on any event type, or none on one that declares it.
+What a replay of the calibration table is asked: the levers it tries, the enabled campaigns and a type filter. It
+is the code's when it tries no lever, whatever it enables or filters. A tried base level stands where the kind's own
+would, so a context rule that decides still overrides it. A novelty can be tried on any event type and a body
+adjustment on one with a place reading, or none on one that declares it.
 _Avoid_: scenario, what-if, trial base level
+
+**Lever**:
+One thing a calibration state can try in place of the code's: a scaling's rise or drop share, the scaling an event
+type uses, its base level, its novelty, its body adjustment, its context rule switched off, or the base level of a
+draft share. The enabled campaigns and the type filter are not levers: they choose what is replayed, not how it
+scores.
+_Avoid_: knob, parameter, override (a context rule overrides a base level), switch
 
 **Calibration view**:
 One way of reading a replay of the calibration table, asked of the calibration report by name, such as the events
