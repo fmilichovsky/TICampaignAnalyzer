@@ -401,6 +401,41 @@ def test_an_outranked_entry_is_cleared_when_its_best_candidate_rises_to_the_crow
     assert [item["status"] for item in smells(document, "outranked entry")] == ["cleared"]
 
 
+def fragmented_and_outranked() -> list[dict[str, Any]]:
+    """Spain's rise told by two top-level expansions, beside an unlisted arc scoring above both; France's reform told
+    once."""
+    return [
+        event("reform", FIRST, "major", 2, FRANCE),
+        event("rise", SECOND, "major", 2, SPAIN),
+        event("rise-again", SECOND, "major", 2, SPAIN),
+        event("spain-arc", ARC, "campaign_defining", 2, SPAIN),
+        event("closing", BUILDUP, "minor", 4, nation(9)),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("bases", "fragmentation", "outranked"),
+    [
+        ((), "standing", "standing"),
+        ((f"{ARC}=minor",), "standing", "cleared"),
+        ((f"{SECOND}=trivial",), "cleared", "standing"),
+    ],
+)
+def test_an_entry_both_fragmented_and_outranked_raises_each_smell_with_its_own_status(
+    bases: tuple[str, ...], fragmentation: str, outranked: str
+) -> None:
+    document = views(fragmented_and_outranked(), bases, text=LIST)
+
+    found = {
+        name: [(item["entry"], item["status"]) for item in smells(document, name)]
+        for name in ("fragmentation", "outranked entry")
+    }
+    assert found == {
+        "fragmentation": [("Spain rises", fragmentation)],
+        "outranked entry": [("Spain rises", outranked)],
+    }
+
+
 def test_the_must_tell_smells_are_skipped_on_a_campaign_without_a_list() -> None:
     document = views(told_rows())
 

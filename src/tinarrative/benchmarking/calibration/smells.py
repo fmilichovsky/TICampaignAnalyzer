@@ -41,7 +41,7 @@ place in a level's fill."""
 Tier = tuple[str, str] | None
 """A row's level and tier at one state, ``None`` for a row the package does not count (``row_tiers``)."""
 Raised = tuple[tuple[Any, ...], dict[str, Any]]
-"""A smell's key, naming where it was raised, and its entry."""
+"""Where a smell was raised, unique among the smells of its name, and its entry."""
 
 
 @dataclass(frozen=True)
@@ -106,8 +106,8 @@ def _smells(
     types: frozenset[str],
     settings: ReportSettings,
 ) -> dict[tuple[Any, ...], dict[str, Any]]:
-    """Every smell ``reading`` raises in one campaign, by a key that names where it was raised and sorts it within
-    its smell."""
+    """Every smell ``reading`` raises in one campaign, by a key of its name and where it was raised, which sorts it
+    within its smell."""
     raised = (
         *_floods(rows, placement, reading, types, settings),
         *_repeats(rows, reading, types, settings),
@@ -116,7 +116,7 @@ def _smells(
         *_pyramids(rows, placement, reading, types, settings),
         *_undeclared(rows, reading, types),
     )
-    return {key: {**item, "campaign": name} for key, item in raised}
+    return {(item["smell"], *key): {**item, "campaign": name} for key, item in raised}
 
 
 def _kept(event_type: str, types: frozenset[str]) -> bool:
