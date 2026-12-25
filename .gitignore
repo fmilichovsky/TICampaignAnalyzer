@@ -172,7 +172,6 @@ activemq-data/
 .env
 .envrc
 .venv
-.venv-codex/
 env/
 venv/
 ENV/

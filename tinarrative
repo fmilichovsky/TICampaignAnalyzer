@@ -1,0 +1,8 @@
+#!/bin/sh
+# Brings this checkout's .venv up to date, then runs its tinarrative CLI with the given arguments.
+root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd) || exit
+# An inherited PYTHON or MAKEFLAGS would make the Makefile skip the setup. Setup output must not reach stdout.
+(unset PYTHON MAKEFLAGS; make -s -C "$root" env >&2) || exit
+python=$root/.venv/bin/python
+[ -x "$python" ] || python=$root/.venv/Scripts/python.exe  # Windows (Git Bash)
+exec "$python" -m tinarrative "$@"

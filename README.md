@@ -50,6 +50,9 @@ make install     # creates .venv if missing, then installs the pinned developmen
 make check
 ```
 
+In a checkout, run the CLI as `./tinarrative` (on Windows, from Git Bash). It creates or updates `.venv` first when
+needed, so no activation is needed.
+
 ## Testing
 
 ```sh

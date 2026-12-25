@@ -385,7 +385,8 @@ def test_reproduce_runs_once_per_campaign_in_a_worktree_it_removes(capsys: pytes
     arguments = ["triage", "reproduce", "--at", "abc1234-dirty", "--campaign", "a", "--campaign", "b", "--", *noted]
     assert main(arguments, execute=execute) == EXIT_OK
 
-    assert calls[0][:4] == ["git", "worktree", "add", "--detach"] and calls[0][-1] == "abc1234"
+    assert calls[0] == ["make", "-s", "env"]
+    assert calls[1][:4] == ["git", "worktree", "add", "--detach"] and calls[1][-1] == "abc1234"
     runs = [call[call.index("tinarrative.cli") + 1 :] for call in calls if "tinarrative.cli" in call]
     assert [run[-2:] for run in runs] == [["--campaign", "a"], ["--campaign", "b"]]
     assert all("resist-long" not in run for run in runs)

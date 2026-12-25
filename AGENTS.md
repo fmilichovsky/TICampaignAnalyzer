@@ -44,11 +44,11 @@ make samples-fast # the sample tests on the short campaign; the only sample run 
 make docs         # regenerate the command-page references, the settings example values and the principles module
 python -m ruff format .
 python scripts/verify_fixture_manifest.py tests/fixtures/io/terra_invicta_json_v1/fixture_manifest.json
-make package-metrics PYTHON=.venv/bin/python
+make package-metrics
 ```
 
-A session start sets up the worktree's `.venv`, and any `make` target does it when missing or stale. Run the CLI
-directly as `.venv/bin/tinarrative` or `.venv/bin/python -m tinarrative`.
+Run the CLI as `./tinarrative`, also anywhere where a doc or skill writes `tinarrative`. The `./tinarrative` wrapper and every `make` target set up
+the checkout's `.venv` when missing or stale, so a new worktree needs no setup step.
 
 ## Agent-only rules
 
