@@ -256,11 +256,12 @@ CLAIMS_CHANGED = EventKind(
     _claims_changed("claims"),
     required=frozenset(),
     optional=TRANSITION | {"added", "removed", "added_owners"},
-    rule=Rule.CLAIMS_CHANGED,
-    share=ShareOf.NATION,
-    scaling=Scaling.POWER,
     base=Significance.MINOR,
-    reason=UNEXAMINED,
+    reason=Reason(
+        Principle.ATOMIC_KINDS_ARE_JUDGED_ALONE,
+        "one nation's claim list changing is a stated ambition that nothing has yet acted on",
+        revision=1,
+    ),
 )
 HOSTILE_CLAIMS_CHANGED = EventKind(
     "nation.hostile_claims_changed",
@@ -662,10 +663,14 @@ CLAIMS_DECLARED = EventKind(
     "nation.claims_declared",
     _claims_declared,
     required=frozenset({"regions", "metric_shifts"}),
-    base=Significance.TRIVIAL,
-    reason=UNEXAMINED,
+    base=Significance.MINOR,
+    reason=Reason(
+        Principle.THE_ORDINARY_INSTANCE,
+        "a nation laying claim to a few neighbouring regions that others hold, an ambition nothing has yet acted on",
+        revision=1,
+    ),
     share=ShareOf.REGIONS,
-    scaling=Scaling.POPULATION,
+    scaling=Scaling.NATION_CLAIMS_DECLARED,
     split_roles=frozenset({Role.TARGET}),
     narrative=True,
 )

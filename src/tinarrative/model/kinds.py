@@ -17,7 +17,6 @@ class Rule(StrEnum):
     """A context rule: sets an event's level from what the event itself says, overriding its base level."""
 
     RELATION_CHANGED = "relation_changed"
-    CLAIMS_CHANGED = "claims_changed"
     POPULATION_CHANGED = "population_changed"
     SPACE_ASSETS_CHANGED = "space_assets_changed"
     STAKED_HAB = "staked_hab"
@@ -107,6 +106,7 @@ class Scaling(StrEnum):
     FACTION_TAKEOVER = "faction.takeover"
     FACTION_TAKEOVER_WAVE = "faction.takeover_wave"
     FACTION_SPACE_CAMPAIGN = "faction.space_campaign"
+    NATION_CLAIMS_DECLARED = "nation.claims_declared"
 
 
 Template = Callable[[Event], str]

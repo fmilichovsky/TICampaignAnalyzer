@@ -156,6 +156,16 @@ SCALINGS: Mapping[Scaling, ScalingSpec] = {
             revision=1,
         ),
     ),
+    Scaling.NATION_CLAIMS_DECLARED: ScalingSpec(
+        Measure.POPULATION,
+        rise=0.125,
+        reason=Reason(
+            Principle.A_SHARE_IS_A_GAME_QUANTITY,
+            "it rises at a claim on regions holding a population approaching that of China or India, which redraws "
+            "what the world expects of the claimant",
+            revision=1,
+        ),
+    ),
 }
 """Every declared scaling, one entry each: one starting scaling per measure, unexamined until a calibration splits a
 kind off onto a scaling of its own with a reason. The measures that share a starting rise share are not merged: the

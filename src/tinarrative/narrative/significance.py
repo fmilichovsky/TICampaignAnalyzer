@@ -127,17 +127,6 @@ def _staked_hab_destroyed(event: Event, lookup: Lookup) -> Significance | None:
     return None if is_established(lookup.state(hab.entity_id, Side.BEFORE)) else Significance.TRIVIAL
 
 
-def _claims_changed(event: Event, lookup: Lookup) -> Significance | None:
-    """The alien administration's claims cover every region implicitly, so its changes are minor; a human
-    nation's claims are major."""
-    subject = _subject(event)
-    for side in (Side.AFTER, Side.BEFORE):
-        state = lookup.state(subject.entity_id, side) if subject is not None else None
-        if state is not None and state.get("alienNation") is True:
-            return Significance.MINOR
-    return Significance.MAJOR
-
-
 def _band_shift(event: Event) -> Significance | None:
     """Major for a statistic that is always major, a crossing into severe unrest, a crossing of a cohesion extreme or
     two bands crossed, else minor."""
@@ -183,7 +172,6 @@ def _milestone_tier(event: Event) -> Significance | None:
 
 RULE_IMPLEMENTATIONS: Mapping[Rule, ContextRule] = {
     Rule.RELATION_CHANGED: _from_event(_relation_changed),
-    Rule.CLAIMS_CHANGED: _from_snapshots(_claims_changed),
     Rule.POPULATION_CHANGED: _from_event(_population_changed),
     Rule.SPACE_ASSETS_CHANGED: _from_event(_space_assets_changed),
     Rule.STAKED_HAB: _from_snapshots(_staked_hab),
