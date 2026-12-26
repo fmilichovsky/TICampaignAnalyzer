@@ -15,7 +15,7 @@ from tests.golden import AssertGolden
 from tinarrative.benchmarking.calibration.crowding import CROWD_CAP, render_crowding
 from tinarrative.benchmarking.calibration.must_tell import MustTellInputs
 from tinarrative.benchmarking.calibration.readout import override_state
-from tinarrative.benchmarking.calibration.replay import default_state
+from tinarrative.benchmarking.calibration.state import default_state
 from tinarrative.benchmarking.calibration.views import ViewError, render_views
 
 GOLDEN = FIXTURES_ROOT / "benchmarking" / "calibration_crowding"

@@ -8,7 +8,7 @@ import pytest
 
 from tests.benchmarking.calibration_support import base, calibration_document, hand_built_index, synthetic_kinds
 from tinarrative.benchmarking.calibration.readout import override_state
-from tinarrative.benchmarking.calibration.replay import default_state
+from tinarrative.benchmarking.calibration.state import default_state
 from tinarrative.benchmarking.calibration.views import ViewError, render_views
 
 

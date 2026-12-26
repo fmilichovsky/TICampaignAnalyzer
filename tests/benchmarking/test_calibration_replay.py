@@ -32,20 +32,17 @@ from tests.benchmarking.calibration_support import (
     with_oracle,
 )
 from tests.fixtures import fixture_path
-from tinarrative.benchmarking.calibration.replay import (
+from tinarrative.benchmarking.calibration.replay import Replay, cutoff_steps, replay
+from tinarrative.benchmarking.calibration.state import (
     CalibrationState,
     CalibrationStateError,
-    Replay,
-    ReplayError,
-    cutoff_steps,
     decode_state,
     default_state,
     encode_state,
     number_text,
-    replay,
     with_scalings,
 )
-from tinarrative.benchmarking.calibration.table import extract_campaign
+from tinarrative.benchmarking.calibration.table import ReplayError, extract_campaign
 from tinarrative.model.events import Significance
 from tinarrative.narrative.novelty import lift_points
 from tinarrative.narrative.scalings import LEVEL_POINTS

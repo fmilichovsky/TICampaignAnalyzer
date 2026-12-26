@@ -14,7 +14,7 @@ from tinarrative.benchmarking.calibration.declaration import Declaration, Given,
 from tinarrative.benchmarking.calibration.events_view import reason_of
 from tinarrative.benchmarking.calibration.must_tell import entry_text
 from tinarrative.benchmarking.calibration.period_view import period_view
-from tinarrative.benchmarking.calibration.replay import CalibrationState, type_scaling
+from tinarrative.benchmarking.calibration.state import CalibrationState, type_scaling
 from tinarrative.benchmarking.calibration.themes import Theme
 
 NOTE: Final = (

@@ -77,6 +77,11 @@ class CalibrationTableError(ValueError):
     """A calibration table file that does not follow the wrapper contract, or a campaign that cannot be extracted."""
 
 
+class ReplayError(ValueError):
+    """A calibration table the replay cannot evaluate: an unknown cited row, or a citation that is not to an earlier
+    layer."""
+
+
 def declared_drafts(drafts: Sequence[DraftShare] | None = None) -> tuple[DraftShare, ...]:
     """``drafts``, else the declared ``DRAFT_SHARES``, validated (``DraftShareError``)."""
     chosen = tuple(draft_shares.DRAFT_SHARES if drafts is None else drafts)

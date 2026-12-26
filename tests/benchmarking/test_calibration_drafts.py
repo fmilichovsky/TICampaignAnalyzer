@@ -9,7 +9,8 @@ import pytest
 from tests.benchmarking.calibration_support import check_parity, check_rows, saves
 from tinarrative.benchmarking.calibration import drafts
 from tinarrative.benchmarking.calibration.drafts import DraftShare, DraftShareError, draft_name, validate_drafts
-from tinarrative.benchmarking.calibration.replay import default_state, replay
+from tinarrative.benchmarking.calibration.replay import replay
+from tinarrative.benchmarking.calibration.state import default_state
 from tinarrative.benchmarking.calibration.table import build_index, extract_campaign
 from tinarrative.kinds.registry import kind_for
 from tinarrative.model.entities import EntityDomain, EntityRef

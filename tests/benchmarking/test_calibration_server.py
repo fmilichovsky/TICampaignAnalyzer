@@ -16,7 +16,8 @@ import pytest
 from tests.benchmarking.calibration_golden import GOLDEN
 from tests.benchmarking.calibration_support import check_cached_answers, page_session, random_states
 from tinarrative.benchmarking.calibration import readout, server
-from tinarrative.benchmarking.calibration.replay import Replay, decode_state, default_state, load, replay
+from tinarrative.benchmarking.calibration.replay import Replay, load, replay
+from tinarrative.benchmarking.calibration.state import decode_state, default_state
 from tinarrative.benchmarking.calibration.table import read_index, write_index, write_status
 
 PAGE = files("tinarrative.benchmarking.calibration").joinpath("page")

@@ -11,15 +11,10 @@ from tinarrative.benchmarking.calibration.coverage import THIN, Tables, coverage
 from tinarrative.benchmarking.calibration.crowding import render_crowding
 from tinarrative.benchmarking.calibration.must_tell import VERDICTS, MustTellInputs
 from tinarrative.benchmarking.calibration.readout import draft_lines, scaling_changed, snippet
-from tinarrative.benchmarking.calibration.replay import (
-    CalibrationState,
-    Replay,
-    ReplayError,
-    code_scaling,
-    replay,
-    type_scaling,
-)
+from tinarrative.benchmarking.calibration.replay import Replay, replay
 from tinarrative.benchmarking.calibration.smells import smell_text
+from tinarrative.benchmarking.calibration.state import CalibrationState, code_scaling, type_scaling
+from tinarrative.benchmarking.calibration.table import ReplayError
 from tinarrative.benchmarking.calibration.themes import Theme
 from tinarrative.benchmarking.calibration.views import Request, Sources, document
 

@@ -12,8 +12,8 @@ from typing import Any, Final
 from tinarrative.benchmarking.calibration.concerns import centers_on, undeclared_roles
 from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.must_tell import event_date, shift_months
-from tinarrative.benchmarking.calibration.replay import LEVELS
 from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS, SMELL_THRESHOLDS, ReportSettings
+from tinarrative.benchmarking.calibration.state import LEVELS
 from tinarrative.benchmarking.calibration.stats import percentiles
 
 SMELLS: Final = (

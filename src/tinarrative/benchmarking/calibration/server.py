@@ -22,8 +22,23 @@ from urllib.parse import unquote, urlsplit
 from tinarrative.benchmarking.calibration import readout
 from tinarrative.benchmarking.calibration import replay as calibration
 from tinarrative.benchmarking.calibration.drafts import draft_name
-from tinarrative.benchmarking.calibration.replay import CalibrationState, CalibrationStateError, ReplayError
-from tinarrative.benchmarking.calibration.table import CalibrationTableError, read_index
+from tinarrative.benchmarking.calibration.state import (
+    REFERENCE_RETIRED,
+    CalibrationState,
+    CalibrationStateError,
+    decode_state,
+    default_state,
+    encode_state,
+    switched_adjustments,
+    switched_novelties,
+    switched_types,
+    validate_adjustments,
+    validate_novelties,
+    validate_rules_off,
+    with_scalings,
+    with_shares,
+)
+from tinarrative.benchmarking.calibration.table import CalibrationTableError, ReplayError, read_index
 from tinarrative.model.events import Significance
 
 HOST: Final = "127.0.0.1"
@@ -151,22 +166,20 @@ def answer(
     error = ""
     try:
         state = (
-            calibration.decode_state(_string(asked["hash"]), index)
-            if "hash" in asked
-            else state_from_values(asked["state"], index)
+            decode_state(_string(asked["hash"]), index) if "hash" in asked else state_from_values(asked["state"], index)
         )
         result, unfiltered = prepared.replay_with_unfiltered(state)
     except CalibrationStateError as failure:
         error = str(failure)
-        state = calibration.default_state(index)
+        state = default_state(index)
         result, unfiltered = prepared.replay_with_unfiltered(state)
-    state_hash = calibration.encode_state(state, index)
+    state_hash = encode_state(state, index)
     summary = asked.get("summary") is True
     document: dict[str, Any] = {
         "schema_version": calibration.SCHEMA_VERSION,
         "key": index.get("key"),
         "hash": state_hash,
-        "is_code": calibration.encode_state(replace(state, focus=None, atomic=False), index) == "",
+        "is_code": encode_state(replace(state, focus=None, atomic=False), index) == "",
         "state": result["state"],
         "replay": compact(index, tables, drafts, result, positions=prepared.positions, summary=summary),
         "unfiltered": unfiltered,
@@ -235,7 +248,7 @@ def state_from_values(values: Any, index: Mapping[str, Any]) -> CalibrationState
     if not isinstance(values, dict):
         raise CalibrationStateError("the state is not an object")
     if "references" in values:
-        raise CalibrationStateError(calibration.REFERENCE_RETIRED)
+        raise CalibrationStateError(REFERENCE_RETIRED)
     known = {
         "rises",
         "drops",
@@ -253,7 +266,7 @@ def state_from_values(values: Any, index: Mapping[str, Any]) -> CalibrationState
     unknown = sorted(set(values) - known)
     if unknown:
         raise CalibrationStateError(f"unknown state key(s): {', '.join(unknown)}")
-    default = calibration.default_state(index)
+    default = default_state(index)
     levels = list(index["constants"]["level_bands"])
     reassigned = _mapping(values.get("scalings", {}), "scalings")
     if not all(isinstance(name, str) for name in reassigned.values()):
@@ -292,11 +305,11 @@ def state_from_values(values: Any, index: Mapping[str, Any]) -> CalibrationState
             )
         type_bases[event_type] = level
     rules_off = _names(values.get("rules_off", []), "rules_off")
-    calibration.validate_rules_off(index, rules_off)
+    validate_rules_off(index, rules_off)
     novelties = _mapping(values.get("novelties", {}), "novelties")
-    calibration.validate_novelties(index, novelties)
+    validate_novelties(index, novelties)
     adjustments = _mapping(values.get("body_adjustments", {}), "body_adjustments")
-    calibration.validate_adjustments(index, adjustments)
+    validate_adjustments(index, adjustments)
     atomic = values.get("atomic", False)
     if not isinstance(atomic, bool):
         raise CalibrationStateError(f"the state's atomic is true or false, not {atomic!r}")
@@ -310,8 +323,8 @@ def state_from_values(values: Any, index: Mapping[str, Any]) -> CalibrationState
         types=tuple(sorted(_names(values.get("types", []), "types"))),
         bases=bases,
     )
-    state = calibration.with_scalings(state, index, reassigned)
-    state = calibration.with_shares(state, index, rises=shares["rises"], drops=shares["drops"])
+    state = with_scalings(state, index, reassigned)
+    state = with_shares(state, index, rises=shares["rises"], drops=shares["drops"])
     if focus is not None and focus not in state.rises:
         raise CalibrationStateError(f"unknown focus scaling {focus!r} (known: {', '.join(state.rises)})")
     return replace(
@@ -319,9 +332,9 @@ def state_from_values(values: Any, index: Mapping[str, Any]) -> CalibrationState
         focus=focus,
         atomic=atomic,
         rules_off=tuple(sorted(rules_off)),
-        type_bases=calibration.switched_types(replace(state, type_bases=type_bases), index),
-        novelties=calibration.switched_novelties(replace(state, novelties=novelties), index),
-        body_adjustments=calibration.switched_adjustments(replace(state, body_adjustments=adjustments), index),
+        type_bases=switched_types(replace(state, type_bases=type_bases), index),
+        novelties=switched_novelties(replace(state, novelties=novelties), index),
+        body_adjustments=switched_adjustments(replace(state, body_adjustments=adjustments), index),
     )
 
 

@@ -34,7 +34,7 @@ from tinarrative.benchmarking.calibration.compare import (
 )
 from tinarrative.benchmarking.calibration.must_tell import shift_months
 from tinarrative.benchmarking.calibration.readout import override_state
-from tinarrative.benchmarking.calibration.replay import LEVELS, default_state
+from tinarrative.benchmarking.calibration.state import LEVELS, default_state
 from tinarrative.cli import main
 
 GOLDEN = FIXTURES_ROOT / "benchmarking" / "calibration_compare"

@@ -9,14 +9,9 @@ import pytest
 
 from tests.benchmarking.calibration_golden import GOLDEN, golden_index, golden_tables
 from tests.golden import AssertGolden
-from tinarrative.benchmarking.calibration.replay import (
-    SCHEMA_VERSION,
-    ReplayError,
-    default_state,
-    load,
-    replay,
-)
-from tinarrative.benchmarking.calibration.table import write_campaign, write_index
+from tinarrative.benchmarking.calibration.replay import SCHEMA_VERSION, load, replay
+from tinarrative.benchmarking.calibration.state import default_state
+from tinarrative.benchmarking.calibration.table import ReplayError, write_campaign, write_index
 
 
 def test_the_golden_calibration_table_is_current(assert_golden: AssertGolden, tmp_path: Path) -> None:

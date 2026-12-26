@@ -15,8 +15,8 @@ from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
 from tinarrative.benchmarking.calibration.must_tell import MustTellInputs, parse_list, shift_months
 from tinarrative.benchmarking.calibration.readout import override_state
-from tinarrative.benchmarking.calibration.replay import default_state
 from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS, SMELL_THRESHOLDS
+from tinarrative.benchmarking.calibration.state import default_state
 from tinarrative.benchmarking.calibration.themes import Theme
 from tinarrative.benchmarking.calibration.views import ViewError, render_views, themed_state
 

@@ -9,7 +9,8 @@ from typing import Any
 
 from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.declaration import Declaration, Printing, Shared, Traits, no_options
-from tinarrative.benchmarking.calibration.replay import CalibrationState, Replay, novelties_of
+from tinarrative.benchmarking.calibration.replay import Replay
+from tinarrative.benchmarking.calibration.state import CalibrationState, novelties_of
 
 
 def novelty_view(

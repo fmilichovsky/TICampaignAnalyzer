@@ -13,7 +13,8 @@ from tinarrative.benchmarking.calibration.cache import package_directory
 from tinarrative.benchmarking.calibration.coverage import Tables, coverage_delta
 from tinarrative.benchmarking.calibration.must_tell import load_inputs
 from tinarrative.benchmarking.calibration.readout import READOUT_TITLE, override_state, render_text
-from tinarrative.benchmarking.calibration.replay import default_state, encode_state, load, replay
+from tinarrative.benchmarking.calibration.replay import load, replay
+from tinarrative.benchmarking.calibration.state import default_state, encode_state
 from tinarrative.benchmarking.calibration.views import Request, Sources, document, parse_views, render_views
 from tinarrative.benchmarking.manifest import non_standard_marks
 

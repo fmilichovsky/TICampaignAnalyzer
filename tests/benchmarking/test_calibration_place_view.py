@@ -11,7 +11,7 @@ from tests.benchmarking.calibration_support import calibration_document, hand_bu
 from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
 from tinarrative.benchmarking.calibration.place_view import place_changes
-from tinarrative.benchmarking.calibration.replay import TIER_NAMES, default_state
+from tinarrative.benchmarking.calibration.state import TIER_NAMES, default_state
 from tinarrative.benchmarking.calibration.views import render_views
 
 GOLDEN = FIXTURES_ROOT / "benchmarking" / "calibration_place"

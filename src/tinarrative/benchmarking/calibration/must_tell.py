@@ -24,8 +24,10 @@ from tinarrative.benchmarking.calibration.concerns import (
     roles_given,
 )
 from tinarrative.benchmarking.calibration.coverage import Tables
-from tinarrative.benchmarking.calibration.replay import LEVELS, CampaignResult, Replay, ReplayError
+from tinarrative.benchmarking.calibration.replay import CampaignResult, Replay
 from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS, ReportSettings
+from tinarrative.benchmarking.calibration.state import LEVELS
+from tinarrative.benchmarking.calibration.table import ReplayError
 from tinarrative.benchmarking.calibration.themes import THEMES_PATH, ThemesError, load_themes
 from tinarrative.benchmarking.manifest import MANIFEST
 from tinarrative.kinds.registry import KINDS

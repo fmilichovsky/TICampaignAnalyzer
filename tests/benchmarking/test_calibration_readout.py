@@ -18,14 +18,12 @@ from tinarrative.benchmarking.calibration.readout import (
     shared_paragraph,
     snippet,
 )
-from tinarrative.benchmarking.calibration.replay import (
+from tinarrative.benchmarking.calibration.replay import load, replay, replayed_reason
+from tinarrative.benchmarking.calibration.state import (
     CalibrationState,
     CalibrationStateError,
     default_state,
     encode_state,
-    load,
-    replay,
-    replayed_reason,
     with_scalings,
 )
 from tinarrative.benchmarking.calibration.table import reason_entry

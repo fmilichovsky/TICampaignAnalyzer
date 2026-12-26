@@ -17,8 +17,8 @@ from tinarrative.benchmarking.calibration.must_tell import VERDICTS, meets
 from tinarrative.benchmarking.calibration.novelty_view import novelty_changes
 from tinarrative.benchmarking.calibration.periods import period_bounds
 from tinarrative.benchmarking.calibration.place_view import place_changes
-from tinarrative.benchmarking.calibration.replay import LEVELS
 from tinarrative.benchmarking.calibration.smells import SMELLS, smell_text
+from tinarrative.benchmarking.calibration.state import LEVELS
 
 MARKER: Final = "<!-- calibration-evidence -->"
 """The first line of the comment, by which the workflow finds it to update in place."""

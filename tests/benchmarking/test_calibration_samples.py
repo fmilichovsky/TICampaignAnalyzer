@@ -17,8 +17,9 @@ from tests.benchmarking.calibration_support import (
 )
 from tests.samples import SAMPLES
 from tinarrative.benchmarking.calibration.must_tell import load_inputs
-from tinarrative.benchmarking.calibration.replay import default_state, load
+from tinarrative.benchmarking.calibration.replay import load
 from tinarrative.benchmarking.calibration.smells import FRAGMENTED
+from tinarrative.benchmarking.calibration.state import default_state
 
 pytestmark = pytest.mark.samples
 
