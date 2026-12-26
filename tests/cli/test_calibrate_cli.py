@@ -269,7 +269,7 @@ def test_a_state_naming_an_unknown_draft_is_a_usage_error(paths: tuple[Path, Pat
 
     assert code == cli.EXIT_USAGE_ERROR
     assert stdout == ""
-    assert "unknown draft share or event type 'ghost'" in stderr
+    assert "unknown event type(s) among the base levels: ghost" in stderr
 
 
 @pytest.mark.parametrize("broken", ["missing", "no-manifest"])

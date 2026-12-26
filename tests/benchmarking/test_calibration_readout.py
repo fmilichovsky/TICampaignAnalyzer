@@ -277,7 +277,7 @@ def test_flags_override_the_state_and_accumulate() -> None:
         ({"bases": ["atomic.thing=huge"]}, "must be a level"),
         ({"bases": ["atomic.thing=major", "atomic.thing=minor"]}, "'atomic.thing' is given twice"),
         ({"novelties": ["atomic.thing"]}, "TYPE=OCCURRENCES"),
-        ({"novelties": ["atomic.none=3"]}, "unknown event type 'atomic.none'"),
+        ({"novelties": ["atomic.none=3"]}, "unknown event type(s) among the novelties: atomic.none"),
         ({"novelties": ["atomic.thing=0"]}, "positive whole number"),
         ({"novelties": ["atomic.thing=2.5"]}, "positive whole number"),
         ({"novelties": ["atomic.thing=3", "atomic.thing=none"]}, "'atomic.thing' is given twice"),

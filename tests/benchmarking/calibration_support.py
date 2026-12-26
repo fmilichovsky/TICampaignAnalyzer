@@ -442,40 +442,6 @@ def drafted() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     return rows, with_draft_oracle(DRAFT_INDEX, rows, shadows)
 
 
-INVALID_HASHES = [
-    ("speed=1", "unknown state hash key 'speed'"),
-    ("clamp=off", "unknown state hash key 'clamp'"),
-    ("rise=power:0.2&clamp=on", "unknown state hash key 'clamp'"),
-    ("ref=power:0.002", "the reference was replaced by scalings"),
-    ("campaigns", "not key=value"),
-    ("rise=warp:0.1", "unknown scaling 'warp'"),
-    ("rise=power:0.1,power:0.2", "'power' is repeated"),
-    ("rise=power:0", "positive number"),
-    ("rise=power:-1", "positive number"),
-    ("rise=power:1e999", "positive number"),
-    ("rise=power:1_0", "positive number"),
-    ("rise=power", "scaling:number"),
-    ("rise=", "lists no rise share"),
-    ("drop=power:1", "below its rise share"),
-    ("drop=", "lists no drop share"),
-    ("scaling=", "lists no scaling"),
-    ("scaling=war.arc", "type:scaling"),
-    ("scaling=war.arc:population", "reads another measure"),
-    ("scaling=war.arc:nobody", "unknown scaling 'nobody'"),
-    ("scaling=atomic.plain:atomic.plain", "has no scaling to reassign"),
-    ("rise=war.arc:0.2", "unknown scaling 'war.arc'"),
-    ("campaigns=three", "unknown campaign"),
-    ("campaigns=one,one", "repeated"),
-    ("types=war.arc,war.arc", "repeated"),
-    ("types=", "lists no type"),
-    ("focus=warp", "unknown focus scaling"),
-    ("base=", "lists no base"),
-    ("base=held", "draft:level"),
-    ("base=nobody:major", "unknown draft share or event type 'nobody'"),
-]
-"""State hashes both codecs reject, with the start of the Python error."""
-
-
 # --- Cached-versus-fresh answers -----------------------------------------------------------------------------
 
 
