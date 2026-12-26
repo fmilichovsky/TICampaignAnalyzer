@@ -353,6 +353,12 @@ the smaller one, with alien ships weighted up. A large fleet swatting a scout co
 changes it.
 _Avoid_: battle size, fleet size
 
+**Contested power**:
+How much of the world's power a war really set against itself: the weaker side's power share plus the stronger
+side's, capped at the multiple of the weaker one that contested mass uses. A great power crushing a defenceless
+nation contests almost nothing.
+_Avoid_: war size, the summed power of a war's sides
+
 **Dry mass**:
 A ship's mass without its propellant; the save's current mass includes propellant, which swings with refuelling.
 

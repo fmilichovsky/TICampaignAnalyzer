@@ -30,9 +30,10 @@ from .contributions import body_points, counted, highest_tier, kept_own, own_sco
 from .milestones import MILESTONE_TEMPLATES
 from .novelty import lift
 from .scalings import SCALINGS, ScalingSpec, decided_outright, scale
-from .shares import ALIEN_MASS_WEIGHT, FLEET_SATURATION, SaveShares, contested_mass, total
+from .shares import ALIEN_MASS_WEIGHT, FLEET_SATURATION, SaveShares, contested_amount, total
 
 __all__ = [
+    "CONTESTED_POWER",
     "CONTRIBUTORS",
     "PLACE_IMPLEMENTATIONS",
     "RULE_IMPLEMENTATIONS",
@@ -235,9 +236,9 @@ def _contested_share(event: Event, shares: IntervalShares) -> tuple[float, tuple
     ]
     if len(weighted) != len(masses):
         return None
-    contested = contested_mass(weighted[0], weighted[1]) if len(weighted) == 2 else 0.0
+    mass = contested_amount(weighted[0], weighted[1]) if len(weighted) == 2 else 0.0
     world = max(shares.save(Side.BEFORE).world_ship_mass, FLEET_SATURATION)
-    return contested / world, factions
+    return mass / world, factions
 
 
 Selector = Callable[[Event, Sequence[Event]], tuple[EntityRef, ...]]
@@ -253,6 +254,8 @@ class ShareVariant(StrEnum):
     BATTLE = "battle"
     """The share is read from the side masses the event carries (``_contested_share``), not from the shares of the
     entities."""
+    CONTESTED = "contested"
+    """What the event's two sides contest (``_contested_power``), not the sum of their shares."""
     NET_MOVE = "net_move"
     """The share is the arc's net move over the world total at its larger end (``_nuclear_share``)."""
 
@@ -346,6 +349,18 @@ def _sides(event: Event) -> tuple[tuple[EntityRef, ...], ...]:
 
 def _war_sides(event: Event, cited: Sequence[Event] = ()) -> tuple[EntityRef, ...]:
     return tuple(ref for side in _sides(event) for ref in side)
+
+
+CONTESTED_POWER = ShareReading(Measure.POWER, _war_sides, ShareVariant.CONTESTED)
+"""A war's contested power. No kind declares it: a draft share tries it on ``war.arc``."""
+
+
+def _contested_power(event: Event, measure: Measure, shares: IntervalShares) -> float | None:
+    """What the war's sides contest of the world's power: small when either side is, so a great power crushing a
+    defenceless nation is no great war. ``None`` when a side has no nation of known share: absent is not zero
+    (ADR-0005)."""
+    first, second = (shares.share(measure, (ref.entity_id for ref in side)) for side in _sides(event))
+    return None if first is None or second is None else contested_amount(first, second)
 
 
 def _federation_members(event: Event, cited: Sequence[Event] = ()) -> tuple[EntityRef, ...]:
@@ -463,6 +478,8 @@ def _basis(
         refs = _unique(reading.entities(event, cited))
         if reading.variant is ShareVariant.NET_MOVE:
             share = _nuclear_share(event, shares, last)
+        elif reading.variant is ShareVariant.CONTESTED:
+            share = _contested_power(event, reading.measure, shares)
         else:
             share = shares.share(reading.measure, (ref.entity_id for ref in refs))
             if share is not None and reading.variant is ShareVariant.PER_POINT:

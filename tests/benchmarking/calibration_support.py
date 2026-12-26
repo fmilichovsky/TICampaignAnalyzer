@@ -151,11 +151,13 @@ GATE_STAND_IN = ("trivial", "minor", "major")
 """The levels every member gate admits in a hand-built index, whatever the code's gates admit."""
 
 
-def hand_built_index(campaigns: Sequence[str], **arguments: Any) -> dict[str, Any]:
-    """``build_index`` over the starting scalings only, so a scaling the code splits off for one kind, and its drop
-    share, does not reach the hand-built tables and the states their tests write by hand; its member gates admit the
-    ``GATE_STAND_IN`` levels, so a change to the code's gate does not either."""
-    index = build_index(campaigns, **arguments)
+def hand_built_index(
+    campaigns: Sequence[str], *, drafts: Sequence[DraftShare] = (), **arguments: Any
+) -> dict[str, Any]:
+    """``build_index`` over the starting scalings and the given drafts only, so a declared draft, or a scaling the code
+    splits off for one kind and its drop share, does not reach the hand-built tables and the states their tests write
+    by hand; its member gates admit the ``GATE_STAND_IN`` levels, so a change to the code's gate does not either."""
+    index = build_index(campaigns, drafts=drafts, **arguments)
     index["scalings"] = {name: spec for name, spec in index["scalings"].items() if name not in SPLIT_OFF}
     index["member_gates"] = [{**gate, "admitted_levels": list(GATE_STAND_IN)} for gate in index["member_gates"]]
     return index
