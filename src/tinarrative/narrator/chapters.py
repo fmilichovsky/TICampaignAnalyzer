@@ -9,12 +9,12 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-from collections.abc import Callable, Iterable, Mapping, Sequence, Set
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 from ..config import NarratorSettings
-from ..rendering.trimming import GDP_BN
+from ..rendering.trimming import recalled_digest, trim_chapter
 from .request import build_request, chapter_package, digest, prompt_version, render_request
 
 SIGNIFICANCE = ("trivial", "minor", "major", "campaign_defining")
@@ -60,13 +60,6 @@ VIEW_KEYS = (
 ``STANDING_KEYS`` from its standing instead."""
 STANDING_KEYS = ("attributes", "roles", "end", "end_basis", "open")
 """What a standing in an entry's ``standings`` holds, and what a view takes from it."""
-DIGEST_KEYS = ("id", "event_type", "significance", "start", "end", "roles")
-"""What a digest in ``continuity.earlier`` keeps of its package entry; its ``roles`` name each entity by ``ref``
-alone, the glossary giving the name."""
-ATOMIC_KEYS = ("events", "inferred")
-"""The interval keys of a package's atomic events, which no chapter carries (ADR-0035)."""
-UNCARRIED_KEYS = ("constituents",)
-"""Package keys no chapter carries: which atomic events the package lists says nothing to a chapter."""
 
 
 @dataclass(frozen=True)
@@ -167,22 +160,6 @@ def base_options(*, citations: str | None = None, style: str | None = None) -> d
 def estimate(request: Mapping[str, Any], chars_per_token: float) -> int:
     characters = len(request["system"]) + sum(len(message["content"]) for message in request["messages"])
     return math.ceil(characters / chars_per_token)
-
-
-def referenced(node: Any) -> set[str]:
-    """Includes the faction keys of ``shares`` and the ref strings of ``allies``."""
-    if isinstance(node, dict):
-        found = {node["ref"]} if isinstance(node.get("ref"), str) else set()
-        if isinstance(node.get("shares"), dict):
-            found.update(node["shares"])
-        if isinstance(node.get("allies"), list):
-            found.update(ally for ally in node["allies"] if isinstance(ally, str))
-        for value in node.values():
-            found |= referenced(value)
-        return found
-    if isinstance(node, list):
-        return set().union(*(referenced(item) for item in node)) if node else set()
-    return set()
 
 
 def glossary_for(glossary: Sequence[Mapping[str, Any]], refs: set[str], closing: str) -> list[Mapping[str, Any]]:
@@ -567,38 +544,20 @@ class _Planner:
     # Chapter packages
 
     def chapter_package(self, chapter: Chapter, *, index: int, count: int, part: str) -> dict[str, Any]:
-        narrative_events = self._narrative_events(chapter)
-        continuity = self._continuity(chapter)
-        intervals = [
-            {key: value for key, value in interval.items() if key not in ATOMIC_KEYS}
-            for interval in self.intervals[chapter.first : chapter.last + 1]
-        ]
-        listed = {event["id"] for event in (*narrative_events, *continuity["continuing"], *continuity["earlier"])}
-        narrative_events = [_unplaced(_resolving(event, listed)) for event in narrative_events]
-        continuity["continuing"] = [_unplaced(_resolving(event, listed)) for event in continuity["continuing"]]
-        refs = referenced([narrative_events, continuity])
-        told = referenced([narrative_events, continuity["continuing"]])
-        saves = [self._pruned(save, refs, told) for save in self._saves(chapter)]
         covers = self._covers(chapter)
-        restricted: dict[str, Any] = {}
-        for key, value in self.package.items():
-            if key not in UNCARRIED_KEYS:
-                restricted[key] = {"saves": saves, "intervals": intervals, "narrative": narrative_events}.get(
-                    key, value
-                )
-        restricted["chapter"] = {
-            "index": index,
-            "count": count,
-            "part": part,
-            "covers": {"from": covers[0], "to": covers[1]},
-        }
-        restricted["continuity"] = continuity
-        restricted["glossary"] = glossary_for(
-            self.package["glossary"],
-            referenced({key: value for key, value in restricted.items() if key != "glossary"}),
-            covers[1],
+        header = {"index": index, "count": count, "part": part, "covers": {"from": covers[0], "to": covers[1]}}
+        carried = trim_chapter(
+            {**self.package, "chapter": header},
+            saves=self._saves(chapter),
+            intervals=self.intervals[chapter.first : chapter.last + 1],
+            narrative=self._narrative_events(chapter),
+            continuity=self._continuity(chapter),
+            top_economies=self.settings.top_economies,
         )
-        return restricted
+        glossary = carried["glossary"]
+        # Entities that share a name both have an entry, so the entries' own refs are enough to date them by.
+        carried["glossary"] = glossary_for(glossary, {entry["ref"] for entry in glossary}, covers[1])
+        return carried
 
     def _narrative_events(self, chapter: Chapter) -> list[Mapping[str, Any]]:
         """The narrative events filed in the chapter: in full when their episode ends inside it, else as ``_view``.
@@ -607,8 +566,7 @@ class _Planner:
         an event the package places nowhere: there is no later part to leave out.
         """
         return [
-            self._view(event, chapter) if self._runs_past(event, chapter) else _told(event)
-            for event in self._filed(chapter)
+            self._view(event, chapter) if self._runs_past(event, chapter) else event for event in self._filed(chapter)
         ]
 
     def _filed(self, chapter: Chapter) -> list[Mapping[str, Any]]:
@@ -723,13 +681,10 @@ class _Planner:
     def _digest(self, event: Mapping[str, Any], chapter: Chapter) -> dict[str, Any]:
         """An earlier development as the recall lists it; running past the chapter, its ``end`` and ``roles`` are
         those of its standing at the chapter's closing save."""
-        digest = {key: event.get(key) for key in DIGEST_KEYS}
         if self._stands(event, chapter):
             standing = self._standing(event, chapter)
-            digest.update({key: None if standing is None else standing[1].get(key) for key in ("end", "roles")})
-        if digest["roles"]:
-            digest["roles"] = [{**role, "entity": {"ref": role["entity"]["ref"]}} for role in digest["roles"]]
-        return digest
+            event = {**event, **{key: None if standing is None else standing[1].get(key) for key in ("end", "roles")}}
+        return recalled_digest(event)
 
     def _end(self, event: Mapping[str, Any]) -> int | None:
         """The interval position of a narrative event's last interval, open or not: its attributes summarise its
@@ -746,34 +701,6 @@ class _Planner:
         closing = self.save_position.get(self.intervals[chapter.last]["key"])
         positions = [*(() if not opening else (opening - 1,)), *(() if closing is None else (closing,))]
         return [saves[position] for position in positions]
-
-    def _pruned(self, save: Mapping[str, Any], refs: set[str], told: set[str]) -> Mapping[str, Any]:
-        """Keeps referenced nations and the largest economies.
-
-        A landless nation is never ranked and is kept only when ``told`` holds it; a mention in an earlier digest does
-        not keep it.
-        """
-        situation = save.get("situation")
-        if not isinstance(situation, dict) or not isinstance(situation.get("nations"), list):
-            return save
-        nations: list[Mapping[str, Any]] = situation["nations"]
-        landless = {position for position, nation in enumerate(nations) if _landless(nation)}
-        ranked = sorted(
-            (
-                (gdp, position)
-                for position, nation in enumerate(nations)
-                if position not in landless and (gdp := _gdp(nation)) is not None
-            ),
-            key=lambda item: (-item[0], item[1]),
-        )
-        largest = {position for _, position in ranked[: self.settings.top_economies]}
-        kept = [
-            nation
-            for position, nation in enumerate(nations)
-            if (nation.get("nation") or {}).get("ref") in (told if position in landless else refs)
-            or position in largest
-        ]
-        return {**save, "situation": {**situation, "nations": kept}}
 
     def _covers(self, chapter: Chapter) -> tuple[str, str]:
         return self.intervals[chapter.first]["not_before"], self.intervals[chapter.last]["date"]
@@ -799,40 +726,3 @@ def _rank(event: Mapping[str, Any]) -> int:
 
 def _sort_text(value: Any) -> str:
     return value if isinstance(value, str) else ""
-
-
-def _resolving(event: Mapping[str, Any], listed: Set[str]) -> Mapping[str, Any]:
-    """``event`` with only the constituents ``listed`` holds, and none when nothing remains: the package already
-    strips them, but a chapter lists less."""
-    if "constituents" not in event:
-        return event
-    kept = [identifier for identifier in event["constituents"] if identifier in listed]
-    rest = {key: value for key, value in event.items() if key != "constituents"}
-    return {**rest, "constituents": kept} if kept else rest
-
-
-def _unplaced(event: Mapping[str, Any]) -> Mapping[str, Any]:
-    """``event`` without ``intervals``: the planner has placed it, and the chapter's reader has no use for the keys."""
-    if "intervals" not in event:
-        return event
-    return {key: value for key, value in event.items() if key != "intervals"}
-
-
-def _told(event: Mapping[str, Any]) -> Mapping[str, Any]:
-    """An entry told in full: its standings are for the chapters it runs past."""
-    if "standings" not in event:
-        return event
-    return {key: value for key, value in event.items() if key != "standings"}
-
-
-def _landless(nation: Mapping[str, Any]) -> bool:
-    regions = nation.get("regions")
-    return isinstance(regions, int) and not isinstance(regions, bool) and regions == 0
-
-
-def _gdp(nation: Mapping[str, Any]) -> float | None:
-    statistics = nation.get("statistics")
-    value = statistics.get(GDP_BN) if isinstance(statistics, dict) else None
-    if isinstance(value, bool) or not isinstance(value, int | float):
-        return None
-    return float(value)

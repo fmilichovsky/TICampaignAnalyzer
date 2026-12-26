@@ -13,8 +13,9 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from tinarrative.narrator.chapters import glossary_for, referenced
+from tinarrative.narrator.chapters import glossary_for
 from tinarrative.narrator.request import CITATIONS, STYLES, build_request, render_request
+from tinarrative.rendering.trimming import referenced
 
 OPTIONS = ("citations", "style", "length")
 

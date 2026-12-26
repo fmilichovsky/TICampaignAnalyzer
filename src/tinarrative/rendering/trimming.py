@@ -1,4 +1,4 @@
-"""Trimming: what the narrator package leaves out of the report document, for a reader that cites IDs.
+"""Trimming: what the narrator package leaves out of the report document, and a chapter out of the package.
 
 It reads and writes plain JSON-shaped values, so ``narrator`` may import it.
 """
@@ -29,10 +29,20 @@ DETAIL = ("population", "statistics", "strength", "armies", "navies", "boost", "
 """Nation members only the top economies and the nations named in a role of a listed narrative event keep: float
 drift changes most of them between saves, so they cannot be dropped as unchanged."""
 GDP_BN = "GDP_bn"
-"""The narrator package's key for ``GDP`` in billions; the chapter planner ranks by it."""
+"""The narrator package's key for ``GDP`` in billions."""
 MEMBER_DIGEST_KEYS = ("id", "event_type", "significance", "start", "start_basis", "end", "roles", "intervals")
 """What a member digest keeps, besides ``member_of``. It is told in its chapter, so it names who it concerns and
 says how its start is known."""
+RECALLED_DIGEST_KEYS = ("id", "event_type", "significance", "start", "end", "roles")
+"""What a recalled digest keeps. It is only referred back to, so its ``roles`` name each entity by ``ref`` alone, the
+glossary giving the name."""
+ATOMIC_KEYS = ("events", "inferred")
+"""The interval keys of a package's atomic events, which no chapter carries (ADR-0035)."""
+UNCARRIED_KEYS = ("constituents",)
+"""Package keys no chapter carries: which atomic events the package lists says nothing to a chapter."""
+UNCARRIED_ENTRY_KEYS = ("intervals", "standings")
+"""Narrative event keys no chapter carries: the planner has placed the event by its intervals, and its standings are
+for the chapters it runs past."""
 IN_SAVE_ID = "in-save-id"
 """The identity confidence a state reference leaves unsaid, as almost every one has it."""
 
@@ -69,9 +79,49 @@ def trim_package(document: dict[str, Any], *, top_economies: int) -> dict[str, A
     return trimmed
 
 
+def trim_chapter(
+    package: Mapping[str, Any],
+    *,
+    saves: Sequence[Mapping[str, Any]],
+    intervals: Sequence[Mapping[str, Any]],
+    narrative: Sequence[Mapping[str, Any]],
+    continuity: Mapping[str, Any],
+    top_economies: int,
+) -> dict[str, Any]:
+    """The narrator ``package`` as one chapter carries it, given what was selected for the chapter; changes no argument.
+
+    A carried event keeps only the constituents the chapter lists, a situation report only the nations the chapter
+    references and its largest economies, and the glossary only the entries the chapter references.
+    """
+    listed = {event["id"] for event in (*narrative, *continuity["continuing"], *continuity["earlier"])}
+    carried = _carried(narrative, listed)
+    continuing = _carried(continuity["continuing"], listed)
+    carried_continuity = {**continuity, "continuing": continuing}
+    named = referenced([carried, carried_continuity])
+    told = referenced([carried, continuing])
+    chapter: dict[str, Any] = {key: value for key, value in package.items() if key not in UNCARRIED_KEYS}
+    chapter["saves"] = [_trim_save(save, named, told, top_economies) for save in saves]
+    chapter["intervals"] = [
+        {key: value for key, value in interval.items() if key not in ATOMIC_KEYS} for interval in intervals
+    ]
+    chapter["narrative"] = carried
+    chapter["continuity"] = carried_continuity
+    refs = referenced({key: value for key, value in chapter.items() if key != "glossary"})
+    chapter["glossary"] = [entry for entry in package["glossary"] if entry["ref"] in refs]
+    return chapter
+
+
 def member_digest(entry: Mapping[str, Any], member_of: str) -> dict[str, Any]:
     """The digest of the narrative event ``entry``, told inside the group ``member_of``."""
     return {**{key: entry[key] for key in MEMBER_DIGEST_KEYS}, "member_of": member_of}
+
+
+def recalled_digest(entry: Mapping[str, Any]) -> dict[str, Any]:
+    """The digest of the narrative event ``entry``, recalled from an earlier chapter."""
+    digest = {key: entry.get(key) for key in RECALLED_DIGEST_KEYS}
+    if digest["roles"]:
+        digest["roles"] = [{**role, "entity": {"ref": role["entity"]["ref"]}} for role in digest["roles"]]
+    return digest
 
 
 def referenced(node: Any) -> set[str]:
@@ -98,7 +148,7 @@ def trim_situations(saves: list[dict[str, Any]], *, top_economies: int, cast: Se
     ``GDP_bn``.
     """
     for report in (save["situation"] for save in saves if save["situation"] is not None):
-        largest = _largest(report["nations"], top_economies)
+        largest = _largest(report["nations"], top_economies, gdp_key="GDP")
         for position, nation in enumerate(report["nations"]):
             if position not in largest and (nation.get("nation") or {}).get("ref") not in cast:
                 for key in DETAIL:
@@ -127,9 +177,41 @@ def trim_situations(saves: list[dict[str, Any]], *, top_economies: int, cast: Se
         report["factions"] = factions
 
 
+def _carried(events: Iterable[Mapping[str, Any]], listed: Set[str]) -> list[dict[str, Any]]:
+    """Copies of the narrative ``events`` as a chapter listing the IDs ``listed`` carries them."""
+    carried: list[dict[str, Any]] = []
+    for event in events:
+        copy = {key: value for key, value in event.items() if key not in UNCARRIED_ENTRY_KEYS}
+        if "constituents" in copy:
+            # Moved last: the key order is part of a request's bytes, which a kept response is matched by.
+            copy["constituents"] = copy.pop("constituents")
+        carried.append(copy)
+    _trim_constituents(carried, listed)
+    return carried
+
+
+def _trim_save(save: Mapping[str, Any], named: Set[str], told: Set[str], top_economies: int) -> Mapping[str, Any]:
+    """``save`` with only the nations of ``named`` and the largest economies in its situation report.
+
+    A landless nation is kept only when ``told`` holds it: a mention in a recalled digest does not keep it.
+    """
+    situation = save.get("situation")
+    if not isinstance(situation, dict) or not isinstance(situation.get("nations"), list):
+        return save
+    nations: list[Mapping[str, Any]] = situation["nations"]
+    largest = _largest(nations, top_economies, gdp_key=GDP_BN)
+    kept = [
+        nation
+        for position, nation in enumerate(nations)
+        if position in largest
+        or (nation.get("nation") or {}).get("ref") in (told if _is_zero(nation.get("regions")) else named)
+    ]
+    return {**save, "situation": {**situation, "nations": kept}}
+
+
 def _trim_constituents(narrative: Iterable[dict[str, Any]], listed: Set[str]) -> None:
     """Drop from each narrative event the constituents ``listed`` lacks, and the list when nothing remains: an ID
-    the package does not list is bookkeeping its development already sums up."""
+    the reader is not given is bookkeeping its development already sums up."""
     for event in narrative:
         if "constituents" not in event:
             continue
@@ -184,21 +266,22 @@ def _trim_nations(saves: list[dict[str, Any]], refs: set[str]) -> None:
         report["nations"] = [nation for nation in report["nations"] if nation["nation"]["ref"] in kept]
 
 
-def _largest(nations: Sequence[Mapping[str, Any]], count: int) -> set[int]:
-    """The positions of the ``count`` landed nations with the largest known GDP, ties in report order."""
+def _largest(nations: Sequence[Mapping[str, Any]], count: int, *, gdp_key: str) -> set[int]:
+    """The positions of the ``count`` landed nations with the largest known GDP, ties in report order. ``gdp_key`` is
+    the statistic holding it: ``GDP`` in the full report, ``GDP_BN`` in the narrator package."""
     ranked = sorted(
-        (
-            (-gdp, position)
-            for position, nation in enumerate(nations)
-            if isinstance(regions := nation.get("regions"), int) and regions > 0 and (gdp := _gdp(nation)) is not None
-        )
+        (-gdp, position)
+        for position, nation in enumerate(nations)
+        if isinstance(regions := nation.get("regions"), int)
+        and regions > 0
+        and (gdp := _gdp(nation, gdp_key)) is not None
     )
     return {position for _, position in ranked[:count]}
 
 
-def _gdp(nation: Mapping[str, Any]) -> float | None:
+def _gdp(nation: Mapping[str, Any], key: str) -> float | None:
     statistics = nation.get("statistics")
-    value = statistics.get("GDP") if isinstance(statistics, dict) else None
+    value = statistics.get(key) if isinstance(statistics, dict) else None
     return None if isinstance(value, bool) or not isinstance(value, int | float) else float(value)
 
 
