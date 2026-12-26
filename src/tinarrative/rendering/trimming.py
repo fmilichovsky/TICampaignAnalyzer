@@ -5,7 +5,7 @@ It reads and writes plain JSON-shaped values, so ``narrator`` may import it.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence, Set
+from collections.abc import Iterable, Iterator, Mapping, Sequence, Set
 from typing import Any
 
 FLOAT_DIGITS = 4
@@ -124,20 +124,29 @@ def recalled_digest(entry: Mapping[str, Any]) -> dict[str, Any]:
     return digest
 
 
-def referenced(node: Any) -> set[str]:
-    """Every ref under ``node``, with the faction keys of ``shares`` and the ref strings of ``allies``."""
+def references(node: Any) -> Iterator[tuple[str, str | None]]:
+    """The ref rule: every ref under ``node``, each with the ``name`` carried beside it; named ones in document order.
+
+    The faction keys of ``shares`` and the ref strings of ``allies`` are references by ID only, so they carry none.
+    """
     if isinstance(node, dict):
-        found = {node["ref"]} if isinstance(node.get("ref"), str) else set()
-        if isinstance(node.get("shares"), dict):
-            found.update(node["shares"])
-        if isinstance(node.get("allies"), list):
-            found.update(ally for ally in node["allies"] if isinstance(ally, str))
-        for value in node.values():
-            found |= referenced(value)
-        return found
-    if isinstance(node, list):
-        return set().union(*(referenced(item) for item in node)) if node else set()
-    return set()
+        ref, name = node.get("ref"), node.get("name")
+        if isinstance(ref, str):
+            yield ref, name if isinstance(name, str) else None
+        for key, value in node.items():
+            if key == "shares" and isinstance(value, dict):
+                yield from ((holder, None) for holder in value)
+            elif key == "allies" and isinstance(value, list):
+                yield from ((ally, None) for ally in value if isinstance(ally, str))
+            yield from references(value)
+    elif isinstance(node, list):
+        for item in node:
+            yield from references(item)
+
+
+def referenced(node: Any) -> set[str]:
+    """Every ref under ``node``, by the rule of ``references``."""
+    return {ref for ref, _ in references(node)}
 
 
 def trim_situations(saves: list[dict[str, Any]], *, top_economies: int, cast: Set[str]) -> None:

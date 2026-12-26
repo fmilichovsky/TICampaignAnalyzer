@@ -163,7 +163,7 @@ def estimate(request: Mapping[str, Any], chars_per_token: float) -> int:
 
 
 def glossary_for(glossary: Sequence[Mapping[str, Any]], refs: set[str], closing: str) -> list[Mapping[str, Any]]:
-    """The entries of ``refs``, each as of the ``closing`` save (the glossary module documents the dated shape).
+    """The entries of ``refs``, each as of the ``closing`` save (``rendering/glossary.py`` documents the dated shape).
 
     ``name`` is the one borne at that save, ``former_names`` the earlier ones, and ``same_name_as`` the entities of
     ``refs`` that had shared a name with it by then. An entity named only after that save keeps its first name."""

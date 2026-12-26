@@ -5,11 +5,12 @@ That is the names of entities referenced by ID only, the dated names of renamed 
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
 from ..model.entities import EntityDomain, EntityId
+from .trimming import references
 
 SHARED_NAME_DOMAINS = frozenset({EntityDomain.NATION, EntityDomain.FEDERATION})
 """The domains whose entities are checked for a name another one bears at the same save."""
@@ -21,28 +22,6 @@ def _entity_id(text: str) -> EntityId | None:
         return EntityId(EntityDomain(domain), key) if separator else None
     except ValueError:
         return None
-
-
-def _references(node: Any) -> Iterable[Mapping[str, Any]]:
-    """Also yields the faction shares' keys and the ref strings of ``allies``, which are references by ID only."""
-    if isinstance(node, Mapping):
-        if isinstance(node.get("ref"), str):
-            yield node
-        for key, value in node.items():
-            if key == "shares" and isinstance(value, Mapping):
-                for holder in value:
-                    yield {"ref": holder}
-            elif key == "allies" and isinstance(value, list):
-                for ally in value:
-                    if isinstance(ally, str):
-                        yield {"ref": ally}
-                    else:
-                        yield from _references(ally)
-            else:
-                yield from _references(value)
-    elif isinstance(node, list):
-        for item in node:
-            yield from _references(item)
 
 
 @dataclass(frozen=True)
@@ -78,10 +57,9 @@ def build_glossary(document: Mapping[str, Any]) -> list[dict[str, Any]]:
         chronological = key in ("saves", "intervals") and isinstance(member, list)
         for item in member if chronological else (member,):
             date = item.get("date") if chronological and isinstance(item, Mapping) else None
-            for reference in _references(item):
-                text, name = reference["ref"], reference.get("name")
+            for text, name in references(item):
                 dated.setdefault(text, [])
-                if not isinstance(name, str):
+                if name is None:
                     bare.add(text)
                 elif isinstance(date, str):
                     dated[text].append((date, name))

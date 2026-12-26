@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from tinarrative.narrative.glossary import build_glossary
+from tinarrative.rendering.glossary import build_glossary
 
 DATES = ["2032-01-01T00:00:00", "2032-04-01T00:00:00", "2032-07-01T00:00:00", "2032-10-01T00:00:00"]
 

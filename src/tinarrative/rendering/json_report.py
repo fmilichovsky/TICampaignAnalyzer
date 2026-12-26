@@ -9,8 +9,8 @@ from typing import Any
 from ..config import Settings
 from ..grouping import CampaignGroup
 from ..model.events import Event, Significance
-from ..narrative.glossary import build_glossary
 from ..sequence import IntervalResult, SequencePlan, situations
+from .glossary import build_glossary
 from .listing import Constituents, listing
 from .trimming import member_digest, trim_package
 

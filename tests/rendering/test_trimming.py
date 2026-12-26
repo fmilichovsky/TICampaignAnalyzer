@@ -16,6 +16,7 @@ from tinarrative.rendering.trimming import (
     member_digest,
     recalled_digest,
     referenced,
+    references,
     trim_chapter,
     trim_package,
     trim_situations,
@@ -157,6 +158,20 @@ def test_refs_include_the_holders_of_shares_and_the_allies_named_by_id() -> None
     node = {"nations": [{"nation": {"ref": "nation:1"}, "shares": {"faction:2": 1}, "allies": ["nation:3"]}]}
 
     assert referenced(node) == {"nation:1", "faction:2", "nation:3"}
+
+
+def test_the_ref_walk_gives_each_reference_the_name_it_carries_in_document_order() -> None:
+    node = [
+        {"nation": {"ref": "nation:1", "name": "Fixture Nation"}, "shares": {"faction:2": 1}, "allies": ["nation:3"]},
+        {"ref": "nation:1"},
+    ]
+
+    assert list(references(node)) == [
+        ("nation:1", "Fixture Nation"),
+        ("faction:2", None),
+        ("nation:3", None),
+        ("nation:1", None),
+    ]
 
 
 def test_shift_entries_lose_their_event_ids_and_nothing_else() -> None:
