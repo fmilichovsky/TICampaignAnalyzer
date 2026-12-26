@@ -86,7 +86,8 @@ See [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md).
 ### Triage labels
 
 Default vocabulary: needs-triage, needs-info, ready-for-agent,
-ready-for-human, wontfix. See [docs/agents/triage-labels.md](docs/agents/triage-labels.md).
+ready-for-human, wontfix; plus needs-design, for wanted ideas that wait for a maintainer to start a design session.
+See [docs/agents/triage-labels.md](docs/agents/triage-labels.md).
 
 ### Domain docs
 
