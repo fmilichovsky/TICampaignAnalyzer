@@ -12,9 +12,8 @@ from tinarrative.benchmarking.calibration.cache import package_directory
 from tinarrative.benchmarking.calibration.coverage import coverage_delta
 from tinarrative.benchmarking.calibration.must_tell import load_inputs
 from tinarrative.benchmarking.calibration.readout import READOUT_TITLE, render_text
-from tinarrative.benchmarking.calibration.replay import CalibrationTable, load, replay
+from tinarrative.benchmarking.calibration.replay import CalibrationTable, load
 from tinarrative.benchmarking.calibration.state import Tried, build_state, default_state, encode_state
-from tinarrative.benchmarking.calibration.table import Index, Tables
 from tinarrative.benchmarking.calibration.views import Request, Sources, document, parse_views, render_views
 from tinarrative.benchmarking.manifest import non_standard_marks
 
@@ -42,11 +41,11 @@ def admit(samples: Path, campaign: str, table: Path, *, commit: str) -> Admissio
     invalid must-tell list, and ``OSError`` when the report cannot be written.
     """
     loaded = load(table)
-    delta = coverage_delta(loaded.index, loaded.rows, campaign)
+    delta = coverage_delta(loaded, campaign)
     path = samples / campaign / AS_FOUND_FILE
     if path.exists():
         return Admission(campaign, delta, path, written=False)
-    text = as_found_report(samples, campaign, loaded.index, loaded.rows, loaded.drafts, delta=delta, commit=commit)
+    text = as_found_report(samples, campaign, loaded, delta=delta, commit=commit)
     with path.open("x", encoding="utf-8", newline="\n") as file:
         file.write(text)
     return Admission(campaign, delta, path, written=True)
@@ -55,25 +54,21 @@ def admit(samples: Path, campaign: str, table: Path, *, commit: str) -> Admissio
 def as_found_report(
     samples: Path,
     campaign: str,
-    index: Index,
-    tables: Tables,
-    drafts: Tables,
+    table: CalibrationTable,
     *,
     delta: dict[str, list[str]],
     commit: str,
 ) -> str:
     """The Markdown as-found report: the commit, the coverage delta, then what ``benchmark calibrate report
     --campaign <campaign>`` prints at the code's state, its readout and its ``AS_FOUND_VIEWS``."""
-    state = build_state(default_state(index), index, Tried(campaigns=(campaign,)))
-    state_hash = encode_state(state, index)
-    readout = render_text(index, tables, replay(index, tables, state, drafts), state_hash=state_hash, drafts=drafts)
+    state = build_state(default_state(table.index), table.index, Tried(campaigns=(campaign,)))
+    state_hash = encode_state(state, table.index)
+    readout = render_text(table, table.replay(state), state_hash=state_hash)
     must_tell = load_inputs(samples, state.campaigns)
     views = parse_views([*AS_FOUND_VIEWS, *(["must-tell"] if must_tell.lists[campaign] is not None else [])])
-    if any(row["intervals"] for row in tables[campaign]):
+    if any(row["intervals"] for row in table.rows[campaign]):
         sources = Sources(must_tell=lambda: must_tell, non_standard=lambda: non_standard_marks(samples))
-        found = document(
-            Request(CalibrationTable(index, tables, drafts), state, views, sources=sources), state_hash=state_hash
-        )
+        found = document(Request(table, state, views, sources=sources), state_hash=state_hash)
         shown = ["```text", render_views(found).rstrip("\n"), "```"]
     else:
         # A campaign of one save has no interval to place events in; what the readout found still stands.

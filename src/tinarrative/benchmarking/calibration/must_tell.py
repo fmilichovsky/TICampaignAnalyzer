@@ -29,7 +29,6 @@ from tinarrative.benchmarking.calibration.state import LEVELS
 from tinarrative.benchmarking.calibration.table import (
     Index,
     ReplayError,
-    Tables,
 )
 from tinarrative.benchmarking.calibration.themes import THEMES_PATH, ThemesError, load_themes
 from tinarrative.benchmarking.manifest import MANIFEST
@@ -557,12 +556,11 @@ def must_tell_view(
     state, its verdict and fragmentation at the code's, each draft's candidates and period, and the balance and ratio
     lines; ``{"list": False}`` for a campaign without a list. ``tiers`` is each campaign's ``row_tiers`` at the
     replayed and at the code's state."""
-    return must_tell_reading(table.index, table.rows, result, baseline, campaigns, inputs, tiers, settings).view
+    return must_tell_reading(table, result, baseline, campaigns, inputs, tiers, settings).view
 
 
 def must_tell_reading(
-    index: Index,
-    tables: Tables,
+    table: CalibrationTable,
     result: Replay,
     baseline: Replay,
     campaigns: Sequence[str],
@@ -581,8 +579,8 @@ def must_tell_reading(
             found[name] = blind[name] = {"list": False}
             continue
         found[name], blind[name] = _campaign(
-            index,
-            tables[name],
+            table.index,
+            table.rows[name],
             (result["campaigns"][name], baseline["campaigns"][name]),
             chosen,
             inputs,

@@ -1291,9 +1291,7 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
         state_hash = calibration_state.encode_state(state, table.index)
         if markdown:
             block = calibration_evidence.evidence_block(
-                table.index,
-                table.rows,
-                table.drafts,
+                table,
                 state,
                 state_hash=state_hash,
                 must_tell=load_must_tell(samples, state.campaigns),
@@ -1319,14 +1317,10 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
             sys.stdout.write(calibration_views.render_views(document, one_line=args.one_line))
         return EXIT_SUCCESS
     if args.format == "json":
-        document = calibration_readout.render_json(
-            table.index, table.rows, result, state_hash=state_hash, drafts=table.drafts
-        )
+        document = calibration_readout.render_json(table, result, state_hash=state_hash)
         sys.stdout.write(json.dumps(document, indent=2) + "\n")
     else:
-        sys.stdout.write(
-            calibration_readout.render_text(table.index, table.rows, result, state_hash=state_hash, drafts=table.drafts)
-        )
+        sys.stdout.write(calibration_readout.render_text(table, result, state_hash=state_hash))
     return EXIT_SUCCESS
 
 
@@ -1350,7 +1344,7 @@ def _run_benchmark_calibrate_finalize(args: argparse.Namespace) -> int:
             raise MustTellError(f"{campaign} has no {MUST_TELL_FILE}")
         inputs = load_must_tell(samples, [campaign])
 
-        read = must_tell_finalize.list_reader(table.index, table.rows, table.drafts, state, inputs, campaign)
+        read = must_tell_finalize.list_reader(table, state, inputs, campaign)
         finished = must_tell_finalize.finalize(path.read_text(encoding="utf-8"), read)
     except (ReplayError, CalibrationTableError, ThemesError) as error:
         print(f"{command}: {error}", file=sys.stderr)

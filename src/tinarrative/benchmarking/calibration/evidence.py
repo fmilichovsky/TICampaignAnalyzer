@@ -15,13 +15,12 @@ from tinarrative.benchmarking.calibration.coverage import THIN, coverage
 from tinarrative.benchmarking.calibration.crowding import render_crowding
 from tinarrative.benchmarking.calibration.must_tell import VERDICTS, MustTellInputs
 from tinarrative.benchmarking.calibration.readout import draft_lines, scaling_changed, snippet
-from tinarrative.benchmarking.calibration.replay import CalibrationTable, Replay, replay
+from tinarrative.benchmarking.calibration.replay import CalibrationTable, Replay
 from tinarrative.benchmarking.calibration.smells import smell_text
 from tinarrative.benchmarking.calibration.state import CalibrationState, code_scaling, type_scaling
 from tinarrative.benchmarking.calibration.table import (
     Index,
     ReplayError,
-    Tables,
 )
 from tinarrative.benchmarking.calibration.themes import Theme
 from tinarrative.benchmarking.calibration.views import Request, Sources, document
@@ -56,9 +55,7 @@ def parse_principles(values: Sequence[str], index: Index) -> tuple[str, ...]:
 
 
 def evidence_block(
-    index: Index,
-    tables: Tables,
-    drafts: Tables | None,
+    table: CalibrationTable,
     state: CalibrationState,
     *,
     state_hash: str,
@@ -69,28 +66,28 @@ def evidence_block(
     """The block at ``state`` against the code's: the ``Calibration:`` and ``Touches:`` lines, then reason, change,
     state, effect, coverage and, when drafts are declared, the draft shares. ``principles`` are identifiers from
     ``parse_principles``; ``themes`` are the themes a touched type may belong to, named on the Touches line."""
-    result = replay(index, tables, state, drafts)
+    result = table.replay(state)
     effect = document(
         Request(
-            CalibrationTable(index, tables, drafts or {}),
+            table,
             state,
             EFFECT_VIEWS,
             sources=Sources(must_tell=lambda: must_tell),
         ),
         state_hash=state_hash,
     )
-    touched = _touched(index, result, state)
+    touched = _touched(table.index, result, state)
     named = [theme.name for theme in themes if set(theme.event_types) & set(touched["types"])]
     lines = ["## Evidence", "", f"Calibration: {PROPOSAL}", _touches({**touched, "themes": named}, principles), ""]
     lines += ["### Reason", ""]
     if principles:
         lines += [
-            f"**{index['principles'][name]['title']}** (`{name}` r{index['principles'][name]['revision']})"
+            f"**{table.index['principles'][name]['title']}** (`{name}` r{table.index['principles'][name]['revision']})"
             for name in principles
         ]
     else:
         lines.append("_No principle named: name the one the reason applies with `--principle`._")
-    lines += ["", PLACEHOLDER, "", "### Change", "", "```python", snippet(index, result), "```", ""]
+    lines += ["", PLACEHOLDER, "", "### Change", "", "```python", snippet(table.index, result), "```", ""]
     lines += ["### State", ""]
     lines.append(
         f"`{state_hash}`: the calibration page's URL hash; `--state '{state_hash}'` replays it."
@@ -111,10 +108,10 @@ def evidence_block(
     else:
         lines.append("No smell raised or cleared.")
     lines += ["", "### Coverage", ""]
-    lines += _coverage(index, tables, touched)
-    if index["drafts"]:
+    lines += _coverage(table, touched)
+    if table.index["drafts"]:
         lines += ["", "### Draft shares", ""]
-        lines += draft_lines(index, result, drafts or {}, heading="####")
+        lines += draft_lines(table, result, heading="####")
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
@@ -185,9 +182,9 @@ def _verdicts(campaigns: Mapping[str, Any]) -> list[str]:
     return lines
 
 
-def _coverage(index: Index, tables: Tables, touched: Mapping[str, Sequence[str]]) -> list[str]:
-    found = coverage(index, tables)
-    campaigns = list(tables)
+def _coverage(table: CalibrationTable, touched: Mapping[str, Sequence[str]]) -> list[str]:
+    found = coverage(table)
+    campaigns = list(table.rows)
     rows = [
         f"| {what} | {name} | {entry['label']}{f', {UNCONFIRMED}' if entry['label'] == THIN else ''} "
         f"| {entry['total']} | " + " | ".join(str(entry["campaigns"][campaign]) for campaign in campaigns) + " |"

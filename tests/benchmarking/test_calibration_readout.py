@@ -17,7 +17,7 @@ from tinarrative.benchmarking.calibration.readout import (
     shared_paragraph,
     snippet,
 )
-from tinarrative.benchmarking.calibration.replay import load, replay, replayed_reason
+from tinarrative.benchmarking.calibration.replay import CalibrationTable, load, replay, replayed_reason
 from tinarrative.benchmarking.calibration.state import (
     CalibrationState,
     default_state,
@@ -71,15 +71,15 @@ def test_the_readouts_of_the_golden_states_are_current(name: str, assert_golden:
     state_hash = encode_state(state, INDEX)
 
     assert_golden(shared_paragraph(INDEX, result) + "\n" + snippet(INDEX, result) + "\n", READOUT / f"{name}.txt")
-    assert_golden(render_text(INDEX, TABLES, result, state_hash=state_hash, drafts=DRAFTS), READOUT / f"{name}.md")
-    document = render_json(INDEX, TABLES, result, state_hash=state_hash, drafts=DRAFTS)
+    assert_golden(render_text(GOLDEN_TABLE, result, state_hash=state_hash), READOUT / f"{name}.md")
+    document = render_json(GOLDEN_TABLE, result, state_hash=state_hash)
     assert_golden(json.dumps(document, indent=2) + "\n", READOUT / f"{name}.json")
 
 
 @pytest.mark.parametrize("name", list(STATES))
 def test_the_text_readout_has_its_nine_sections_in_order(name: str) -> None:
     result = replay(INDEX, TABLES, STATES[name], DRAFTS)
-    text = render_text(INDEX, TABLES, result, state_hash=encode_state(STATES[name], INDEX), drafts=DRAFTS)
+    text = render_text(GOLDEN_TABLE, result, state_hash=encode_state(STATES[name], INDEX))
     drafted = [f"{draft['name']} on {name}" for draft in INDEX["drafts"] for name in draft["scalings"].values()]
 
     assert re.findall(r"^## (.+)$", text, re.MULTILINE) == SECTIONS
@@ -136,8 +136,8 @@ def test_the_reports_carry_the_switched_base_levels_of_the_state() -> None:
     state = STATES["switched"]
     result = replay(INDEX, TABLES, state, DRAFTS)
     state_hash = encode_state(state, INDEX)
-    document = render_json(INDEX, TABLES, result, state_hash=state_hash, drafts=DRAFTS)
-    text = render_text(INDEX, TABLES, result, state_hash=state_hash, drafts=DRAFTS)
+    document = render_json(GOLDEN_TABLE, result, state_hash=state_hash)
+    text = render_text(GOLDEN_TABLE, result, state_hash=state_hash)
 
     assert document["state"]["type_bases"] == {"atomic.far": "trivial", "atomic.thing": "major"}
     assert "| atomic.thing | major (changed) | minor |" in text
@@ -146,7 +146,7 @@ def test_the_reports_carry_the_switched_base_levels_of_the_state() -> None:
 def test_the_json_readout_holds_only_the_edges() -> None:
     state = STATES["lower"]
     result = replay(INDEX, TABLES, state, DRAFTS)
-    document = render_json(INDEX, TABLES, result, state_hash=encode_state(state, INDEX))
+    document = render_json(CalibrationTable(INDEX, TABLES), result, state_hash=encode_state(state, INDEX))
     fallen = {
         (name, member["id"])
         for name, campaign in result["campaigns"].items()
@@ -193,7 +193,7 @@ def test_the_json_readout_holds_only_the_edges() -> None:
 def test_the_draft_section_names_every_draft_and_its_own_rows_only() -> None:
     state = replace(CODE, bases={**CODE.bases, "held": "major"})
     result = replay(INDEX, TABLES, state, DRAFTS)
-    document = render_json(INDEX, TABLES, result, state_hash=encode_state(state, INDEX), drafts=DRAFTS)
+    document = render_json(GOLDEN_TABLE, result, state_hash=encode_state(state, INDEX))
     paragraph = shared_paragraph(INDEX, result)
     held, moved = document["drafts"]
     rows = {row["id"]: row for row in DRAFTS["alpha"]}
@@ -225,12 +225,12 @@ def test_a_table_without_drafts_says_so() -> None:
     result = replay(bare, TABLES, replace(CODE, bases={}))
 
     assert shared_paragraph(bare, result).endswith(" Drafts: none.")
-    assert "No draft shares are declared." in render_text(bare, TABLES, result, state_hash="")
-    assert render_json(bare, TABLES, result, state_hash="")["drafts"] == []
+    assert "No draft shares are declared." in render_text(CalibrationTable(bare, TABLES), result, state_hash="")
+    assert render_json(CalibrationTable(bare, TABLES), result, state_hash="")["drafts"] == []
 
 
 def test_the_level_counts_sum_the_enabled_campaigns() -> None:
-    document = render_json(INDEX, TABLES, replay(INDEX, TABLES, CODE), state_hash="")
+    document = render_json(CalibrationTable(INDEX, TABLES), replay(INDEX, TABLES, CODE), state_hash="")
 
     for event_type, counts in document["level_counts"].items():
         rows = [row for rows in TABLES.values() for row in rows if row["type"] == event_type]
@@ -239,8 +239,8 @@ def test_the_level_counts_sum_the_enabled_campaigns() -> None:
 
 def test_the_readout_prints_each_types_reason_beside_its_level_counts() -> None:
     result = replay(INDEX, TABLES, replace(CODE, atomic=True))
-    document = render_json(INDEX, TABLES, result, state_hash="")
-    text = render_text(INDEX, TABLES, result, state_hash="")
+    document = render_json(CalibrationTable(INDEX, TABLES), result, state_hash="")
+    text = render_text(CalibrationTable(INDEX, TABLES), result, state_hash="")
 
     statuses = {event_type: counts["reason"]["status"] for event_type, counts in document["level_counts"].items()}
     assert "| Type | Reason | Level | Replay | Baseline | Change |" in text
@@ -267,10 +267,10 @@ def test_moved_events_cutoff_and_draft_rows_carry_labels_and_the_text_prints_the
 
     tables = {name: named(rows) for name, rows in TABLES.items()}
     drafts = {name: named(rows) for name, rows in DRAFTS.items()}
-    state = STATES["lower"]
-    result = replay(INDEX, tables, state, drafts)
-    document = render_json(INDEX, tables, result, state_hash="", drafts=drafts)
-    text = render_text(INDEX, tables, result, state_hash="", drafts=drafts)
+    table = CalibrationTable(INDEX, tables, drafts)
+    result = table.replay(STATES["lower"])
+    document = render_json(table, result, state_hash="")
+    text = render_text(table, result, state_hash="")
 
     assert document["moved"]
     assert all(item["label"] == f"Label of {item['id']}" for item in document["moved"])
@@ -285,9 +285,9 @@ def test_moved_events_cutoff_and_draft_rows_carry_labels_and_the_text_prints_the
     assert entries and all(entry["label"] == f"Label of {entry['id']}" for entry in entries)
     assert f"| Label of {entries[0]['id']} |" in text
     assert f"`{entries[0]['id']}`" not in text.split("## Draft shares")[1]
-    result = replay(INDEX, tables, STATES["code"], drafts)
-    document = render_json(INDEX, tables, result, state_hash="", drafts=drafts)
-    text = render_text(INDEX, tables, result, state_hash="", drafts=drafts)
+    result = table.replay(STATES["code"])
+    document = render_json(table, result, state_hash="")
+    text = render_text(table, result, state_hash="")
     neighbours = [
         item
         for cutoffs in document["cutoffs"].values()
@@ -312,7 +312,7 @@ def declared_index(lasts: int) -> dict[str, Any]:
 def test_the_state_section_marks_each_novelty_declared_or_tried_beside_its_base_level() -> None:
     index = declared_index(3)
     state = replace(CODE, novelties={"atomic.thing": 2}, type_bases={"atomic.thing": "major"})
-    text = render_text(index, TABLES, replay(index, TABLES, state, DRAFTS), state_hash="", drafts=DRAFTS)
+    text = render_text(CalibrationTable(index, TABLES, DRAFTS), replay(index, TABLES, state, DRAFTS), state_hash="")
     rows = {line.split(" | ")[0].strip("| "): line for line in section_of(text, "Calibration state").splitlines()}
 
     assert "declared" in rows["atomic.near"] and "tried" not in rows["atomic.near"]
@@ -349,7 +349,7 @@ def test_the_readout_names_each_body_adjustment_and_prints_the_declaration_to_pa
     index = placed_index({"frontier": 1})
     state = replace(CODE, body_adjustments={"atomic.thing": {"frontier": 2}, "atomic.near": None})
     result = replay(index, TABLES, state, DRAFTS)
-    text = render_text(index, TABLES, result, state_hash="", drafts=DRAFTS)
+    text = render_text(CalibrationTable(index, TABLES, DRAFTS), result, state_hash="")
     rows = {line.split(" | ")[0].strip("| "): line for line in section_of(text, "Calibration state").splitlines()}
 
     assert "tried" in rows["atomic.thing"] and "frontier+2" in rows["atomic.thing"]

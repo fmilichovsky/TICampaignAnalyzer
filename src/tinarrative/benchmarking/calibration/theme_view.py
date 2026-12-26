@@ -39,7 +39,7 @@ def theme_view(
     view of its types and its must-tell entries. ``periods`` is each campaign's period view of the theme's types
     (``theme name`` then campaign), ``must_tell`` the must-tell view's ``campaigns``, ``reasons`` each type's reason
     and ``state`` the replayed state, whose type bases and scalings the types show against the code's."""
-    covered = coverage(table.index, table.rows)["types"]
+    covered = coverage(table)["types"]
     found: dict[str, Any] = {}
     for theme in themes:
         types = {event_type: _type(table, state, event_type, covered, reasons) for event_type in theme.event_types}
