@@ -299,7 +299,7 @@ def render_crowding(view: Mapping[str, Any], code_state: bool) -> list[str]:
     each named by its actor (else its label)."""
     settings = view["settings"]
     if code_state:
-        return ["crowding view - the code's state: no event moves across the package level, nothing is crowded"]
+        return ["crowding view - the default state: no event moves across the package level, nothing is crowded"]
     lines = [f"crowding view - span margin {settings['span_margin_months']} months"]
     for name, campaign in view["campaigns"].items():
         if not campaign["list"]:

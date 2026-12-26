@@ -1,4 +1,4 @@
-state  the code's state
+state  the default state
 
 period view - c - by year (span 2.7 years, default)
 campaign  top-level 2 - rows 7

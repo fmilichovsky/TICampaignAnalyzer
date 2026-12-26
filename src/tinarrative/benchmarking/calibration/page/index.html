@@ -38,7 +38,7 @@
   </div>
   <span class="bar-spacer"></span>
   <span class="bar-key" id="table-key"></span>
-  <button type="button" class="bar-button" id="reset">Reset to the code's</button>
+  <button type="button" class="bar-button" id="reset">Reset to the default</button>
   <button type="button" class="bar-button bar-primary" id="copy">Copy readout</button>
   <span class="visually-hidden" id="copy-status" aria-live="polite"></span>
 </header>
@@ -60,7 +60,7 @@
           <label class="control-label edge-label edge-rise" for="rise-value">Rise share</label>
           <input class="share-value" id="rise-value" type="text" inputmode="decimal" spellcheck="false" autocomplete="off"
                  aria-describedby="share-error">
-          <button type="button" class="quiet-button" id="rise-code">Code's</button>
+          <button type="button" class="quiet-button" id="rise-code">Default</button>
         </span>
         <span class="control-window" id="share-window"></span>
         <span class="control-type">
@@ -122,7 +122,7 @@
           <th scope="col">Measure</th>
           <th scope="col" class="num" title="The share at which an event rises one level from where it starts">Rise share</th>
           <th scope="col" class="num" title="The share at which an event drops one level; default is the rise share ÷ 316">Drop share</th>
-          <th scope="col" class="num">Code's</th>
+          <th scope="col" class="num">Default</th>
           <th scope="col" class="num" title="The event types whose share this scaling reads">Kinds</th>
         </tr></thead>
         <tbody id="scalings"></tbody>
@@ -136,7 +136,7 @@
           <thead><tr>
             <th scope="col">Type</th>
             <th scope="col" class="num" title="The type's events with a share on this measure, in the campaigns shown">Events</th>
-            <th scope="col" title="The scaling the type's share is read by: its code's, another on this measure, or its own split off">Scaling</th>
+            <th scope="col" title="The scaling the type's share is read by: its default, another on this measure, or its own split off">Scaling</th>
           </tr></thead>
           <tbody id="kinds"></tbody>
         </table>
@@ -164,11 +164,11 @@
           <thead><tr>
             <th scope="col">Type</th>
             <th scope="col">Base level</th>
-            <th scope="col">Code's</th>
+            <th scope="col">Default</th>
             <th scope="col" title="How many of the type's occurrences its novelty lifts, counted per campaign; empty for none">Novelty</th>
             <th scope="col" class="num" title="The type's events in the campaigns shown">Events</th>
             <th scope="col" class="num" title="Events whose level the kind's context rule decided; a switched base does not apply to them">Ruled</th>
-            <th scope="col" class="num" title="Events of the type at another level than the code's, at this state">Moving</th>
+            <th scope="col" class="num" title="Events of the type at another level than the default, at this state">Moving</th>
           </tr></thead>
           <tbody id="bases"></tbody>
         </table>

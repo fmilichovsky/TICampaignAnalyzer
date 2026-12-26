@@ -91,7 +91,7 @@ def test_the_empty_hash_answers_the_code_state_with_its_readout(
 
     result = replay(index, golden_table.rows, default_state(index), golden_table.drafts)
     assert status == 200
-    assert (answer["hash"], answer["is_code"], answer["key"]) == ("", True, "golden")
+    assert (answer["hash"], answer["at_default"], answer["key"]) == ("", True, "golden")
     assert answer["paragraph"] == readout.shared_paragraph(index, result)
     assert answer["snippet"] == readout.snippet(index, result)
     assert answer["replay"] == projected(golden_table, result)
@@ -107,7 +107,7 @@ def test_a_hash_and_the_same_values_give_the_same_answer(
     _, by_values = ask(calibration, {"state": by_hash["state"]})
 
     assert by_hash["hash"] == LOWER
-    assert by_hash["is_code"] is False
+    assert by_hash["at_default"] is False
     assert by_values == by_hash
     assert by_hash["replay"] == projected(
         golden_table, replay(index, golden_table.rows, decode_state(LOWER, index), golden_table.drafts)
@@ -121,7 +121,7 @@ def test_values_left_out_keep_the_code_and_a_switch_to_the_code_level_is_dropped
 
     _, answer = ask(calibration, {"state": {"focus": "population", "type_bases": {event_type: kind["base"]}}})
 
-    assert (answer["hash"], answer["is_code"]) == ("focus=population", True)
+    assert (answer["hash"], answer["at_default"]) == ("focus=population", True)
     assert answer["state"]["type_bases"] == {}
 
 
@@ -131,7 +131,7 @@ def test_asking_for_the_atomic_rows_reads_back_through_its_hash_and_keeps_the_co
     index = golden_table.index
     _, answer = ask(calibration, {"state": {"focus": "population", "atomic": True}})
 
-    assert (answer["hash"], answer["is_code"]) == ("atomic=yes&focus=population", True)
+    assert (answer["hash"], answer["at_default"]) == ("atomic=yes&focus=population", True)
     assert answer["state"]["atomic"] is True
     assert answer["replay"] == projected(
         golden_table, replay(index, golden_table.rows, decode_state(answer["hash"], index), golden_table.drafts)
@@ -146,7 +146,7 @@ def test_a_tried_novelty_answers_the_replay_the_report_gives_and_reads_back_thro
     _, by_hash = ask(calibration, {"hash": answer["hash"]})
 
     state = report_state(None, StateFlags(novelties=["atomic.thing=2"]), index)
-    assert (answer["hash"], answer["is_code"]) == ("novelty=atomic.thing:2", False)
+    assert (answer["hash"], answer["at_default"]) == ("novelty=atomic.thing:2", False)
     assert answer["state"]["novelties"] == {"atomic.thing": 2}
     assert answer["replay"] == projected(golden_table, replay(index, golden_table.rows, state, golden_table.drafts))
     assert by_hash == answer
@@ -198,7 +198,7 @@ def test_a_refused_state_answers_the_error_and_the_code_state(calibration: serve
 
     assert status == 200
     assert answer["error"]
-    assert (answer["hash"], answer["is_code"]) == ("", True)
+    assert (answer["hash"], answer["at_default"]) == ("", True)
 
 
 def split_on_the_page(index: dict[str, Any], values: dict[str, Any], event_type: str) -> dict[str, Any]:
@@ -257,7 +257,7 @@ def test_a_split_kind_joined_back_leaves_the_code_state_and_its_joined_kinds_fol
     _, answer = ask(calibration, {"state": back})
 
     assert joined["hash"] == "scaling=faction.takeover:faction.takeover,nation.cession:faction.takeover"
-    assert (answer["hash"], answer["is_code"]) == ("", True)
+    assert (answer["hash"], answer["at_default"]) == ("", True)
     assert answer["state"]["scalings"] == {}
 
 

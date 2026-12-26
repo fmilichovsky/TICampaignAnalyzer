@@ -49,9 +49,9 @@ def shared_paragraph(index: Index, result: Replay) -> str:
     state = result["state"]
     changed = [_scaling_change(index, result, name) for name in state["rises"] if scaling_changed(index, result, name)]
     if not changed:
-        scalings = "every scaling at the code's"
+        scalings = "every scaling at the default"
     else:
-        scalings = ", ".join(changed) + "; every other scaling at the code's"
+        scalings = ", ".join(changed) + "; every other scaling at the default"
     reassigned = [
         f"{event_type} {_assignment(event_type, name)} (code {index['kinds'][event_type]['scaling']})"
         for event_type, name in state["scalings"].items()
@@ -63,22 +63,22 @@ def shared_paragraph(index: Index, result: Replay) -> str:
     ]
     off = ", ".join(f"{event_type} ({index['kinds'][event_type]['rule']})" for event_type in state["rules_off"])
     if not switched:
-        bases = "every type at the code's"
+        bases = "every type at the default"
     elif len(switched) == len(index["kinds"]):
         bases = ", ".join(switched)
     else:
-        bases = ", ".join(switched) + "; every other type at the code's"
+        bases = ", ".join(switched) + "; every other type at the default"
     novel = [
         f"{event_type} {_lasts(lasts)} (code {_lasts(index['kinds'][event_type].get('novelty'))})"
         for event_type, lasts in state["novelties"].items()
     ]
-    novelties = ", ".join(novel) + "; every other type at the code's" if novel else "every type at the code's"
+    novelties = ", ".join(novel) + "; every other type at the default" if novel else "every type at the default"
     placed = [
         f"{event_type} {adjustment_text(levels)} (code {adjustment_text(code)})"
         for event_type, levels in state["body_adjustments"].items()
         for code in [index["kinds"][event_type]["body_adjustment"]]
     ]
-    adjustments = ", ".join(placed) + "; every other type at the code's" if placed else "every type at the code's"
+    adjustments = ", ".join(placed) + "; every other type at the default" if placed else "every type at the default"
     totals = result["totals"]
     package = totals["package"]
     moves = "; ".join(_move(move) for move in result["moves"][:TOP_MOVES]) or "nothing"
@@ -172,7 +172,7 @@ def snippet(index: Index, result: Replay) -> str:
         else f"# {event_type}: body_adjustment=BodyAdjustment(({_declared_levels(levels)}), ...)"
         for event_type, levels in state["body_adjustments"].items()
     ]
-    return "\n".join(lines) if lines else "# Every scaling, kind's scaling and base level is the code's."
+    return "\n".join(lines) if lines else "# Every scaling, kind's scaling and base level is the default."
 
 
 def _declared_levels(levels: Mapping[str, int]) -> str:
@@ -301,7 +301,7 @@ def render_text(table: CalibrationTable, result: Replay, *, state_hash: str) -> 
     state = result["state"]
     levels = list(table.index["constants"]["level_bands"])
     lines = [READOUT_TITLE, "", "## Calibration state", ""]
-    lines += ["| Scaling | Measure | Rise share | Drop share | Code's |", "| --- | --- | ---: | ---: | ---: |"]
+    lines += ["| Scaling | Measure | Rise share | Drop share | Default |", "| --- | --- | ---: | ---: | ---: |"]
     for name, rise in state["rises"].items():
         code = code_scaling(table.index, name)
         drop = state["drops"].get(name)
@@ -312,7 +312,7 @@ def render_text(table: CalibrationTable, result: Replay, *, state_hash: str) -> 
             f"| {'default' if drop is None else number_text(drop)} | {coded} |"
         )
     if state["scalings"]:
-        lines += ["", "| Event type | Scaling | Code's |", "| --- | --- | ---: |"]
+        lines += ["", "| Event type | Scaling | Default |", "| --- | --- | ---: |"]
         lines += [
             f"| {event_type} | {_assignment(event_type, name)} | {table.index['kinds'][event_type]['scaling']} |"
             for event_type, name in state["scalings"].items()
@@ -321,13 +321,13 @@ def render_text(table: CalibrationTable, result: Replay, *, state_hash: str) -> 
         lines += ["", "Every event type is on its code scaling."]
     switched = state["type_bases"]
     if switched:
-        lines += ["", "| Event type | Base level | Code's |", "| --- | --- | ---: |"]
+        lines += ["", "| Event type | Base level | Default |", "| --- | --- | ---: |"]
         lines += [
             f"| {event_type} | {level} (changed) | {table.index['kinds'][event_type]['base']} |"
             for event_type, level in switched.items()
         ]
     else:
-        lines += ["", "Every event type is at the code's base level."]
+        lines += ["", "Every event type is at the default base level."]
     if state["rules_off"]:
         lines += ["", "| Event type | Context rule | Switched |", "| --- | --- | --- |"]
         lines += [
@@ -338,12 +338,12 @@ def render_text(table: CalibrationTable, result: Replay, *, state_hash: str) -> 
         lines += ["", "Every event type keeps its context rule."]
     novel = novelty_rows(table.index, result)
     if novel:
-        lines += ["", "| Event type | Base level | Novelty | Code's |", "| --- | --- | --- | ---: |", *novel]
+        lines += ["", "| Event type | Base level | Novelty | Default |", "| --- | --- | --- | ---: |", *novel]
     else:
         lines += ["", "No event type has a novelty."]
     placed = adjustment_rows(table.index, result)
     if placed:
-        lines += ["", "| Event type | Base level | Body adjustment | Code's |", "| --- | --- | --- | ---: |", *placed]
+        lines += ["", "| Event type | Base level | Body adjustment | Default |", "| --- | --- | --- | ---: |", *placed]
     else:
         lines += ["", "No event type has a body adjustment."]
     lines += [

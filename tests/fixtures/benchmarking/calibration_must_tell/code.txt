@@ -1,4 +1,4 @@
-state  the code's state
+state  the default state
 
 must-tell view - span margin 3 months
 
