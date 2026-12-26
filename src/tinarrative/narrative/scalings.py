@@ -166,6 +166,16 @@ SCALINGS: Mapping[Scaling, ScalingSpec] = {
             revision=1,
         ),
     ),
+    Scaling.WAR_ARC: ScalingSpec(
+        Measure.POWER,
+        rise=0.2,
+        reason=Reason(
+            Principle.A_SHARE_IS_A_GAME_QUANTITY,
+            "it rises at a war whose weaker side is itself a great power, the size of Russia, facing a stronger one; "
+            "it drops only at a war on a microstate such as Bhutan",
+            revision=1,
+        ),
+    ),
 }
 """Every declared scaling, one entry each: one starting scaling per measure, unexamined until a calibration splits a
 kind off onto a scaling of its own with a reason. The measures that share a starting rise share are not merged: the

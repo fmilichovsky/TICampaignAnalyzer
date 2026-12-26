@@ -285,7 +285,7 @@ _Avoid_: body lift (it may lower), place share
 
 **Share**:
 What an event's level scales with: the fraction of a measure held or moved by what the event concerns, in the same
-snapshot, such as the power of a war's sides or a battle's contested mass. A scaled event kind declares where its
+snapshot, such as a war's contested power or a battle's contested mass. A scaled event kind declares where its
 share is read from.
 _Avoid_: stake, magnitude, size, weight
 

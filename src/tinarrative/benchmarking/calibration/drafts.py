@@ -13,10 +13,9 @@ from typing import Final
 
 from tinarrative.kinds.registry import kind_for
 from tinarrative.model.events import Significance
-from tinarrative.model.kinds import Measure, Reason, Scaling
-from tinarrative.model.principles import Principle
+from tinarrative.model.kinds import Measure, Scaling
 from tinarrative.narrative.scalings import SCALINGS, ScalingSpec
-from tinarrative.narrative.significance import CONTESTED_POWER, ShareReading
+from tinarrative.narrative.significance import ShareReading
 
 ROW_PREFIX: Final = "draft:"
 _SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
@@ -59,27 +58,7 @@ class DraftShare:
     with a reason."""
 
 
-DRAFT_SHARES: tuple[DraftShare, ...] = (
-    DraftShare(
-        name="contested-power",
-        label="Contested power",
-        issue=488,
-        event_types=("war.arc",),
-        readings=(CONTESTED_POWER,),
-        scalings=(
-            ScalingSpec(
-                Measure.POWER,
-                rise=0.2,
-                reason=Reason(
-                    Principle.A_SHARE_IS_A_GAME_QUANTITY,
-                    "it rises at a war whose weaker side is itself a great power, the size of Russia, facing a "
-                    "stronger one; it drops only at a war on a microstate such as Bhutan",
-                    revision=1,
-                ),
-            ),
-        ),
-    ),
-)
+DRAFT_SHARES: tuple[DraftShare, ...] = ()
 """The declared draft shares; read at call time, so tests patch it."""
 
 

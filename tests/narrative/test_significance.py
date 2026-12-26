@@ -51,7 +51,6 @@ from tinarrative.narrative.milestones import MILESTONE_TEMPLATES
 from tinarrative.narrative.scalings import SCALINGS
 from tinarrative.narrative.shares import CONTEST_RATIO, SaveShares
 from tinarrative.narrative.significance import (
-    CONTESTED_POWER,
     RULE_IMPLEMENTATIONS,
     SHARE_IMPLEMENTATIONS,
     IntervalShares,
@@ -388,6 +387,7 @@ def test_only_the_declared_variants_take_a_share_otherwise_than_by_summing_entit
         ShareOf.CONTROL_POINT: ShareVariant.PER_POINT,
         ShareOf.COMBAT: ShareVariant.BATTLE,
         ShareOf.NUCLEAR_ARC: ShareVariant.NET_MOVE,
+        ShareOf.CONTESTED_POWER: ShareVariant.CONTESTED,
     }
 
 
@@ -755,7 +755,7 @@ def test_a_given_reading_replaces_the_kinds_own_share() -> None:
 
 
 def contested_power(attackers: tuple[str, ...], defenders: tuple[str, ...], power: dict[str, float]) -> float | None:
-    """The contested power of a war between the nations, by the reading no kind declares yet."""
+    """The contested power of a war between the nations, by the kind's own share."""
     kind = KINDS["war.arc"]
     event = scaled_event(
         kind.event_type,
@@ -763,7 +763,7 @@ def contested_power(attackers: tuple[str, ...], defenders: tuple[str, ...], powe
         defenders=tuple(nation_ref(key) for key in defenders),
     )
     saves = IntervalShares(saved(power=power), saved(power=power))
-    basis = score_event(kind, event, shares=saves, reading=CONTESTED_POWER).basis
+    basis = score_event(kind, event, shares=saves).basis
     if basis is not None:
         assert {ref.entity_id.key for ref in basis.entities} == {*attackers, *defenders}
     return None if basis is None else basis.share

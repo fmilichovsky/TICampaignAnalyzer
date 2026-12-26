@@ -33,7 +33,6 @@ from .scalings import SCALINGS, ScalingSpec, decided_outright, scale
 from .shares import ALIEN_MASS_WEIGHT, FLEET_SATURATION, SaveShares, contested_amount, total
 
 __all__ = [
-    "CONTESTED_POWER",
     "CONTRIBUTORS",
     "PLACE_IMPLEMENTATIONS",
     "RULE_IMPLEMENTATIONS",
@@ -351,10 +350,6 @@ def _war_sides(event: Event, cited: Sequence[Event] = ()) -> tuple[EntityRef, ..
     return tuple(ref for side in _sides(event) for ref in side)
 
 
-CONTESTED_POWER = ShareReading(Measure.POWER, _war_sides, ShareVariant.CONTESTED)
-"""A war's contested power. No kind declares it: a draft share tries it on ``war.arc``."""
-
-
 def _contested_power(event: Event, measure: Measure, shares: IntervalShares) -> float | None:
     """What the war's sides contest of the world's power: small when either side is, so a great power crushing a
     defenceless nation is no great war. ``None`` when a side has no nation of known share: absent is not zero
@@ -419,7 +414,7 @@ SHARE_IMPLEMENTATIONS: Mapping[ShareOf, ShareReading] = {
     ShareOf.COMBAT: ShareReading(Measure.BATTLE, lambda event, cited: (), ShareVariant.BATTLE),
     ShareOf.ACTOR: ShareReading(Measure.POWER, _actor),
     ShareOf.TARGETS: ShareReading(Measure.POWER, _targets),
-    ShareOf.WAR_SIDES: ShareReading(Measure.POWER, _war_sides),
+    ShareOf.CONTESTED_POWER: ShareReading(Measure.POWER, _war_sides, ShareVariant.CONTESTED),
     ShareOf.MEMBERS: ShareReading(Measure.POWER, _federation_members),
     ShareOf.REGIONS: ShareReading(Measure.POPULATION, _listed_regions),
     ShareOf.INDEPENDENT_NATION: ShareReading(Measure.POWER, _independent_nation),
