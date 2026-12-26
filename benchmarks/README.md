@@ -66,6 +66,10 @@ the one that `compare` reads; see the [command page](../docs/commands/benchmark.
 or when any user comments exactly `/benchmarks` on a pull request. Manual runs compare the selected branch with the
 default branch; comment-triggered runs compare that pull request's base and head. Measurements are informational and never fail because of a change.
 
+In these workflows and in calibration evidence below, the base commit is the merge base of the base branch and the
+head: where the head's branch left it, or last merged it. With a newer base commit, changes that only the base branch
+has would read as undone by the head.
+
 The package workflow reads the campaign list from `samples.json` and runs one measure job per campaign and side
 (`fail-fast: false`, so a failing campaign does not cancel the others), so its wall time follows the longest campaign
 rather than the number of campaigns. Each job installs only its side and measures its campaign with the head

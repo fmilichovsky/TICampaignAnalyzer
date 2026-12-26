@@ -4,7 +4,7 @@ on:
   workflow_call:
     outputs:
       base_sha:
-        description: Commit SHA for the base revision
+        description: Commit SHA of the merge base of the base and head revisions
         value: ${{ jobs.resolve.outputs.base_sha }}
       base_ref:
         description: Ref name for the base revision
@@ -76,6 +76,16 @@ jobs:
                 prNumber = String(matches[0].number);
               }
             }
+
+            // The base's tip may hold commits the head lacks, which a report would show as undone by the head.
+            // No fallback: a failed lookup fails the job.
+            const { data: comparison } = await github.rest.repos.compareCommitsWithBasehead({
+              owner,
+              repo,
+              basehead: `${baseSha}...${headSha}`,
+              per_page: 1,
+            });
+            baseSha = comparison.merge_base_commit.sha;
 
             core.setOutput('base_sha', baseSha);
             core.setOutput('base_ref', baseRef);
