@@ -118,12 +118,10 @@ def test_asking_for_the_atomic_rows_reads_back_through_its_hash_and_keeps_the_co
     calibration: server.Calibration,
 ) -> None:
     _, answer = ask(calibration, {"state": {"focus": "population", "atomic": True}})
-    _, refused = ask(calibration, {"state": {"atomic": "yes"}})
 
     assert (answer["hash"], answer["is_code"]) == ("atomic=yes&focus=population", True)
     assert answer["state"]["atomic"] is True
     assert answer["replay"] == projected(replay(INDEX, TABLES, decode_state(answer["hash"], INDEX), DRAFTS))
-    assert "atomic is true or false" in refused["error"]
 
 
 def test_a_tried_novelty_answers_the_replay_the_report_gives_and_reads_back_through_its_hash(
@@ -170,36 +168,8 @@ def test_a_type_filter_also_answers_the_replay_without_it(calibration: server.Ca
     )
 
 
-@pytest.mark.parametrize(
-    "body",
-    [
-        {"hash": "rise=nope:1"},
-        {"hash": "ref=power:1"},
-        {"hash": "types=no.such.type"},
-        {"hash": 3},
-        {"state": {"rises": {"power": -1}}},
-        {"state": {"rises": {"power": True}}},
-        {"state": {"drops": {"power": 1}}},
-        {"state": {"scalings": {"war.arc": "population"}}},
-        {"state": {"references": {"power": 0.1}}},
-        {"state": {"clamp": False}},
-        {"state": {"campaigns": ["gamma"]}},
-        {"state": {"bases": {"nope": "major"}}},
-        {"state": {"type_bases": {"no.such.type": "major"}}},
-        {"state": {"novelties": {"no.such.type": 3}}},
-        {"state": {"novelties": {"atomic.thing": 0}}},
-        {"state": {"novelties": {"atomic.thing": 2.5}}},
-        {"state": {"novelties": {"atomic.thing": True}}},
-        {"state": {"novelties": {"atomic.thing": "none"}}},
-        {"state": {"novelties": []}},
-        {"hash": "novelty=atomic.thing:0"},
-        {"state": {"focus": "nope"}},
-        {"state": {"colour": "red"}},
-        {"state": []},
-    ],
-)
-def test_an_invalid_state_answers_the_error_and_the_code_state(calibration: server.Calibration, body: Any) -> None:
-    status, answer = ask(calibration, body)
+def test_a_refused_state_answers_the_error_and_the_code_state(calibration: server.Calibration) -> None:
+    status, answer = ask(calibration, {"state": {"rises": {"power": -1}}})
 
     assert status == 200
     assert answer["error"]

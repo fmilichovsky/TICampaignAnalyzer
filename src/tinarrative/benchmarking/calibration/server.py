@@ -7,11 +7,10 @@ from __future__ import annotations
 
 import gc
 import json
-import math
 import re
 import threading
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
@@ -23,21 +22,12 @@ from tinarrative.benchmarking.calibration import readout
 from tinarrative.benchmarking.calibration import replay as calibration
 from tinarrative.benchmarking.calibration.drafts import draft_name
 from tinarrative.benchmarking.calibration.state import (
-    REFERENCE_RETIRED,
-    CalibrationState,
     CalibrationStateError,
     at_default,
     decode_state,
     default_state,
     encode_state,
-    switched_adjustments,
-    switched_novelties,
-    switched_types,
-    validate_adjustments,
-    validate_novelties,
-    validate_rules_off,
-    with_scalings,
-    with_shares,
+    state_from_values,
 )
 from tinarrative.benchmarking.calibration.table import CalibrationTableError, ReplayError, read_index
 from tinarrative.model.events import Significance
@@ -166,9 +156,7 @@ def answer(
         prepared = calibration.prepare(index, tables, drafts)
     error = ""
     try:
-        state = (
-            decode_state(_string(asked["hash"]), index) if "hash" in asked else state_from_values(asked["state"], index)
-        )
+        state = decode_state(asked["hash"], index) if "hash" in asked else state_from_values(asked["state"], index)
         result, unfiltered = prepared.replay_with_unfiltered(state)
     except CalibrationStateError as failure:
         error = str(failure)
@@ -237,108 +225,6 @@ def meta(index: Mapping[str, Any], drafts: Tables) -> dict[str, Any]:
     }
 
 
-def state_from_values(values: Any, index: Mapping[str, Any]) -> CalibrationState:
-    """The state the page's controls give, as ``StateResult`` writes it; keys left out keep the code's.
-
-    Raises ``CalibrationStateError`` for a value of the wrong shape, an unknown scaling, campaign, draft or type,
-    a focus naming no scaling of the state, a share that is not a positive number, a drop share not below its rise
-    share, a type reassigned across measures, a base that is not a level, a novelty that is neither a positive whole
-    number of occurrences nor null, a body adjustment ``validate_adjustments`` refuses, or an ``atomic`` that is not a
-    boolean. The filter's types are checked by ``replay``.
-    """
-    if not isinstance(values, dict):
-        raise CalibrationStateError("the state is not an object")
-    if "references" in values:
-        raise CalibrationStateError(REFERENCE_RETIRED)
-    known = {
-        "rises",
-        "drops",
-        "scalings",
-        "campaigns",
-        "types",
-        "bases",
-        "type_bases",
-        "rules_off",
-        "novelties",
-        "body_adjustments",
-        "atomic",
-        "focus",
-    }
-    unknown = sorted(set(values) - known)
-    if unknown:
-        raise CalibrationStateError(f"unknown state key(s): {', '.join(unknown)}")
-    default = default_state(index)
-    levels = list(index["constants"]["level_bands"])
-    reassigned = _mapping(values.get("scalings", {}), "scalings")
-    if not all(isinstance(name, str) for name in reassigned.values()):
-        raise CalibrationStateError("the state's scalings do not name scalings")
-    shares: dict[str, dict[str, float]] = {}
-    for what in ("rises", "drops"):
-        shares[what] = {}
-        for name, number in _mapping(values.get(what, {}), what).items():
-            if isinstance(number, bool) or not isinstance(number, int | float) or not math.isfinite(number):
-                raise CalibrationStateError(
-                    f"the {what[:-1]} share of {name} must be a positive number, not {number!r}"
-                )
-            shares[what][name] = float(number)
-    campaigns = _names(values.get("campaigns", list(default.campaigns)), "campaigns")
-    unknown = [name for name in campaigns if name not in index["campaigns"]]
-    if unknown:
-        raise CalibrationStateError(
-            f"unknown campaign(s): {', '.join(unknown)} (known: {', '.join(index['campaigns'])})"
-        )
-    bases = dict(default.bases)
-    for name, level in _mapping(values.get("bases", {}), "bases").items():
-        if name not in bases:
-            raise CalibrationStateError(f"unknown draft share {name!r}")
-        if level not in levels:
-            raise CalibrationStateError(
-                f"the base of draft share {name} must be a level ({', '.join(levels)}), not {level!r}"
-            )
-        bases[name] = level
-    type_bases: dict[str, str] = {}
-    for event_type, level in _mapping(values.get("type_bases", {}), "type_bases").items():
-        if event_type not in index["kinds"]:
-            raise CalibrationStateError(f"unknown event type {event_type!r} among the base levels")
-        if level not in levels:
-            raise CalibrationStateError(
-                f"the base level of {event_type} must be a level ({', '.join(levels)}), not {level!r}"
-            )
-        type_bases[event_type] = level
-    rules_off = _names(values.get("rules_off", []), "rules_off")
-    validate_rules_off(index, rules_off)
-    novelties = _mapping(values.get("novelties", {}), "novelties")
-    validate_novelties(index, novelties)
-    adjustments = _mapping(values.get("body_adjustments", {}), "body_adjustments")
-    validate_adjustments(index, adjustments)
-    atomic = values.get("atomic", False)
-    if not isinstance(atomic, bool):
-        raise CalibrationStateError(f"the state's atomic is true or false, not {atomic!r}")
-    focus = values.get("focus")
-    if focus is not None and not isinstance(focus, str):
-        raise CalibrationStateError(f"the focus names a scaling, not {focus!r}")
-    state = CalibrationState(
-        rises=default.rises,
-        drops=default.drops,
-        campaigns=tuple(name for name in index["campaigns"] if name in campaigns),
-        types=tuple(sorted(_names(values.get("types", []), "types"))),
-        bases=bases,
-    )
-    state = with_scalings(state, index, reassigned)
-    state = with_shares(state, index, rises=shares["rises"], drops=shares["drops"])
-    if focus is not None and focus not in state.rises:
-        raise CalibrationStateError(f"unknown focus scaling {focus!r} (known: {', '.join(state.rises)})")
-    return replace(
-        state,
-        focus=focus,
-        atomic=atomic,
-        rules_off=tuple(sorted(rules_off)),
-        type_bases=switched_types(replace(state, type_bases=type_bases), index),
-        novelties=switched_novelties(replace(state, novelties=novelties), index),
-        body_adjustments=switched_adjustments(replace(state, body_adjustments=adjustments), index),
-    )
-
-
 def bind(calibration_page: Calibration, port: int = DEFAULT_PORT) -> ThreadingHTTPServer:
     """A server on ``127.0.0.1:port`` (0 for any free port) that passes each request to ``calibration_page``; the
     caller runs ``serve_forever``. Raises ``OSError`` when the port cannot be bound."""
@@ -384,27 +270,6 @@ def _columns(
         "level": [levels.index(item["level"]) for item in items],
         "decided": [positions.get(item["decided_by"]) for item in items],
     }
-
-
-def _mapping(value: Any, what: str) -> dict[str, Any]:
-    if not isinstance(value, dict) or not all(isinstance(key, str) for key in value):
-        raise CalibrationStateError(f"the state's {what} is not an object")
-    return value
-
-
-def _names(value: Any, what: str) -> list[str]:
-    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
-        raise CalibrationStateError(f"the state's {what} is not a list of names")
-    repeated = sorted({item for item in value if value.count(item) > 1})
-    if repeated:
-        raise CalibrationStateError(f"{what} repeated in the state: {', '.join(repeated)}")
-    return value
-
-
-def _string(value: Any) -> str:
-    if not isinstance(value, str):
-        raise CalibrationStateError("the state hash is not a string")
-    return value
 
 
 def _text(status: int, message: str) -> Response:
