@@ -114,7 +114,7 @@ note = "A rival faction takes a great power in the opening scramble."
 
 [[entries]]
 title = "Militant European states merge into the European Union"
-concerns = ["European Union"]
+concerns = [{ name = "European Union", role = "actor" }]
 types = ["federation.lifecycle", "nation.expansion", "nation.merger"]
 period = [2026-12-16, 2035-06-16]
 floor = "major"
@@ -124,6 +124,7 @@ note = "Several major European states aligned with Humanity First's militant ide
 [[entries]]
 title = "Humanity settles the Moon"
 concerns = ["Protectorate"]
+where = ["Luna"]
 types = ["campaign.first_milestone"]
 period = [2027-04-01, 2027-04-01]
 floor = "major"
@@ -132,7 +133,7 @@ note = "Humanity's first foothold off Earth; the Moon bases later jumpstart the 
 
 [[entries]]
 title = "The United Kingdom joins the European Union"
-concerns = ["United Kingdom", "European Union"]
+concerns = [{ name = "United Kingdom", role = "target" }, { name = "European Union", role = "actor" }]
 types = ["nation.expansion", "nation.merger"]
 period = [2027-04-01, 2030-10-16]
 floor = "major"
@@ -168,9 +169,13 @@ note = "The Republic of the Southern Cross, which invests heavily in space launc
 
 [[entries]]
 title = "The United States wins quick wars on Venezuela, Yemen and Cuba"
-concerns = ["United States of America"]
+concerns = [{ name = "United States of America", role = "actor" }]
 types = ["war.arc"]
-series = ["Venezuela", "Yemen", "Cuba"]
+series = [
+  { name = "Venezuela", role = "target" },
+  { name = "Yemen", role = "target" },
+  { name = "Cuba", role = "target" },
+]
 period = [2028-09-23, 2030-10-16]
 floor = "major"
 source = "recalled"
@@ -188,6 +193,7 @@ note = "The Protectorate's great prize, taken slowly: first influence in the sma
 [[entries]]
 title = "The first Mars colonies"
 concerns = ["Protectorate"]
+where = ["Mars"]
 types = ["campaign.first_milestone"]
 period = [2029-06-01, 2029-06-01]
 floor = "major"
@@ -233,8 +239,8 @@ note = "The first warship of the campaign, a global first for the Resistance."
 
 [[entries]]
 title = "China and Taiwan reunify under Taipei"
-concerns = ["Taiwan", "China"]
-types = ["federation.lifecycle", "nation.merger"]
+concerns = [{ name = "Taiwan", role = "actor" }, { name = "China", role = "target" }]
+types = ["nation.merger"]
 period = [2031-06-01, 2032-06-11]
 floor = "major"
 source = "recalled"
@@ -307,6 +313,7 @@ note = "A long war in the Middle East, outside the alien wars."
 [[entries]]
 title = "The Protectorate wins control of Earth orbit"
 concerns = ["Protectorate"]
+where = ["Earth"]
 types = ["faction.space_campaign"]
 period = [2032-06-11, 2036-12-16]
 floor = "major"
@@ -315,7 +322,7 @@ note = "Amid hit-and-run raids between factions of every alien ideology that des
 
 [[entries]]
 title = "Russia hands itself to the aliens as the Alien Administration"
-concerns = ["Russia", "Alien Administration"]
+concerns = [{ name = "Russia", role = "actor" }, { name = "Alien Administration", role = "beneficiary" }]
 types = ["nation.cession"]
 period = [2032-09-01, 2032-09-01]
 floor = "campaign_defining"
@@ -324,8 +331,8 @@ note = "Russia's leadership, supportive of the aliens since their arrival, forma
 
 [[entries]]
 title = "Servant governments cede territory to the Alien Administration"
-concerns = ["Alien Administration"]
-types = ["nation.cession", "nation.expansion"]
+concerns = [{ name = "Alien Administration", role = "beneficiary" }]
+types = ["nation.cession"]
 period = [2032-09-01, 2037-09-16]
 floor = "major"
 source = "recalled"
@@ -342,9 +349,13 @@ note = "Under the Protectorate, Malaysia federates with its neighbours, then abs
 
 [[entries]]
 title = "The Alien Administration takes regions from Belarus, Mongolia and Chad"
-concerns = ["Alien Administration"]
+concerns = [{ name = "Alien Administration", role = "actor" }]
 types = ["war.arc"]
-series = ["Belarus", "Mongolia", "Chad"]
+series = [
+  { name = "Belarus", role = "target" },
+  { name = "Mongolia", role = "target" },
+  { name = "Chad", role = "target" },
+]
 period = [2032-11-01, 2036-06-07]
 floor = "major"
 source = "added"
@@ -353,6 +364,7 @@ note = "The Alien Administration's border wars: each of its neighbours loses reg
 [[entries]]
 title = "The Protectorate reaches Mercury"
 concerns = ["Protectorate"]
+where = ["Mercury"]
 types = ["campaign.first_milestone", "faction.colonisation_wave"]
 period = [2033-09-16, 2033-09-16]
 floor = "major"
@@ -425,7 +437,7 @@ note = "The Alien Administration's first great war, against India; India's nucle
 
 [[entries]]
 title = "West Germany breaks free of the Alien Administration"
-concerns = ["Alien Administration", "West Germany"]
+concerns = [{ name = "Alien Administration", role = "target" }, { name = "West Germany", role = "actor" }]
 types = ["nation.breakaway"]
 period = [2035-06-16, 2035-12-16]
 floor = "major"
@@ -452,9 +464,15 @@ note = "With no other major shift, the Protectorate's policy of appeasement keep
 
 [[entries]]
 title = "The European Union absorbs Ireland, the Netherlands, Portugal, Czechia and West Germany"
-concerns = ["European Union"]
-types = ["federation.lifecycle", "nation.expansion", "nation.merger"]
-series = ["Ireland", "Netherlands", "Portugal", "Czechia", "West Germany"]
+concerns = [{ name = "European Union", role = "actor" }]
+types = ["nation.expansion", "nation.merger"]
+series = [
+  { name = "Ireland", role = "target" },
+  { name = "Netherlands", role = "target" },
+  { name = "Portugal", role = "target" },
+  { name = "Czechia", role = "target" },
+  { name = "West Germany", role = "target" },
+]
 period = [2035-06-16, 2037-03-11]
 floor = "major"
 source = "added"
@@ -462,7 +480,7 @@ note = "Under the Protectorate, the European Union keeps growing by unification,
 
 [[entries]]
 title = "The Alien Administration takes Istanbul from Türkiye"
-concerns = ["Alien Administration", "Türkiye"]
+concerns = [{ name = "Alien Administration", role = "actor" }, { name = "Türkiye", role = "target" }]
 types = ["war.arc"]
 period = [2035-06-16, 2037-06-26]
 floor = "major"
@@ -480,7 +498,8 @@ note = "Japan, a bastion of the Resistance, enters the conflict with the Alien A
 
 [[entries]]
 title = "India strikes its own territory with nuclear weapons"
-concerns = ["India"]
+concerns = [{ name = "India", role = "actor" }]
+where = ["Guwahati"]
 types = ["nation.nuclear_strike"]
 period = [2035-12-16, 2035-12-16]
 floor = "major"
@@ -500,6 +519,7 @@ note = "The Alien Administration's wars reach South America; Japan and South Kor
 [[entries]]
 title = "The aliens destroy humanity's probes at Jupiter"
 concerns = ["Aliens", "Protectorate"]
+where = ["Jupiter"]
 types = ["faction.space_campaign"]
 period = [2036-09-23, 2036-09-23]
 floor = "major"
@@ -508,7 +528,7 @@ note = "Two small probes or colonisation vessels bound for a moon of Jupiter are
 
 [[entries]]
 title = "South Korea strikes its own territory with nuclear weapons"
-concerns = ["South Korea"]
+concerns = [{ name = "South Korea", role = "actor" }]
 types = ["nation.nuclear_strike"]
 period = [2036-09-23, 2036-12-16]
 floor = "major"
@@ -526,7 +546,7 @@ note = "Kazakhstan arms itself in hope of deterring its neighbour, the Alien Adm
 
 [[entries]]
 title = "The United States goes to war with Algeria"
-concerns = ["United States of America", "Algeria"]
+concerns = [{ name = "United States of America", role = "actor" }, { name = "Algeria", role = "target" }]
 types = ["war.arc"]
 period = [2037-01-26, 2037-04-10]
 floor = "major"
@@ -535,7 +555,7 @@ note = "A one-sided operation: the United States, backed by several allies, decl
 
 [[entries]]
 title = "India conquers Nepal"
-concerns = ["India", "Nepal"]
+concerns = [{ name = "India", role = "actor" }, { name = "Nepal", role = "target" }]
 types = ["nation.expansion", "war.arc"]
 period = [2037-01-26, 2037-09-16]
 floor = "major"
@@ -544,7 +564,7 @@ note = "A one-sided operation: India declares war on Nepal. See recollection/pro
 
 [[entries]]
 title = "India takes a region of Bangladesh"
-concerns = ["India", "Bangladesh"]
+concerns = [{ name = "India", role = "actor" }, { name = "Bangladesh", role = "target" }]
 types = ["war.arc"]
 period = [2037-03-11, 2037-06-26]
 floor = "major"
@@ -553,9 +573,9 @@ note = "One of India's 2037 wars of expansion, fought with the United States on 
 
 [[entries]]
 title = "India's coalition takes Laos and Cambodia from the Alien Administration"
-concerns = ["India", "Alien Administration"]
+concerns = [{ name = "India", role = "actor" }, { name = "Alien Administration", role = "target" }]
 types = ["war.arc"]
-series = ["Laos", "Cambodia"]
+series = [{ name = "Laos", role = "target" }, { name = "Cambodia", role = "target" }]
 period = [2037-04-10, 2037-09-16]
 floor = "major"
 source = "recalled"
@@ -563,7 +583,7 @@ note = "India, the United States, Vietnam and their allies attack Laos and Cambo
 
 [[entries]]
 title = "Israel absorbs Palestine"
-concerns = ["Israel", "Palestine"]
+concerns = [{ name = "Israel", role = "actor" }, { name = "Palestine", role = "target" }]
 types = ["nation.merger"]
 period = [2037-06-26, 2037-06-26]
 floor = "major"
