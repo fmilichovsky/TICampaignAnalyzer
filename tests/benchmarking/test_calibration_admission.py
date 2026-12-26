@@ -43,7 +43,7 @@ def samples(admitted: tuple[Path, Path], tmp_path: Path) -> tuple[Path, Path]:
 
 def test_admission_names_what_the_new_campaign_stops_being_thin_for(samples: tuple[Path, Path]) -> None:
     directory, out = samples
-    _, tables, _ = load(out)
+    tables = load(out).rows
     counts = Counter(row["type"] for row in tables["politics"])
 
     admission = admit(directory, NEW, out, commit=COMMIT)

@@ -41,12 +41,12 @@ def admit(samples: Path, campaign: str, table: Path, *, commit: str) -> Admissio
     ``commit`` is what the report says it was run at. Raises ``ReplayError`` for a campaign the table lacks or an
     invalid must-tell list, and ``OSError`` when the report cannot be written.
     """
-    index, tables, drafts = load(table)
-    delta = coverage_delta(index, tables, campaign)
+    loaded = load(table)
+    delta = coverage_delta(loaded.index, loaded.rows, campaign)
     path = samples / campaign / AS_FOUND_FILE
     if path.exists():
         return Admission(campaign, delta, path, written=False)
-    text = as_found_report(samples, campaign, index, tables, drafts, delta=delta, commit=commit)
+    text = as_found_report(samples, campaign, loaded.index, loaded.rows, loaded.drafts, delta=delta, commit=commit)
     with path.open("x", encoding="utf-8", newline="\n") as file:
         file.write(text)
     return Admission(campaign, delta, path, written=True)

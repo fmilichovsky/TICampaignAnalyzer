@@ -21,7 +21,7 @@ from tinarrative.benchmarking.calibration.counting import (
 from tinarrative.benchmarking.calibration.crowding import Placement
 from tinarrative.benchmarking.calibration.must_tell import MustTellInputs, MustTellReading, must_tell_reading
 from tinarrative.benchmarking.calibration.periods import SpanSettings
-from tinarrative.benchmarking.calibration.replay import Replay, replay
+from tinarrative.benchmarking.calibration.replay import CalibrationTable, Replay
 from tinarrative.benchmarking.calibration.state import CalibrationState, default_state, tries_no_lever
 from tinarrative.benchmarking.calibration.table import Index, Tables
 from tinarrative.benchmarking.calibration.themes import Theme, ThemeFile
@@ -154,6 +154,7 @@ class Shared:
         self.settings = settings
         self.chosen = chosen
         self.sources = sources
+        self._table = CalibrationTable(index, tables, drafts or {})
 
     @cached_property
     def tried(self) -> CalibrationState:
@@ -173,12 +174,12 @@ class Shared:
     @cached_property
     def result(self) -> Replay:
         """The replay at the tried state."""
-        return replay(self.index, self.tables, self.tried, self.drafts)
+        return self._table.replay(self.tried)
 
     @cached_property
     def baseline(self) -> Replay:
         """The replay at the code's state; the tried replay itself when the two states are one."""
-        return self.result if self.code_state else replay(self.index, self.tables, self.code, self.drafts)
+        return self.result if self.code_state else self._table.replay(self.code)
 
     @cached_property
     def types(self) -> frozenset[str]:

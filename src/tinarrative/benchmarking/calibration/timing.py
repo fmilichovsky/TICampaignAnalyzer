@@ -108,10 +108,10 @@ def measure(
     """
     tell = on_progress or (lambda _: None)
     try:
-        key, index, tables, _ = calibration.load()
+        key, table = calibration.current()
     except (OSError, ReplayError, CalibrationTableError) as error:
         raise TimingError(str(error)) from error
-    asked = requests(index, tables)
+    asked = requests(table.index, table.rows)
     tell(Progress("start", rounds=repeats, total=sum(len(bodies) for bodies in asked.values())))
     tell(Progress("warm_up"))
     for bodies in asked.values():
@@ -119,7 +119,7 @@ def measure(
             _answer(calibration, body)
     seconds, sizes = collect(lambda body: _answer(calibration, body), asked, repeats=repeats, on_progress=tell)
     tell(Progress("measured", seconds=sum(sum(values) for values in seconds.values())))
-    measured = report(key, tables, asked, seconds, sizes, repeats=repeats)
+    measured = report(key, table.rows, asked, seconds, sizes, repeats=repeats)
     if base_python is not None:
         assert base_samples is not None
         tell(Progress("base"))

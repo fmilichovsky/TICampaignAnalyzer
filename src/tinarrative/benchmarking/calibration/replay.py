@@ -241,9 +241,47 @@ def restated_reason(index: Index, reason: ReasonEntry) -> ReasonEntry:
     return {**reason, "status": status.value}
 
 
-def load(directory: Path) -> tuple[Index, Tables, Tables]:
-    """The index, the rows and the draft rows of every campaign of a calibration table directory; ``ReplayError`` for
-    a table at another schema version, with the rebuild hint."""
+@dataclass(eq=False)
+class CalibrationTable:
+    """One loaded calibration table: the index, and each campaign's rows and draft rows. It is prepared (``prepare``)
+    on its first replay and kept so, so a table that cannot be replayed raises ``ReplayError`` only then, and its
+    later replays redo none of that work. It shares between threads, and its replays are read, as ``Prepared``'s
+    are."""
+
+    index: Index
+    rows: Tables
+    drafts: Tables = field(default_factory=dict)
+    _prepared: Prepared | None = field(default=None, init=False, repr=False)
+    _lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
+
+    def replay(self, state: CalibrationState) -> Replay:
+        """``replay`` of this table for ``state``."""
+        return self._ready().replay(state)
+
+    def replay_with_unfiltered(self, state: CalibrationState) -> tuple[Replay, Unfiltered | None]:
+        """``Prepared.replay_with_unfiltered`` of this table."""
+        return self._ready().replay_with_unfiltered(state)
+
+    @property
+    def positions(self) -> dict[str, Mapping[str, int]]:
+        """``Prepared.positions``."""
+        return self._ready().positions
+
+    @property
+    def derived(self) -> int:
+        """``Prepared.derived``; 0 before the first replay."""
+        return 0 if self._prepared is None else self._prepared.derived
+
+    def _ready(self) -> Prepared:
+        with self._lock:
+            if self._prepared is None:
+                self._prepared = prepare(self.index, self.rows, self.drafts)
+            return self._prepared
+
+
+def load(directory: Path) -> CalibrationTable:
+    """The table of a calibration table directory, every campaign's rows and draft rows read; ``ReplayError`` for a
+    table at another schema version, with the rebuild hint."""
     index = read_index(directory / "index.js")
     if index.get("schema_version") != SCHEMA_VERSION:
         raise ReplayError(
@@ -253,7 +291,7 @@ def load(directory: Path) -> tuple[Index, Tables, Tables]:
     documents = {name: read_campaign(directory / "tables" / f"{name}.js") for name in index["campaigns"]}
     tables = {name: document["events"] for name, document in documents.items()}
     drafts = {name: document["drafts"] for name, document in documents.items()}
-    return index, tables, drafts
+    return CalibrationTable(index, tables, drafts)
 
 
 def replay(

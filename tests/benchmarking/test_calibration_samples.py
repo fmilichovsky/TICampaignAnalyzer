@@ -25,7 +25,8 @@ pytestmark = pytest.mark.samples
 
 
 def test_a_sample_campaign_extracts_to_consistent_rows_that_replay_to_the_pipeline(calibration_table: Path) -> None:
-    _, tables, drafts = load(calibration_table)
+    table = load(calibration_table)
+    tables, drafts = table.rows, table.drafts
     [rows] = tables.values()
     [shadows] = drafts.values()
 
@@ -34,7 +35,8 @@ def test_a_sample_campaign_extracts_to_consistent_rows_that_replay_to_the_pipeli
 
 
 def test_a_long_lived_server_answers_a_sample_campaign_as_a_fresh_server_does(calibration_table: Path) -> None:
-    index, tables, _ = load(calibration_table)
+    table = load(calibration_table)
+    index, tables = table.index, table.rows
 
     session = page_session(index, tables)
     # Every few sweep steps, for the run time, then every state after the sweep.
@@ -44,7 +46,8 @@ def test_a_long_lived_server_answers_a_sample_campaign_as_a_fresh_server_does(ca
 
 
 def test_every_fragmented_must_tell_entry_of_a_sample_campaign_raises_its_smell(calibration_table: Path) -> None:
-    index, tables, drafts = load(calibration_table)
+    table = load(calibration_table)
+    index, tables, drafts = table.index, table.rows, table.drafts
     [name] = tables
     inputs = load_inputs(SAMPLES, [name])
     if inputs.lists[name] is None:

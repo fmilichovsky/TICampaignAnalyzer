@@ -68,9 +68,8 @@ class Calibration:
     """The cache directory ``out`` the page is served from, with its table loaded once per cache key."""
 
     out: Path
-    _loaded: tuple[str, Index, Tables, Tables] | None = field(default=None, repr=False)
-    _prepared: calibration.Prepared | None = field(default=None, repr=False)
-    _frozen: calibration.Prepared | None = field(default=None, repr=False)
+    _loaded: tuple[str, calibration.CalibrationTable] | None = field(default=None, repr=False)
+    _frozen: calibration.CalibrationTable | None = field(default=None, repr=False)
     """The table last kept out of the garbage collector's passes (``gc.freeze``)."""
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
@@ -93,19 +92,20 @@ class Calibration:
         return _text(HTTPStatus.NOT_FOUND, f"{path} is not served here")
 
     def load(self) -> tuple[str, Index, Tables, Tables]:
-        """The cache key, index, rows and draft rows of ``out``, read again only once ``index.js`` names a new key."""
-        return self._current()[0]
+        """The cache key, index, rows and draft rows of ``out``, read again only once ``index.js`` names a new key.
 
-    def _current(self) -> tuple[tuple[str, Index, Tables, Tables], calibration.Prepared]:
-        """``load`` and the table prepared for the replay, both kept under the cache key."""
+        The timing's script for the other revision runs on that revision's code, so this keeps its shape."""
+        key, table = self.current()
+        return key, table.index, table.rows, table.drafts
+
+    def current(self) -> tuple[str, calibration.CalibrationTable]:
+        """The cache key and the table of ``out``, loaded again only once ``index.js`` names a new key."""
         key = read_index(self.out / "index.js").get("key")
         with self._lock:
-            if self._loaded is None or self._prepared is None or self._loaded[0] != key:
-                index, tables, drafts = calibration.load(self.out)
-                prepared = calibration.prepare(index, tables, drafts)
-                self._loaded = (str(index.get("key")), index, tables, drafts)
-                self._prepared = prepared
-            return self._loaded, self._prepared
+            if self._loaded is None or self._loaded[0] != key:
+                table = calibration.load(self.out)
+                self._loaded = (str(table.index.get("key")), table)
+            return self._loaded
 
     def _replay(self, body: bytes) -> Response:
         if len(body) > MAX_BODY:
@@ -125,18 +125,18 @@ class Calibration:
                 'the request is {"hash": "..."} or {"state": {...}}, with an optional "summary": true',
             )
         try:
-            (_, index, tables, drafts), prepared = self._current()
-            derived = prepared.derived
-            response = _json(answer(index, tables, drafts, asked, prepared=prepared))
+            _, table = self.current()
+            derived = table.derived
+            response = _json(answer(table.index, table.rows, table.drafts, asked, table=table))
         except (OSError, ReplayError, CalibrationTableError) as error:
             return _json({"fatal": str(error)}, HTTPStatus.SERVICE_UNAVAILABLE)
-        if prepared is not self._frozen or prepared.derived != derived:
+        if table is not self._frozen or table.derived != derived:
             # The table and its caches live as long as the server. Left to the collector, every full collection walks
             # their millions of objects and pauses an answer by 100 ms or more; frozen, they are skipped. Collecting
             # first keeps the garbage of earlier answers from being frozen with them.
             gc.collect()
             gc.freeze()
-            self._frozen = prepared
+            self._frozen = table
         return response
 
 
@@ -146,26 +146,26 @@ def answer(
     drafts: Tables,
     asked: Mapping[str, Any],
     *,
-    prepared: calibration.Prepared | None = None,
+    table: calibration.CalibrationTable | None = None,
 ) -> dict[str, Any]:
     """The page's answer to ``{"hash": text}`` or ``{"state": values}``: the state, its hash, the compact replay and
     the readout texts. With ``"summary": true`` the answer leaves out the campaigns' event and draft-row columns and
     the readout texts, which the page does not draw while a control moves (ADR-0022). A state that cannot be read
-    answers with ``error`` and the code's state. ``prepared`` is the table already prepared for the replay
-    (``calibration.prepare``); without it the table is prepared here.
+    answers with ``error`` and the code's state. ``table`` holds ``index``, ``tables`` and ``drafts`` and keeps them
+    prepared for the replay; without it they are prepared here.
 
     Raises ``ReplayError`` (not a state error) for a table the replay cannot evaluate.
     """
-    if prepared is None:
-        prepared = calibration.prepare(index, tables, drafts)
+    if table is None:
+        table = calibration.CalibrationTable(index, tables, drafts)
     error = ""
     try:
         state = decode_state(asked["hash"], index) if "hash" in asked else state_from_values(asked["state"], index)
-        result, unfiltered = prepared.replay_with_unfiltered(state)
+        result, unfiltered = table.replay_with_unfiltered(state)
     except CalibrationStateError as failure:
         error = str(failure)
         state = default_state(index)
-        result, unfiltered = prepared.replay_with_unfiltered(state)
+        result, unfiltered = table.replay_with_unfiltered(state)
     state_hash = encode_state(state, index)
     summary = asked.get("summary") is True
     document: dict[str, Any] = {
@@ -174,7 +174,7 @@ def answer(
         "hash": state_hash,
         "is_code": at_default(state, index),
         "state": result["state"],
-        "replay": compact(index, tables, drafts, result, positions=prepared.positions, summary=summary),
+        "replay": compact(index, tables, drafts, result, positions=table.positions, summary=summary),
         "unfiltered": unfiltered,
         "meta": meta(index, drafts),
     }
@@ -198,7 +198,8 @@ def compact(
     """``result`` with each campaign's events and draft rows as columns: ``score``, ``level`` (its position in the
     level bands) and ``decided`` (the position in the campaign's rows of the row that decided it; ``None`` for a draft
     row that decided itself). Everything else is as ``replay`` gives it. ``positions`` are each campaign's row
-    positions by id (``Prepared.positions``), counted here when left out. A ``summary`` leaves the columns out."""
+    positions by id (``CalibrationTable.positions``), counted here when left out. A ``summary`` leaves the columns
+    out."""
     levels = list(index["constants"]["level_bands"])
     campaigns: dict[str, Any] = {}
     for name, item in result["campaigns"].items():
