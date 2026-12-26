@@ -260,7 +260,7 @@ CLAIMS_CHANGED = EventKind(
     reason=Reason(
         Principle.ATOMIC_KINDS_ARE_JUDGED_ALONE,
         "one nation's claim list changing is a stated ambition that nothing has yet acted on",
-        revision=1,
+        revision=2,
     ),
 )
 HOSTILE_CLAIMS_CHANGED = EventKind(

@@ -72,7 +72,7 @@ The prompt itself ships with the package, as
 so an installed wheel carries the text it sends. That file is the only copy:
 edit it there, not here. Its SHA-256 is the prompt version
 (`tinarrative.narrator.request.prompt_version`), and
-`python scripts/narrator_prompt.py` prints the request it produces.
+`make env && .venv/bin/python scripts/narrator_prompt.py` prints the request it produces.
 
 ## Councilor articles
 

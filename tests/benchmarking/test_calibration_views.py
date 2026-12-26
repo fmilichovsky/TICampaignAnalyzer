@@ -299,6 +299,40 @@ def test_a_top_level_event_a_context_rule_decides_names_the_rule() -> None:
     assert "decided by context rule rule.named" in render_views(document)
 
 
+def test_the_events_view_gives_each_events_own_share_whatever_decided_its_level() -> None:
+    outright = row("outright", FIRST, tier="narrative", level="trivial", rule="rule.named", kind_shares=power(3))
+    rows = [
+        row("strong", FIRST, tier="narrative", level="campaign_defining"),
+        row("lifted", SECOND, tier="narrative", level="major", shares=power(1), cited=("strong",)),
+        row("ruled", FIRST, tier="narrative", level="major", shares=power(2), rule="rule.named"),
+        outright,
+    ]
+    tables = {"c": spaced(rows, [3] * len(rows))}
+    index = index_of(tables)
+
+    def listed(state: Any) -> dict[str, dict[str, Any]]:
+        document = calibration_document(
+            index, tables, None, state, views=("events",), settings=SETTINGS, tiers=("all",)
+        )
+        return events_of(document)
+
+    def own(scale: float, rise: float, drop: float | None = None) -> dict[str, Any]:
+        shares = [{"measure": measure, "share": share} for measure, share in power(scale)]
+        return {"scaling": "power", "shares": shares, "rise": rise, "drop": drop}
+
+    found = listed(default_state(index))
+    assert found["lifted"]["decided_by"] == {"kind": "cited", "id": "strong", "label": "strong"}
+    assert found["lifted"]["own_share"] == own(1, POWER_RISE)
+    assert found["ruled"]["own_share"] == own(2, POWER_RISE)
+    assert found["outright"]["decided_by"] == {"kind": "rule", "rule": "rule.named"}
+    assert found["outright"]["own_share"] == own(3, POWER_RISE)
+    assert found["strong"]["own_share"] is None
+
+    flags = StateFlags(rises=[f"power={POWER_RISE * 2}"], drops=[f"power={POWER_RISE / 2}"])
+    tried = report_state(None, flags, index)
+    assert listed(tried)["lifted"]["own_share"] == own(1, POWER_RISE * 2, POWER_RISE / 2)
+
+
 def test_the_events_view_shows_the_code_level_beside_the_tried_one_and_filters() -> None:
     tables = {"c": events_table()}
     index = index_of(tables)

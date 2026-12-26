@@ -55,7 +55,8 @@ tinarrative events real_saves --campaign <campaign-key> --narrative \
   --format json --min-significance major > package.json
 tinarrative events real_saves --campaign <campaign-key> --inferred --format json \
   > audit-package.json
-python scripts/narrator_prompt.py package.json --citations footnotes > narrator-request.json
+make env
+.venv/bin/python scripts/narrator_prompt.py package.json --citations footnotes > narrator-request.json
 ```
 
 The first command is the canonical deterministic reconstruction for this

@@ -51,13 +51,15 @@ raises the case to the dev instead of picking.
   _Avoid_: moving a base level to make up for size, cause, place or novelty, which misplaces the ordinary instance.
   A first occurrence is not campaign-defining just for being first. A second share for what one share already
   measures: two fractions of size are one judgement, a composite measure, and that is a scoring proposal.
-- **Atomic kinds are judged alone.** <!-- principle atomic-kinds-are-judged-alone r1 -->
-  An atomic kind's level is judged as if its single transition were told by
-  itself, with no narrative event above it. Major then means that the lone transition is already an episode a
-  reader would recall. An atomic event can reach the package uncited, and a narrative event takes at least the
-  level of what it cites, so the atomic level has to be right without help from context.\
+- **Atomic kinds are judged alone.** <!-- principle atomic-kinds-are-judged-alone r2 -->
+  An atomic kind's level is judged with no narrative event above it, because the narrator never reads an atomic
+  event: no request carries one, and a narrative event is what tells a fact ([ADR-0035](adr/0035-the-narrator-reads-only-narrative-events.md)).
+  The atomic level still matters in two places: the package keeps atomic events for audit, and a narrative event
+  scores at least as high as its highest constituent, so an atomic level sets a floor for the narrative event that
+  cites it. Major then means that the lone transition is already big enough to set a major floor on whatever cites
+  it, a judgement made from the event itself.\
   _Avoid_: a high atomic level justified by the story the event usually belongs to. That story is the narrative
-  kind's to score.
+  kind's to score. Also avoid treating an atomic event as told because it sits in the package.
 - **One judge per fact.** <!-- principle one-judge-per-fact r1 -->
   A narrative kind is a reading or a wrapper. A reading has a base and a scaling of its own
   and judges something its constituents do not, such as the combined share of several nations. A wrapper has a

@@ -725,6 +725,10 @@ not count it), score, how many events it cites, and a summary of its members. Ev
 | `cited event` | A cited event's score, named. A tie between the event's own share and a cited event's score is reported here, since lowering the own share alone would move nothing. |
 | `its base level` | Nothing to scale: the base level stands. |
 
+With `--format json`, each event also carries `own_share`, whatever decided its level: `shares` (each measure with
+its share), the `scaling` its type reads at the replayed state, and that scaling's `rise` and `drop` shares. It is
+`null` for an event with no share to read.
+
 An event or constituent outside the period it is printed under carries `@date`, its own date: a group's members often
 fall in an earlier period than the group. Events are named by their labels, never bare ids; `--format json` carries
 both. The reasons of the listed types are printed first: the calibration principle each type's base level applies and
@@ -916,7 +920,10 @@ The view follows `--campaign`, `--type` and `--theme`, so a theme review sees on
 - flood counts the whole level but is raised only for a type the filter keeps;
 - inverted pyramid counts only the types the filter keeps;
 - repeats, flat scores and undeclared role are raised only for those types;
-- a must-tell smell is raised when the entry is narrowed to a type the filter keeps, or an event it names is of one.
+- a must-tell smell prints when the filter keeps it at either state: the entry is narrowed to a type the filter
+  keeps, or an event the smell names there is of one. The filter only chooses which of these smells print: the status
+  comes from whether the smell is raised at each state, so one raised at both is `standing`, with its numbers at the
+  tried state.
 
 `--period` sets the periods as for the period view; the view reads every period, and `--in-period` does not apply. A
 smell in a low-resolution period says so. At a tried state each smell prints with its numbers there, marked

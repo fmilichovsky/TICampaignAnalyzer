@@ -45,6 +45,14 @@ Raised = tuple[tuple[Any, ...], dict[str, Any]]
 
 
 @dataclass(frozen=True)
+class _Smells:
+    """One campaign's smells at one state by key, and the keys the type filter keeps of them."""
+
+    raised: Mapping[tuple[Any, ...], dict[str, Any]]
+    kept: frozenset[tuple[Any, ...]]
+
+
+@dataclass(frozen=True)
 class Placement:
     """One campaign's periods, as the views module places its rows: each row's period, the periods in order and the
     low-resolution ones with their longest save gap in days."""
@@ -82,12 +90,14 @@ def smells_view(
     found: list[Raised] = []
     for position, (name, placement) in enumerate(placements.items()):
         current = _smells(name, tables[name], placement, now[name], types, settings)
-        before = {} if then is None else _smells(name, tables[name], placement, then[name], types, settings)
-        for key, item in current.items():
-            status = "standing" if then is None or key in before else "raised"
-            found.append(((position, *key), {**item, "status": status}))
-        for key, item in before.items():
-            if key not in current:
+        before = None if then is None else _smells(name, tables[name], placement, then[name], types, settings)
+        kept = current.kept | (frozenset() if before is None else before.kept)
+        for key, item in current.raised.items():
+            if key in kept:
+                status = "standing" if before is None or key in before.raised else "raised"
+                found.append(((position, *key), {**item, "status": status}))
+        for key, item in {} if before is None else before.raised.items():
+            if key in kept and key not in current.raised:
                 found.append(((position, *key), {**item, "status": "cleared"}))
     found.sort(key=lambda pair: (SMELLS.index(pair[1]["smell"]), pair[0]))
     thresholds = asdict(settings)
@@ -105,18 +115,23 @@ def _smells(
     reading: Reading,
     types: frozenset[str],
     settings: ReportSettings,
-) -> dict[tuple[Any, ...], dict[str, Any]]:
-    """Every smell ``reading`` raises in one campaign, by a key of its name and where it was raised, which sorts it
-    within its smell."""
-    raised = (
+) -> _Smells:
+    """The smells ``reading`` raises in one campaign, by a key of its name and where it was raised, which sorts it
+    within its smell. The must-tell smells are raised whatever the filter, so that it never decides their status."""
+    filtered = (
         *_floods(rows, placement, reading, types, settings),
         *_repeats(rows, reading, types, settings),
-        *_must_tell(rows, reading, types),
         *_flat(rows, reading, types, settings),
         *_pyramids(rows, placement, reading, types, settings),
         *_undeclared(rows, reading, types),
     )
-    return {(item["smell"], *key): {**item, "campaign": name} for key, item in raised}
+    must_tell = tuple(_must_tell(reading, types))
+    every = (*filtered, *(found for found, _ in must_tell))
+    printable = (*filtered, *(found for found, passes_filter in must_tell if passes_filter))
+    return _Smells(
+        raised={(item["smell"], *key): {**item, "campaign": name} for key, item in every},
+        kept=frozenset((item["smell"], *key) for key, item in printable),
+    )
 
 
 def _kept(event_type: str, types: frozenset[str]) -> bool:
@@ -227,9 +242,10 @@ def _repeats(
         )
 
 
-def _must_tell(rows: Sequence[Mapping[str, Any]], reading: Reading, types: frozenset[str]) -> Iterator[Raised]:
+def _must_tell(reading: Reading, types: frozenset[str]) -> Iterator[tuple[Raised, bool]]:
     """Fragmentation (two or more top-level events state an entry) and an outranked entry (an event of its crowd
-    scores at or above its best candidate), for an entry the filter keeps through its types or the events named."""
+    scores at or above its best candidate), each with whether the filter keeps it, through the entry's types or the
+    events named."""
     campaign = reading.must_tell
     if not campaign["list"]:
         return
@@ -243,33 +259,29 @@ def _must_tell(rows: Sequence[Mapping[str, Any]], reading: Reading, types: froze
             [item for item in entry["candidates"] if item["tier"] == "top-level"] + entry["shared"],
             key=lambda item: (-item["score"], item["id"]),
         )
-        if entry["fragmentation"]["replay"] >= FRAGMENTED and kept(stating):
-            yield (
-                (order,),
-                {
-                    "smell": "fragmentation",
-                    "entry": entry["title"],
-                    "count": entry["fragmentation"]["replay"],
-                    "shared": entry["fragmentation"]["shared"],
-                    "events": [_listed(item) for item in stating],
-                    "threshold": None,
-                },
-            )
+        if entry["fragmentation"]["replay"] >= FRAGMENTED:
+            fragmented = {
+                "smell": "fragmentation",
+                "entry": entry["title"],
+                "count": entry["fragmentation"]["replay"],
+                "shared": entry["fragmentation"]["shared"],
+                "events": [_listed(item) for item in stating],
+                "threshold": None,
+            }
+            yield ((order,), fragmented), kept(stating)
         best = entry["best"]
         if best is None:
             continue
         outranking = [item for item in entry["crowd"] if item["score"] >= best["score"]]
-        if outranking and kept([best, *outranking]):
-            yield (
-                (order,),
-                {
-                    "smell": "outranked entry",
-                    "entry": entry["title"],
-                    "best": _listed(best),
-                    "outranked_by": [_listed(item) for item in outranking],
-                    "threshold": None,
-                },
-            )
+        if outranking:
+            outranked = {
+                "smell": "outranked entry",
+                "entry": entry["title"],
+                "best": _listed(best),
+                "outranked_by": [_listed(item) for item in outranking],
+                "threshold": None,
+            }
+            yield ((order,), outranked), kept([best, *outranking])
 
 
 def _flat(
