@@ -349,6 +349,15 @@ floor = "major"
 source = "recalled"
 note = "One war per neighbour."
 types = ["war.arc"]
+
+[[entries]]
+title = "The Resistance wins at 391 Ingeborg"
+period = [2039-10-16, 2040-10-16]
+concerns = ["Resistance", "Aliens"]
+where = ["391 Ingeborg"]               # optional: the places it happened at, by name
+floor = "major"
+source = "recalled"
+note = "Humanity's first offensive."
 ```
 
 | Field | Meaning |
@@ -358,6 +367,7 @@ types = ["war.arc"]
 | `period` | The first and last save the episode spans **in the data**, both save dates of the campaign. A recalled date goes in the note. |
 | `concerns` | The nations, factions and federations, by any name they held: case does not matter, nor a leading "the", and a renamed entity is found by its old or new name. Each is a name, or `{ name, role }` with the role it must hold in a stating event, in the events' own role names: `actor`, `target`, `side`, `beneficiary`, `loser`, `assisting`, `location` or `body`. An event where it holds another role does not state the entry. Empty (`[]`) for an episode about the whole world, such as a global technology, which then needs `types` or `theme` and matches only events that mention no nation, faction or federation; a known gap about the whole world needs neither. |
 | `series` | Optional: the **parts** the episode is told with one at a time, each in the shape of a concern: the neighbours one nation conquers war by war. Every part needs an event that links it with all the concerns, one event telling several parts or one event each. At least two parts, beside at least one concern. |
+| `where` | Optional: the places the episode happened at, a list of names read as those of `concerns` are, without a role. A place is any entity events hold as their `location`, `body` or `theatre`: a region, a space body. An event states the entry only when it holds a listed place in one of those roles, and every place needs such an event, one event holding several or one event each. A place is not a concern: it is no party to the episode. |
 | `floor` | `major` (default) or `campaign_defining`. |
 | `source` | `recalled` (the dev's memory), `added` (one the dev accepted after drafting or a review showed it), `pending` (proposed by an agent; only the dev turns it into `added`). |
 | `note` | Why it matters; may link the recollection passage. |
