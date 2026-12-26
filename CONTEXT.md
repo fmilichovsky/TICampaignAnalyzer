@@ -150,6 +150,11 @@ It links a set of entities when its statements connect them to each other: a wav
 taken, but no two of those nations.
 _Avoid_: names, is about, relates, concerns (what a must-tell entry does)
 
+**Campaign first**:
+Something no human faction had done before in the campaign, as the game itself records it: the first base on a body or
+in a region of space, the first warship. The aliens may have been there earlier.
+_Avoid_: milestone (a curated technology or project completion), first presence (a faction's own first hab on a body)
+
 ### Nations
 
 **Placeholder nation**:
@@ -256,7 +261,7 @@ A technology or project completion the curated milestone list names, at the leve
 milestone is major only when its completion is a change the public would notice in the world by itself, and no other
 event tells that change's outcome. A step toward an outcome another event tells stays minor, also in a campaign
 where that outcome never comes.
-_Avoid_: breakthrough, achievement, first (a first is a campaign milestone the game records)
+_Avoid_: breakthrough, achievement, first (a campaign first is what the game itself records)
 
 ### Significance
 
