@@ -528,8 +528,10 @@ Something that made an agent's run of a skill slower or its result less trustwor
 out to produce. It is one of three classes: tooling (a command failed, misled, or was missing, so the agent built
 its own or extracted by hand), instructions (the skill or a doc was unclear, contradictory or silent, so the agent
 chose), or package defect (an event that is wrong, incomplete or missing in a way a hard rule could forbid, whether
-or not the run was judging that event). The agent notes it with the workaround it took and carries on. A fault
-that takes the editorial direction to call a fault is a calibration item, never friction.
+or not the run was judging that event). The agent notes it with the workaround it took and carries on. A missing
+command or a silent instruction is friction only when a run on another subject would meet it too; answering a question
+about the run's own subject is part of the run. A fault that takes the editorial direction to call a fault is a
+calibration item, never friction.
 _Avoid_: pain point, feedback, retrospective, structural finding (a fault judged against the editorial direction)
 
 **Draft share**:

@@ -104,7 +104,9 @@ Show the dev one table, then ask in chat:
 - **Evidence**: the reproduction and per-campaign counts for a package defect; the matched issue or result.
 - **Proposed outcome**, exactly one of: a **new issue**; a **comment** on the matching open issue; a **skill PR**,
   for an `instructions` cluster on one skill only; a **calibration item** via `calibration_registry.py`; or
-  **dropped** with its reason.
+  **dropped** with its reason. A `command-missing` or `instruction-silent` cluster that fails the
+  [work-of-your-own test](../../../docs/agents/skill-friction.md#work-of-your-own) is proposed dropped as such, however
+  many entries it has.
 
 The dev changes outcomes, merges or splits clusters. Apply the answer and show the rows that changed; the loop ends
 when the dev answers without changing anything.
