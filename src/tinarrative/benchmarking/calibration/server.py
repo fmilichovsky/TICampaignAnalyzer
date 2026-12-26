@@ -127,7 +127,7 @@ class Calibration:
         try:
             _, table = self.current()
             derived = table.derived
-            response = _json(answer(table.index, table.rows, table.drafts, asked, table=table))
+            response = _json(answer(table, asked))
         except (OSError, ReplayError, CalibrationTableError) as error:
             return _json({"fatal": str(error)}, HTTPStatus.SERVICE_UNAVAILABLE)
         if table is not self._frozen or table.derived != derived:
@@ -141,76 +141,65 @@ class Calibration:
 
 
 def answer(
-    index: Index,
-    tables: Tables,
-    drafts: Tables,
+    table: calibration.CalibrationTable,
     asked: Mapping[str, Any],
-    *,
-    table: calibration.CalibrationTable | None = None,
 ) -> dict[str, Any]:
     """The page's answer to ``{"hash": text}`` or ``{"state": values}``: the state, its hash, the compact replay and
     the readout texts. With ``"summary": true`` the answer leaves out the campaigns' event and draft-row columns and
     the readout texts, which the page does not draw while a control moves (ADR-0022). A state that cannot be read
-    answers with ``error`` and the code's state. ``table`` holds ``index``, ``tables`` and ``drafts`` and keeps them
-    prepared for the replay; without it they are prepared here.
+    answers with ``error`` and the code's state.
 
     Raises ``ReplayError`` (not a state error) for a table the replay cannot evaluate.
     """
-    if table is None:
-        table = calibration.CalibrationTable(index, tables, drafts)
     error = ""
     try:
-        state = decode_state(asked["hash"], index) if "hash" in asked else state_from_values(asked["state"], index)
+        state = (
+            decode_state(asked["hash"], table.index)
+            if "hash" in asked
+            else state_from_values(asked["state"], table.index)
+        )
         result, unfiltered = table.replay_with_unfiltered(state)
     except CalibrationStateError as failure:
         error = str(failure)
-        state = default_state(index)
+        state = default_state(table.index)
         result, unfiltered = table.replay_with_unfiltered(state)
-    state_hash = encode_state(state, index)
+    state_hash = encode_state(state, table.index)
     summary = asked.get("summary") is True
     document: dict[str, Any] = {
         "schema_version": calibration.SCHEMA_VERSION,
-        "key": index.get("key"),
+        "key": table.index.get("key"),
         "hash": state_hash,
-        "is_code": at_default(state, index),
+        "is_code": at_default(state, table.index),
         "state": result["state"],
-        "replay": compact(index, tables, drafts, result, positions=table.positions, summary=summary),
+        "replay": compact(table, result, summary=summary),
         "unfiltered": unfiltered,
-        "meta": meta(index, drafts),
+        "meta": meta(table),
     }
     if not summary:
-        document["paragraph"] = readout.shared_paragraph(index, result)
-        document["snippet"] = readout.snippet(index, result)
+        document["paragraph"] = readout.shared_paragraph(table.index, result)
+        document["snippet"] = readout.snippet(table.index, result)
     if error:
         document["error"] = error
     return document
 
 
 def compact(
-    index: Index,
-    tables: Tables,
-    drafts: Tables,
+    table: calibration.CalibrationTable,
     result: calibration.Replay,
     *,
-    positions: Mapping[str, Mapping[str, int]] | None = None,
     summary: bool = False,
 ) -> dict[str, Any]:
     """``result`` with each campaign's events and draft rows as columns: ``score``, ``level`` (its position in the
     level bands) and ``decided`` (the position in the campaign's rows of the row that decided it; ``None`` for a draft
-    row that decided itself). Everything else is as ``replay`` gives it. ``positions`` are each campaign's row
-    positions by id (``CalibrationTable.positions``), counted here when left out. A ``summary`` leaves the columns
+    row that decided itself). Everything else is as ``replay`` gives it. A ``summary`` leaves the columns
     out."""
-    levels = list(index["constants"]["level_bands"])
+    levels = list(table.index["constants"]["level_bands"])
     campaigns: dict[str, Any] = {}
     for name, item in result["campaigns"].items():
         if summary:
             campaigns[name] = {"level_counts": item["level_counts"], "members": item["members"]}
             continue
-        own = (
-            positions[name]
-            if positions is not None
-            else {row["id"]: position for position, row in enumerate(tables[name])}
-        )
+        own = table.positions[name]
         campaigns[name] = {
             "events": _columns(item["events"], levels, own),
             "drafts": _columns(item["drafts"], levels, own),
@@ -220,13 +209,13 @@ def compact(
     return {**result, "campaigns": campaigns}
 
 
-def meta(index: Index, drafts: Tables) -> dict[str, Any]:
+def meta(table: calibration.CalibrationTable) -> dict[str, Any]:
     """What the page needs of the replay that no state changes: the score a base level gives, and the draft each
     draft row belongs to."""
-    constants = index["constants"]
+    constants = table.index["constants"]
     return {
         "level_bases": {level: Significance(level).base for level in constants["level_bands"]},
-        "draft_names": {name: [draft_name(row["id"]) for row in rows] for name, rows in drafts.items()},
+        "draft_names": {name: [draft_name(row["id"]) for row in rows] for name, rows in table.drafts.items()},
     }
 
 

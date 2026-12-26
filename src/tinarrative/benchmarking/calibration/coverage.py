@@ -9,7 +9,8 @@ from collections import Counter
 from collections.abc import Mapping
 from typing import Any, Final
 
-from tinarrative.benchmarking.calibration.table import Index, Tables
+from tinarrative.benchmarking.calibration.replay import CalibrationTable
+from tinarrative.benchmarking.calibration.table import Tables
 
 THIN_TOTAL: Final = 5
 """Fewer occurrences than this in total read thin."""
@@ -23,19 +24,19 @@ def coverage_label(campaigns: Mapping[str, int]) -> str:
     return THIN if present < 2 or sum(campaigns.values()) < THIN_TOTAL else COVERED
 
 
-def coverage(index: Index, tables: Tables) -> dict[str, dict[str, dict[str, Any]]]:
+def coverage(table: CalibrationTable) -> dict[str, dict[str, dict[str, Any]]]:
     """Each event type's and each measure's occurrences per campaign, their total and label, in the index's order.
 
     A measure occurs once in each row that carries a share on it. A type or measure no row has still appears, thin.
     """
-    types = {name: Counter[str]() for name in index["kinds"]}
-    measures = {name: Counter[str]() for name in index["measures"]}
-    for campaign, rows in tables.items():
+    types = {name: Counter[str]() for name in table.index["kinds"]}
+    measures = {name: Counter[str]() for name in table.index["measures"]}
+    for campaign, rows in table.rows.items():
         for item in rows:
             types.setdefault(item["type"], Counter())[campaign] += 1
             for measure in {share["measure"] for share in item["shares"]}:
                 measures.setdefault(measure, Counter())[campaign] += 1
-    return {"types": _entries(types, tables), "measures": _entries(measures, tables)}
+    return {"types": _entries(types, table.rows), "measures": _entries(measures, table.rows)}
 
 
 def _entries(counts: Mapping[str, Counter[str]], tables: Tables) -> dict[str, dict[str, Any]]:
@@ -46,11 +47,13 @@ def _entries(counts: Mapping[str, Counter[str]], tables: Tables) -> dict[str, di
     return entries
 
 
-def coverage_delta(index: Index, tables: Tables, campaign: str) -> dict[str, list[str]]:
+def coverage_delta(table: CalibrationTable, campaign: str) -> dict[str, list[str]]:
     """The event types and measures that ``campaign`` stops being thin for: thin over the other campaigns of
-    ``tables``, covered over all of them; in the index's order."""
-    before = coverage(index, {name: rows for name, rows in tables.items() if name != campaign})
-    after = coverage(index, tables)
+    ``table``, covered over all of them; in the index's order."""
+    before = coverage(
+        CalibrationTable(table.index, {name: rows for name, rows in table.rows.items() if name != campaign})
+    )
+    after = coverage(table)
     return {
         key: [
             name

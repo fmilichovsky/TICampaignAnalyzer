@@ -16,7 +16,13 @@ from typing import (
 
 from tinarrative.benchmarking.calibration.coverage import coverage
 from tinarrative.benchmarking.calibration.drafts import draft_name
-from tinarrative.benchmarking.calibration.replay import SCHEMA_VERSION, Neighbour, Replay, replayed_reason
+from tinarrative.benchmarking.calibration.replay import (
+    SCHEMA_VERSION,
+    CalibrationTable,
+    Neighbour,
+    Replay,
+    replayed_reason,
+)
 from tinarrative.benchmarking.calibration.state import (
     adjustment_text,
     code_scaling,
@@ -289,17 +295,17 @@ def _signed(number: int) -> str:
 READOUT_TITLE: Final = "# Share calibration readout"
 
 
-def render_text(index: Index, tables: Tables, result: Replay, *, state_hash: str, drafts: Tables | None = None) -> str:
+def render_text(table: CalibrationTable, result: Replay, *, state_hash: str) -> str:
     """The Markdown readout, in nine sections: state, summary, level counts, coverage, What moves, members, cut-offs,
-    draft shares, snippet. ``drafts`` are the draft rows of each campaign, which say which rows are ruled."""
+    draft shares, snippet. The table's draft rows say which rows are ruled."""
     state = result["state"]
-    levels = list(index["constants"]["level_bands"])
+    levels = list(table.index["constants"]["level_bands"])
     lines = [READOUT_TITLE, "", "## Calibration state", ""]
     lines += ["| Scaling | Measure | Rise share | Drop share | Code's |", "| --- | --- | ---: | ---: | ---: |"]
     for name, rise in state["rises"].items():
-        code = code_scaling(index, name)
+        code = code_scaling(table.index, name)
         drop = state["drops"].get(name)
-        mark = " (changed)" if scaling_changed(index, result, name) else ""
+        mark = " (changed)" if scaling_changed(table.index, result, name) else ""
         coded = f"{number_text(code['rise'])} / {'default' if code['drop'] is None else number_text(code['drop'])}"
         lines.append(
             f"| {name}{mark} | {code['measure']} | {number_text(rise)} "
@@ -308,7 +314,7 @@ def render_text(index: Index, tables: Tables, result: Replay, *, state_hash: str
     if state["scalings"]:
         lines += ["", "| Event type | Scaling | Code's |", "| --- | --- | ---: |"]
         lines += [
-            f"| {event_type} | {_assignment(event_type, name)} | {index['kinds'][event_type]['scaling']} |"
+            f"| {event_type} | {_assignment(event_type, name)} | {table.index['kinds'][event_type]['scaling']} |"
             for event_type, name in state["scalings"].items()
         ]
     else:
@@ -317,7 +323,7 @@ def render_text(index: Index, tables: Tables, result: Replay, *, state_hash: str
     if switched:
         lines += ["", "| Event type | Base level | Code's |", "| --- | --- | ---: |"]
         lines += [
-            f"| {event_type} | {level} (changed) | {index['kinds'][event_type]['base']} |"
+            f"| {event_type} | {level} (changed) | {table.index['kinds'][event_type]['base']} |"
             for event_type, level in switched.items()
         ]
     else:
@@ -325,17 +331,17 @@ def render_text(index: Index, tables: Tables, result: Replay, *, state_hash: str
     if state["rules_off"]:
         lines += ["", "| Event type | Context rule | Switched |", "| --- | --- | --- |"]
         lines += [
-            f"| {event_type} | {index['kinds'][event_type]['rule']} | off (changed) |"
+            f"| {event_type} | {table.index['kinds'][event_type]['rule']} | off (changed) |"
             for event_type in state["rules_off"]
         ]
     else:
         lines += ["", "Every event type keeps its context rule."]
-    novel = novelty_rows(index, result)
+    novel = novelty_rows(table.index, result)
     if novel:
         lines += ["", "| Event type | Base level | Novelty | Code's |", "| --- | --- | --- | ---: |", *novel]
     else:
         lines += ["", "No event type has a novelty."]
-    placed = adjustment_rows(index, result)
+    placed = adjustment_rows(table.index, result)
     if placed:
         lines += ["", "| Event type | Base level | Body adjustment | Code's |", "| --- | --- | --- | ---: |", *placed]
     else:
@@ -344,19 +350,19 @@ def render_text(index: Index, tables: Tables, result: Replay, *, state_hash: str
         "",
         f"- Campaigns: {', '.join(state['campaigns']) or 'none'}",
         f"- Types: {', '.join(state['types']) or 'all'}",
-        f"- Cache key: `{index['key']}`",
+        f"- Cache key: `{table.index['key']}`",
         f"- State: `#{state_hash}`" if state_hash else "- State: the default (no hash)",
         "",
         "## Summary",
         "",
-        shared_paragraph(index, result),
+        shared_paragraph(table.index, result),
         "",
         "## Level counts",
         "",
     ]
     counts = level_counts(result, levels)
     rows = [
-        f"| {event_type} | {_cell_text(reason_text(index, event_type))} | {level} | {replayed} | {baseline} | "
+        f"| {event_type} | {_cell_text(reason_text(table.index, event_type))} | {level} | {replayed} | {baseline} | "
         f"{_signed(replayed - baseline)} |"
         for event_type, by_type in counts.items()
         for level in levels
@@ -365,7 +371,7 @@ def render_text(index: Index, tables: Tables, result: Replay, *, state_hash: str
     ]
     lines += _table(["Type", "Reason", "Level", "Replay", "Baseline", "Change"], rows, "No events.")
     lines += ["", "## Coverage", ""]
-    lines += _coverage_text(index, tables)
+    lines += _coverage_text(table)
     lines += ["", "## What moves", ""]
     lines += _table(
         ["Type", "From", "To", "Count", "Via a cited event"],
@@ -398,7 +404,7 @@ def render_text(index: Index, tables: Tables, result: Replay, *, state_hash: str
         "Every group keeps its members.",
     )
     lines += ["", "## Cut-offs", ""]
-    labels = _labels(tables)
+    labels = _labels(table.rows)
     for name, cutoffs in result["cutoffs"].items():
         lines += [f"### {name}", ""]
         if not cutoffs:
@@ -413,15 +419,15 @@ def render_text(index: Index, tables: Tables, result: Replay, *, state_hash: str
             )
             lines.append("")
     lines += ["## Draft shares", ""]
-    lines += draft_lines(index, result, drafts or {})
-    lines += ["## Snippet", "", "```python", snippet(index, result), "```", ""]
+    lines += draft_lines(table, result)
+    lines += ["## Snippet", "", "```python", snippet(table.index, result), "```", ""]
     return "\n".join(lines)
 
 
-def _coverage_text(index: Index, tables: Tables) -> list[str]:
+def _coverage_text(table: CalibrationTable) -> list[str]:
     """Occurrences per sample campaign of each event type and measure, each with its coverage label."""
-    found = coverage(index, tables)
-    campaigns = list(tables)
+    found = coverage(table)
+    campaigns = list(table.rows)
     lines: list[str] = []
     for heading, key in (("Type", "types"), ("Measure", "measures")):
         lines += _table(
@@ -438,10 +444,10 @@ def _coverage_text(index: Index, tables: Tables) -> list[str]:
     return lines[:-1]
 
 
-def draft_lines(index: Index, result: Replay, drafts: Tables, *, heading: str = "###") -> list[str]:
+def draft_lines(table: CalibrationTable, result: Replay, *, heading: str = "###") -> list[str]:
     """The draft shares section's body, each draft's cut-offs under a ``heading`` of its own."""
-    levels = list(index["constants"]["level_bands"])
-    summaries = draft_summaries(index, result, drafts)
+    levels = list(table.index["constants"]["level_bands"])
+    summaries = draft_summaries(table, result)
     if not summaries:
         return ["No draft shares are declared.", ""]
     lines = _table(
@@ -490,7 +496,7 @@ def _step(step: int) -> str:
     return f"{what} share" if count == 1 else f"{what} {count} levels"
 
 
-def draft_summaries(index: Index, result: Replay, drafts: Tables) -> list[dict[str, Any]]:
+def draft_summaries(table: CalibrationTable, result: Replay) -> list[dict[str, Any]]:
     """Each draft share as the page's draft panel shows it, in index order: its base against its own, its rows'
     levels, how many are ruled (their kind's context rule sets the level, so the base does not apply) or set by a
     cited event, and its own nearest rows at every cut-off of its scalings. Rows of the enabled campaigns and
@@ -499,12 +505,14 @@ def draft_summaries(index: Index, result: Replay, drafts: Tables) -> list[dict[s
     ruled = {
         (name, row["id"]): bool(row["ruled"])
         for name in result["state"]["campaigns"]
-        for row in drafts.get(name, ())
+        for row in table.drafts.get(name, ())
         if not types or row["type"] in types
     }
-    labels = {(name, row["id"]): row["label"] for name in result["state"]["campaigns"] for row in drafts.get(name, ())}
+    labels = {
+        (name, row["id"]): row["label"] for name in result["state"]["campaigns"] for row in table.drafts.get(name, ())
+    }
     summaries = []
-    for draft in index["drafts"]:
+    for draft in table.index["drafts"]:
         name = draft["name"]
         own = result["drafts"][name]
         summaries.append(
@@ -557,19 +565,17 @@ def _draft_neighbour_row(side: str, item: Mapping[str, Any]) -> str:
     )
 
 
-def render_json(
-    index: Index, tables: Tables, result: Replay, *, state_hash: str, drafts: Tables | None = None
-) -> dict[str, Any]:
+def render_json(table: CalibrationTable, result: Replay, *, state_hash: str) -> dict[str, Any]:
     """The JSON readout: the state, the aggregates, only the edges (moved events and cut-off neighbours) and the
-    draft shares (``draft_summaries`` of the ``drafts`` rows), and the coverage labels of every type and measure."""
-    levels = list(index["constants"]["level_bands"])
+    draft shares (``draft_summaries`` of the table's draft rows), and the coverage labels of every type and measure."""
+    levels = list(table.index["constants"]["level_bands"])
     types = set(result["state"]["types"])
     moved: list[dict[str, Any]] = []
-    every_label = _labels(tables)
+    every_label = _labels(table.rows)
     for name, campaign in result["campaigns"].items():
-        labels = {row["id"]: row["label"] for row in tables[name]}
+        labels = {row["id"]: row["label"] for row in table.rows[name]}
         fallen = {member["id"] for member in campaign["members"] if member["verdict"] == "falls_apart"}
-        for row, event in zip(tables[name], campaign["events"], strict=True):
+        for row, event in zip(table.rows[name], campaign["events"], strict=True):
             if event["level"] == row["level"] or event["id"] in fallen or (types and row["type"] not in types):
                 continue
             moved.append(
@@ -588,16 +594,16 @@ def render_json(
             )
     return {
         "schema_version": SCHEMA_VERSION,
-        "key": index["key"],
+        "key": table.index["key"],
         "hash": state_hash,
         "state": result["state"],
         "totals": result["totals"],
         "moves": result["moves"],
         "level_counts": {
-            event_type: {**counts, "reason": replayed_reason(index, event_type)}
+            event_type: {**counts, "reason": replayed_reason(table.index, event_type)}
             for event_type, counts in level_counts(result, levels).items()
         },
-        "coverage": coverage(index, tables),
+        "coverage": coverage(table),
         "members": [
             {"campaign": name, **member}
             for name, campaign in result["campaigns"].items()
@@ -618,7 +624,7 @@ def render_json(
             ]
             for name, cutoffs in result["cutoffs"].items()
         },
-        "drafts": draft_summaries(index, result, drafts or {}),
+        "drafts": draft_summaries(table, result),
     }
 
 

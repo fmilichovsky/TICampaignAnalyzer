@@ -43,7 +43,7 @@ def ask(calibration: server.Calibration, body: Any) -> tuple[int, dict[str, Any]
 
 def projected(result: Replay) -> dict[str, Any]:
     """``result`` as the compact answer writes it, through JSON."""
-    compact = server.compact(INDEX, TABLES, DRAFTS, result)
+    compact = server.compact(GOLDEN_TABLE, result)
     loaded: dict[str, Any] = json.loads(json.dumps(compact))
     return loaded
 

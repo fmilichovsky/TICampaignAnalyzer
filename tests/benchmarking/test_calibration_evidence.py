@@ -21,6 +21,7 @@ from tinarrative.benchmarking.calibration.evidence import (
     evidence_block,
     parse_principles,
 )
+from tinarrative.benchmarking.calibration.replay import CalibrationTable
 from tinarrative.benchmarking.calibration.state import StateFlags, encode_state, report_state
 from tinarrative.benchmarking.calibration.themes import Theme
 from tinarrative.model.principles import Principle
@@ -52,9 +53,7 @@ def block(
     index = index_of(found, drafts=drafts)
     state = report_state(None, StateFlags(type_bases=list(bases), **flags), index)
     return evidence_block(
-        index,
-        {"c": found},
-        {"c": []},
+        CalibrationTable(index, {"c": found}, {"c": []}),
         state,
         state_hash=encode_state(state, index),
         must_tell=inputs(LIST),
@@ -187,9 +186,7 @@ def test_a_context_rule_switched_off_touches_its_type_and_the_snippet_says_to_re
     index["kinds"][ruled] = {**index["kinds"][ruled], "rule": "judged"}
     state = report_state(None, StateFlags(rules_off=[ruled]), index)
     text = evidence_block(
-        index,
-        {"c": found},
-        {"c": []},
+        CalibrationTable(index, {"c": found}, {"c": []}),
         state,
         state_hash=encode_state(state, index),
         must_tell=inputs(LIST),
@@ -208,9 +205,7 @@ def test_a_tried_novelty_touches_its_type_and_the_snippet_states_it() -> None:
     novel = next(iter(index["kinds"]))
     state = report_state(None, StateFlags(novelties=[f"{novel}=3"]), index)
     text = evidence_block(
-        index,
-        {"c": found},
-        {"c": []},
+        CalibrationTable(index, {"c": found}, {"c": []}),
         state,
         state_hash=encode_state(state, index),
         must_tell=inputs(LIST),

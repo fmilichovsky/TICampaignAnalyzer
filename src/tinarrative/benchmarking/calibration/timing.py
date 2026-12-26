@@ -16,11 +16,11 @@ from pathlib import Path
 from typing import Any, Final, Literal
 
 from tinarrative.benchmarking.calibration.progress import CampaignStep, ProgressSnapshot
+from tinarrative.benchmarking.calibration.replay import CalibrationTable
 from tinarrative.benchmarking.calibration.server import Calibration, Request
 from tinarrative.benchmarking.calibration.state import LEVELS
 from tinarrative.benchmarking.calibration.table import (
     CalibrationTableError,
-    Index,
     ReplayError,
     Tables,
 )
@@ -75,14 +75,14 @@ class TimingError(Exception):
     """The server could not answer a request of the list."""
 
 
-def requests(index: Index, tables: Tables) -> dict[str, list[Body]]:
+def requests(table: CalibrationTable) -> dict[str, list[Body]]:
     """The requests of each type, in the bodies the page posts to ``/replay``."""
-    focus = next(iter(index["measures"]))
+    focus = next(iter(table.index["measures"]))
     return {
         FULL: [{"state": {}}],
-        SWEEP: [{"state": {"rises": {focus: share}}} for share in _sweep_shares(index, tables, focus)],
-        TYPE_FILTER: [{"state": {"types": [_commonest_type(tables)]}}],
-        BASE_SWITCH: [{"state": {"type_bases": _switch(index, tables)}}],
+        SWEEP: [{"state": {"rises": {focus: share}}} for share in _sweep_shares(table, focus)],
+        TYPE_FILTER: [{"state": {"types": [_commonest_type(table.rows)]}}],
+        BASE_SWITCH: [{"state": {"type_bases": _switch(table)}}],
     }
 
 
@@ -111,7 +111,7 @@ def measure(
         key, table = calibration.current()
     except (OSError, ReplayError, CalibrationTableError) as error:
         raise TimingError(str(error)) from error
-    asked = requests(table.index, table.rows)
+    asked = requests(table)
     tell(Progress("start", rounds=repeats, total=sum(len(bodies) for bodies in asked.values())))
     tell(Progress("warm_up"))
     for bodies in asked.values():
@@ -488,12 +488,12 @@ def _percentile(values: Sequence[float], fraction: float) -> float:
     return ordered[max(math.ceil(fraction * len(ordered)) - 1, 0)]
 
 
-def _sweep_shares(index: Index, tables: Tables, measure: str) -> list[float]:
+def _sweep_shares(table: CalibrationTable, measure: str) -> list[float]:
     """Rise shares from one end of the focus ``measure``'s slider domain to the other."""
-    scaling = index["scalings"][measure]
-    midpoint = math.log10(scaling["rise"]) - math.log10(index["constants"]["default_width"]) / 2
+    scaling = table.index["scalings"][measure]
+    midpoint = math.log10(scaling["rise"]) - math.log10(table.index["constants"]["default_width"]) / 2
     low, high = midpoint - _WINDOW, midpoint + _WINDOW
-    for rows in tables.values():
+    for rows in table.rows.values():
         for row in rows:
             for share in row["shares"]:
                 if share["measure"] == measure and share["share"] > 0:
@@ -512,13 +512,13 @@ def _commonest_type(tables: Tables) -> str:
     return min(counts, key=lambda name: (-counts[name], name))
 
 
-def _switch(index: Index, tables: Tables) -> dict[str, str]:
+def _switch(table: CalibrationTable) -> dict[str, str]:
     """The commonest type the index can switch, moved to the top level, or to the bottom one if it already is there."""
-    counts = {name: 0 for name in index["kinds"]}
-    for rows in tables.values():
+    counts = {name: 0 for name in table.index["kinds"]}
+    for rows in table.rows.values():
         for row in rows:
             if row["type"] in counts:
                 counts[row["type"]] += 1
     event_type = min(counts, key=lambda name: (-counts[name], name))
-    level = LEVELS[-1] if index["kinds"][event_type]["base"] != LEVELS[-1] else LEVELS[0]
+    level = LEVELS[-1] if table.index["kinds"][event_type]["base"] != LEVELS[-1] else LEVELS[0]
     return {event_type: level}

@@ -6,6 +6,7 @@ from typing import Any
 
 from tests.benchmarking.calibration_support import row
 from tinarrative.benchmarking.calibration.coverage import THIN_TOTAL, coverage, coverage_delta, coverage_label
+from tinarrative.benchmarking.calibration.replay import CalibrationTable
 
 INDEX: dict[str, Any] = {
     "kinds": {"a.many": {}, "a.once": {}, "a.few": {}, "a.none": {}},
@@ -32,7 +33,7 @@ def test_a_type_is_thin_by_campaign_count_and_by_total() -> None:
         "two": _rows("2", 5, "a.many") + _rows("2", 2, "a.few"),
     }
 
-    types = coverage(INDEX, tables)["types"]
+    types = coverage(CalibrationTable(INDEX, tables))["types"]
 
     assert types["a.many"] == {"campaigns": {"one": 6, "two": 5}, "total": 11, "label": "covered"}
     assert types["a.once"] == {"campaigns": {"one": 9, "two": 0}, "total": 9, "label": "thin"}, "one campaign only"
@@ -46,7 +47,7 @@ def test_a_measure_counts_the_rows_that_carry_a_share_on_it() -> None:
         "two": _rows("2", 5, "a.many", ("power", 0.3), ("fleet", 0.1)) + _rows("2", 3, "a.few"),
     }
 
-    measures = coverage(INDEX, tables)["measures"]
+    measures = coverage(CalibrationTable(INDEX, tables))["measures"]
 
     assert measures["power"] == {"campaigns": {"one": 5, "two": 5}, "total": 10, "label": "covered"}
     assert measures["fleet"] == {"campaigns": {"one": 5, "two": 5}, "total": 10, "label": "covered"}
@@ -60,9 +61,9 @@ def test_the_delta_names_what_a_campaign_stops_being_thin_for_in_the_index_order
         "new": _rows("n", 2, "a.few", ("fleet", 0.1)) + _rows("n", 1, "a.none") + _rows("n", 1, "a.many"),
     }
 
-    delta = coverage_delta(INDEX, tables, "new")
+    delta = coverage_delta(CalibrationTable(INDEX, tables), "new")
 
     assert delta == {"types": ["a.few"], "measures": ["fleet"]}, (
         "a.none stays thin in one campaign; a.many was covered already"
     )
-    assert coverage_delta(INDEX, {**tables, "new": []}, "new") == {"types": [], "measures": []}
+    assert coverage_delta(CalibrationTable(INDEX, {**tables, "new": []}), "new") == {"types": [], "measures": []}

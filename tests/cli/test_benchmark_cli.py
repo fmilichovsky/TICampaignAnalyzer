@@ -235,8 +235,7 @@ def test_a_new_campaign_is_admitted_and_a_re_import_keeps_its_report_and_list(
 
     assert code == cli.EXIT_SUCCESS
     table = load(calibration_out)
-    index, tables = table.index, table.rows
-    delta = coverage_delta(index, tables, "again")
+    delta = coverage_delta(table, "again")
     assert delta["types"] and all(name in out for name in delta["types"] + delta["measures"])
     assert f"benchmarks/samples/again/{AS_FOUND_FILE}" in out
     report = samples / "again" / AS_FOUND_FILE

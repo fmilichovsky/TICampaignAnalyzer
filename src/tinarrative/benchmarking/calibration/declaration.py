@@ -221,8 +221,7 @@ class Shared:
     def reading(self) -> MustTellReading:
         """The must-tell match at the replayed state against the code's, and the blind spots."""
         return must_tell_reading(
-            self.table.index,
-            self.table.rows,
+            self.table,
             self.result,
             self.baseline,
             self.state.campaigns,

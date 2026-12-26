@@ -30,15 +30,15 @@ def calibration(tmp_path: Path) -> server.Calibration:
 
 
 def test_every_request_the_timing_sends_is_a_state_the_server_reads() -> None:
-    for kind, bodies in timing.requests(INDEX, TABLES).items():
+    for kind, bodies in timing.requests(GOLDEN_TABLE).items():
         assert bodies, kind
         for body in bodies:
-            answered = server.answer(INDEX, TABLES, DRAFTS, body)
+            answered = server.answer(GOLDEN_TABLE, body)
             assert "error" not in answered, (kind, body)
 
 
 def test_the_sweep_spans_the_focus_measures_slider_domain_with_distinct_rise_shares() -> None:
-    bodies = timing.requests(INDEX, TABLES)[timing.SWEEP]
+    bodies = timing.requests(GOLDEN_TABLE)[timing.SWEEP]
     measure = next(iter(INDEX["measures"]))
     rises = [body["state"]["rises"][measure] for body in bodies]
 
@@ -47,7 +47,7 @@ def test_the_sweep_spans_the_focus_measures_slider_domain_with_distinct_rise_sha
 
 
 def test_the_filter_and_the_base_switch_change_what_they_name() -> None:
-    requests = timing.requests(INDEX, TABLES)
+    requests = timing.requests(GOLDEN_TABLE)
     code = default_state(INDEX)
 
     filtered = state_from_values(requests[timing.TYPE_FILTER][0]["state"], INDEX)
@@ -72,7 +72,7 @@ def test_the_report_names_each_request_type_with_its_figures_and_the_tables_row_
         assert set(figures) == {"count", "median_ms", "p95_ms", "answer_bytes"}
         assert figures["median_ms"] <= figures["p95_ms"]
         assert figures["answer_bytes"] > 0
-    assert report["requests"][timing.SWEEP]["count"] == 2 * len(timing.requests(INDEX, TABLES)[timing.SWEEP])
+    assert report["requests"][timing.SWEEP]["count"] == 2 * len(timing.requests(GOLDEN_TABLE)[timing.SWEEP])
     assert report["requests"][timing.FULL]["count"] == 2
 
 
@@ -103,7 +103,7 @@ def _line(event: str, **fields: object) -> str:
 
 
 def _measured(*, without: str | None = None) -> dict[str, object]:
-    asked = timing.requests(INDEX, TABLES)
+    asked = timing.requests(GOLDEN_TABLE)
     return {
         "key": "base-key",
         "campaigns": {"alpha": 7},
@@ -215,7 +215,7 @@ def test_progress_is_told_in_order_with_each_group_and_round_summed_from_the_tim
 
     report = timing.measure(calibration, repeats=2, on_progress=steps.append)
 
-    sizes = {kind: len(bodies) for kind, bodies in timing.requests(INDEX, TABLES).items()}
+    sizes = {kind: len(bodies) for kind, bodies in timing.requests(GOLDEN_TABLE).items()}
     per_round = sum(sizes.values())
     assert [step.event for step in steps[:3]] == ["start", "warm_up", "round"]
     assert steps[0] == timing.Progress("start", rounds=2, total=per_round)
@@ -254,7 +254,7 @@ def test_the_head_warms_up_every_body_once_before_the_first_round_as_the_base_do
 
     timing.measure(calibration, repeats=1, on_progress=told)
 
-    assert warmed == [body for bodies in timing.requests(INDEX, TABLES).values() for body in bodies]
+    assert warmed == [body for bodies in timing.requests(GOLDEN_TABLE).values() for body in bodies]
 
 
 def test_a_report_without_a_listener_is_the_same_shape(calibration: server.Calibration) -> None:
