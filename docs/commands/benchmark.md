@@ -577,8 +577,9 @@ tinarrative benchmark calibrate report --rise power=0.05
 # Two scalings, one campaign, as JSON.
 tinarrative benchmark calibrate report --rise power=0.05,hab=0.4 --campaign resist --format json
 
-# War arcs on a scaling of their own, ten times as narrow as the default.
-tinarrative benchmark calibrate report --scaling war.arc=war.arc --rise war.arc=0.3 --drop war.arc=0.01
+# Federations on a scaling of their own, ten times as narrow as the default.
+tinarrative benchmark calibrate report --scaling federation.lifecycle=federation.lifecycle \
+    --rise federation.lifecycle=0.3 --drop federation.lifecycle=0.01
 
 # What if nation changes were minor events?
 tinarrative benchmark calibrate report --base region.nation_changed=minor

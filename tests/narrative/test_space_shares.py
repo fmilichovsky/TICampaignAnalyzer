@@ -32,7 +32,7 @@ from tinarrative.narrative.shares import (
     HAB_FLOOR,
     HAB_SATURATION,
     build_shares,
-    contested_mass,
+    contested_amount,
     hab_share,
     space_weight,
 )
@@ -117,9 +117,9 @@ def test_the_hab_floor_keeps_a_share_defined_with_no_human_hab() -> None:
     assert hab_share(9.0, 2.0) == 9 / HAB_FLOOR
 
 
-def test_contested_mass_is_symmetric_and_caps_the_larger_side() -> None:
-    assert contested_mass(10.0, 1000.0) == contested_mass(1000.0, 10.0) == 10.0 * (1 + CONTEST_RATIO)
-    assert contested_mass(10.0, 15.0) == 25.0
+def test_what_two_sides_contest_is_symmetric_and_caps_the_larger_side() -> None:
+    assert contested_amount(10.0, 1000.0) == contested_amount(1000.0, 10.0) == 10.0 * (1 + CONTEST_RATIO)
+    assert contested_amount(10.0, 15.0) == 25.0
 
 
 def test_space_counts_in_proportion_to_how_far_humans_have_reached_the_saturation() -> None:

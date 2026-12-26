@@ -49,7 +49,7 @@ from tinarrative.model.values import Observed, Unknown
 from tinarrative.narrative import assign_significance, significance_of
 from tinarrative.narrative.milestones import MILESTONE_TEMPLATES
 from tinarrative.narrative.scalings import SCALINGS
-from tinarrative.narrative.shares import SaveShares
+from tinarrative.narrative.shares import CONTEST_RATIO, SaveShares
 from tinarrative.narrative.significance import (
     RULE_IMPLEMENTATIONS,
     SHARE_IMPLEMENTATIONS,
@@ -387,6 +387,7 @@ def test_only_the_declared_variants_take_a_share_otherwise_than_by_summing_entit
         ShareOf.CONTROL_POINT: ShareVariant.PER_POINT,
         ShareOf.COMBAT: ShareVariant.BATTLE,
         ShareOf.NUCLEAR_ARC: ShareVariant.NET_MOVE,
+        ShareOf.CONTESTED_POWER: ShareVariant.CONTESTED,
     }
 
 
@@ -751,6 +752,37 @@ def test_a_given_reading_replaces_the_kinds_own_share() -> None:
 
     assert own.basis is not None and own.basis.share == 0.3
     assert given.basis is None and given.score == kind.base.base
+
+
+def contested_power(attackers: tuple[str, ...], defenders: tuple[str, ...], power: dict[str, float]) -> float | None:
+    """The contested power of a war between the nations, by the kind's own share."""
+    kind = KINDS["war.arc"]
+    event = scaled_event(
+        kind.event_type,
+        attackers=tuple(nation_ref(key) for key in attackers),
+        defenders=tuple(nation_ref(key) for key in defenders),
+    )
+    saves = IntervalShares(saved(power=power), saved(power=power))
+    basis = score_event(kind, event, shares=saves).basis
+    if basis is not None:
+        assert {ref.entity_id.key for ref in basis.entities} == {*attackers, *defenders}
+    return None if basis is None else basis.share
+
+
+def test_contested_power_caps_the_stronger_side_at_a_multiple_of_the_weaker_whichever_attacks() -> None:
+    capped = POWER[MICRO] * (1 + CONTEST_RATIO)
+    assert contested_power((BIG,), (MICRO,), POWER) == pytest.approx(capped)
+    assert contested_power((MICRO,), (BIG,), POWER) == pytest.approx(capped)
+    assert contested_power((BIG, OTHER), (MICRO,), POWER) == pytest.approx(capped)
+
+
+def test_evenly_matched_sides_contest_all_their_power() -> None:
+    assert contested_power((BIG,), (OTHER, "23"), {BIG: 0.3, OTHER: 0.1, "23": 0.15}) == pytest.approx(0.55)
+
+
+def test_a_war_with_a_side_of_unknown_power_has_no_contested_power() -> None:
+    assert contested_power((BIG,), ("unmeasured",), POWER) is None
+    assert contested_power((BIG,), (), POWER) is None
 
 
 def test_the_share_is_the_size_contribution_and_a_cited_score_only_raises_the_settled_score() -> None:

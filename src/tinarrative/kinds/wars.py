@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from ..model.entities import EntityDomain
 from ..model.events import Event, Role, Significance
-from ..model.kinds import UNEXAMINED, EventKind, Scaling, ShareOf, Template
+from ..model.kinds import UNEXAMINED, EventKind, Reason, Scaling, ShareOf, Template
+from ..model.principles import Principle
 from ..model.values import Unknown
 from .narrative import role
 from .text import attribute_label, attribute_text, list_changed, plain, region_count, subject_label, transition_label
@@ -141,9 +142,13 @@ ARC = EventKind(
         }
     ),
     base=Significance.MAJOR,
-    reason=UNEXAMINED,
-    share=ShareOf.WAR_SIDES,
-    scaling=Scaling.POWER,
+    reason=Reason(
+        Principle.THE_ORDINARY_INSTANCE,
+        "a great power's war on a regional power that can fight back, which a reader recalls for who fought whom",
+        revision=1,
+    ),
+    share=ShareOf.CONTESTED_POWER,
+    scaling=Scaling.WAR_ARC,
     shared_roles=frozenset({Role.ACTOR, Role.TARGET}),
     narrative=True,
 )

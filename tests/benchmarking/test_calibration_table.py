@@ -119,7 +119,7 @@ def test_a_malformed_wrapper_fails_with_a_clear_error(tmp_path: Path, text: str)
 
 def test_the_index_carries_the_registry_the_rules_and_the_caller_key() -> None:
     # A test of build_index itself.
-    index = build_index(["politics"], key="k1", extracted_at="2030-01-01T00:00:00+00:00", kinds={})
+    index = build_index(["politics"], key="k1", extracted_at="2030-01-01T00:00:00+00:00", kinds={}, drafts=())
 
     assert set(index) == {
         "names",

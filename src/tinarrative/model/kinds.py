@@ -62,8 +62,8 @@ class ShareOf(StrEnum):
     """A narrative-event share: the power share of the nation in the actor role, the nation the event is about."""
     TARGETS = "targets"
     """A narrative-event share: the power share of the nations in the target role."""
-    WAR_SIDES = "war_sides"
-    """A narrative-event share: the power share of every attacker and defender."""
+    CONTESTED_POWER = "contested_power"
+    """A narrative-event share: the contested power of a war's two sides."""
     MEMBERS = "members"
     """A narrative-event share: the power share of every nation that was a member."""
     REGIONS = "regions"
@@ -107,6 +107,7 @@ class Scaling(StrEnum):
     FACTION_TAKEOVER_WAVE = "faction.takeover_wave"
     FACTION_SPACE_CAMPAIGN = "faction.space_campaign"
     NATION_CLAIMS_DECLARED = "nation.claims_declared"
+    WAR_ARC = "war.arc"
 
 
 Template = Callable[[Event], str]

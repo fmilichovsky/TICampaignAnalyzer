@@ -135,7 +135,7 @@ share and of the world mass of a battle."""
 ALIEN_MASS_WEIGHT = 2.0
 """Alien ships count this many times their dry mass in a battle."""
 CONTEST_RATIO = 2.0
-"""The larger side of a battle counts for at most this multiple of the smaller side."""
+"""The larger side of a battle or a war counts for at most this multiple of the smaller side."""
 
 
 def hab_share(weight: float, human_weight: float) -> float:
@@ -164,9 +164,9 @@ def faction_share(
     return (1 - weight) * earth + weight * space
 
 
-def contested_mass(first: float, second: float) -> float:
-    """The smaller side's mass plus the larger side's, capped at ``CONTEST_RATIO`` times the smaller. Symmetric: which
-    side won never changes it."""
+def contested_amount(first: float, second: float) -> float:
+    """What two sides contest, in the unit they are given in (a battle's mass, a war's power): the smaller side plus the
+    larger, capped at ``CONTEST_RATIO`` times the smaller. Symmetric: which side won never changes it."""
     smaller, larger = sorted((first, second))
     return smaller + min(larger, CONTEST_RATIO * smaller)
 

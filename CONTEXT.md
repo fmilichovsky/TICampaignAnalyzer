@@ -285,7 +285,7 @@ _Avoid_: body lift (it may lower), place share
 
 **Share**:
 What an event's level scales with: the fraction of a measure held or moved by what the event concerns, in the same
-snapshot, such as the power of a war's sides or a battle's contested mass. A scaled event kind declares where its
+snapshot, such as a war's contested power or a battle's contested mass. A scaled event kind declares where its
 share is read from.
 _Avoid_: stake, magnitude, size, weight
 
@@ -352,6 +352,12 @@ How much of a combat was really fought: the smaller side's dry mass plus the lar
 the smaller one, with alien ships weighted up. A large fleet swatting a scout contests little; the outcome never
 changes it.
 _Avoid_: battle size, fleet size
+
+**Contested power**:
+How much of the world's power a war really set against itself: the weaker side's power share plus the stronger
+side's, capped at the multiple of the weaker one that contested mass uses. A great power crushing a defenceless
+nation contests almost nothing.
+_Avoid_: war size, the summed power of a war's sides
 
 **Dry mass**:
 A ship's mass without its propellant; the save's current mass includes propellant, which swings with refuelling.
