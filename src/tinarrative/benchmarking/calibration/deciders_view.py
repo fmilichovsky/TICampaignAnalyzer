@@ -11,9 +11,9 @@ from dataclasses import field as dataclass_field
 from typing import Any, Final
 
 from tinarrative.benchmarking.calibration.counting import Cell, cell_text, row_tiers
-from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.declaration import Declaration, Printing, Shared, Traits, no_options
 from tinarrative.benchmarking.calibration.replay import CampaignResult, Replay
+from tinarrative.benchmarking.calibration.table import Index, Tables
 
 _STATES: Final = ("replay", "code")
 """The two states a view counts at, in ``Cell`` order."""
@@ -45,7 +45,7 @@ def _state_cell(counts: Counter[str]) -> Cell:
 
 
 def deciders_view(
-    index: Mapping[str, Any],
+    index: Index,
     tables: Tables,
     campaigns: Sequence[str],
     result: Replay,

@@ -19,13 +19,19 @@ from tinarrative.benchmarking.calibration.must_tell import MustTellInputs
 from tinarrative.benchmarking.calibration.periods import SpanSettings
 from tinarrative.benchmarking.calibration.replay import replay
 from tinarrative.benchmarking.calibration.state import CalibrationState, default_state
-from tinarrative.benchmarking.calibration.table import build_index, layers, reason_entry, type_kinds
+from tinarrative.benchmarking.calibration.table import (
+    KindEntry,
+    build_index,
+    kind_entry,
+    layers,
+    type_kinds,
+)
 from tinarrative.benchmarking.calibration.themes import Theme, ThemeFile
 from tinarrative.benchmarking.calibration.views import Flags, Request, document, parse_request
 from tinarrative.kinds.registry import kind_for
 from tinarrative.model.body_significance import BodySignificance
 from tinarrative.model.events import ROLE_ORDER, SCORE_BANDS, Significance
-from tinarrative.model.kinds import UNEXAMINED, Measure, ShareOf
+from tinarrative.model.kinds import Measure, ShareOf
 from tinarrative.narrative.scalings import SCALINGS, midpoint
 from tinarrative.narrative.significance import SHARE_IMPLEMENTATIONS, ShareReading
 
@@ -132,15 +138,7 @@ def check_parity(
 
 SPLIT_OFF = frozenset(scaling.value for scaling in SCALINGS) - frozenset(measure.value for measure in Measure)
 """The code's scalings split off for one kind, which a hand-built index leaves out."""
-MAJOR_ON_POWER = {
-    "base": "major",
-    "reason": reason_entry(UNEXAMINED),
-    "rule": None,
-    "scaling": "power",
-    "novelty": None,
-    "place": None,
-    "body_adjustment": None,
-}
+MAJOR_ON_POWER = kind_entry("major", scaling="power")
 """The starting calibration of a major power-scaled stand-in."""
 TAKEOVER_STAND_IN = MAJOR_ON_POWER
 """What the takeover wave's member type is calibrated at in a hand-built index."""
@@ -254,34 +252,10 @@ SECOND, THIRD = "nation.expansion", "campaign.first_milestone"
 """Narrative types of three layers, each later than the one before: the hand-built rows, their must-tell entries and
 their roles were written against these."""
 assert INDEX["layers"][FIRST] < INDEX["layers"][SECOND] < INDEX["layers"][THIRD]
-STAND_INS: dict[str, dict[str, Any]] = {
-    FIRST: {
-        "base": "major",
-        "reason": reason_entry(UNEXAMINED),
-        "rule": None,
-        "scaling": "population",
-        "novelty": None,
-        "place": None,
-        "body_adjustment": None,
-    },
-    SECOND: {
-        "base": "major",
-        "reason": reason_entry(UNEXAMINED),
-        "rule": None,
-        "scaling": "population",
-        "novelty": None,
-        "place": None,
-        "body_adjustment": None,
-    },
-    THIRD: {
-        "base": "campaign_defining",
-        "reason": reason_entry(UNEXAMINED),
-        "rule": None,
-        "scaling": None,
-        "novelty": None,
-        "place": None,
-        "body_adjustment": None,
-    },
+STAND_INS: dict[str, KindEntry] = {
+    FIRST: kind_entry("major", scaling="population"),
+    SECOND: kind_entry("major", scaling="population"),
+    THIRD: kind_entry("campaign_defining"),
     MEMBER: TAKEOVER_STAND_IN,
     GROUP: MAJOR_ON_POWER,
     "war.arc": WAR_ARC_STAND_IN,
@@ -293,14 +267,14 @@ their rows on. A calibration change to the real kinds they borrow a layer, a gat
 tests that use them; any other type is calibrated from its rows (``synthetic_kinds``)."""
 
 
-def synthetic_kinds(tables: Mapping[str, Sequence[dict[str, Any]]]) -> dict[str, dict[str, Any]]:
+def synthetic_kinds(tables: Mapping[str, Sequence[dict[str, Any]]]) -> dict[str, KindEntry]:
     """The ``kinds`` map of hand-built rows, read from the rows alone so no real kind's calibration reaches it: each
     type's level of the base score its first rule-free row starts from (else its first row's), unexamined, the first
     rule any of its rows names and the starting scaling of the measure its first share reads; a ``STAND_INS`` type is
     calibrated at its stand-in."""
     every = [item for rows in tables.values() for item in rows]
     level_of = {base(level): level for level in CONSTANTS["level_bands"]}
-    synthetic: dict[str, dict[str, Any]] = {}
+    synthetic: dict[str, KindEntry] = {}
     for event_type in sorted({item["type"] for item in every}):
         own = [item for item in every if item["type"] == event_type]
         if event_type in STAND_INS:
@@ -313,15 +287,12 @@ def synthetic_kinds(tables: Mapping[str, Sequence[dict[str, Any]]]) -> dict[str,
         free = next((item for item in own if item["rule"] is None), own[0])
         rule = next((item["rule"] for item in own if item["rule"] is not None), None)
         scaling = next((item["shares"][0]["measure"] for item in own if item["shares"]), None)
-        synthetic[event_type] = {
-            "base": level_of[free["base"]],
-            "reason": reason_entry(UNEXAMINED),
-            "rule": rule,
-            "scaling": scaling,
-            "novelty": None,
-            "place": "theatres" if any(item.get("theatre_tier") is not None for item in own) else None,
-            "body_adjustment": None,
-        }
+        synthetic[event_type] = kind_entry(
+            level_of[free["base"]],
+            rule=rule,
+            scaling=scaling,
+            place="theatres" if any(item.get("theatre_tier") is not None for item in own) else None,
+        )
     return synthetic
 
 

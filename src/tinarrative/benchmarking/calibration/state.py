@@ -9,9 +9,17 @@ from collections import Counter
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
-from typing import Any, Final
+from typing import (
+    Any,
+    Final,
+    cast,
+)
 
-from tinarrative.benchmarking.calibration.table import ReplayError
+from tinarrative.benchmarking.calibration.table import (
+    Index,
+    ReplayError,
+    ScalingEntry,
+)
 from tinarrative.model.events import SIGNIFICANCE_ORDER
 from tinarrative.narrative.contributions import TIERS
 
@@ -84,7 +92,7 @@ class CalibrationState:
     atomic: bool = False
 
 
-def default_state(index: Mapping[str, Any]) -> CalibrationState:
+def default_state(index: Index) -> CalibrationState:
     """The code's scalings, every campaign and each draft's own base: the state whose replay is the pipeline."""
     scalings = index["scalings"]
     rises = {name: float(spec["rise"]) for name, spec in scalings.items()}
@@ -93,7 +101,7 @@ def default_state(index: Mapping[str, Any]) -> CalibrationState:
     return CalibrationState(rises=rises, drops=drops, campaigns=tuple(index["campaigns"]), bases=bases)
 
 
-def with_draft_bases(state: CalibrationState, index: Mapping[str, Any]) -> CalibrationState:
+def with_draft_bases(state: CalibrationState, index: Index) -> CalibrationState:
     """``state``, given each draft's own base when it names none."""
     return state if state.bases else replace(state, bases=default_state(index).bases)
 
@@ -124,7 +132,7 @@ class Tried:
     focus: str | None = None
 
 
-def build_state(base: CalibrationState, index: Mapping[str, Any], tried: Tried) -> CalibrationState:
+def build_state(base: CalibrationState, index: Index, tried: Tried) -> CalibrationState:
     """``base`` with ``tried`` applied, checked by ``check_state`` and normalised: the campaigns in the index's order,
     the types and switched-off rules sorted, and a type tried at its kind's own value dropped. ``CalibrationStateError``
     for any value the check or ``with_scalings`` and ``with_shares`` refuse. The filter's types are checked against the
@@ -155,7 +163,7 @@ def build_state(base: CalibrationState, index: Mapping[str, Any], tried: Tried) 
     )
 
 
-def check_state(state: CalibrationState, index: Mapping[str, Any], *, campaigns: Collection[str] | None = None) -> None:
+def check_state(state: CalibrationState, index: Index, *, campaigns: Collection[str] | None = None) -> None:
     """``CalibrationStateError`` for a state that names an unknown scaling, campaign, type, draft share or tier, misses
     a scaling's rise share or a draft share's base, or holds an invalid value. ``campaigns`` are those the state may
     enable, the index's by default. The type filter is the replay's to check, which has the rows.
@@ -179,12 +187,12 @@ def check_state(state: CalibrationState, index: Mapping[str, Any], *, campaigns:
     validate_adjustments(index, state.body_adjustments)
 
 
-def tries_no_lever(state: CalibrationState, index: Mapping[str, Any]) -> bool:
+def tries_no_lever(state: CalibrationState, index: Index) -> bool:
     """Whether ``state`` is the code's, whatever it enables, filters or shows."""
     return at_default(replace(state, campaigns=tuple(index["campaigns"]), types=()), index)
 
 
-def at_default(state: CalibrationState, index: Mapping[str, Any]) -> bool:
+def at_default(state: CalibrationState, index: Index) -> bool:
     """Whether ``state`` is the default state apart from its focus and atomic."""
     return encode_state(replace(state, focus=None, atomic=False), index) == ""
 
@@ -223,7 +231,7 @@ def _check_campaigns(names: Iterable[str], known: Collection[str]) -> None:
         raise CalibrationStateError(f"unknown campaign(s): {', '.join(unknown)} (known: {', '.join(known)})")
 
 
-def _check_bases(state: CalibrationState, index: Mapping[str, Any]) -> None:
+def _check_bases(state: CalibrationState, index: Index) -> None:
     drafts = [draft["name"] for draft in index["drafts"]]
     levels = ", ".join(LEVELS)
     unknown = sorted(set(state.bases) - set(drafts))
@@ -245,26 +253,26 @@ def _check_bases(state: CalibrationState, index: Mapping[str, Any]) -> None:
             raise CalibrationStateError(f"the base level of {event_type} must be a level ({levels}), not {level!r}")
 
 
-def _check_known_types(event_types: Iterable[str], index: Mapping[str, Any], among: str) -> None:
+def _check_known_types(event_types: Iterable[str], index: Index, among: str) -> None:
     unknown = sorted(set(event_types) - set(index["kinds"]))
     if unknown:
         raise CalibrationStateError(f"unknown event type(s) among the {among}: {', '.join(unknown)}")
 
 
-def code_scaling(index: Mapping[str, Any], name: str) -> Mapping[str, Any]:
+def code_scaling(index: Index, name: str) -> ScalingEntry:
     """The index's scaling of ``name``; for a split-off type, the code scaling it starts as a copy of.
     ``CalibrationStateError`` for a name that is neither."""
     if name in index["scalings"]:
-        return index["scalings"][name]  # type: ignore[no-any-return]
-    own = index["kinds"].get(name, {}).get("scaling")
+        return index["scalings"][name]
+    own = index["kinds"][name]["scaling"] if name in index["kinds"] else None
     if own is None:
         raise CalibrationStateError(
             f"unknown scaling {name!r} (known: {', '.join(index['scalings'])}, or a scaled type)"
         )
-    return index["scalings"][own]  # type: ignore[no-any-return]
+    return index["scalings"][own]
 
 
-def type_scaling(index: Mapping[str, Any], state: CalibrationState, event_type: str) -> str | None:
+def type_scaling(index: Index, state: CalibrationState, event_type: str) -> str | None:
     """The scaling ``event_type`` uses in ``state``: its reassigned one, else its kind's (``None`` for none)."""
     if event_type in state.scalings:
         return state.scalings[event_type]
@@ -272,7 +280,7 @@ def type_scaling(index: Mapping[str, Any], state: CalibrationState, event_type: 
     return None if kind is None else kind.get("scaling")
 
 
-def with_scalings(state: CalibrationState, index: Mapping[str, Any], scalings: Mapping[str, str]) -> CalibrationState:
+def with_scalings(state: CalibrationState, index: Index, scalings: Mapping[str, str]) -> CalibrationState:
     """``state`` with ``scalings`` reassigned on top of its own: a type at its kind's scaling is dropped, a split one
     gains its own rise and drop shares as a copy of its code scaling, and a scaling no type is split into any more
     loses them. ``CalibrationStateError`` for an unscaled type, or a scaling unknown or on another measure."""
@@ -280,7 +288,7 @@ def with_scalings(state: CalibrationState, index: Mapping[str, Any], scalings: M
     merged = {**state.scalings, **scalings}
     switched: dict[str, str] = {}
     for event_type, name in sorted(merged.items()):
-        own = kinds.get(event_type, {}).get("scaling")
+        own = kinds[event_type]["scaling"] if event_type in kinds else None
         if own is None:
             raise CalibrationStateError(f"event type {event_type!r} has no scaling to reassign")
         if name == own:
@@ -298,8 +306,9 @@ def with_scalings(state: CalibrationState, index: Mapping[str, Any], scalings: M
     drops = {name: value for name, value in state.drops.items() if name in index["scalings"] or name in split}
     for name in sorted(split - set(state.rises)):
         spec = code_scaling(index, name)
-        rises[name] = state.rises.get(kinds[name]["scaling"], float(spec["rise"]))
-        copied = state.drops.get(kinds[name]["scaling"])
+        shared = cast(str, kinds[name]["scaling"])  # only a scaled type is split off
+        rises[name] = state.rises.get(shared, float(spec["rise"]))
+        copied = state.drops.get(shared)
         if copied is not None:
             drops[name] = copied
     return replace(state, rises=rises, drops=drops, scalings=switched)
@@ -307,7 +316,7 @@ def with_scalings(state: CalibrationState, index: Mapping[str, Any], scalings: M
 
 def with_shares(
     state: CalibrationState,
-    index: Mapping[str, Any],
+    index: Index,
     *,
     rises: Mapping[str, float] | None = None,
     drops: Mapping[str, float] | None = None,
@@ -325,12 +334,12 @@ def with_shares(
     return replace(state, rises=merged_rises, drops=merged_drops)
 
 
-def scaling_order(index: Mapping[str, Any], state: CalibrationState) -> list[str]:
+def scaling_order(index: Index, state: CalibrationState) -> list[str]:
     """Every scaling of ``state``: the index's in its order, then the split-off ones sorted."""
     return [*index["scalings"], *sorted(name for name in state.rises if name not in index["scalings"])]
 
 
-def switched_types(state: CalibrationState, index: Mapping[str, Any]) -> dict[str, str]:
+def switched_types(state: CalibrationState, index: Index) -> dict[str, str]:
     """The types of ``state.type_bases`` away from the code's base level, sorted by type."""
     kinds = index["kinds"]
     return {
@@ -340,7 +349,7 @@ def switched_types(state: CalibrationState, index: Mapping[str, Any]) -> dict[st
     }
 
 
-def switched_novelties(state: CalibrationState, index: Mapping[str, Any]) -> dict[str, int | None]:
+def switched_novelties(state: CalibrationState, index: Index) -> dict[str, int | None]:
     """The types of ``state.novelties`` away from the novelty their kind declares, sorted by type."""
     kinds = index["kinds"]
     return {
@@ -350,7 +359,7 @@ def switched_novelties(state: CalibrationState, index: Mapping[str, Any]) -> dic
     }
 
 
-def novelties_of(state: CalibrationState, index: Mapping[str, Any]) -> dict[str, int]:
+def novelties_of(state: CalibrationState, index: Index) -> dict[str, int]:
     """The occurrences each type's novelty lasts in ``state``: its tried one, else its kind's; a type without one is
     left out."""
     declared = {
@@ -360,7 +369,7 @@ def novelties_of(state: CalibrationState, index: Mapping[str, Any]) -> dict[str,
     return {event_type: lasts for event_type, lasts in merged.items() if lasts is not None}
 
 
-def switched_adjustments(state: CalibrationState, index: Mapping[str, Any]) -> dict[str, dict[str, int] | None]:
+def switched_adjustments(state: CalibrationState, index: Index) -> dict[str, dict[str, int] | None]:
     """The types of ``state.body_adjustments`` away from the body adjustment their kind declares, sorted by type, each
     adjustment by tier in tier order."""
     kinds = index["kinds"]
@@ -379,7 +388,7 @@ def _in_tier_order(levels: Mapping[str, int]) -> dict[str, int]:
     return {tier: levels[tier] for tier in TIER_NAMES if tier in levels}
 
 
-def adjustments_of(state: CalibrationState, index: Mapping[str, Any]) -> dict[str, Mapping[str, int]]:
+def adjustments_of(state: CalibrationState, index: Index) -> dict[str, Mapping[str, int]]:
     """The levels each type's body adjustment moves each tier it names by in ``state``: its tried one, else its
     kind's; a type without one is left out."""
     declared = {
@@ -391,17 +400,17 @@ def adjustments_of(state: CalibrationState, index: Mapping[str, Any]) -> dict[st
     return {event_type: levels for event_type, levels in merged.items() if levels is not None}
 
 
-def switched_scalings(state: CalibrationState, index: Mapping[str, Any]) -> dict[str, str]:
+def switched_scalings(state: CalibrationState, index: Index) -> dict[str, str]:
     """The types of ``state.scalings`` away from their kind's scaling, sorted by type."""
     kinds = index["kinds"]
     return {
         event_type: name
         for event_type, name in sorted(state.scalings.items())
-        if kinds.get(event_type, {}).get("scaling") != name
+        if event_type not in kinds or kinds[event_type]["scaling"] != name
     }
 
 
-def validate_adjustments(index: Mapping[str, Any], adjustments: Mapping[str, Any]) -> None:
+def validate_adjustments(index: Index, adjustments: Mapping[str, Any]) -> None:
     """``CalibrationStateError`` for a body adjustment tried on a type the index's ``kinds`` do not hold or that has no
     place reading, or one that is neither ``None`` nor a mapping of known tiers, each to a non-zero whole number of
     levels."""
@@ -430,7 +439,7 @@ def validate_adjustments(index: Mapping[str, Any], adjustments: Mapping[str, Any
                 )
 
 
-def validate_novelties(index: Mapping[str, Any], novelties: Mapping[str, Any]) -> None:
+def validate_novelties(index: Index, novelties: Mapping[str, Any]) -> None:
     """``CalibrationStateError`` for a novelty tried on a type the index's ``kinds`` do not hold, or one that is
     neither a positive whole number of occurrences nor ``None``."""
     _check_known_types(novelties, index, "novelties")
@@ -445,7 +454,7 @@ def _bad_novelty(event_type: str, lasts: object) -> CalibrationStateError:
     )
 
 
-def validate_rules_off(index: Mapping[str, Any], event_types: Sequence[str]) -> None:
+def validate_rules_off(index: Index, event_types: Sequence[str]) -> None:
     """``CalibrationStateError`` for an unknown type, a type given twice or a type without a context rule."""
     kinds = index["kinds"]
     _check_known_types(event_types, index, "context rules switched off")
@@ -465,7 +474,7 @@ _NUMBER = re.compile(r"(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?", re.ASCII)
 _NAME = re.compile(r"[A-Za-z0-9._-]+")
 
 
-def encode_state(state: CalibrationState, index: Mapping[str, Any]) -> str:
+def encode_state(state: CalibrationState, index: Index) -> str:
     """The URL hash of ``state``, without the ``#``; ``""`` for the default state.
 
     ``&``-separated ``key=value`` fields, only those that differ from ``default_state``, in the order of
@@ -540,7 +549,7 @@ REFERENCE_RETIRED: Final = (
 """The error of a state from before scalings, which held a reference per measure (``ref=``)."""
 
 
-def decode_state(text: object, index: Mapping[str, Any]) -> CalibrationState:
+def decode_state(text: object, index: Index) -> CalibrationState:
     """The state of a URL hash written by ``encode_state``, applied to the code's state; a leading ``#`` and any key
     order are accepted.
 
@@ -552,7 +561,7 @@ def decode_state(text: object, index: Mapping[str, Any]) -> CalibrationState:
     return build_state(default_state(index), index, _parse_hash(text, index))
 
 
-def _parse_hash(text: object, index: Mapping[str, Any]) -> Tried:
+def _parse_hash(text: object, index: Index) -> Tried:
     if not isinstance(text, str):
         raise CalibrationStateError("the state hash is not a string")
     fields: dict[str, Any] = {}
@@ -624,7 +633,7 @@ def _decode_scalings(value: str) -> dict[str, str]:
     return _items(value, "scaling", "scaling", "scalings", "type:scaling")
 
 
-def _decode_bases(value: str, index: Mapping[str, Any]) -> tuple[dict[str, str], dict[str, str]]:
+def _decode_bases(value: str, index: Index) -> tuple[dict[str, str], dict[str, str]]:
     """The draft bases and the event types' base levels of a ``base`` value: a name that is no draft share's is read
     as an event type's."""
     drafts = {draft["name"] for draft in index["drafts"]}
@@ -644,13 +653,13 @@ NO_NOVELTY: Final = "none"
 _COUNT = re.compile(r"[1-9][0-9]*", re.ASCII)
 
 
-def _decode_novelties(value: str, index: Mapping[str, Any]) -> dict[str, int | None]:
+def _decode_novelties(value: str, index: Index) -> dict[str, int | None]:
     """The tried novelties of a ``novelty`` value."""
     items = _items(value, "novelty", "novelty", "novelties", "type:occurrences")
     return {event_type: parse_novelty(event_type, count, index) for event_type, count in items.items()}
 
 
-def parse_novelty(event_type: str, count: str, index: Mapping[str, Any]) -> int | None:
+def parse_novelty(event_type: str, count: str, index: Index) -> int | None:
     """The novelty ``count`` tries on ``event_type``, as the hash and the report's flag write it: a positive whole
     number of occurrences, or ``NO_NOVELTY``. ``CalibrationStateError`` for a type the index's ``kinds`` do not hold or
     any other count."""
@@ -677,13 +686,13 @@ def adjustment_text(levels: Mapping[str, int] | None) -> str:
     return "/".join(f"{tier}{levels[tier]:+d}" for tier in TIER_NAMES if tier in levels)
 
 
-def _decode_adjustments(value: str, index: Mapping[str, Any]) -> dict[str, dict[str, int] | None]:
+def _decode_adjustments(value: str, index: Index) -> dict[str, dict[str, int] | None]:
     """The tried body adjustments of a ``body`` value."""
     items = _items(value, "body", "body adjustment", "body adjustments", "type:adjustment")
     return {event_type: parse_adjustment(event_type, text, index) for event_type, text in items.items()}
 
 
-def parse_adjustment(event_type: str, text: str, index: Mapping[str, Any]) -> dict[str, int] | None:
+def parse_adjustment(event_type: str, text: str, index: Index) -> dict[str, int] | None:
     """The body adjustment ``text`` tries on ``event_type``, as ``adjustment_text`` writes it. ``CalibrationStateError``
     for a type the index's ``kinds`` do not hold or without a place reading, a tier given twice, and any other
     text."""
@@ -735,7 +744,7 @@ class StateFlags:
     body_adjustments: Sequence[str] = ()
 
 
-def report_state(state_hash: str | None, flags: StateFlags, index: Mapping[str, Any]) -> CalibrationState:
+def report_state(state_hash: str | None, flags: StateFlags, index: Index) -> CalibrationState:
     """The report's state: ``flags`` applied to the state of ``state_hash``, or to the code's state without one.
 
     Raises ``CalibrationStateError`` for what is wrong with a flag's own shape, for a repeated name and for what
@@ -745,7 +754,7 @@ def report_state(state_hash: str | None, flags: StateFlags, index: Mapping[str, 
     return build_state(base, index, _parse_flags(flags, index))
 
 
-def _parse_flags(flags: StateFlags, index: Mapping[str, Any]) -> Tried:
+def _parse_flags(flags: StateFlags, index: Index) -> Tried:
     novelties = _assignments(flags.novelties, "--novelty", "TYPE=OCCURRENCES")
     adjustments = _assignments(flags.body_adjustments, "--body-adjustment", "TYPE=TIER+LEVELS/...")
     return Tried(
@@ -798,7 +807,7 @@ _OBJECT_KEYS: Final = ("rises", "drops", "scalings", "bases", "type_bases", "nov
 _NAME_LIST_KEYS: Final = ("campaigns", "types", "rules_off")
 
 
-def state_from_values(values: object, index: Mapping[str, Any]) -> CalibrationState:
+def state_from_values(values: object, index: Index) -> CalibrationState:
     """The state of the values the calibration page sends, shaped as the replay's ``StateResult``, applied to the
     code's state; keys left out keep the code's.
 

@@ -12,7 +12,13 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Final, Literal, TypedDict
+from typing import (
+    Any,
+    Final,
+    Literal,
+    TypedDict,
+    cast,
+)
 
 from tinarrative.benchmarking.calibration.drafts import draft_name
 from tinarrative.benchmarking.calibration.state import (
@@ -30,8 +36,18 @@ from tinarrative.benchmarking.calibration.state import (
     with_draft_bases,
     with_every_rule_on,
 )
-from tinarrative.benchmarking.calibration.table import SCHEMA_VERSION as SCHEMA_VERSION
-from tinarrative.benchmarking.calibration.table import ReplayError, read_campaign, read_index, reason_entry
+from tinarrative.benchmarking.calibration.table import (
+    SCHEMA_VERSION as SCHEMA_VERSION,
+)
+from tinarrative.benchmarking.calibration.table import (
+    Index,
+    ReasonEntry,
+    ReplayError,
+    Tables,
+    read_campaign,
+    read_index,
+    reason_entry,
+)
 from tinarrative.model.contributions import Source
 from tinarrative.model.events import SIGNIFICANCE_ORDER, Significance
 from tinarrative.model.kinds import UNEXAMINED, ReasonStatus
@@ -209,25 +225,23 @@ class _Scored:
     member: MemberResult | None = None
 
 
-Tables = dict[str, list[dict[str, Any]]]
-
-
-def replayed_reason(index: Mapping[str, Any], event_type: str) -> dict[str, Any]:
+def replayed_reason(index: Index, event_type: str) -> ReasonEntry:
     """The type's reason as the index holds it, its status computed here against the index's principle revisions
     (ADR-0024): stale when judged under an earlier revision. Unexamined for a type the index does not list."""
-    return restated_reason(index, index["kinds"].get(event_type, {}).get("reason") or reason_entry(UNEXAMINED))
+    kind = index["kinds"].get(event_type)
+    return restated_reason(index, reason_entry(UNEXAMINED) if kind is None else kind["reason"])
 
 
-def restated_reason(index: Mapping[str, Any], reason: Mapping[str, Any]) -> dict[str, Any]:
+def restated_reason(index: Index, reason: ReasonEntry) -> ReasonEntry:
     """``reason`` (an index entry, of a kind or a scaling) with its status computed against the index's principles."""
     if reason["principle"] is None:
         return {**reason, "status": ReasonStatus.UNEXAMINED.value}
     current = index["principles"][reason["principle"]]["revision"]
-    status = ReasonStatus.STALE if reason["revision"] < current else ReasonStatus.EXAMINED
+    status = ReasonStatus.STALE if cast(int, reason["revision"]) < current else ReasonStatus.EXAMINED
     return {**reason, "status": status.value}
 
 
-def load(directory: Path) -> tuple[dict[str, Any], Tables, Tables]:
+def load(directory: Path) -> tuple[Index, Tables, Tables]:
     """The index, the rows and the draft rows of every campaign of a calibration table directory; ``ReplayError`` for
     a table at another schema version, with the rebuild hint."""
     index = read_index(directory / "index.js")
@@ -243,7 +257,7 @@ def load(directory: Path) -> tuple[dict[str, Any], Tables, Tables]:
 
 
 def replay(
-    index: Mapping[str, Any],
+    index: Index,
     tables: Mapping[str, Sequence[Row]],
     state: CalibrationState,
     drafts: Mapping[str, Sequence[Row]] | None = None,
@@ -435,7 +449,7 @@ class Prepared:
     reaches. Neither cache changes ``derived``: both turn over while a slider moves. Safe to share between threads.
     Its replays share their scored rows' events and members with each other: read them, never change them."""
 
-    index: Mapping[str, Any]
+    index: Index
     plans: Mapping[str, _Plan]
     types: frozenset[str]
     """The event types of every row."""
@@ -674,7 +688,7 @@ class _Campaign:
 
 
 def prepare(
-    index: Mapping[str, Any], tables: Mapping[str, Sequence[Row]], drafts: Mapping[str, Sequence[Row]] | None = None
+    index: Index, tables: Mapping[str, Sequence[Row]], drafts: Mapping[str, Sequence[Row]] | None = None
 ) -> Prepared:
     """The table ready to replay any state. Raises ``ReplayError`` for a table whose citations do not run to earlier
     layers, a share no scaling of its row's type reads, or a draft row of no declared draft."""
@@ -687,7 +701,7 @@ def prepare(
     return _prepared(index, plans, tuple(gates))
 
 
-def _prepared(index: Mapping[str, Any], plans: Mapping[str, _Plan], gates: tuple[_Gate, ...]) -> Prepared:
+def _prepared(index: Index, plans: Mapping[str, _Plan], gates: tuple[_Gate, ...]) -> Prepared:
     return Prepared(
         index=index,
         plans=plans,
@@ -739,7 +753,7 @@ class _Shown:
 
 
 def _result(
-    index: Mapping[str, Any],
+    index: Index,
     state: CalibrationState,
     campaigns: Mapping[str, _Campaign],
     types: frozenset[str],
@@ -789,7 +803,7 @@ def _result(
     }
 
 
-def _adjustment_key(state: CalibrationState, index: Mapping[str, Any]) -> tuple[Any, ...]:
+def _adjustment_key(state: CalibrationState, index: Index) -> tuple[Any, ...]:
     return tuple(
         (event_type, None if levels is None else tuple(levels.items()))
         for event_type, levels in switched_adjustments(state, index).items()
@@ -800,7 +814,7 @@ def _event(item: _Scored) -> EventResult:
     return {"id": item.row["id"], "score": item.score, "level": item.level, "decided_by": item.decided_by}
 
 
-def unruled_row(index: Mapping[str, Any], row: Row) -> Row:
+def unruled_row(index: Index, row: Row) -> Row:
     """``row`` as its event would score without its kind's context rule: the kind's base level and the shares the
     table recorded for it. A row no rule decided is returned as it is."""
     if row["rule"] is None:
@@ -817,7 +831,7 @@ def unruled_row(index: Mapping[str, Any], row: Row) -> Row:
     return unruled
 
 
-def _plan(index: Mapping[str, Any], rows: Sequence[Row], shadows: Sequence[Row], gates: Sequence[_Gate]) -> _Plan:
+def _plan(index: Index, rows: Sequence[Row], shadows: Sequence[Row], gates: Sequence[_Gate]) -> _Plan:
     """The walk of one campaign's rows: their layer order, citations, gates and code scalings, checked once; a draft
     row may cite only real rows of an earlier layer."""
     layer_of = index["layers"]
@@ -976,7 +990,7 @@ def _contributors(
     return tuple(found)
 
 
-def _settler(state: CalibrationState, index: Mapping[str, Any]) -> _Settle:
+def _settler(state: CalibrationState, index: Index) -> _Settle:
     """Score one row from its base, the rows it cites (already scored), its member gate and its contributions: the
     own score is its base moved by the points each source makes of the input the table recorded for it
     (ADR-0036), and the score never below the highest cited one."""
@@ -1017,7 +1031,7 @@ def _settler(state: CalibrationState, index: Mapping[str, Any]) -> _Settle:
 
 
 def _score(
-    index: Mapping[str, Any],
+    index: Index,
     plan: _Plan,
     positions: Sequence[int],
     done: list[_Scored],
@@ -1056,9 +1070,7 @@ def _score(
             }
 
 
-def _score_drafts(
-    index: Mapping[str, Any], plan: _Plan, done: Sequence[_Scored], state: CalibrationState
-) -> list[_Scored]:
+def _score_drafts(index: Index, plan: _Plan, done: Sequence[_Scored], state: CalibrationState) -> list[_Scored]:
     """The draft rows scored, in table order, against the scored real rows ``done``."""
     switched = switched_types(state, index)
     own_bases = {draft["name"]: draft["base"] for draft in index["drafts"]}
@@ -1105,7 +1117,7 @@ def _fallen(item: _Scored) -> bool:
     return item.member is not None and item.member["verdict"] == "falls_apart"
 
 
-def _package_levels(index: Mapping[str, Any]) -> frozenset[str]:
+def _package_levels(index: Index) -> frozenset[str]:
     """The levels the narrator package holds: the index's ``package_level`` and above."""
     return frozenset(LEVELS[LEVELS.index(index["constants"]["package_level"]) :])
 
@@ -1159,7 +1171,7 @@ def _totals(tally: _Tally, shown: _Tally) -> Totals:
 
 
 def _drafts(
-    index: Mapping[str, Any], state: CalibrationState, shadowed: Mapping[str, Sequence[_Scored]], levels: Sequence[str]
+    index: Index, state: CalibrationState, shadowed: Mapping[str, Sequence[_Scored]], levels: Sequence[str]
 ) -> dict[str, DraftResult]:
     every = [item for items in shadowed.values() for item in items]
     result: dict[str, DraftResult] = {}
@@ -1205,7 +1217,7 @@ def cutoff_steps(starts: Iterable[int]) -> list[int]:
 def _cutoffs(
     name: str,
     state: CalibrationState,
-    index: Mapping[str, Any],
+    index: Index,
     scaled: _Scaled,
     campaigns: Mapping[str, _Campaign],
     picks: Callable[[tuple[Any, ...], Callable[[], list[_Pick]]], list[_Pick]],
@@ -1270,7 +1282,7 @@ _Candidate = tuple[str, bool, int, _Scored, float]
 
 
 def _pick(
-    name: str, state: CalibrationState, index: Mapping[str, Any], scaled: _Scaled, campaigns: Mapping[str, _Campaign]
+    name: str, state: CalibrationState, index: Index, scaled: _Scaled, campaigns: Mapping[str, _Campaign]
 ) -> list[_Pick]:
     constants = index["constants"]
     rise, drop = state.rises[name], state.drops.get(name)

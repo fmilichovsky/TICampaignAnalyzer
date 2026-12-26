@@ -6,15 +6,15 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from typing import Any, Final
+
+from tinarrative.benchmarking.calibration.table import Index, Tables
 
 THIN_TOTAL: Final = 5
 """Fewer occurrences than this in total read thin."""
 THIN: Final = "thin"
 COVERED: Final = "covered"
-
-Tables = Mapping[str, Sequence[Mapping[str, Any]]]
 
 
 def coverage_label(campaigns: Mapping[str, int]) -> str:
@@ -23,7 +23,7 @@ def coverage_label(campaigns: Mapping[str, int]) -> str:
     return THIN if present < 2 or sum(campaigns.values()) < THIN_TOTAL else COVERED
 
 
-def coverage(index: Mapping[str, Any], tables: Tables) -> dict[str, dict[str, dict[str, Any]]]:
+def coverage(index: Index, tables: Tables) -> dict[str, dict[str, dict[str, Any]]]:
     """Each event type's and each measure's occurrences per campaign, their total and label, in the index's order.
 
     A measure occurs once in each row that carries a share on it. A type or measure no row has still appears, thin.
@@ -46,7 +46,7 @@ def _entries(counts: Mapping[str, Counter[str]], tables: Tables) -> dict[str, di
     return entries
 
 
-def coverage_delta(index: Mapping[str, Any], tables: Tables, campaign: str) -> dict[str, list[str]]:
+def coverage_delta(index: Index, tables: Tables, campaign: str) -> dict[str, list[str]]:
     """The event types and measures that ``campaign`` stops being thin for: thin over the other campaigns of
     ``tables``, covered over all of them; in the index's order."""
     before = coverage(index, {name: rows for name, rows in tables.items() if name != campaign})

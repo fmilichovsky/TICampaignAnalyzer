@@ -8,15 +8,24 @@ written by ``number_text``.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Any, Final
+from typing import (
+    Any,
+    Final,
+    cast,
+)
 
-from tinarrative.benchmarking.calibration.coverage import Tables, coverage
+from tinarrative.benchmarking.calibration.coverage import coverage
 from tinarrative.benchmarking.calibration.drafts import draft_name
 from tinarrative.benchmarking.calibration.replay import SCHEMA_VERSION, Neighbour, Replay, replayed_reason
 from tinarrative.benchmarking.calibration.state import (
     adjustment_text,
     code_scaling,
     number_text,
+)
+from tinarrative.benchmarking.calibration.table import (
+    Index,
+    ReasonEntry,
+    Tables,
 )
 from tinarrative.model.kinds import ReasonStatus
 
@@ -27,7 +36,7 @@ TOP_MOVES: Final = 5
 # --- Shared with the page -----------------------------------------------------------------------------------
 
 
-def shared_paragraph(index: Mapping[str, Any], result: Replay) -> str:
+def shared_paragraph(index: Index, result: Replay) -> str:
     """One paragraph: the scalings' rise and drop shares and the reassigned kinds against the code's, the base levels,
     campaigns and types, the totals, the top moves and every draft share with its issue, so a draft left behind after
     its issue closed still shows."""
@@ -86,7 +95,7 @@ def shared_paragraph(index: Mapping[str, Any], result: Replay) -> str:
     )
 
 
-def _drafts(index: Mapping[str, Any], result: Replay) -> str:
+def _drafts(index: Index, result: Replay) -> str:
     levels = list(index["constants"]["level_bands"])
     parts = []
     for draft in index["drafts"]:
@@ -113,7 +122,7 @@ def _drafts(index: Mapping[str, Any], result: Replay) -> str:
     return "; ".join(parts) or "none"
 
 
-def snippet(index: Mapping[str, Any], result: Replay) -> str:
+def snippet(index: Index, result: Replay) -> str:
     """The changed scalings as scaling registry entries, one line each in the state's scaling order (a split one as
     a new entry named after its type), then one comment line per reassigned type and per switched event type, each
     sorted by type."""
@@ -133,7 +142,7 @@ def snippet(index: Mapping[str, Any], result: Replay) -> str:
         )
         lines.append(f"Scaling.{key}: ScalingSpec(Measure.{code['measure'].upper()}, {shares}, ...),  # {note}")
     lines += [
-        f"# {event_type}: scaling=Scaling.{index['kinds'][event_type]['scaling'].upper()} -> "
+        f"# {event_type}: scaling=Scaling.{cast(str, index['kinds'][event_type]['scaling']).upper()} -> "
         f"Scaling.{_constant(name) if name not in index['scalings'] else name.upper()}"
         for event_type, name in state["scalings"].items()
     ]
@@ -142,7 +151,7 @@ def snippet(index: Mapping[str, Any], result: Replay) -> str:
         for event_type, level in state["type_bases"].items()
     ]
     lines += [
-        f"# {event_type}: remove rule=Rule.{index['kinds'][event_type]['rule'].upper()} from the kind"
+        f"# {event_type}: remove rule=Rule.{cast(str, index['kinds'][event_type]['rule']).upper()} from the kind"
         for event_type in state["rules_off"]
     ]
     lines += [
@@ -166,16 +175,16 @@ def _declared_levels(levels: Mapping[str, int]) -> str:
     return ", ".join(pairs) + ("," if len(pairs) == 1 else "")
 
 
-def reason_text(index: Mapping[str, Any], event_type: str) -> str:
+def reason_text(index: Index, event_type: str) -> str:
     """``<principle> — <because>``, with `` (stale r1→r2)`` when stale, or ``unexamined``."""
     return restated_text(index, replayed_reason(index, event_type))
 
 
-def restated_text(index: Mapping[str, Any], reason: Mapping[str, Any]) -> str:
+def restated_text(index: Index, reason: ReasonEntry) -> str:
     """``reason_text`` of a reason already restated by ``replay.restated_reason``."""
     if reason["status"] == ReasonStatus.UNEXAMINED:
         return ReasonStatus.UNEXAMINED.value
-    principle = index["principles"][reason["principle"]]
+    principle = index["principles"][cast(str, reason["principle"])]  # only an unexamined reason has none
     text = f"{principle['title']} — {reason['because']}"
     if reason["status"] == ReasonStatus.STALE:
         text += f" (stale r{reason['revision']}→r{principle['revision']})"
@@ -190,7 +199,7 @@ def _constant(name: str) -> str:
     return name.replace(".", "_").replace("-", "_").upper()
 
 
-def scaling_changed(index: Mapping[str, Any], result: Replay, name: str) -> bool:
+def scaling_changed(index: Index, result: Replay, name: str) -> bool:
     """A split scaling always counts as changed: it is a new scaling, even at its copy's shares."""
     if name not in index["scalings"]:
         return True
@@ -199,7 +208,7 @@ def scaling_changed(index: Mapping[str, Any], result: Replay, name: str) -> bool
     return bool(state["rises"][name] != code["rise"] or state["drops"].get(name) != code["drop"])
 
 
-def _scaling_change(index: Mapping[str, Any], result: Replay, name: str) -> str:
+def _scaling_change(index: Index, result: Replay, name: str) -> str:
     state = result["state"]
     code = code_scaling(index, name)
     rise = f"rise {number_text(state['rises'][name])} (code {number_text(code['rise'])})"
@@ -220,7 +229,7 @@ def _occurrences(lasts: int | None) -> str:
     return "none" if lasts is None else f"{lasts} {'occurrence' if lasts == 1 else 'occurrences'}"
 
 
-def novelty_rows(index: Mapping[str, Any], result: Replay) -> list[str]:
+def novelty_rows(index: Index, result: Replay) -> list[str]:
     """One table row per type with a novelty, declared or tried, sorted by type: its base level in the state, its
     novelty marked declared or tried, and the kind's."""
     state = result["state"]
@@ -239,7 +248,7 @@ def novelty_rows(index: Mapping[str, Any], result: Replay) -> list[str]:
     return rows
 
 
-def adjustment_rows(index: Mapping[str, Any], result: Replay) -> list[str]:
+def adjustment_rows(index: Index, result: Replay) -> list[str]:
     """One table row per type with a body adjustment, declared or tried, sorted by type: its base level in the
     state, its adjustment marked declared or tried, and the kind's."""
     state = result["state"]
@@ -280,9 +289,7 @@ def _signed(number: int) -> str:
 READOUT_TITLE: Final = "# Share calibration readout"
 
 
-def render_text(
-    index: Mapping[str, Any], tables: Tables, result: Replay, *, state_hash: str, drafts: Tables | None = None
-) -> str:
+def render_text(index: Index, tables: Tables, result: Replay, *, state_hash: str, drafts: Tables | None = None) -> str:
     """The Markdown readout, in nine sections: state, summary, level counts, coverage, What moves, members, cut-offs,
     draft shares, snippet. ``drafts`` are the draft rows of each campaign, which say which rows are ruled."""
     state = result["state"]
@@ -411,7 +418,7 @@ def render_text(
     return "\n".join(lines)
 
 
-def _coverage_text(index: Mapping[str, Any], tables: Tables) -> list[str]:
+def _coverage_text(index: Index, tables: Tables) -> list[str]:
     """Occurrences per sample campaign of each event type and measure, each with its coverage label."""
     found = coverage(index, tables)
     campaigns = list(tables)
@@ -431,7 +438,7 @@ def _coverage_text(index: Mapping[str, Any], tables: Tables) -> list[str]:
     return lines[:-1]
 
 
-def draft_lines(index: Mapping[str, Any], result: Replay, drafts: Tables, *, heading: str = "###") -> list[str]:
+def draft_lines(index: Index, result: Replay, drafts: Tables, *, heading: str = "###") -> list[str]:
     """The draft shares section's body, each draft's cut-offs under a ``heading`` of its own."""
     levels = list(index["constants"]["level_bands"])
     summaries = draft_summaries(index, result, drafts)
@@ -483,7 +490,7 @@ def _step(step: int) -> str:
     return f"{what} share" if count == 1 else f"{what} {count} levels"
 
 
-def draft_summaries(index: Mapping[str, Any], result: Replay, drafts: Tables) -> list[dict[str, Any]]:
+def draft_summaries(index: Index, result: Replay, drafts: Tables) -> list[dict[str, Any]]:
     """Each draft share as the page's draft panel shows it, in index order: its base against its own, its rows'
     levels, how many are ruled (their kind's context rule sets the level, so the base does not apply) or set by a
     cited event, and its own nearest rows at every cut-off of its scalings. Rows of the enabled campaigns and
@@ -551,7 +558,7 @@ def _draft_neighbour_row(side: str, item: Mapping[str, Any]) -> str:
 
 
 def render_json(
-    index: Mapping[str, Any], tables: Tables, result: Replay, *, state_hash: str, drafts: Tables | None = None
+    index: Index, tables: Tables, result: Replay, *, state_hash: str, drafts: Tables | None = None
 ) -> dict[str, Any]:
     """The JSON readout: the state, the aggregates, only the edges (moved events and cut-off neighbours) and the
     draft shares (``draft_summaries`` of the ``drafts`` rows), and the coverage labels of every type and measure."""

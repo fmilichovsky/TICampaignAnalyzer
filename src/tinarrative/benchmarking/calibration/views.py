@@ -13,7 +13,6 @@ from typing import Any, Final
 
 from tinarrative.benchmarking.calibration.counting import TIERS, items_of
 from tinarrative.benchmarking.calibration.counting import ViewError as ViewError
-from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.deciders_view import DECIDERS
 from tinarrative.benchmarking.calibration.declaration import Declaration, Given, Printing, Shared
 from tinarrative.benchmarking.calibration.declaration import Sources as Sources
@@ -34,6 +33,7 @@ from tinarrative.benchmarking.calibration.periods import SpanSettings, period_bo
 from tinarrative.benchmarking.calibration.place_view import PLACE
 from tinarrative.benchmarking.calibration.replay import SCHEMA_VERSION
 from tinarrative.benchmarking.calibration.state import CalibrationState
+from tinarrative.benchmarking.calibration.table import Index, Tables
 from tinarrative.benchmarking.calibration.theme_view import THEME
 from tinarrative.benchmarking.calibration.themes import Theme, select_themes
 from tinarrative.benchmarking.calibration.tiers_view import TIERS_VIEW
@@ -170,7 +170,7 @@ class Request:
     headline still counts its full window). ``sources`` is what views read besides the table.
     """
 
-    index: Mapping[str, Any]
+    index: Index
     tables: Tables
     drafts: Tables | None
     state: CalibrationState
@@ -208,7 +208,7 @@ class Request:
 
 def parse_request(
     flags: Flags,
-    index: Mapping[str, Any],
+    index: Index,
     tables: Tables,
     drafts: Tables | None,
     state: CalibrationState,

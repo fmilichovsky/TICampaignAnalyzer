@@ -9,12 +9,16 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
-from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.declaration import Declaration, Given, Printing, Shared, Traits
 from tinarrative.benchmarking.calibration.readout import restated_text
 from tinarrative.benchmarking.calibration.replay import restated_reason
 from tinarrative.benchmarking.calibration.state import CalibrationState, code_scaling, scaling_order, type_scaling
 from tinarrative.benchmarking.calibration.stats import PERCENTILES, percentiles
+from tinarrative.benchmarking.calibration.table import (
+    Index,
+    ScalingEntry,
+    Tables,
+)
 from tinarrative.model.contributions import Source
 from tinarrative.model.events import Significance
 from tinarrative.narrative.contributions import own_score
@@ -28,7 +32,7 @@ DRAFT_PREFIX: Final = "draft:"
 """A draft's key beside the event types in a scaling's kinds."""
 
 
-def _base_score(index: Mapping[str, Any], level: str) -> int:
+def _base_score(index: Index, level: str) -> int:
     low, high = index["constants"]["level_bands"][level]
     return int((low + high) // 2)
 
@@ -58,14 +62,14 @@ def _spread(rows: Sequence[Mapping[str, Any]], measure: str, first: str | None, 
     }
 
 
-def _landing(index: Mapping[str, Any], level: str, median: float, rise: float, drop: float | None) -> str:
+def _landing(index: Index, level: str, median: float, rise: float, drop: float | None) -> str:
     """The level a share lands on from ``level``'s base score on a scaling: a readout, never a validation."""
     moved = own_score(_base_score(index, level), [(Source.SIZE, scale(median, rise, drop))])
     return Significance.of(moved).value
 
 
 def distribution_view(
-    index: Mapping[str, Any],
+    index: Index,
     tables: Tables,
     drafts: Tables | None,
     state: CalibrationState,
@@ -97,7 +101,8 @@ def distribution_view(
         for event_type in sorted(names):
             if type_scaling(index, state, event_type) != scaling or (types and event_type not in types):
                 continue
-            level = state.type_bases.get(event_type) or index["kinds"].get(event_type, {}).get("base")
+            kind = index["kinds"].get(event_type)
+            level = state.type_bases.get(event_type) or (None if kind is None else kind["base"])
             if level is None:
                 continue
             rows = {name: [row for row in tables[name] if row["type"] == event_type] for name in used}
@@ -133,7 +138,7 @@ def distribution_view(
 
 
 def _kind(
-    index: Mapping[str, Any],
+    index: Index,
     rows: Mapping[str, Sequence[Mapping[str, Any]]],
     ends: Mapping[str, tuple[str | None, str | None]],
     measure: str,
@@ -155,7 +160,7 @@ def _kind(
     }
 
 
-def _reason(index: Mapping[str, Any], spec: Mapping[str, Any]) -> dict[str, Any]:
+def _reason(index: Index, spec: ScalingEntry) -> dict[str, Any]:
     reason = restated_reason(index, spec["reason"])
     return {
         "principle": reason["principle"],

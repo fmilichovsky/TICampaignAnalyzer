@@ -23,11 +23,14 @@ from tinarrative.benchmarking.calibration.concerns import (
     mentions,
     roles_given,
 )
-from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.replay import CampaignResult, Replay
 from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS, ReportSettings
 from tinarrative.benchmarking.calibration.state import LEVELS
-from tinarrative.benchmarking.calibration.table import ReplayError
+from tinarrative.benchmarking.calibration.table import (
+    Index,
+    ReplayError,
+    Tables,
+)
 from tinarrative.benchmarking.calibration.themes import THEMES_PATH, ThemesError, load_themes
 from tinarrative.benchmarking.manifest import MANIFEST
 from tinarrative.kinds.registry import KINDS
@@ -542,7 +545,7 @@ class MustTellReading:
 
 
 def must_tell_view(
-    index: Mapping[str, Any],
+    index: Index,
     tables: Tables,
     result: Replay,
     baseline: Replay,
@@ -559,7 +562,7 @@ def must_tell_view(
 
 
 def must_tell_reading(
-    index: Mapping[str, Any],
+    index: Index,
     tables: Tables,
     result: Replay,
     baseline: Replay,
@@ -634,7 +637,7 @@ def _state(
 
 
 def _campaign(
-    index: Mapping[str, Any],
+    index: Index,
     rows: Sequence[Mapping[str, Any]],
     results: tuple[CampaignResult, CampaignResult],
     chosen: MustTellList,
@@ -1277,9 +1280,7 @@ def _tally(entries: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     }
 
 
-def names_view(
-    index: Mapping[str, Any], tables: Tables, campaigns: Sequence[str], names: Sequence[str]
-) -> dict[str, Any]:
+def names_view(index: Index, tables: Tables, campaigns: Sequence[str], names: Sequence[str]) -> dict[str, Any]:
     """The names view's document: per campaign, each of ``names`` looked up through the resolver the must-tell
     matcher uses, each matching entity with every name it held and when, and the entities that held more than one."""
     found: dict[str, Any] = {}

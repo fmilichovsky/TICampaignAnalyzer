@@ -9,11 +9,11 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from tinarrative.benchmarking.calibration.concerns import centers_on
-from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.must_tell import event_date, meets, row_span, widen
 from tinarrative.benchmarking.calibration.replay import Replay
 from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS, ReportSettings
 from tinarrative.benchmarking.calibration.state import LEVELS
+from tinarrative.benchmarking.calibration.table import Index, Tables
 
 MOVED_CAP: Final = 15
 """Moved events the text lists one by one per list and period before it prints a count of the cut ones."""
@@ -38,7 +38,7 @@ class Placement:
 
 
 def crowding_view(
-    index: Mapping[str, Any],
+    index: Index,
     tables: Tables,
     result: Replay,
     baseline: Replay,
@@ -74,7 +74,7 @@ def crowding_view(
 
 
 def narrative_view(
-    index: Mapping[str, Any],
+    index: Index,
     tables: Tables,
     result: Replay,
     placements: Mapping[str, Placement],

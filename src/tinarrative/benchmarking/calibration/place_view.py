@@ -8,7 +8,6 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.declaration import Declaration, Printing, Shared, Traits, no_options
 from tinarrative.benchmarking.calibration.replay import Replay
 from tinarrative.benchmarking.calibration.state import (
@@ -19,10 +18,11 @@ from tinarrative.benchmarking.calibration.state import (
     adjustments_of,
     switched_adjustments,
 )
+from tinarrative.benchmarking.calibration.table import Index, Tables
 
 
 def place_view(
-    index: Mapping[str, Any], tables: Tables, state: CalibrationState, result: Replay, baseline: Replay
+    index: Index, tables: Tables, state: CalibrationState, result: Replay, baseline: Replay
 ) -> dict[str, Any]:
     """Per event type with a place reading and a body adjustment, declared by its kind or tried in ``state``, sorted
     by type: the adjustment at ``state`` (``None`` for one tried away) and as its kind declares, and per campaign the
@@ -41,7 +41,7 @@ def place_view(
     wanted = frozenset(state.types)
     types: dict[str, Any] = {}
     for event_type in sorted({*declared, *tried}):
-        if (wanted and event_type not in wanted) or kinds.get(event_type, {}).get("place") is None:
+        if (wanted and event_type not in wanted) or event_type not in kinds or kinds[event_type]["place"] is None:
             continue
         found = at_state.get(event_type)
         campaigns = {
