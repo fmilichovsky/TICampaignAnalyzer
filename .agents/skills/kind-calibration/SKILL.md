@@ -208,7 +208,9 @@ Every PR description follows [the template](../../../.github/pull_request_templa
 few events and verdicts from step 4 that show the effect. Never paste a generated evidence block or compare; the CI
 evidence job posts the full effect as a comment.
 
-- **Value proposal**: one PR, labelled `calibration`. Generate the evidence block from the tried state *before*
+- **Value proposal**: one PR, labelled `calibration`. Where no flag of the tried state expresses the change (a wrapper
+  stripped of its scaling, a reason recorded on unchanged values), write it from a compare, as
+  [below](#a-change-no-state-expresses). Otherwise generate the evidence block from the tried state *before*
   changing the code, since on the changed code that state is the code's and the block shows no effect:
 
   ```sh
@@ -256,25 +258,29 @@ evidence job posts the full effect as a comment.
 - **Scoring proposal, existing item**: a comment on the item with the reason, the quantity sentence or the question
   that blocks it, and the draft's numbers if there is a draft; then the add-draft PR. **Stop**: graduating or
   implementing waits for the dev's go on the item.
-- **Reshaped context rule, implemented** after the dev's go: no state expresses it, so the PR, labelled
-  `calibration`, is written from a compare in place of the evidence block:
-
-  ```sh
-  # before changing the code
-  tinarrative benchmark calibrate report --view narrative,must-tell,smells,distribution,novelty --format json > base.json
-  # after changing it
-  tinarrative benchmark calibrate report --view narrative,must-tell,smells,distribution,novelty --format json > head.json
-  tinarrative benchmark calibrate compare base.json head.json --out compare.md
-  ```
-
-  The description has the reason, an excerpt of `compare.md`, `Calibration: scoring proposal` and a `Touches:` line
-  written by hand that names the rule's event types under `types=`, plus `principles=`. The label runs the CI
-  evidence job; a `/calibration` comment reruns it.
+- **Reshaped context rule, implemented** after the dev's go: one PR, labelled `calibration`, written from a compare, as
+  [below](#a-change-no-state-expresses).
 - **New kind's feature PR**: the values and the reasons go into the kind's declaration in the PR itself, and its
   description gets the reason and what step 4 read. A `/calibration` comment on the PR runs the CI evidence job,
   which shows the new kind's effect between base and head.
 - **From a review**: link the result in the review's record and record each rejected try there with its reason.
   Called on its own, record them in the PR or issue.
+
+#### A change no state expresses
+
+A compare of the reports before and after the change stands in for the evidence block:
+
+```sh
+# before changing the code
+tinarrative benchmark calibrate report --view narrative,must-tell,smells,distribution,novelty,place --format json > base.json
+# after changing it
+tinarrative benchmark calibrate report --view narrative,must-tell,smells,distribution,novelty,place --format json > head.json
+tinarrative benchmark calibrate compare base.json head.json --out compare.md
+```
+
+The description has the reason, an excerpt of `compare.md`, and two lines written by hand: `Calibration: value proposal`
+or `Calibration: scoring proposal`, and a `Touches:` line that names the changed event types under `types=`, plus
+`principles=`. The label runs the CI evidence job; a `/calibration` comment reruns it.
 
 ## Stale reason
 
