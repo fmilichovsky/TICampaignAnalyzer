@@ -30,6 +30,7 @@
               }
             ],
             "series": [],
+            "where": [],
             "types": null,
             "theme": null,
             "note": "The first union.",
@@ -69,6 +70,7 @@
             "crowd": [],
             "unlinked": null,
             "misroled": null,
+            "misplaced": null,
             "no_candidate_hint": false
           },
           {
@@ -93,6 +95,7 @@
               }
             ],
             "series": [],
+            "where": [],
             "types": [
               "nation.expansion"
             ],
@@ -134,6 +137,7 @@
             "crowd": [],
             "unlinked": null,
             "misroled": null,
+            "misplaced": null,
             "no_candidate_hint": false
           },
           {
@@ -165,6 +169,7 @@
               }
             ],
             "series": [],
+            "where": [],
             "types": [
               "faction.takeover"
             ],
@@ -217,6 +222,7 @@
             ],
             "unlinked": null,
             "misroled": null,
+            "misplaced": null,
             "no_candidate_hint": false
           },
           {
@@ -241,6 +247,7 @@
               }
             ],
             "series": [],
+            "where": [],
             "types": null,
             "theme": null,
             "note": "Proposed by an agent.",
@@ -303,6 +310,7 @@
             "crowd": [],
             "unlinked": null,
             "misroled": null,
+            "misplaced": null,
             "no_candidate_hint": false
           },
           {
@@ -327,6 +335,7 @@
               }
             ],
             "series": [],
+            "where": [],
             "types": [
               "nation.cession"
             ],
@@ -368,6 +377,7 @@
             "crowd": [],
             "unlinked": null,
             "misroled": null,
+            "misplaced": null,
             "no_candidate_hint": false
           },
           {
@@ -392,6 +402,7 @@
               }
             ],
             "series": [],
+            "where": [],
             "types": [
               "campaign.first_milestone"
             ],
@@ -433,6 +444,7 @@
             "crowd": [],
             "unlinked": null,
             "misroled": null,
+            "misplaced": null,
             "no_candidate_hint": false
           }
         ],

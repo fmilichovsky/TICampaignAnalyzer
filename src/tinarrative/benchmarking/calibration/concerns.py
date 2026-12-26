@@ -10,11 +10,14 @@ from dataclasses import dataclass
 from itertools import product
 from typing import Any, Final
 
-from tinarrative.model.events import ROLE_ORDER
+from tinarrative.model.events import ROLE_ORDER, Role
 
 CONCERN_DOMAINS: Final = ("nation", "faction", "federation")
 """The entity domains a must-tell concern names: nations and factions, and the federations lists name as blocs; no
 other entity is ever concerned."""
+
+PLACE_ROLES: Final = (Role.LOCATION.value, Role.BODY.value, Role.THEATRE.value)
+"""The roles an event holds the places it happened at in: what a must-tell entry's places are read by."""
 
 
 def is_concern(entity: str) -> bool:
@@ -76,10 +79,16 @@ def centers_on(row: Mapping[str, Any]) -> frozenset[str]:
     return frozenset.intersection(*found) if found else frozenset()
 
 
+def places_held(row: Mapping[str, Any]) -> tuple[str, ...]:
+    """The entities a row holds in a place role, once each, in rank order; none for a row without roles."""
+    roles = row["roles"] or {}
+    return tuple(dict.fromkeys(entity for role in PLACE_ROLES for entity in roles.get(role, ())))
+
+
 @dataclass(frozen=True)
 class Resolved:
-    """A must-tell concern resolved against a campaign: its name, the entity ids it stands for, and the role it must
-    hold (``None`` for any)."""
+    """A must-tell concern or place resolved against a campaign: its name, the entity ids it stands for, and the role
+    it must hold (``None`` for any, and for a place)."""
 
     name: str
     ids: tuple[str, ...]

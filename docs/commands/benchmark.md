@@ -1072,11 +1072,13 @@ list says so and prints no verdicts. Nothing fails: every line is a finding to r
 
 An entry's **candidates** are the narrative events within its period, widened by the span margin on each side, of
 its types or theme if it names one, and **linking every one of its concerns** by the [role rule](#the-role-rule),
-each in the role it names, if any. A role that is not one of the role names stops the report with exit code 2,
+each in the role it names, if any. A candidate of an entry that names places (`where`) also holds one of them as its
+`location`, `body` or `theatre`. A role that is not one of the role names stops the report with exit code 2,
 naming the entry.
 A name stands for the entities that held it within the widened period, else for the entity that held it at another
 time and still exists then (a rename: `Russia` finds the Eurasian Union); a name that stands for none stops the
-report with exit code 2, naming the entry.
+report with exit code 2, naming the entry. A place's name is read the same way, among the entities that events hold in
+those three roles.
 
 An entry with no concerns is about the **whole world**, such as a global technology no nation or faction holds: its
 candidates are the narrative events of its types or theme within its widened period that mention **no** nation,
@@ -1119,6 +1121,16 @@ fragmentation counts the top-level events across all parts: a series told by fiv
 with a fragmentation of 5, which the [smells view](#the-smells-view) raises. The crowd reads the concerns only, not
 the parts. The JSON carries the parts as the entry's `series`, each with its resolved ids, `verdict`,
 `code_verdict`, `best`, `unlinked` and `misroled`; an entry without one has `[]`.
+
+An entry with **places** prints them on its header line, for example `Resistance - where Mars, Ceres`. Every place
+needs a candidate that holds it, and the entry's verdict and best candidate are its weakest place's; in a series, those
+of its weakest part or place, and no part is needed at every place. With several places the view prints how many are
+stated, then each place's verdict and best candidate, for example `where    1 of 2 places stated` and
+`    Ceres: missing`. A `missing` entry says so under its verdict when an event fits its concerns at none of its places:
+the best such event of its types within its widened period, in any tier of the package, for example `<label> fits the
+concerns but happened at Ceres, not Mars`, naming the places still unmet. The JSON carries the places as the entry's `where`, each with its resolved
+ids, `verdict`, `code_verdict` and `best`, `[]` for an entry without one, and that event as its `misplaced` (the event
+and the places it holds), `null` otherwise.
 
 The view assumes the best candidate states the entry. The agent reads every candidate marked `*` and records its
 judgement on the review, never in the list: each top-level candidate, as each decides the verdict and the count
@@ -1178,9 +1190,8 @@ afresh, like the must-tell view, and `--campaign` picks the campaigns.
 
 **Draft entries.** A draft's candidates are the narrative events within its recalled dates widened by the draft
 window ([report settings](#report-settings)) on each side and snapped outward to the saves, concerning every concern
-that resolves, in its role, by the [role rule](#the-role-rule); with a series, with each part that resolves in turn.
-They print best first, each with its id and the first and last save
-showing it; the text caps them at 15. An atomic or reconstructed event that `--concern` lists is never a draft
+that resolves, in its role, by the [role rule](#the-role-rule); with a series, with each part that resolves in turn;
+with places, holding one that resolves. They print best first, each with its id and the first and last save showing it; the text caps them at 15. An atomic or reconstructed event that `--concern` lists is never a draft
 candidate, only a narrative one is; the narrative event that cites it states it, and the events view shows that event
 beside it. A cited-only narrative event is a candidate: a draft does not filter by package tier. The draft's **period**:
 
@@ -1190,7 +1201,7 @@ beside it. A cited-only narrative event is a candidate: a draft does not filter 
 | `judged` | From the first to the last save showing the judged candidates. |
 | `no candidate` | No candidate, or `judged = []`: the recalled dates snapped outward to the saves, flagged. |
 
-A draft is flagged `no candidate` as above, `unresolved name` when a concern stands for no entity within its window
+A draft is flagged `no candidate` as above, `unresolved name` when a concern or a place stands for no entity within its window
 (it matches on the others, where the must-tell view stops), and `far from recalled` when its period lies over a year
 from its recalled dates. A `judged` value is a candidate's id or a candidate's exact label; one that is neither, or a
 label two candidates share, stops the report with exit code 2, naming the entry and, for a shared label, the ids to
