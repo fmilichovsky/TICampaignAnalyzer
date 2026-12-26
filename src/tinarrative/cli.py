@@ -28,11 +28,12 @@ from .benchmarking.calibration import progress as calibration_progress
 from .benchmarking.calibration import readout as calibration_readout
 from .benchmarking.calibration import replay as calibration_replay
 from .benchmarking.calibration import server as calibration_server
+from .benchmarking.calibration import state as calibration_state
 from .benchmarking.calibration import timing as calibration_timing
 from .benchmarking.calibration import views as calibration_views
 from .benchmarking.calibration.must_tell import MUST_TELL_FILE, MustTellError
 from .benchmarking.calibration.must_tell import load_inputs as load_must_tell
-from .benchmarking.calibration.table import CalibrationTableError, read_nation_fields
+from .benchmarking.calibration.table import CalibrationTableError, ReplayError, read_nation_fields
 from .benchmarking.calibration.themes import THEMES_PATH, Theme, ThemeFile, ThemesError, load_themes
 from .benchmarking.manifest import (
     MANIFEST,
@@ -807,7 +808,7 @@ def _admit_sample(name: str) -> int | None:
         return failed
     try:
         admitted = calibration_admission.admit(samples, name, out, commit=calibration_admission.package_commit())
-    except (calibration_replay.ReplayError, CalibrationTableError) as error:
+    except (ReplayError, CalibrationTableError) as error:
         print(f"{command}: cannot admit {name}: {error}{retry}", file=sys.stderr)
         return EXIT_USAGE_ERROR
     except OSError as error:
@@ -1237,9 +1238,9 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
     try:
         index, tables, drafts = calibration_replay.load(out)
         state = (
-            calibration_replay.decode_state(cast(str, args.state), index)
+            calibration_state.decode_state(cast(str, args.state), index)
             if args.state is not None
-            else calibration_replay.default_state(index)
+            else calibration_state.default_state(index)
         )
         state = calibration_readout.override_state(
             state,
@@ -1292,7 +1293,7 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
             raise calibration_evidence.EvidenceError(
                 "--principle names the evidence block's principle (--format markdown)"
             )
-        state_hash = calibration_replay.encode_state(state, index)
+        state_hash = calibration_state.encode_state(state, index)
         if markdown:
             block = calibration_evidence.evidence_block(
                 index,
@@ -1308,7 +1309,7 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
             document = calibration_views.document(request, state_hash=state_hash)
         else:
             result = calibration_replay.replay(index, tables, state, drafts)
-    except (calibration_replay.ReplayError, CalibrationTableError, ThemesError) as error:
+    except (ReplayError, CalibrationTableError, ThemesError) as error:
         print(f"{command}: {error}", file=sys.stderr)
         return EXIT_USAGE_ERROR
     if markdown:
@@ -1341,14 +1342,14 @@ def _run_benchmark_calibrate_finalize(args: argparse.Namespace) -> int:
     path = samples / campaign / MUST_TELL_FILE
     try:
         index, tables, drafts = calibration_replay.load(cast(Path, args.out))
-        state = calibration_readout.override_state(calibration_replay.default_state(index), index, campaigns=[campaign])
+        state = calibration_readout.override_state(calibration_state.default_state(index), index, campaigns=[campaign])
         if not path.is_file():
             raise MustTellError(f"{campaign} has no {MUST_TELL_FILE}")
         inputs = load_must_tell(samples, [campaign])
 
         read = must_tell_finalize.list_reader(index, tables, drafts, state, inputs, campaign)
         finished = must_tell_finalize.finalize(path.read_text(encoding="utf-8"), read)
-    except (calibration_replay.ReplayError, CalibrationTableError, ThemesError) as error:
+    except (ReplayError, CalibrationTableError, ThemesError) as error:
         print(f"{command}: {error}", file=sys.stderr)
         return EXIT_USAGE_ERROR
     try:

@@ -10,7 +10,7 @@ from tests.benchmarking.calibration_support import calibration_document, hand_bu
 from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
 from tinarrative.benchmarking.calibration.readout import override_state
-from tinarrative.benchmarking.calibration.replay import default_state
+from tinarrative.benchmarking.calibration.state import default_state
 from tinarrative.benchmarking.calibration.views import render_views
 
 GOLDEN = FIXTURES_ROOT / "benchmarking" / "calibration_novelty"

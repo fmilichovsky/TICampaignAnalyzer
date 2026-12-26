@@ -18,12 +18,9 @@ from tinarrative.benchmarking.calibration.periods import (
     period_label,
     span_period,
 )
-from tinarrative.benchmarking.calibration.replay import (
-    LEVELS,
-    CampaignResult,
-    Replay,
-    ReplayError,
-)
+from tinarrative.benchmarking.calibration.replay import CampaignResult, Replay
+from tinarrative.benchmarking.calibration.state import LEVELS
+from tinarrative.benchmarking.calibration.table import ReplayError
 from tinarrative.narrator.chapters import filing_position
 
 TIERS: Final = ("top-level", "member", "cited only", "explained", "below")

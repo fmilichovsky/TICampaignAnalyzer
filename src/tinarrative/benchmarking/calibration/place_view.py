@@ -10,11 +10,11 @@ from typing import Any
 
 from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.declaration import Declaration, Printing, Shared, Traits, no_options
-from tinarrative.benchmarking.calibration.replay import (
+from tinarrative.benchmarking.calibration.replay import Replay
+from tinarrative.benchmarking.calibration.state import (
     LEVELS,
     TIER_NAMES,
     CalibrationState,
-    Replay,
     adjustment_text,
     adjustments_of,
     switched_adjustments,

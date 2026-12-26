@@ -15,18 +15,15 @@ from typing import Any, Final
 
 from tinarrative.benchmarking.calibration.coverage import Tables, coverage
 from tinarrative.benchmarking.calibration.drafts import draft_name
-from tinarrative.benchmarking.calibration.replay import (
-    SCHEMA_VERSION,
+from tinarrative.benchmarking.calibration.replay import SCHEMA_VERSION, Neighbour, Replay, replayed_reason
+from tinarrative.benchmarking.calibration.state import (
     CalibrationState,
     CalibrationStateError,
-    Neighbour,
-    Replay,
     adjustment_text,
     code_scaling,
     number_text,
     parse_adjustment,
     parse_novelty,
-    replayed_reason,
     switched_adjustments,
     switched_novelties,
     switched_types,

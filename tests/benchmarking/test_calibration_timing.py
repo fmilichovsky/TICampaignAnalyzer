@@ -14,6 +14,7 @@ from tests.benchmark_support import synthetic_samples
 from tests.benchmarking.calibration_golden import GOLDEN
 from tinarrative.benchmarking.calibration import replay, server, timing
 from tinarrative.benchmarking.calibration.progress import CampaignStep, ProgressSnapshot
+from tinarrative.benchmarking.calibration.state import default_state, switched_types
 from tinarrative.benchmarking.calibration.table import write_status
 
 INDEX, TABLES, DRAFTS = replay.load(GOLDEN)
@@ -46,14 +47,14 @@ def test_the_sweep_spans_the_focus_measures_slider_domain_with_distinct_rise_sha
 
 def test_the_filter_and_the_base_switch_change_what_they_name() -> None:
     requests = timing.requests(INDEX, TABLES)
-    code = replay.default_state(INDEX)
+    code = default_state(INDEX)
 
     filtered = server.state_from_values(requests[timing.TYPE_FILTER][0]["state"], INDEX)
     switched = server.state_from_values(requests[timing.BASE_SWITCH][0]["state"], INDEX)
 
     assert filtered.types
-    assert replay.switched_types(code, INDEX) == {}
-    assert replay.switched_types(switched, INDEX)
+    assert switched_types(code, INDEX) == {}
+    assert switched_types(switched, INDEX)
 
 
 def test_the_report_names_each_request_type_with_its_figures_and_the_tables_row_counts(

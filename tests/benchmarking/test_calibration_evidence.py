@@ -22,7 +22,7 @@ from tinarrative.benchmarking.calibration.evidence import (
     parse_principles,
 )
 from tinarrative.benchmarking.calibration.readout import override_state
-from tinarrative.benchmarking.calibration.replay import default_state, encode_state
+from tinarrative.benchmarking.calibration.state import default_state, encode_state
 from tinarrative.benchmarking.calibration.themes import Theme
 from tinarrative.model.principles import Principle
 

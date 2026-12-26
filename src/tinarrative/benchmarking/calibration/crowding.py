@@ -11,8 +11,9 @@ from typing import Any, Final
 from tinarrative.benchmarking.calibration.concerns import centers_on
 from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.must_tell import event_date, meets, row_span, widen
-from tinarrative.benchmarking.calibration.replay import LEVELS, Replay
+from tinarrative.benchmarking.calibration.replay import Replay
 from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS, ReportSettings
+from tinarrative.benchmarking.calibration.state import LEVELS
 
 MOVED_CAP: Final = 15
 """Moved events the text lists one by one per list and period before it prints a count of the cut ones."""

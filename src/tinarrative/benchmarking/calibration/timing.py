@@ -16,9 +16,9 @@ from pathlib import Path
 from typing import Any, Final, Literal
 
 from tinarrative.benchmarking.calibration.progress import CampaignStep, ProgressSnapshot
-from tinarrative.benchmarking.calibration.replay import LEVELS, ReplayError
 from tinarrative.benchmarking.calibration.server import Calibration, Request, Tables
-from tinarrative.benchmarking.calibration.table import CalibrationTableError
+from tinarrative.benchmarking.calibration.state import LEVELS
+from tinarrative.benchmarking.calibration.table import CalibrationTableError, ReplayError
 from tinarrative.benchmarking.metrics import delta
 
 FULL: Final = "full"

@@ -31,7 +31,8 @@ from tinarrative.benchmarking.calibration.counting import campaign_periods, row_
 from tinarrative.benchmarking.calibration.events_view import EVENTS_CAP
 from tinarrative.benchmarking.calibration.periods import SpanSettings
 from tinarrative.benchmarking.calibration.readout import override_state
-from tinarrative.benchmarking.calibration.replay import default_state, replay
+from tinarrative.benchmarking.calibration.replay import replay
+from tinarrative.benchmarking.calibration.state import default_state
 from tinarrative.benchmarking.calibration.themes import Theme, ThemeFile, ThemesError
 from tinarrative.benchmarking.calibration.views import (
     TIERS,

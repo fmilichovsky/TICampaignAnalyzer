@@ -32,7 +32,8 @@ from tinarrative.benchmarking.calibration.novelty_view import NOVELTY
 from tinarrative.benchmarking.calibration.period_view import PERIOD
 from tinarrative.benchmarking.calibration.periods import SpanSettings, period_bounds
 from tinarrative.benchmarking.calibration.place_view import PLACE
-from tinarrative.benchmarking.calibration.replay import SCHEMA_VERSION, CalibrationState
+from tinarrative.benchmarking.calibration.replay import SCHEMA_VERSION
+from tinarrative.benchmarking.calibration.state import CalibrationState
 from tinarrative.benchmarking.calibration.theme_view import THEME
 from tinarrative.benchmarking.calibration.themes import Theme, select_themes
 from tinarrative.benchmarking.calibration.tiers_view import TIERS_VIEW

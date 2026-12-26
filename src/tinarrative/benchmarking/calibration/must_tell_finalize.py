@@ -14,7 +14,7 @@ from tomlkit.items import AoT, Array, Table
 
 from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.must_tell import MUST_TELL_FILE, MustTellError, MustTellInputs, parse_list
-from tinarrative.benchmarking.calibration.replay import CalibrationState
+from tinarrative.benchmarking.calibration.state import CalibrationState
 from tinarrative.benchmarking.calibration.views import Request, Sources, document
 
 

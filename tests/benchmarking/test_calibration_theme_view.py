@@ -13,7 +13,7 @@ from tests.benchmarking.test_calibration_must_tell import JAPAN, LIST, index_of,
 from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
 from tinarrative.benchmarking.calibration.readout import override_state
-from tinarrative.benchmarking.calibration.replay import default_state
+from tinarrative.benchmarking.calibration.state import default_state
 from tinarrative.benchmarking.calibration.themes import Theme, ThemeFile, ThemesError, select_themes
 from tinarrative.benchmarking.calibration.views import ViewError, render_views, themed_state
 

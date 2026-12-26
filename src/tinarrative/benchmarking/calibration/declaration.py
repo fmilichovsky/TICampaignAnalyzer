@@ -22,7 +22,8 @@ from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.crowding import Placement
 from tinarrative.benchmarking.calibration.must_tell import MustTellInputs, MustTellReading, must_tell_reading
 from tinarrative.benchmarking.calibration.periods import SpanSettings
-from tinarrative.benchmarking.calibration.replay import CalibrationState, Replay, default_state, replay
+from tinarrative.benchmarking.calibration.replay import Replay, replay
+from tinarrative.benchmarking.calibration.state import CalibrationState, default_state
 from tinarrative.benchmarking.calibration.themes import Theme, ThemeFile
 
 NationSaves = Mapping[str, Sequence[Mapping[str, Any]]]

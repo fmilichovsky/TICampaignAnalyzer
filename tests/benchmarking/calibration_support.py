@@ -17,7 +17,8 @@ from tinarrative.benchmarking.calibration.declaration import NationSaves, Source
 from tinarrative.benchmarking.calibration.drafts import ROW_PREFIX, DraftShare, draft_row_id
 from tinarrative.benchmarking.calibration.must_tell import MustTellInputs
 from tinarrative.benchmarking.calibration.periods import SpanSettings
-from tinarrative.benchmarking.calibration.replay import CalibrationState, default_state, replay
+from tinarrative.benchmarking.calibration.replay import replay
+from tinarrative.benchmarking.calibration.state import CalibrationState, default_state
 from tinarrative.benchmarking.calibration.table import build_index, layers, reason_entry, type_kinds
 from tinarrative.benchmarking.calibration.themes import Theme, ThemeFile
 from tinarrative.benchmarking.calibration.views import Flags, Request, document, parse_request

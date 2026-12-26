@@ -21,12 +21,8 @@ from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.declaration import Declaration, Given, Printing, Shared, Traits
 from tinarrative.benchmarking.calibration.must_tell import CampaignNames, event_date
 from tinarrative.benchmarking.calibration.readout import reason_text
-from tinarrative.benchmarking.calibration.replay import (
-    CalibrationState,
-    Replay,
-    replayed_reason,
-    type_scaling,
-)
+from tinarrative.benchmarking.calibration.replay import Replay, replayed_reason
+from tinarrative.benchmarking.calibration.state import CalibrationState, type_scaling
 from tinarrative.narrative.scalings import decided_outright
 
 EVENTS_CAP: Final = 15
