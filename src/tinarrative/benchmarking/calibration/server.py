@@ -92,7 +92,9 @@ class Calibration:
         return _text(HTTPStatus.NOT_FOUND, f"{path} is not served here")
 
     def load(self) -> tuple[str, Index, Tables, Tables]:
-        """The cache key, index, rows and draft rows of ``out``, read again only once ``index.js`` names a new key."""
+        """The cache key, index, rows and draft rows of ``out``, read again only once ``index.js`` names a new key.
+
+        The timing's script for the other revision runs on that revision's code, so this keeps its shape."""
         key, table = self.current()
         return key, table.index, table.rows, table.drafts
 
@@ -196,8 +198,8 @@ def compact(
     """``result`` with each campaign's events and draft rows as columns: ``score``, ``level`` (its position in the
     level bands) and ``decided`` (the position in the campaign's rows of the row that decided it; ``None`` for a draft
     row that decided itself). Everything else is as ``replay`` gives it. ``positions`` are each campaign's row
-    positions by id
-    (``CalibrationTable.positions``), counted here when left out. A ``summary`` leaves the columns out."""
+    positions by id (``CalibrationTable.positions``), counted here when left out. A ``summary`` leaves the columns
+    out."""
     levels = list(index["constants"]["level_bands"])
     campaigns: dict[str, Any] = {}
     for name, item in result["campaigns"].items():

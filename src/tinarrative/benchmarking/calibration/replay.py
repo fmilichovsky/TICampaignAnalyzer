@@ -245,8 +245,8 @@ def restated_reason(index: Index, reason: ReasonEntry) -> ReasonEntry:
 class CalibrationTable:
     """One loaded calibration table: the index, and each campaign's rows and draft rows. It is prepared (``prepare``)
     on its first replay and kept so, so a table that cannot be replayed raises ``ReplayError`` only then, and its
-    later replays redo none of that work. Safe to share between threads. Its replays share their scored rows' events
-    and members with each other: read them, never change them."""
+    later replays redo none of that work. It shares between threads, and its replays are read, as ``Prepared``'s
+    are."""
 
     index: Index
     rows: Tables
@@ -264,7 +264,7 @@ class CalibrationTable:
 
     @property
     def positions(self) -> dict[str, Mapping[str, int]]:
-        """Each campaign's row positions by id."""
+        """``Prepared.positions``."""
         return self._ready().positions
 
     @property
