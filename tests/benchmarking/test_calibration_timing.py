@@ -14,7 +14,7 @@ from tests.benchmark_support import synthetic_samples
 from tests.benchmarking.calibration_golden import GOLDEN
 from tinarrative.benchmarking.calibration import replay, server, timing
 from tinarrative.benchmarking.calibration.progress import CampaignStep, ProgressSnapshot
-from tinarrative.benchmarking.calibration.state import default_state, switched_types
+from tinarrative.benchmarking.calibration.state import default_state, state_from_values, switched_types
 from tinarrative.benchmarking.calibration.table import write_status
 
 INDEX, TABLES, DRAFTS = replay.load(GOLDEN)
@@ -49,8 +49,8 @@ def test_the_filter_and_the_base_switch_change_what_they_name() -> None:
     requests = timing.requests(INDEX, TABLES)
     code = default_state(INDEX)
 
-    filtered = server.state_from_values(requests[timing.TYPE_FILTER][0]["state"], INDEX)
-    switched = server.state_from_values(requests[timing.BASE_SWITCH][0]["state"], INDEX)
+    filtered = state_from_values(requests[timing.TYPE_FILTER][0]["state"], INDEX)
+    switched = state_from_values(requests[timing.BASE_SWITCH][0]["state"], INDEX)
 
     assert filtered.types
     assert switched_types(code, INDEX) == {}

@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import replace
 from typing import Any
 
 import pytest
 
-from tests.benchmarking.calibration_support import DRAFTS, FIRST, MAJOR_ON_POWER, hand_built_index
+from tests.benchmarking.calibration_support import DRAFTS, FIRST, MAJOR_ON_POWER, hand_built_index, row
+from tinarrative.benchmarking.calibration.replay import replay
 from tinarrative.benchmarking.calibration.state import (
     CalibrationState,
     CalibrationStateError,
@@ -20,6 +22,7 @@ from tinarrative.benchmarking.calibration.state import (
     default_state,
     encode_state,
     number_text,
+    state_from_values,
     tries_no_lever,
     with_scalings,
 )
@@ -324,3 +327,81 @@ def test_the_hash_refuses_what_is_wrong_with_its_own_shape(text: str, message: s
 def test_the_hash_reaches_the_builders_refusals(text: str, message: str) -> None:
     with pytest.raises(CalibrationStateError, match=re.escape(message)):
         decode_state(text, INDEX)
+
+
+# --- The page's values ------------------------------------------------------------------------------------
+
+
+def test_values_left_out_keep_the_codes_state() -> None:
+    assert state_from_values({}, INDEX) == CODE
+    assert state_from_values({"focus": None, "atomic": False}, INDEX) == CODE
+
+
+def test_a_replays_state_read_back_as_values_is_the_same_state() -> None:
+    state = build(
+        rises={"power": 0.3},
+        drops={"power": 0.003},
+        scalings={"war.arc": "war.arc"},
+        campaigns=("two",),
+        types=("war.arc",),
+        bases={"moved": "major"},
+        type_bases={"atomic.thing": "minor"},
+        rules_off=("atomic.thing",),
+        novelties={NOVEL: None, FIRST: 2},
+        body_adjustments={PLACED: None, FIRST: {"notable": 1, "frontier": -2}},
+        atomic=True,
+        focus="hab",
+    )
+
+    result = replay(INDEX, {"one": [row("a", "war.arc")], "two": []}, state)
+
+    assert state_from_values(json.loads(json.dumps(result["state"])), INDEX) == state
+
+
+VALUE_REFUSALS: list[tuple[Any, str]] = [
+    ([], "the state is not an object"),
+    ({"references": {"power": 0.1}}, "the reference was replaced by scalings"),
+    ({"colour": "red", "clamp": False}, "unknown state key(s): clamp, colour"),
+    *(
+        ({key: []}, f"the state's {key} is not an object")
+        for key in ("rises", "drops", "scalings", "bases", "type_bases", "novelties", "body_adjustments")
+    ),
+    *(({key: "one"}, f"the state's {key} is not a list of names") for key in ("campaigns", "types", "rules_off")),
+    ({"campaigns": None}, "the state's campaigns is not a list of names"),
+    ({"types": [3]}, "the state's types is not a list of names"),
+    ({"scalings": {"war.arc": ["power"]}}, "the state's scalings do not name scalings"),
+    ({"focus": ["power"]}, "the focus names a scaling, not ['power']"),
+    ({"rises": {"power": True}}, "the rise share of power must be a positive number, not True"),
+    ({"drops": {"power": "0.1"}}, "the drop share of power must be a positive number, not '0.1'"),
+    ({"atomic": "yes"}, "the state's atomic is true or false, not 'yes'"),
+    ({"atomic": None}, "the state's atomic is true or false, not None"),
+    ({"campaigns": ["one", "one"]}, "repeated in the state's campaigns: one"),
+    ({"types": ["war.arc", "war.arc"]}, "repeated in the state's types: war.arc"),
+    ({"rules_off": ["atomic.thing", "atomic.thing"]}, "repeated in the state's rules_off: atomic.thing"),
+]
+
+
+@pytest.mark.parametrize(("values", "message"), VALUE_REFUSALS)
+def test_the_values_refuse_what_is_wrong_with_their_own_shape(values: Any, message: str) -> None:
+    with pytest.raises(CalibrationStateError, match=re.escape(message)):
+        state_from_values(values, INDEX)
+
+
+@pytest.mark.parametrize(
+    ("values", "message"),
+    [
+        ({"rises": {"power": -1}}, "must be a positive number"),
+        ({"campaigns": ["three"]}, "unknown campaign(s): three"),
+        ({"bases": {"nope": "major"}}, "unknown draft share(s) among the base levels: nope"),
+        ({"novelties": {"atomic.thing": "none"}}, "lasts a positive whole number"),
+        ({"focus": "warp"}, "unknown focus scaling 'warp'"),
+    ],
+)
+def test_the_values_reach_the_builders_refusals(values: dict[str, Any], message: str) -> None:
+    with pytest.raises(CalibrationStateError, match=re.escape(message)):
+        state_from_values(values, INDEX)
+
+
+def test_a_state_hash_that_is_not_a_string_is_refused() -> None:
+    with pytest.raises(CalibrationStateError, match="the state hash is not a string"):
+        decode_state(3, INDEX)

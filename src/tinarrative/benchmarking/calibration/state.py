@@ -1,4 +1,5 @@
-"""A calibration state: what the replay is asked, its builder and checks, and its URL-hash codec (ADR-0022)."""
+"""A calibration state: what the replay is asked, its builder and checks, its URL-hash codec and the
+parser of the page's values (ADR-0022)."""
 
 from __future__ import annotations
 
@@ -529,18 +530,21 @@ REFERENCE_RETIRED: Final = (
 """The error of a state from before scalings, which held a reference per measure (``ref=``)."""
 
 
-def decode_state(text: str, index: Mapping[str, Any]) -> CalibrationState:
+def decode_state(text: object, index: Mapping[str, Any]) -> CalibrationState:
     """The state of a URL hash written by ``encode_state``, applied to the code's state; a leading ``#`` and any key
     order are accepted.
 
-    Raises ``CalibrationStateError`` for what is wrong with the hash's own shape (a field that is not ``key=value``, an
-    unknown or repeated key, an empty list, a malformed item, a repeated name), for a state from before scalings
-    (``ref=``) and for what ``build_state`` refuses. The filter's type names are checked against the rows by ``replay``.
+    Raises ``CalibrationStateError`` for what is wrong with the hash's own shape (not a string, a field that is not
+    ``key=value``, an unknown or repeated key, an empty list, a malformed item, a repeated name), for a state from
+    before scalings (``ref=``) and for what ``build_state`` refuses. The filter's type names are checked against the
+    rows by ``replay``.
     """
     return build_state(default_state(index), index, _parse_hash(text, index))
 
 
-def _parse_hash(text: str, index: Mapping[str, Any]) -> Tried:
+def _parse_hash(text: object, index: Mapping[str, Any]) -> Tried:
+    if not isinstance(text, str):
+        raise CalibrationStateError("the state hash is not a string")
     fields: dict[str, Any] = {}
     body = text[1:] if text.startswith("#") else text
     seen: set[str] = set()
@@ -700,6 +704,64 @@ def _names(value: str, what: str, *, allow_empty: bool) -> list[str]:
             raise CalibrationStateError(f"state hash {what} {name!r} is not a name")
     refuse_repeated(names, f"the state hash's {what}s")
     return names
+
+
+# --- The page's values ------------------------------------------------------------------------------------
+
+_OBJECTS: Final = ("rises", "drops", "scalings", "bases", "type_bases", "novelties", "body_adjustments")
+_NAME_LISTS: Final = ("campaigns", "types", "rules_off")
+
+
+def state_from_values(values: object, index: Mapping[str, Any]) -> CalibrationState:
+    """The state of the values the calibration page sends, shaped as the replay's ``StateResult``, applied to the
+    code's state; keys left out keep the code's.
+
+    Raises ``CalibrationStateError`` for what is wrong with the values' own shape (not an object, an unknown key, a
+    value that is not an object, a list of names, a number or a boolean where one is expected, a repeated name), for
+    values from before scalings (``references``) and for what ``build_state`` refuses. The filter's type names are
+    checked against the rows by ``replay``.
+    """
+    return build_state(default_state(index), index, _parse_values(values))
+
+
+def _parse_values(values: object) -> Tried:
+    if not isinstance(values, dict):
+        raise CalibrationStateError("the state is not an object")
+    if "references" in values:
+        raise CalibrationStateError(REFERENCE_RETIRED)
+    known = (*_OBJECTS, *_NAME_LISTS, "atomic", "focus")
+    unknown = sorted(set(values) - set(known))
+    if unknown:
+        raise CalibrationStateError(f"unknown state key(s): {', '.join(unknown)}")
+    fields: dict[str, Any] = {}
+    for key in _OBJECTS:
+        if key in values:
+            if not isinstance(values[key], dict):
+                raise CalibrationStateError(f"the state's {key} is not an object")
+            fields[key] = values[key]
+    for key in _NAME_LISTS:
+        if key in values:
+            names = values[key]
+            if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
+                raise CalibrationStateError(f"the state's {key} is not a list of names")
+            refuse_repeated(names, f"the state's {key}")
+            fields[key] = names
+    if not all(isinstance(name, str) for name in fields.get("scalings", {}).values()):
+        raise CalibrationStateError("the state's scalings do not name scalings")
+    for what in ("rise", "drop"):
+        for name, number in fields.get(f"{what}s", {}).items():
+            if isinstance(number, bool) or not isinstance(number, int | float):
+                raise CalibrationStateError(f"the {what} share of {name} must be a positive number, not {number!r}")
+        if f"{what}s" in fields:
+            fields[f"{what}s"] = {name: float(number) for name, number in fields[f"{what}s"].items()}
+    if "atomic" in values:
+        if not isinstance(values["atomic"], bool):
+            raise CalibrationStateError(f"the state's atomic is true or false, not {values['atomic']!r}")
+        fields["atomic"] = values["atomic"]
+    focus = values.get("focus")
+    if focus is not None and not isinstance(focus, str):
+        raise CalibrationStateError(f"the focus names a scaling, not {focus!r}")
+    return Tried(**fields, focus=focus)
 
 
 def number_text(value: float) -> str:
