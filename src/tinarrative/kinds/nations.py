@@ -613,10 +613,14 @@ CESSION = EventKind(
     "nation.cession",
     _cession,
     required=frozenset({"regions", "region_count", "allied", "shared_federation", "metric_shifts"}),
-    base=Significance.MAJOR,
-    reason=UNEXAMINED,
-    share=ShareOf.REGIONS,
-    scaling=Scaling.POPULATION,
+    base=Significance.MINOR,
+    reason=Reason(
+        Principle.THE_ORDINARY_INSTANCE,
+        "a border region passing from one nation to another without a war, news to its neighbours more than the world",
+        revision=1,
+    ),
+    share=ShareOf.REGION_WEIGHT,
+    scaling=Scaling.NATION_CESSION,
     exclusive_constituents=True,
     narrative=True,
 )

@@ -29,7 +29,7 @@ from tinarrative.model.values import FrozenMap, Observed, Unknown, number
 from tinarrative.narrative.aggregation import Join, NarrativeBuilder, NarrativeRule, aggregate
 from tinarrative.narrative.chronology import qualified_id
 from tinarrative.narrative.scalings import SCALINGS, scale
-from tinarrative.narrative.shares import SaveShares, population_shares, power_inputs, power_shares
+from tinarrative.narrative.shares import SaveShares, population_shares, power_inputs, power_shares, region_weights
 from tinarrative.narrative.situation import (
     FactionSituation,
     FederationSituation,
@@ -196,7 +196,8 @@ def situation(
 def shares_of(report: SituationReport, regions: Sequence[tuple[EntityRef, Observed]] = ()) -> SaveShares:
     """The shares a save with the report's rows would have, from plain numbers: each landed nation's power share (the
     default weights) over the nations with a known GDP, population and strength, the warheads of the nations with a
-    known count, and ``regions`` (populations in millions) as the population shares."""
+    known count, and ``regions`` (populations in millions) as the population shares and, as one nation's, as the
+    region weights."""
     inputs = [
         found
         for row in report.nations
@@ -207,6 +208,7 @@ def shares_of(report: SituationReport, regions: Sequence[tuple[EntityRef, Observ
     return SaveShares(
         power=power_shares(inputs, PowerSettings()),
         population=population_shares((region.entity_id, population) for region, population in regions),
+        region_weight=region_weights([(1.0, [(region.entity_id, population) for region, population in regions])]),
         world_warheads=math.fsum(counts) if counts else None,
         world_boost=math.fsum(value for row in report.nations if (value := number(row.boost)) is not None),
         world_mission_control=math.fsum(

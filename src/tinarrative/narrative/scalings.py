@@ -126,6 +126,17 @@ SCALINGS: Mapping[Scaling, ScalingSpec] = {
     Scaling.NUCLEAR: _starting(0.01, Measure.NUCLEAR),
     Scaling.SPACE_PROGRAM: _starting(0.01, Measure.SPACE_PROGRAM),
     Scaling.REGION_WEIGHT: _starting(0.01, Measure.REGION_WEIGHT),
+    Scaling.NATION_CESSION: ScalingSpec(
+        Measure.REGION_WEIGHT,
+        rise=0.005,
+        drop=0.001,
+        reason=Reason(
+            Principle.A_SHARE_IS_A_GAME_QUANTITY,
+            "it rises once what changes hands weighs as much as a whole middle power such as Algeria or the "
+            "Netherlands, and its next level begins at a great power such as Brazil signing itself away",
+            revision=1,
+        ),
+    ),
     Scaling.FACTION_TAKEOVER: ScalingSpec(
         Measure.POWER,
         rise=0.0127,

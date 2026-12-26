@@ -193,6 +193,7 @@ def nation_field_saves(intervals: Sequence[IntervalResult]) -> list[dict[str, An
 WORLD_MEASURES: Final = (
     Measure.POWER,
     Measure.POPULATION,
+    Measure.REGION_WEIGHT,
     Measure.ORGANIZATION,
     Measure.HAB,
     Measure.FLEET,
