@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from tests.fixtures import fixture_path
+from tests.golden import AssertGolden
 from tinarrative.benchmarking.calibration import server
 from tinarrative.benchmarking.calibration.concerns import undeclared_roles
 from tinarrative.benchmarking.calibration.declaration import NationSaves, Sources
@@ -27,7 +28,7 @@ from tinarrative.benchmarking.calibration.table import (
     type_kinds,
 )
 from tinarrative.benchmarking.calibration.themes import Theme, ThemeFile
-from tinarrative.benchmarking.calibration.views import Flags, Request, document, parse_request
+from tinarrative.benchmarking.calibration.views import Flags, Request, document, parse_request, render_views
 from tinarrative.kinds.registry import kind_for
 from tinarrative.model.body_significance import BodySignificance
 from tinarrative.model.events import ROLE_ORDER, SCORE_BANDS, Significance
@@ -566,6 +567,13 @@ def calibration_document(
         ),
         state_hash=state_hash,
     )
+
+
+def assert_view_goldens(assert_golden: AssertGolden, found: Mapping[str, Any], path: Path) -> None:
+    """Check the text of the document ``found`` against ``path`` with ``.txt``, and its views alone against ``path``
+    with ``.json``: ``calibration_views/events.json`` pins what a document holds around its views."""
+    assert_golden(render_views(found), path.with_suffix(".txt"))
+    assert_golden(json.dumps(found["views"], indent=2) + "\n", path.with_suffix(".json"))
 
 
 def calibration_request(

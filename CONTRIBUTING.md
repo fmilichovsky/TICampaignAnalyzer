@@ -93,7 +93,8 @@ Each fact has exactly one home. Point to it; do not restate it.
 4. **Each behavior has one home.** Stage tests own logic; command tests own argument wiring, exit codes and output
    format.
 5. **Exact output is pinned only by goldens,** which regenerate with one command. Other tests assert properties,
-   not counts, sizes, wording or incidental values; derive tunables from their source constants.
+   not counts, sizes, wording or incidental values; derive tunables from their source constants. A golden pins only
+   what its test is about; a part that several outputs share is pinned once.
 6. **No test touches the network.**
 7. **A test asserting a general behavior uses no real kind's calibration values** (base level, scaling, reason),
    so calibration changes don't break it: give it a synthetic kind or scaling, or derive the value from the registry.

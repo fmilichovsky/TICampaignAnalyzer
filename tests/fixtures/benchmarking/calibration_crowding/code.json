@@ -1,48 +1,12 @@
 {
-  "schema_version": 16,
-  "key": "must-tell",
-  "hash": "code",
-  "code_state": true,
-  "state": {
-    "rises": {
-      "power": 0.1778279410038923,
-      "population": 0.1778279410038923,
-      "organization": 0.1778279410038923,
-      "hab": 0.2667419115058384,
-      "fleet": 0.1778279410038923,
-      "battle": 0.058683220531284455,
-      "space_loss": 0.1778279410038923,
-      "faction": 2.540399157198461,
-      "nuclear": 0.1778279410038923,
-      "space_program": 0.1778279410038923,
-      "region_weight": 0.1778279410038923
+  "crowding": {
+    "settings": {
+      "span_margin_months": 3
     },
-    "drops": {},
-    "scalings": {},
-    "campaigns": [
-      "c"
-    ],
-    "types": [],
-    "bases": {},
-    "type_bases": {},
-    "rules_off": [],
-    "novelties": {},
-    "body_adjustments": {},
-    "atomic": false,
-    "focus": null
-  },
-  "periods": [],
-  "atomic_types": [],
-  "views": {
-    "crowding": {
-      "settings": {
-        "span_margin_months": 3
-      },
-      "campaigns": {
-        "c": {
-          "list": true,
-          "periods": []
-        }
+    "campaigns": {
+      "c": {
+        "list": true,
+        "periods": []
       }
     }
   }

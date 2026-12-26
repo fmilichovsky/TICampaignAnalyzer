@@ -1,0 +1,12 @@
+state  #events (delta against the code's state)
+atomic.thing is atomic: its rows are listed with --include-atomic, and what it decides in --view deciders
+
+events view - the top-level events
+
+reasons
+  nation.expansion   unexamined
+
+c - 2032 - 1 events
+  headline
+    nation.expansion - minor (code: major) - below (code: top-level) - score 37 - cited 1
+    decided by cited event evidence

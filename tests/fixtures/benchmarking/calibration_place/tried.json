@@ -1,115 +1,73 @@
 {
-  "schema_version": 16,
-  "key": "",
-  "hash": "place",
-  "code_state": false,
-  "state": {
-    "rises": {
-      "power": 0.1778279410038923,
-      "population": 0.1778279410038923,
-      "organization": 0.1778279410038923,
-      "hab": 0.2667419115058384,
-      "fleet": 0.1778279410038923,
-      "battle": 0.058683220531284455,
-      "space_loss": 0.1778279410038923,
-      "faction": 2.540399157198461,
-      "nuclear": 0.1778279410038923,
-      "space_program": 0.1778279410038923,
-      "region_weight": 0.1778279410038923
-    },
-    "drops": {},
-    "scalings": {},
+  "place": {
     "campaigns": [
       "one",
       "two"
     ],
-    "types": [],
-    "bases": {},
-    "type_bases": {},
-    "rules_off": [],
-    "novelties": {},
-    "body_adjustments": {
+    "types": {
       "atomic.placed": {
-        "ordinary": -1,
-        "frontier": 1
-      }
-    },
-    "atomic": false,
-    "focus": null
-  },
-  "periods": [],
-  "atomic_types": [],
-  "views": {
-    "place": {
-      "campaigns": [
-        "one",
-        "two"
-      ],
-      "types": {
-        "atomic.placed": {
-          "adjustment": {
-            "ordinary": -1,
-            "frontier": 1
-          },
-          "code": {
-            "frontier": 1
-          },
-          "moves_every_event": false,
-          "campaigns": {
-            "one": {
-              "unplaced": 1,
-              "tiers": [
-                {
-                  "tier": "ordinary",
-                  "count": 1,
-                  "levels": -1,
-                  "replay": {
-                    "minor": 1
-                  },
-                  "code": {
-                    "major": 1
-                  }
+        "adjustment": {
+          "ordinary": -1,
+          "frontier": 1
+        },
+        "code": {
+          "frontier": 1
+        },
+        "moves_every_event": false,
+        "campaigns": {
+          "one": {
+            "unplaced": 1,
+            "tiers": [
+              {
+                "tier": "ordinary",
+                "count": 1,
+                "levels": -1,
+                "replay": {
+                  "minor": 1
                 },
-                {
-                  "tier": "notable",
-                  "count": 1,
-                  "levels": 0,
-                  "replay": {
-                    "major": 1
-                  },
-                  "code": {
-                    "major": 1
-                  }
+                "code": {
+                  "major": 1
+                }
+              },
+              {
+                "tier": "notable",
+                "count": 1,
+                "levels": 0,
+                "replay": {
+                  "major": 1
                 },
-                {
-                  "tier": "frontier",
-                  "count": 1,
-                  "levels": 1,
-                  "replay": {
-                    "campaign_defining": 1
-                  },
-                  "code": {
-                    "campaign_defining": 1
-                  }
+                "code": {
+                  "major": 1
                 }
-              ]
-            },
-            "two": {
-              "unplaced": 0,
-              "tiers": [
-                {
-                  "tier": "frontier",
-                  "count": 1,
-                  "levels": 1,
-                  "replay": {
-                    "campaign_defining": 1
-                  },
-                  "code": {
-                    "campaign_defining": 1
-                  }
+              },
+              {
+                "tier": "frontier",
+                "count": 1,
+                "levels": 1,
+                "replay": {
+                  "campaign_defining": 1
+                },
+                "code": {
+                  "campaign_defining": 1
                 }
-              ]
-            }
+              }
+            ]
+          },
+          "two": {
+            "unplaced": 0,
+            "tiers": [
+              {
+                "tier": "frontier",
+                "count": 1,
+                "levels": 1,
+                "replay": {
+                  "campaign_defining": 1
+                },
+                "code": {
+                  "campaign_defining": 1
+                }
+              }
+            ]
           }
         }
       }

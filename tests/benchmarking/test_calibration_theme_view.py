@@ -2,13 +2,20 @@
 
 from __future__ import annotations
 
-import json
 from dataclasses import replace
 from typing import Any
 
 import pytest
 
-from tests.benchmarking.calibration_support import FIRST, GROUP, MEMBER, SECOND, THIRD, calibration_document
+from tests.benchmarking.calibration_support import (
+    FIRST,
+    GROUP,
+    MEMBER,
+    SECOND,
+    THIRD,
+    assert_view_goldens,
+    calibration_document,
+)
 from tests.benchmarking.test_calibration_must_tell import JAPAN, LIST, index_of, inputs, table
 from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
@@ -199,5 +206,4 @@ def test_a_theme_view_prints_after_the_must_tell_view_and_beside_the_others() ->
 def test_the_theme_view_is_current(name: str, bases: tuple[str, ...], assert_golden: AssertGolden) -> None:
     document = {**theme_document(text=THEMED_LIST, bases=bases), "hash": name}
 
-    assert_golden(render_views(document), GOLDEN / f"{name}.txt")
-    assert_golden(json.dumps(document, indent=2) + "\n", GOLDEN / f"{name}.json")
+    assert_view_goldens(assert_golden, document, GOLDEN / name)

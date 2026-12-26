@@ -3,14 +3,13 @@ view."""
 
 from __future__ import annotations
 
-import json
 from dataclasses import replace
 from datetime import date, timedelta
 from typing import Any
 
 import pytest
 
-from tests.benchmarking.calibration_support import MEMBER, SECOND, calibration_document
+from tests.benchmarking.calibration_support import MEMBER, SECOND, assert_view_goldens, calibration_document
 from tests.benchmarking.test_calibration_must_tell import (
     LIST,
     RESISTANCE,
@@ -578,8 +577,7 @@ def test_the_drafting_views_are_current(
     text = judged("The Resistance takes Japan, recalled", '"take-3"')
     found = {**document(text, views, names=names), "hash": name}
 
-    assert_golden(render_views(found), GOLDEN / f"{name}.txt")
-    assert_golden(json.dumps(found, indent=2) + "\n", GOLDEN / f"{name}.json")
+    assert_view_goldens(assert_golden, found, GOLDEN / name)
 
 
 def test_an_exact_name_lists_no_entity_that_only_contains_it() -> None:
