@@ -8,7 +8,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, TypedDict, cast
 
 from tinarrative.benchmarking.calibration import drafts as draft_shares
 from tinarrative.benchmarking.calibration.drafts import (
@@ -34,7 +34,7 @@ from tinarrative.model.events import (
     Role,
     Significance,
 )
-from tinarrative.model.kinds import EventKind, Measure, Reason, Unexamined, reason_status
+from tinarrative.model.kinds import UNEXAMINED, EventKind, Measure, Reason, Unexamined, reason_status
 from tinarrative.model.principles import Principle
 from tinarrative.narrative import NARRATIVE_RULES, default_member_gates, rule_layers
 from tinarrative.narrative.aggregation import interval_shares
@@ -80,6 +80,94 @@ class CalibrationTableError(ValueError):
 class ReplayError(ValueError):
     """A calibration table the replay cannot evaluate: an unknown cited row, or a citation that is not to an earlier
     layer."""
+
+
+Tables = Mapping[str, Sequence[Mapping[str, Any]]]
+"""The rows, or the draft rows, of each campaign."""
+
+
+class ReasonEntry(TypedDict):
+    """A reason as the index holds it (``reason_entry``)."""
+
+    principle: str | None
+    because: str | None
+    revision: int | None
+    status: str
+
+
+class PrincipleEntry(TypedDict):
+    title: str
+    revision: int
+
+
+class MeasureEntry(TypedDict):
+    label: str
+    description: str
+
+
+class ScalingEntry(TypedDict):
+    measure: str
+    rise: float
+    drop: float | None
+    reason: ReasonEntry
+
+
+class KindEntry(TypedDict):
+    """A kind's calibration as the index holds it (``kind_entry``)."""
+
+    base: str
+    reason: ReasonEntry
+    rule: str | None
+    scaling: str | None
+    novelty: int | None
+    place: str | None
+    body_adjustment: dict[str, int] | None
+
+
+class DraftEntry(TypedDict):
+    name: str
+    label: str
+    issue: int
+    base: str
+    measures: list[str]
+    scalings: dict[str, str]
+    """The name of the draft's scaling of each measure."""
+
+
+class MemberGateEntry(TypedDict):
+    rule: str
+    group_types: list[str]
+    member_type: str
+    admitted_levels: list[str]
+    minimum: int
+
+
+class ConstantsEntry(TypedDict):
+    level_bands: dict[str, list[int]]
+    default_width: float
+    score_min: int
+    score_max: int
+    neighbours: int
+    package_level: str
+
+
+class Index(TypedDict):
+    """The ``index.js`` document (``build_index``)."""
+
+    schema_version: int
+    campaigns: list[str]
+    key: str
+    extracted_at: str
+    layers: dict[str, int]
+    member_gates: list[MemberGateEntry]
+    constants: ConstantsEntry
+    measures: dict[str, MeasureEntry]
+    principles: dict[str, PrincipleEntry]
+    scalings: dict[str, ScalingEntry]
+    kinds: dict[str, KindEntry]
+    names: dict[str, dict[str, Any]]
+    world: dict[str, dict[str, Any]]
+    drafts: list[DraftEntry]
 
 
 def declared_drafts(drafts: Sequence[DraftShare] | None = None) -> tuple[DraftShare, ...]:
@@ -489,31 +577,53 @@ def layers() -> dict[str, int]:
     }
 
 
-def type_kinds(types: Iterable[str]) -> dict[str, dict[str, Any]]:
+def kind_entry(
+    base: str,
+    *,
+    reason: ReasonEntry | None = None,
+    rule: str | None = None,
+    scaling: str | None = None,
+    novelty: int | None = None,
+    place: str | None = None,
+    body_adjustment: dict[str, int] | None = None,
+) -> KindEntry:
+    """The index's entry of a kind at ``base``; every other key is what a kind that leaves it undeclared holds."""
+    return {
+        "base": base,
+        "reason": reason_entry(UNEXAMINED) if reason is None else reason,
+        "rule": rule,
+        "scaling": scaling,
+        "novelty": novelty,
+        "place": place,
+        "body_adjustment": body_adjustment,
+    }
+
+
+def type_kinds(types: Iterable[str]) -> dict[str, KindEntry]:
     """The ``kinds`` map of the index: each distinct type's code base level, its reason, context rule, scaling, the
     occurrences its novelty lasts (``None`` for none), its place reading and the levels its body adjustment moves each
     tier it names by (each ``None`` for none), sorted by type; ``CalibrationTableError`` for a type no kind
     declares."""
-    kinds: dict[str, dict[str, Any]] = {}
+    kinds: dict[str, KindEntry] = {}
     for event_type in sorted(set(types)):
         kind = kind_for(event_type)
         if kind is None:
             raise CalibrationTableError(f"event type {event_type} is declared by no kind")
-        kinds[event_type] = {
-            "base": kind.base.value,
-            "reason": reason_entry(kind.reason),
-            "rule": None if kind.rule is None else kind.rule.value,
-            "scaling": None if kind.scaling is None else kind.scaling.value,
-            "novelty": None if kind.novelty is None else kind.novelty.lasts,
-            "place": None if kind.place is None else kind.place.value,
-            "body_adjustment": None
+        kinds[event_type] = kind_entry(
+            kind.base.value,
+            reason=reason_entry(kind.reason),
+            rule=None if kind.rule is None else kind.rule.value,
+            scaling=None if kind.scaling is None else kind.scaling.value,
+            novelty=None if kind.novelty is None else kind.novelty.lasts,
+            place=None if kind.place is None else kind.place.value,
+            body_adjustment=None
             if kind.body_adjustment is None
             else {tier.value: levels for tier, levels in kind.body_adjustment.levels},
-        }
+        )
     return kinds
 
 
-def reason_entry(reason: Reason | Unexamined) -> dict[str, Any]:
+def reason_entry(reason: Reason | Unexamined) -> ReasonEntry:
     """A reason as the index holds it: its principle's identifier, what applies it, the revision it was judged under
     and its status against the code's principle revisions; all but the status ``None`` when unexamined. A replay
     recomputes the status against the index's ``principles`` (``replay.replayed_reason``)."""
@@ -527,7 +637,7 @@ def reason_entry(reason: Reason | Unexamined) -> dict[str, Any]:
     }
 
 
-def principle_entries() -> dict[str, dict[str, Any]]:
+def principle_entries() -> dict[str, PrincipleEntry]:
     """The index's ``principles``: each principle's title and current revision, by identifier."""
     return {principle.identifier: {"title": principle.title, "revision": principle.revision} for principle in Principle}
 
@@ -537,11 +647,11 @@ def build_index(
     *,
     key: str,
     extracted_at: str,
-    kinds: Mapping[str, Mapping[str, Any]],
+    kinds: Mapping[str, KindEntry],
     drafts: Sequence[DraftShare] | None = None,
     names: Mapping[str, Mapping[str, Any]] | None = None,
     world: Mapping[str, Mapping[str, Any]] | None = None,
-) -> dict[str, Any]:
+) -> Index:
     """The ``index.js`` document: what the rows cannot say about themselves, from the registry, the rules and the
     draft shares (``drafts``, by default the declared ones).
 
@@ -583,7 +693,7 @@ def build_index(
         },
         "principles": principle_entries(),
         "scalings": scalings,
-        "kinds": {event_type: dict(kind) for event_type, kind in kinds.items()},
+        "kinds": {event_type: kind.copy() for event_type, kind in kinds.items()},
         "names": {campaign: dict(history) for campaign, history in (names or {}).items()},
         "world": {campaign: dict(found) for campaign, found in (world or {}).items()},
         "drafts": [
@@ -600,7 +710,7 @@ def build_index(
     }
 
 
-def _scaling(spec: ScalingSpec) -> dict[str, Any]:
+def _scaling(spec: ScalingSpec) -> ScalingEntry:
     return {"measure": spec.measure.value, "rise": spec.rise, "drop": spec.drop, "reason": reason_entry(spec.reason)}
 
 
@@ -645,14 +755,17 @@ def read_campaign(path: Path) -> dict[str, Any]:
     return _unwrap(text, prefix, path)
 
 
-def write_index(directory: Path, index: dict[str, Any]) -> Path:
+def write_index(directory: Path, index: Index) -> Path:
     path = directory / "index.js"
     path.write_text(f"{INDEX_PREFIX}{_dumps(index)}{SUFFIX}\n", encoding="utf-8")
     return path
 
 
-def read_index(path: Path) -> dict[str, Any]:
-    return _unwrap(path.read_text(encoding="utf-8").rstrip("\n"), INDEX_PREFIX, path)
+def read_index(path: Path) -> Index:
+    """The document of ``index.js``. Only its wrapper is checked: the keys are those ``build_index`` writes at the
+    table's ``schema_version``."""
+    document = _unwrap(path.read_text(encoding="utf-8").rstrip("\n"), INDEX_PREFIX, path)
+    return cast(Index, document)
 
 
 def write_status(directory: Path, status: dict[str, Any]) -> Path:
@@ -717,7 +830,7 @@ def extract_all(
     return names
 
 
-def _dumps(document: Any) -> str:
+def _dumps(document: object) -> str:
     return json.dumps(document, ensure_ascii=True, separators=(",", ":"))
 
 

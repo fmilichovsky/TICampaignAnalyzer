@@ -17,12 +17,12 @@ from tinarrative.benchmarking.calibration.counting import (
     ViewError,
     items_of,
 )
-from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.declaration import Declaration, Given, Printing, Shared, Traits
 from tinarrative.benchmarking.calibration.must_tell import CampaignNames, event_date
 from tinarrative.benchmarking.calibration.readout import reason_text
 from tinarrative.benchmarking.calibration.replay import Replay, replayed_reason
 from tinarrative.benchmarking.calibration.state import CalibrationState, type_scaling
+from tinarrative.benchmarking.calibration.table import Index, Tables
 from tinarrative.narrative.scalings import decided_outright
 
 EVENTS_CAP: Final = 15
@@ -46,7 +46,7 @@ class _Named(NamedTuple):
 
 
 def _decided(
-    index: Mapping[str, Any], state: CalibrationState, row: Mapping[str, Any], by: str, named: _Named, period: str
+    index: Index, state: CalibrationState, row: Mapping[str, Any], by: str, named: _Named, period: str
 ) -> dict[str, Any]:
     """What set the row's level: a cited event, a context rule that names trivial, its own share (with its scaling
     and shares) or, with nothing to scale, its base level."""
@@ -65,7 +65,7 @@ def _decided(
 
 
 def events_view(
-    index: Mapping[str, Any],
+    index: Index,
     tables: Tables,
     state: CalibrationState,
     result: Replay,
@@ -159,7 +159,7 @@ def text_matches(row: Mapping[str, Any], words: Sequence[str]) -> bool:
 
 
 def _concern_ids(
-    index: Mapping[str, Any], tables: Tables, campaigns: Sequence[str], concerns: Sequence[str]
+    index: Index, tables: Tables, campaigns: Sequence[str], concerns: Sequence[str]
 ) -> dict[str, list[frozenset[str]]] | None:
     """Per campaign, the entities each of ``concerns`` ever stood for, by the names view's resolver; ``None`` without
     concerns. A campaign that has no entity of a name keeps none of the events. ``ViewError`` for a name no campaign
@@ -178,7 +178,7 @@ def _concern_ids(
     return found
 
 
-def reason_of(index: Mapping[str, Any], event_type: str) -> dict[str, Any]:
+def reason_of(index: Index, event_type: str) -> dict[str, Any]:
     """The type's principle, what applies it and its status, as ``replayed_reason`` reads them from the index."""
     reason = replayed_reason(index, event_type)
     return {

@@ -4,17 +4,17 @@ records how the calibration so far carries over to a campaign it was not made on
 from __future__ import annotations
 
 import subprocess
-from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Final
+from typing import Final
 
 from tinarrative.benchmarking.calibration.cache import package_directory
-from tinarrative.benchmarking.calibration.coverage import Tables, coverage_delta
+from tinarrative.benchmarking.calibration.coverage import coverage_delta
 from tinarrative.benchmarking.calibration.must_tell import load_inputs
 from tinarrative.benchmarking.calibration.readout import READOUT_TITLE, render_text
 from tinarrative.benchmarking.calibration.replay import load, replay
 from tinarrative.benchmarking.calibration.state import Tried, build_state, default_state, encode_state
+from tinarrative.benchmarking.calibration.table import Index, Tables
 from tinarrative.benchmarking.calibration.views import Request, Sources, document, parse_views, render_views
 from tinarrative.benchmarking.manifest import non_standard_marks
 
@@ -55,7 +55,7 @@ def admit(samples: Path, campaign: str, table: Path, *, commit: str) -> Admissio
 def as_found_report(
     samples: Path,
     campaign: str,
-    index: Mapping[str, Any],
+    index: Index,
     tables: Tables,
     drafts: Tables,
     *,

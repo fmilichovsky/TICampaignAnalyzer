@@ -29,7 +29,13 @@ from tinarrative.benchmarking.calibration.state import (
     encode_state,
     state_from_values,
 )
-from tinarrative.benchmarking.calibration.table import CalibrationTableError, ReplayError, read_index
+from tinarrative.benchmarking.calibration.table import (
+    CalibrationTableError,
+    Index,
+    ReplayError,
+    Tables,
+    read_index,
+)
 from tinarrative.model.events import Significance
 
 HOST: Final = "127.0.0.1"
@@ -40,8 +46,6 @@ MAX_BODY: Final = 1 << 20
 _TABLE = re.compile(r"tables/([A-Za-z0-9_-][A-Za-z0-9._-]*)\.js")
 _TYPES: Final = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css"}
 _JSON: Final = "application/json"
-
-Tables = dict[str, list[dict[str, Any]]]
 
 
 @dataclass(frozen=True)
@@ -64,7 +68,7 @@ class Calibration:
     """The cache directory ``out`` the page is served from, with its table loaded once per cache key."""
 
     out: Path
-    _loaded: tuple[str, dict[str, Any], Tables, Tables] | None = field(default=None, repr=False)
+    _loaded: tuple[str, Index, Tables, Tables] | None = field(default=None, repr=False)
     _prepared: calibration.Prepared | None = field(default=None, repr=False)
     _frozen: calibration.Prepared | None = field(default=None, repr=False)
     """The table last kept out of the garbage collector's passes (``gc.freeze``)."""
@@ -88,11 +92,11 @@ class Calibration:
             return Response(HTTPStatus.OK, _TYPES[".js"], content)
         return _text(HTTPStatus.NOT_FOUND, f"{path} is not served here")
 
-    def load(self) -> tuple[str, dict[str, Any], Tables, Tables]:
+    def load(self) -> tuple[str, Index, Tables, Tables]:
         """The cache key, index, rows and draft rows of ``out``, read again only once ``index.js`` names a new key."""
         return self._current()[0]
 
-    def _current(self) -> tuple[tuple[str, dict[str, Any], Tables, Tables], calibration.Prepared]:
+    def _current(self) -> tuple[tuple[str, Index, Tables, Tables], calibration.Prepared]:
         """``load`` and the table prepared for the replay, both kept under the cache key."""
         key = read_index(self.out / "index.js").get("key")
         with self._lock:
@@ -137,7 +141,7 @@ class Calibration:
 
 
 def answer(
-    index: Mapping[str, Any],
+    index: Index,
     tables: Tables,
     drafts: Tables,
     asked: Mapping[str, Any],
@@ -183,7 +187,7 @@ def answer(
 
 
 def compact(
-    index: Mapping[str, Any],
+    index: Index,
     tables: Tables,
     drafts: Tables,
     result: calibration.Replay,
@@ -215,7 +219,7 @@ def compact(
     return {**result, "campaigns": campaigns}
 
 
-def meta(index: Mapping[str, Any], drafts: Tables) -> dict[str, Any]:
+def meta(index: Index, drafts: Tables) -> dict[str, Any]:
     """What the page needs of the replay that no state changes: the score a base level gives, and the draft each
     draft row belongs to."""
     constants = index["constants"]

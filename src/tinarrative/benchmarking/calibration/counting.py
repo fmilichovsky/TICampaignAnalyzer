@@ -20,7 +20,10 @@ from tinarrative.benchmarking.calibration.periods import (
 )
 from tinarrative.benchmarking.calibration.replay import CampaignResult, Replay
 from tinarrative.benchmarking.calibration.state import LEVELS
-from tinarrative.benchmarking.calibration.table import ReplayError
+from tinarrative.benchmarking.calibration.table import (
+    Index,
+    ReplayError,
+)
 from tinarrative.narrator.chapters import filing_position
 
 TIERS: Final = ("top-level", "member", "cited only", "explained", "below")
@@ -151,7 +154,7 @@ def campaign_periods(
 
 
 def row_tiers(
-    index: Mapping[str, Any], rows: Sequence[Mapping[str, Any]], campaign: CampaignResult
+    index: Index, rows: Sequence[Mapping[str, Any]], campaign: CampaignResult
 ) -> list[tuple[str, str] | None]:
     """Each row's replayed level and tier, in table order, ``None`` for a row not counted. ``campaign`` is the rows'
     campaign in a replay without a type filter.
@@ -222,7 +225,7 @@ Counted = list[Placed]
 
 
 def count_campaign(
-    index: Mapping[str, Any],
+    index: Index,
     rows: Sequence[Mapping[str, Any]],
     result: Replay,
     baseline: Replay,

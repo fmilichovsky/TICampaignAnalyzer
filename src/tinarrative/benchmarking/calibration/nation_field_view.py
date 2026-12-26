@@ -7,9 +7,9 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from tinarrative.benchmarking.calibration.counting import ViewError, items_of
-from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.declaration import Declaration, Given, NationSaves, Printing, Shared, Traits
 from tinarrative.benchmarking.calibration.must_tell import CampaignNames
+from tinarrative.benchmarking.calibration.table import Index, Tables
 from tinarrative.parsing.nation_values import (
     EXECUTIVE_HOLDER,
     HOLDERS,
@@ -44,7 +44,7 @@ def check_field(field: str) -> None:
 
 
 def nation_field_view(
-    index: Mapping[str, Any],
+    index: Index,
     tables: Tables,
     nations: NationSaves,
     campaigns: Sequence[str],

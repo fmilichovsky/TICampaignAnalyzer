@@ -23,6 +23,7 @@ from tinarrative.benchmarking.calibration.table import (
     explained_by,
     extract_all,
     extract_campaign,
+    kind_entry,
     name_history,
     read_campaign,
     read_index,
@@ -231,6 +232,18 @@ def test_the_kinds_map_holds_each_types_code_base_level_rule_and_scaling() -> No
     assert scaled.scaling is not None and kinds[scaled.event_type]["scaling"] == scaled.scaling.value
     with pytest.raises(CalibrationTableError, match="no.such"):
         type_kinds(["no.such"])
+
+
+def test_a_kind_entry_at_a_base_alone_declares_nothing_else() -> None:
+    assert kind_entry("minor") == {
+        "base": "minor",
+        "reason": reason_entry(UNEXAMINED),
+        "rule": None,
+        "scaling": None,
+        "novelty": None,
+        "place": None,
+        "body_adjustment": None,
+    }
 
 
 def test_a_reason_entry_holds_its_principle_what_applies_it_its_revision_and_its_status() -> None:

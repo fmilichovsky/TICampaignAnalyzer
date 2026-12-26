@@ -18,12 +18,12 @@ from tinarrative.benchmarking.calibration.counting import (
     narrative_rows,
     row_tiers,
 )
-from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.crowding import Placement
 from tinarrative.benchmarking.calibration.must_tell import MustTellInputs, MustTellReading, must_tell_reading
 from tinarrative.benchmarking.calibration.periods import SpanSettings
 from tinarrative.benchmarking.calibration.replay import Replay, replay
 from tinarrative.benchmarking.calibration.state import CalibrationState, default_state, tries_no_lever
+from tinarrative.benchmarking.calibration.table import Index, Tables
 from tinarrative.benchmarking.calibration.themes import Theme, ThemeFile
 
 NationSaves = Mapping[str, Sequence[Mapping[str, Any]]]
@@ -136,7 +136,7 @@ class Shared:
 
     def __init__(
         self,
-        index: Mapping[str, Any],
+        index: Index,
         tables: Tables,
         drafts: Tables | None,
         state: CalibrationState,

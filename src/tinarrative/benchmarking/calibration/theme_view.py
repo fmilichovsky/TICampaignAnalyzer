@@ -9,12 +9,13 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from tinarrative.benchmarking.calibration.counting import ViewError
-from tinarrative.benchmarking.calibration.coverage import Tables, coverage, coverage_label
+from tinarrative.benchmarking.calibration.coverage import coverage, coverage_label
 from tinarrative.benchmarking.calibration.declaration import Declaration, Given, Printing, Shared, Traits
 from tinarrative.benchmarking.calibration.events_view import reason_of
 from tinarrative.benchmarking.calibration.must_tell import entry_text
 from tinarrative.benchmarking.calibration.period_view import period_view
 from tinarrative.benchmarking.calibration.state import CalibrationState, type_scaling
+from tinarrative.benchmarking.calibration.table import Index, Tables
 from tinarrative.benchmarking.calibration.themes import Theme
 
 NOTE: Final = (
@@ -25,7 +26,7 @@ _LEVEL_NAMES: Final = {"campaign_defining": "defining"}
 
 
 def theme_view(
-    index: Mapping[str, Any],
+    index: Index,
     tables: Tables,
     state: CalibrationState,
     themes: Sequence[Theme],
@@ -61,22 +62,22 @@ def theme_view(
 
 
 def _type(
-    index: Mapping[str, Any],
+    index: Index,
     state: CalibrationState,
     event_type: str,
     covered: Mapping[str, Mapping[str, Any]],
     tables: Tables,
     reasons: Mapping[str, Mapping[str, Any]],
 ) -> dict[str, Any]:
-    kind = index["kinds"].get(event_type, {})
-    code_base = kind.get("base")
+    kind = index["kinds"].get(event_type)
+    code_base = None if kind is None else kind["base"]
     counts = {name: 0 for name in tables}
     own = covered.get(event_type, {"campaigns": counts, "total": 0, "label": coverage_label(counts)})
     return {
         "base": state.type_bases.get(event_type, code_base),
         "code_base": code_base,
         "scaling": type_scaling(index, state, event_type),
-        "code_scaling": kind.get("scaling"),
+        "code_scaling": None if kind is None else kind["scaling"],
         "reason": reasons[event_type],
         "coverage": {"campaigns": own["campaigns"], "total": own["total"], "label": own["label"]},
     }

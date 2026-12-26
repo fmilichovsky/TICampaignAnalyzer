@@ -5,16 +5,24 @@ reason, which the agent writes under the principle it names. What each section h
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Any, Final
+from typing import (
+    Any,
+    Final,
+    cast,
+)
 
-from tinarrative.benchmarking.calibration.coverage import THIN, Tables, coverage
+from tinarrative.benchmarking.calibration.coverage import THIN, coverage
 from tinarrative.benchmarking.calibration.crowding import render_crowding
 from tinarrative.benchmarking.calibration.must_tell import VERDICTS, MustTellInputs
 from tinarrative.benchmarking.calibration.readout import draft_lines, scaling_changed, snippet
 from tinarrative.benchmarking.calibration.replay import Replay, replay
 from tinarrative.benchmarking.calibration.smells import smell_text
 from tinarrative.benchmarking.calibration.state import CalibrationState, code_scaling, type_scaling
-from tinarrative.benchmarking.calibration.table import ReplayError
+from tinarrative.benchmarking.calibration.table import (
+    Index,
+    ReplayError,
+    Tables,
+)
 from tinarrative.benchmarking.calibration.themes import Theme
 from tinarrative.benchmarking.calibration.views import Request, Sources, document
 
@@ -34,7 +42,7 @@ class EvidenceError(ReplayError):
     """An unknown or repeated ``--principle``, or one given without the evidence block."""
 
 
-def parse_principles(values: Sequence[str], index: Mapping[str, Any]) -> tuple[str, ...]:
+def parse_principles(values: Sequence[str], index: Index) -> tuple[str, ...]:
     """The principle identifiers of comma-separated, repeatable ``--principle`` values, in the order given;
     ``EvidenceError`` for one the index's principles lack or one given twice."""
     names = [item.strip() for value in values for item in value.split(",") if item.strip()]
@@ -48,7 +56,7 @@ def parse_principles(values: Sequence[str], index: Mapping[str, Any]) -> tuple[s
 
 
 def evidence_block(
-    index: Mapping[str, Any],
+    index: Index,
     tables: Tables,
     drafts: Tables | None,
     state: CalibrationState,
@@ -105,14 +113,14 @@ def evidence_block(
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
-def _touched(index: Mapping[str, Any], result: Replay, state: CalibrationState) -> dict[str, list[str]]:
+def _touched(index: Index, result: Replay, state: CalibrationState) -> dict[str, list[str]]:
     """The types switched, reassigned, without their context rule, with a novelty or a body adjustment tried or on a
     scaling whose shares change; the scalings changed, and those a reassigned type leaves and joins; the measures of
     those scalings."""
     changed = {name for name in state.rises if scaling_changed(index, result, name)}
     scalings = set(changed)
     for event_type, name in state.scalings.items():
-        scalings |= {index["kinds"][event_type]["scaling"], name}
+        scalings |= {cast(str, index["kinds"][event_type]["scaling"]), name}
     types = set(state.type_bases) | set(state.scalings) | set(state.rules_off) | set(state.novelties)
     types |= set(state.body_adjustments)
     types |= {event_type for event_type in index["kinds"] if type_scaling(index, state, event_type) in changed}
@@ -172,7 +180,7 @@ def _verdicts(campaigns: Mapping[str, Any]) -> list[str]:
     return lines
 
 
-def _coverage(index: Mapping[str, Any], tables: Tables, touched: Mapping[str, Sequence[str]]) -> list[str]:
+def _coverage(index: Index, tables: Tables, touched: Mapping[str, Sequence[str]]) -> list[str]:
     found = coverage(index, tables)
     campaigns = list(tables)
     rows = [

@@ -16,9 +16,14 @@ from pathlib import Path
 from typing import Any, Final, Literal
 
 from tinarrative.benchmarking.calibration.progress import CampaignStep, ProgressSnapshot
-from tinarrative.benchmarking.calibration.server import Calibration, Request, Tables
+from tinarrative.benchmarking.calibration.server import Calibration, Request
 from tinarrative.benchmarking.calibration.state import LEVELS
-from tinarrative.benchmarking.calibration.table import CalibrationTableError, ReplayError
+from tinarrative.benchmarking.calibration.table import (
+    CalibrationTableError,
+    Index,
+    ReplayError,
+    Tables,
+)
 from tinarrative.benchmarking.metrics import delta
 
 FULL: Final = "full"
@@ -70,7 +75,7 @@ class TimingError(Exception):
     """The server could not answer a request of the list."""
 
 
-def requests(index: Mapping[str, Any], tables: Tables) -> dict[str, list[Body]]:
+def requests(index: Index, tables: Tables) -> dict[str, list[Body]]:
     """The requests of each type, in the bodies the page posts to ``/replay``."""
     focus = next(iter(index["measures"]))
     return {
@@ -483,7 +488,7 @@ def _percentile(values: Sequence[float], fraction: float) -> float:
     return ordered[max(math.ceil(fraction * len(ordered)) - 1, 0)]
 
 
-def _sweep_shares(index: Mapping[str, Any], tables: Tables, measure: str) -> list[float]:
+def _sweep_shares(index: Index, tables: Tables, measure: str) -> list[float]:
     """Rise shares from one end of the focus ``measure``'s slider domain to the other."""
     scaling = index["scalings"][measure]
     midpoint = math.log10(scaling["rise"]) - math.log10(index["constants"]["default_width"]) / 2
@@ -507,7 +512,7 @@ def _commonest_type(tables: Tables) -> str:
     return min(counts, key=lambda name: (-counts[name], name))
 
 
-def _switch(index: Mapping[str, Any], tables: Tables) -> dict[str, str]:
+def _switch(index: Index, tables: Tables) -> dict[str, str]:
     """The commonest type the index can switch, moved to the top level, or to the bottom one if it already is there."""
     counts = {name: 0 for name in index["kinds"]}
     for rows in tables.values():
