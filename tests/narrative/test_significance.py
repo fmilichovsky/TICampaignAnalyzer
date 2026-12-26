@@ -317,11 +317,13 @@ def test_a_completion_is_evidence_for_its_milestone() -> None:
     assert significance_of(bare_event("faction.project_completed"), lookup) is Significance.TRIVIAL
 
 
-def test_the_pass_gives_every_event_the_base_score_of_its_level() -> None:
+def test_the_pass_gives_every_event_the_base_score_of_its_level(monkeypatch: pytest.MonkeyPatch) -> None:
+    major = replace(KINDS["nation.renamed"], event_type="test.major", base=Significance.MAJOR, required=frozenset())
+    monkeypatch.setattr("tinarrative.kinds.registry.KINDS", {**KINDS, major.event_type: major})
     snap = snapshot(BEFORE)
     events = [
         bare_event("campaign.sea_level_rise_triggered"),  # campaign_defining in the table
-        bare_event("war.appeared"),  # major in the table
+        bare_event(major.event_type),  # a synthetic kind with a major base
         bare_event("hab.tier_changed"),  # minor in the table
         bare_event("nation.rank_changed"),  # trivial in the table
         bare_event("nation.relation_changed", relation="wars"),  # major by its context rule
