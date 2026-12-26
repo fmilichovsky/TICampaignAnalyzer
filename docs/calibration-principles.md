@@ -57,7 +57,7 @@ raises the case to the dev instead of picking.
   The atomic level still matters in two places: the package keeps atomic events for audit, and a narrative event
   scores at least as high as its highest constituent, so an atomic level sets a floor for the narrative event that
   cites it. Major then means that the lone transition is already big enough to set a major floor on whatever cites
-  it, a judgement made from the event itself.
+  it, a judgement made from the event itself.\
   _Avoid_: a high atomic level justified by the story the event usually belongs to. That story is the narrative
   kind's to score. Also avoid treating an atomic event as told because it sits in the package.
 - **One judge per fact.** <!-- principle one-judge-per-fact r1 -->
