@@ -410,6 +410,16 @@ def test_the_same_input_gives_the_same_bytes_and_the_full_diff_holds_every_edit(
     assert all(json.dumps(edit.after) in full_diff(diff) for campaign in diff.campaigns for edit in campaign.edits)
 
 
+def test_the_report_links_the_published_full_diff(tmp_path: Path) -> None:
+    base, head = _sides(tmp_path, _many_patterns)
+    out = tmp_path / "diff.md"
+    command = ["benchmark", "metrics", "diff", str(base), str(head), "--out", str(out)]
+
+    assert cli.main([*command, "--full-diff-url", "https://diff.test/full"]) == cli.EXIT_SUCCESS
+
+    assert f"[`{FULL_DIFF}`](https://diff.test/full)" in out.read_text(encoding="utf-8")
+
+
 def test_a_directory_that_is_no_measurement_is_an_input_error(tmp_path: Path) -> None:
     assert cli.main(["benchmark", "metrics", "diff", str(tmp_path), str(tmp_path)]) == cli.EXIT_INPUT_ERROR
 

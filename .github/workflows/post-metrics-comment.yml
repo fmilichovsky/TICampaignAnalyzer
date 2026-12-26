@@ -28,6 +28,11 @@ on:
         required: false
         default: report
         type: string
+      update_only:
+        description: Update the existing comment, and create none when there is none
+        required: false
+        default: false
+        type: boolean
       base_sha:
         required: false
         type: string
@@ -55,6 +60,7 @@ jobs:
           REPORT_FILE: .bench/${{ inputs.report_path }}
           COMMENT_MARKER: ${{ inputs.comment_marker }}
           STATUS: ${{ inputs.status }}
+          UPDATE_ONLY: ${{ inputs.update_only }}
           BASE_SHA: ${{ inputs.base_sha }}
           HEAD_SHA: ${{ inputs.head_sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -80,6 +86,6 @@ jobs:
 
             if (existing) {
               await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
-            } else {
+            } else if (process.env.UPDATE_ONLY !== 'true') {
               await github.rest.issues.createComment({ owner, repo, issue_number: issueNumber, body });
             }

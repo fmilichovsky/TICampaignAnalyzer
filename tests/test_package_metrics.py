@@ -25,6 +25,7 @@ from tinarrative.benchmarking.metrics import (
     COMMENT_LIMIT,
     DATED_INTERVALS,
     HEAD_COLOUR,
+    IDENTICAL,
     MANIFEST,
     MARKER,
     MAX_KEYS,
@@ -34,6 +35,7 @@ from tinarrative.benchmarking.metrics import (
     measure,
     measure_package,
     member_changes,
+    packages_differ,
 )
 from tinarrative.benchmarking.profile import PROFILE_FIELDS
 from tinarrative.narrator.chapters import COST_PARTS
@@ -97,6 +99,48 @@ def test_an_unchanged_measurement_reports_no_change() -> None:
     assert report.startswith(MARKER)
     assert "No change in package sizes above 1%." in report
     assert "### Package members" in report
+
+
+def test_a_package_whose_content_changed_at_the_same_size_differs() -> None:
+    base = _metrics("base", members={"saves": 200})
+    head = _metrics("head", members={"saves": 200})
+    for metrics, value in ((base, "3"), (head, "4")):
+        text = f'{{"saves":[{value}],"narrative":[]}}'
+        metrics["campaigns"]["camp"]["events"]["major"] = measure_package(text, 3)
+
+    assert packages_differ(base, head)
+    assert not packages_differ(base, {**base, "label": "head"})
+    assert IDENTICAL in compare(base, base)
+    assert IDENTICAL not in compare(base, head)
+
+
+def test_a_changed_prompt_alone_leaves_the_packages_identical() -> None:
+    base = _metrics("base", members={"saves": 200})
+    head = _metrics("head", members={"saves": 200})
+    head["campaigns"]["camp"]["narrate"]["default"].update(prompt_version="q", estimate_total=900)
+
+    report = compare(base, head)
+
+    assert not packages_differ(base, head)
+    assert IDENTICAL in report
+    assert "The narrator prompt changed" in report
+
+
+def test_changed_chapters_under_the_same_prompt_differ() -> None:
+    base = _metrics("base", members={"saves": 200})
+    head = _metrics("head", members={"saves": 200})
+    head["campaigns"]["camp"]["narrate"]["default"]["chapters"] = 2
+
+    assert packages_differ(base, head)
+
+
+def test_a_run_that_fails_differs_only_when_the_failure_does() -> None:
+    def failing(error: str, **fields: Any) -> dict[str, Any]:
+        return _metrics("side", members={"saves": 200}, narrate={"exit": 2, "error": error, **fields})
+
+    assert not packages_differ(failing("in /tmp/one"), failing("in /tmp/two"))
+    assert packages_differ(failing("e", needs_tokens=1), failing("e", needs_tokens=2))
+    assert packages_differ(_metrics("side", members={"saves": 200}), failing("e"))
 
 
 def test_a_change_is_highlighted_with_its_member() -> None:

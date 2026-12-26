@@ -1,43 +1,54 @@
 name: Package metrics
 
-# Measures narrator packages and plans on demand. Informational: size changes never fail the check.
+# Measures the narrator packages and plans of both sides once and reports how their content (the package diff) and their
+# sizes differ. Runs on every pull request that touches the pipeline, and from Run workflow; `/benchmarks` does not start
+# it. Informational: no change to the packages fails the check.
 # See benchmarks/README.md.
 
 on:
   workflow_dispatch:
-  issue_comment:
-    types: [created]
+  pull_request:
+    paths:
+      - src/tinarrative/**
+      - '!src/tinarrative/benchmarking/**'
 
 permissions:
   contents: read
   pull-requests: write
 
 concurrency:
-  group: package-metrics-${{ (github.event_name == 'issue_comment' && github.event.comment.body == '/benchmarks' && github.event.issue.pull_request && github.event.issue.number) || (github.event_name == 'workflow_dispatch' && github.ref) || github.run_id }}
+  group: package-metrics-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   resolve:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.body == '/benchmarks')
     permissions:
       contents: read
       pull-requests: read
       issues: none
     uses: ./.github/workflows/resolve-metrics-refs.yml
 
+  # Every run posts the package diff. The size comment is created only once something differs, so until then an
+  # existing one is updated and none is created.
   placeholder-comment:
     needs: resolve
     if: needs.resolve.outputs.pr_number != ''
+    strategy:
+      matrix:
+        include:
+          - { name: Package diff, report: diff.md, marker: '<!-- package-diff -->', update_only: false }
+          - { name: Package metrics, report: report.md, marker: '<!-- package-metrics -->', update_only: true }
     permissions:
       actions: read
       pull-requests: write
     uses: ./.github/workflows/post-metrics-comment.yml
     with:
       pr_number: ${{ needs.resolve.outputs.pr_number }}
-      benchmark_name: 'Package metrics'
+      benchmark_name: ${{ matrix.name }}
       artifact_name: package-metrics
-      report_path: report.md
-      comment_marker: '<!-- package-metrics -->'
+      report_path: ${{ matrix.report }}
+      comment_marker: ${{ matrix.marker }}
+      update_only: ${{ matrix.update_only }}
       status: in_progress
       base_sha: ${{ needs.resolve.outputs.base_sha }}
       head_sha: ${{ needs.resolve.outputs.head_sha }}
@@ -118,6 +129,8 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-latest
+    outputs:
+      differ: ${{ steps.differ.outputs.value }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -138,6 +151,10 @@ jobs:
             python -m tinarrative.cli benchmark metrics merge .bench/parts/metrics-$side-*/metrics.json \
               --out ".bench/$side/metrics.json"
             for part in .bench/parts/metrics-$side-*; do
+              # Every campaign's job wrote the same declarations: they come from the side's code.
+              if [ -f "$part/kinds.json" ]; then
+                cp "$part/kinds.json" ".bench/$side/kinds.json"
+              fi
               for kept in packages narrate; do
                 if [ -d "$part/$kept" ]; then
                   mkdir -p ".bench/$side/$kept"
@@ -166,16 +183,74 @@ jobs:
           python -m tinarrative.cli benchmark metrics compare .bench/base/metrics.json .bench/head/metrics.json \
             --out .bench/report.md --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
             --charts-url "${{ steps.charts.outputs.artifact-url }}"
-          cat .bench/report.md >> "$GITHUB_STEP_SUMMARY"
+      - id: differ
+        name: Check whether the packages differ
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          from pathlib import Path
+
+          from tinarrative.benchmarking.metrics import packages_differ
+
+          base, head = (json.loads(Path(f".bench/{side}/metrics.json").read_text(encoding="utf-8")) for side in ("base", "head"))
+          print("value=" + str(packages_differ(base, head)).lower())
+          PY
+      # The report links the full diff by its artifact URL, as it does the charts: the first diff writes the file, the
+      # second the report with the link. A failure of the first is left to the second, which fails the same way.
+      - id: full-diff
+        name: Full package diff
+        run: |
+          python -m tinarrative.cli benchmark metrics diff .bench/base .bench/head --out .bench/diff.md || true
+          if [ -s .bench/full.diff ]; then echo "written=true" >> "$GITHUB_OUTPUT"; fi
+      - id: full-diff-artifact
+        if: steps.full-diff.outputs.written == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          path: .bench/full.diff
+          archive: false
+          retention-days: 14
+      - name: Package diff
+        run: >-
+          python -m tinarrative.cli benchmark metrics diff .bench/base .bench/head --out .bench/diff.md
+          --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          --full-diff-url "${{ steps.full-diff-artifact.outputs.artifact-url }}"
+      # A diff whose totals do not match fails the job, but is still written: the summary and the artifact show it.
+      - name: Summary
+        if: ${{ !cancelled() }}
+        run: |
+          for report in diff report; do
+            if [ -f ".bench/$report.md" ]; then
+              cat ".bench/$report.md" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
       - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
         with:
           name: package-metrics
           path: |
+            .bench/diff.md
             .bench/report.md
             .bench/base
             .bench/head
           retention-days: 14
-  post-comment:
+
+  post-diff:
+    needs: [resolve, compare, placeholder-comment]
+    if: needs.resolve.outputs.pr_number != ''
+    permissions:
+      actions: read
+      pull-requests: write
+    uses: ./.github/workflows/post-metrics-comment.yml
+    with:
+      pr_number: ${{ needs.resolve.outputs.pr_number }}
+      benchmark_name: 'Package diff'
+      artifact_name: package-metrics
+      report_path: diff.md
+      comment_marker: '<!-- package-diff -->'
+
+  # Identical packages get no size comment, but one that an earlier push left is updated to say so. Run workflow always
+  # posts the sizes, because it was asked for them.
+  post-sizes:
     needs: [resolve, compare, placeholder-comment]
     if: needs.resolve.outputs.pr_number != ''
     permissions:
@@ -188,20 +263,27 @@ jobs:
       artifact_name: package-metrics
       report_path: report.md
       comment_marker: '<!-- package-metrics -->'
+      update_only: ${{ github.event_name == 'pull_request' && needs.compare.outputs.differ != 'true' }}
 
   failure-comment:
     needs: [resolve, placeholder-comment, samples, measure, compare]
     if: always() && !cancelled() && needs.resolve.outputs.pr_number != '' && (needs.samples.result == 'failure' || needs.measure.result == 'failure' || needs.compare.result == 'failure')
+    strategy:
+      matrix:
+        include:
+          - { name: Package diff, report: diff.md, marker: '<!-- package-diff -->', update_only: false }
+          - { name: Package metrics, report: report.md, marker: '<!-- package-metrics -->', update_only: true }
     permissions:
       actions: read
       pull-requests: write
     uses: ./.github/workflows/post-metrics-comment.yml
     with:
       pr_number: ${{ needs.resolve.outputs.pr_number }}
-      benchmark_name: 'Package metrics'
+      benchmark_name: ${{ matrix.name }}
       artifact_name: package-metrics
-      report_path: report.md
-      comment_marker: '<!-- package-metrics -->'
+      report_path: ${{ matrix.report }}
+      comment_marker: ${{ matrix.marker }}
+      update_only: ${{ matrix.update_only }}
       status: failed
       base_sha: ${{ needs.resolve.outputs.base_sha }}
       head_sha: ${{ needs.resolve.outputs.head_sha }}
