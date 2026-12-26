@@ -316,9 +316,9 @@ def test_the_events_view_gives_each_events_own_share_whatever_decided_its_level(
         )
         return events_of(document)
 
-    def own(scale: float, rise: float) -> dict[str, Any]:
+    def own(scale: float, rise: float, drop: float | None = None) -> dict[str, Any]:
         shares = [{"measure": measure, "share": share} for measure, share in power(scale)]
-        return {"scaling": "power", "shares": shares, "rise": rise, "drop": None}
+        return {"scaling": "power", "shares": shares, "rise": rise, "drop": drop}
 
     found = listed(default_state(index))
     assert found["lifted"]["decided_by"] == {"kind": "cited", "id": "strong", "label": "strong"}
@@ -328,8 +328,9 @@ def test_the_events_view_gives_each_events_own_share_whatever_decided_its_level(
     assert found["outright"]["own_share"] == own(3, POWER_RISE)
     assert found["strong"]["own_share"] is None
 
-    tried = report_state(None, StateFlags(rises=[f"power={POWER_RISE * 2}"]), index)
-    assert listed(tried)["lifted"]["own_share"] == own(1, POWER_RISE * 2)
+    flags = StateFlags(rises=[f"power={POWER_RISE * 2}"], drops=[f"power={POWER_RISE / 2}"])
+    tried = report_state(None, flags, index)
+    assert listed(tried)["lifted"]["own_share"] == own(1, POWER_RISE * 2, POWER_RISE / 2)
 
 
 def test_the_events_view_shows_the_code_level_beside_the_tried_one_and_filters() -> None:
