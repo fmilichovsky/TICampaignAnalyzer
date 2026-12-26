@@ -12,9 +12,9 @@ from typing import Any, Final
 from tinarrative.benchmarking.calibration.cache import package_directory
 from tinarrative.benchmarking.calibration.coverage import Tables, coverage_delta
 from tinarrative.benchmarking.calibration.must_tell import load_inputs
-from tinarrative.benchmarking.calibration.readout import READOUT_TITLE, override_state, render_text
+from tinarrative.benchmarking.calibration.readout import READOUT_TITLE, render_text
 from tinarrative.benchmarking.calibration.replay import load, replay
-from tinarrative.benchmarking.calibration.state import default_state, encode_state
+from tinarrative.benchmarking.calibration.state import Tried, build_state, default_state, encode_state
 from tinarrative.benchmarking.calibration.views import Request, Sources, document, parse_views, render_views
 from tinarrative.benchmarking.manifest import non_standard_marks
 
@@ -64,7 +64,7 @@ def as_found_report(
 ) -> str:
     """The Markdown as-found report: the commit, the coverage delta, then what ``benchmark calibrate report
     --campaign <campaign>`` prints at the code's state, its readout and its ``AS_FOUND_VIEWS``."""
-    state = override_state(default_state(index), index, campaigns=[campaign])
+    state = build_state(default_state(index), index, Tried(campaigns=(campaign,)))
     state_hash = encode_state(state, index)
     readout = render_text(index, tables, replay(index, tables, state, drafts), state_hash=state_hash, drafts=drafts)
     must_tell = load_inputs(samples, state.campaigns)

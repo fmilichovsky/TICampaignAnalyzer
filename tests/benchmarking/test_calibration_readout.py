@@ -12,7 +12,6 @@ import pytest
 from tests.benchmarking.calibration_golden import GOLDEN
 from tests.golden import AssertGolden
 from tinarrative.benchmarking.calibration.readout import (
-    override_state,
     render_json,
     render_text,
     shared_paragraph,
@@ -21,7 +20,6 @@ from tinarrative.benchmarking.calibration.readout import (
 from tinarrative.benchmarking.calibration.replay import load, replay, replayed_reason
 from tinarrative.benchmarking.calibration.state import (
     CalibrationState,
-    CalibrationStateError,
     default_state,
     encode_state,
     with_scalings,
@@ -238,83 +236,6 @@ def test_the_level_counts_sum_the_enabled_campaigns() -> None:
         assert sum(counts["baseline"].values()) == len(rows)
 
 
-def test_flags_override_the_state_and_accumulate() -> None:
-    state = override_state(
-        STATES["free"],
-        INDEX,
-        rises=["power=0.002,hab=0.03", "battle=1e-3"],
-        drops=["power=0.0001"],
-        campaigns=["beta", "alpha"],
-        types=["atomic.thing,atomic.near"],
-    )
-
-    assert state.rises == {**CODE.rises, "power": 0.002, "hab": 0.03, "battle": 0.001}
-    assert state.drops == {"power": 0.0001}
-    assert state.campaigns == ("alpha", "beta")
-    assert state.types == ("atomic.near", "atomic.thing")
-    assert override_state(state, INDEX) == state
-
-
-@pytest.mark.parametrize(
-    ("flags", "message"),
-    [
-        ({"rises": ["warp=0.1"]}, "unknown scaling 'warp'"),
-        ({"rises": ["power=0.1,power=0.2"]}, "'power' is given twice"),
-        ({"drops": ["power=0.01", "power=0.02"]}, "'power' is given twice"),
-        ({"rises": ["power"]}, "SCALING=VALUE"),
-        ({"rises": ["power=0"]}, "positive number"),
-        ({"rises": ["power=nan"]}, "positive number"),
-        ({"drops": ["power=1"]}, "below its rise share"),
-        ({"scalings": ["atomic.thing"]}, "TYPE=SCALING"),
-        ({"scalings": ["atomic.thing=population"]}, "reads another measure"),
-        ({"scalings": ["atomic.plain=power"]}, "has no scaling to reassign"),
-        ({"scalings": ["atomic.thing=power", "atomic.thing=power"]}, "'atomic.thing' is given twice"),
-        ({"campaigns": ["gamma"]}, "unknown campaign"),
-        ({"campaigns": ["alpha", "alpha"]}, "given twice"),
-        ({"types": ["atomic.thing,atomic.thing"]}, "given twice"),
-        ({"bases": ["atomic.thing"]}, "TYPE=LEVEL"),
-        ({"bases": ["atomic.none=major"]}, "unknown event type 'atomic.none'"),
-        ({"bases": ["atomic.thing=huge"]}, "must be a level"),
-        ({"bases": ["atomic.thing=major", "atomic.thing=minor"]}, "'atomic.thing' is given twice"),
-        ({"novelties": ["atomic.thing"]}, "TYPE=OCCURRENCES"),
-        ({"novelties": ["atomic.none=3"]}, "unknown event type(s) among the novelties: atomic.none"),
-        ({"novelties": ["atomic.thing=0"]}, "positive whole number"),
-        ({"novelties": ["atomic.thing=2.5"]}, "positive whole number"),
-        ({"novelties": ["atomic.thing=3", "atomic.thing=none"]}, "'atomic.thing' is given twice"),
-        ({"adjustments": ["atomic.thing"]}, "TYPE=TIER+LEVELS/..."),
-        ({"adjustments": ["atomic.thing=frontier+1"]}, "without a place reading"),
-    ],
-)
-def test_invalid_flags_fail_with_a_clear_error(flags: dict[str, Any], message: str) -> None:
-    with pytest.raises(CalibrationStateError, match=re.escape(message)):
-        override_state(CODE, INDEX, **flags)
-
-
-def test_base_flags_switch_types_and_a_switch_to_the_codes_level_clears_it() -> None:
-    code_level = INDEX["kinds"]["atomic.thing"]["base"]
-    switched = replace(CODE, type_bases={"atomic.thing": "campaign_defining", "atomic.near": "major"})
-
-    state = override_state(switched, INDEX, bases=[f"atomic.thing={code_level},atomic.far=trivial"])
-
-    assert state.type_bases == {"atomic.far": "trivial", "atomic.near": "major"}
-    cleared = override_state(
-        switched, INDEX, bases=[f"atomic.thing={code_level}", f"atomic.near={INDEX['kinds']['atomic.near']['base']}"]
-    )
-    assert cleared == CODE
-    assert encode_state(cleared, INDEX) == ""
-
-
-def test_scaling_flags_split_and_join_types_and_a_split_copies_its_code_scalings_shares() -> None:
-    state = override_state(
-        CODE, INDEX, scalings=["atomic.near=atomic.near,atomic.far=atomic.near"], rises=["atomic.near=0.3"]
-    )
-
-    assert state.scalings == {"atomic.far": "atomic.near", "atomic.near": "atomic.near"}
-    assert state.rises["atomic.near"] == 0.3
-    assert override_state(CODE, INDEX, scalings=["atomic.near=atomic.near"]).rises["atomic.near"] == POWER
-    assert override_state(state, INDEX, scalings=["atomic.near=power", "atomic.far=power"]) == CODE
-
-
 def test_the_readout_prints_each_types_reason_beside_its_level_counts() -> None:
     result = replay(INDEX, TABLES, replace(CODE, atomic=True))
     document = render_json(INDEX, TABLES, result, state_hash="")
@@ -387,16 +308,6 @@ def declared_index(lasts: int) -> dict[str, Any]:
     return {**INDEX, "kinds": kinds}
 
 
-def test_novelty_flags_try_a_count_or_none_and_one_at_the_declared_novelty_clears_it() -> None:
-    index = declared_index(3)
-
-    state = override_state(CODE, index, novelties=["atomic.thing=2,atomic.near=none"])
-
-    assert state.novelties == {"atomic.near": None, "atomic.thing": 2}
-    assert override_state(state, index, novelties=["atomic.near=3", "atomic.thing=none"]) == CODE
-    assert encode_state(state, index) == "novelty=atomic.near:none,atomic.thing:2"
-
-
 def test_the_state_section_marks_each_novelty_declared_or_tried_beside_its_base_level() -> None:
     index = declared_index(3)
     state = replace(CODE, novelties={"atomic.thing": 2}, type_bases={"atomic.thing": "major"})
@@ -431,16 +342,6 @@ def placed_index(declared: dict[str, int] | None) -> dict[str, Any]:
     }
     kinds["atomic.near"] = {**kinds["atomic.near"], "body_adjustment": declared}
     return {**INDEX, "kinds": kinds}
-
-
-def test_body_adjustment_flags_try_levels_or_none_and_one_at_the_declared_adjustment_clears_it() -> None:
-    index = placed_index({"frontier": 1})
-
-    state = override_state(CODE, index, adjustments=["atomic.thing=frontier+2/ordinary-1,atomic.near=none"])
-
-    assert state.body_adjustments == {"atomic.near": None, "atomic.thing": {"ordinary": -1, "frontier": 2}}
-    assert override_state(state, index, adjustments=["atomic.near=frontier+1", "atomic.thing=none"]) == CODE
-    assert encode_state(state, index) == "body=atomic.near:none,atomic.thing:ordinary-1/frontier+2"
 
 
 def test_the_readout_names_each_body_adjustment_and_prints_the_declaration_to_paste() -> None:

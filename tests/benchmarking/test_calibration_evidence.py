@@ -21,8 +21,7 @@ from tinarrative.benchmarking.calibration.evidence import (
     evidence_block,
     parse_principles,
 )
-from tinarrative.benchmarking.calibration.readout import override_state
-from tinarrative.benchmarking.calibration.state import default_state, encode_state
+from tinarrative.benchmarking.calibration.state import StateFlags, encode_state, report_state
 from tinarrative.benchmarking.calibration.themes import Theme
 from tinarrative.model.principles import Principle
 
@@ -51,7 +50,7 @@ def block(
 ) -> str:
     found = rows()
     index = index_of(found, drafts=drafts)
-    state = override_state(default_state(index), index, bases=list(bases), **flags)
+    state = report_state(None, StateFlags(type_bases=list(bases), **flags), index)
     return evidence_block(
         index,
         {"c": found},
@@ -118,7 +117,7 @@ def test_a_changed_scaling_touches_its_measure_its_kinds_and_shows_in_the_change
 def test_the_state_section_carries_the_hash() -> None:
     found = rows()
     index = index_of(found)
-    state = override_state(default_state(index), index, bases=list(TRIED))
+    state = report_state(None, StateFlags(type_bases=list(TRIED)), index)
 
     assert f"`{encode_state(state, index)}`" in section(block(), "### State")
 
@@ -186,7 +185,7 @@ def test_a_context_rule_switched_off_touches_its_type_and_the_snippet_says_to_re
     index = index_of(found)
     ruled = next(iter(index["kinds"]))
     index["kinds"][ruled] = {**index["kinds"][ruled], "rule": "judged"}
-    state = override_state(default_state(index), index, rules_off=[ruled])
+    state = report_state(None, StateFlags(rules_off=[ruled]), index)
     text = evidence_block(
         index,
         {"c": found},
@@ -207,7 +206,7 @@ def test_a_tried_novelty_touches_its_type_and_the_snippet_states_it() -> None:
     found = rows()
     index = index_of(found)
     novel = next(iter(index["kinds"]))
-    state = override_state(default_state(index), index, novelties=[f"{novel}=3"])
+    state = report_state(None, StateFlags(novelties=[f"{novel}=3"]), index)
     text = evidence_block(
         index,
         {"c": found},

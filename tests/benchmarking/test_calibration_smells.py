@@ -14,9 +14,8 @@ from tests.benchmarking.test_calibration_must_tell import event, index_of
 from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
 from tinarrative.benchmarking.calibration.must_tell import MustTellInputs, parse_list, shift_months
-from tinarrative.benchmarking.calibration.readout import override_state
 from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS, SMELL_THRESHOLDS
-from tinarrative.benchmarking.calibration.state import default_state
+from tinarrative.benchmarking.calibration.state import StateFlags, default_state, report_state
 from tinarrative.benchmarking.calibration.themes import Theme
 from tinarrative.benchmarking.calibration.views import ViewError, render_views, themed_state
 
@@ -53,7 +52,7 @@ def views(
 ) -> dict[str, Any]:
     index = index_of(rows)
     tables = {"c": rows}
-    state = override_state(default_state(index), index, bases=list(bases), types=list(types))
+    state = report_state(None, StateFlags(type_bases=list(bases), types=list(types)), index)
     if themes:
         state = themed_state(state, themes, tables)
     lists = MustTellInputs(lists={"c": None if text is None else parse_list(text, "c")})

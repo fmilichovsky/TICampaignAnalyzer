@@ -32,9 +32,8 @@ from tinarrative.benchmarking.calibration.must_tell import (
     load_inputs,
     parse_list,
 )
-from tinarrative.benchmarking.calibration.readout import override_state
 from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS, UNEXAMINED_SETTINGS, ReportSettings
-from tinarrative.benchmarking.calibration.state import default_state
+from tinarrative.benchmarking.calibration.state import StateFlags, default_state, report_state
 from tinarrative.benchmarking.calibration.views import TIERS, ViewError, render_views
 
 GOLDEN = FIXTURES_ROOT / "benchmarking" / "calibration_must_tell"
@@ -166,7 +165,7 @@ def inputs(text: str = LIST, player: str | None = "the Resistance") -> MustTellI
 def view(text: str = LIST, *, bases: tuple[str, ...] = (), rows: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     chosen = table() if rows is None else rows
     index = index_of(chosen)
-    state = override_state(default_state(index), index, bases=list(bases))
+    state = report_state(None, StateFlags(type_bases=list(bases)), index)
     document = calibration_document(index, {"c": chosen}, None, state, views=("must-tell",), must_tell=inputs(text))
     return document
 
@@ -546,7 +545,7 @@ def events_listed(document: dict[str, Any]) -> set[str]:
 def events_document(rows: list[dict[str, Any]], *, atomic: bool = True, **flags: Any) -> dict[str, Any]:
     """The events view of ``rows``, with the atomic rows asked for unless ``atomic`` is false."""
     index = index_of(rows)
-    state = replace(override_state(default_state(index), index, bases=["nation.expansion=major"]), atomic=atomic)
+    state = replace(report_state(None, StateFlags(type_bases=["nation.expansion=major"]), index), atomic=atomic)
     return calibration_document(index, {"c": rows}, None, state, views=("events",), **flags)
 
 

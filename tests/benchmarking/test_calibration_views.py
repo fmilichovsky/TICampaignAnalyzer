@@ -30,9 +30,8 @@ from tests.golden import AssertGolden
 from tinarrative.benchmarking.calibration.counting import campaign_periods, row_tiers
 from tinarrative.benchmarking.calibration.events_view import EVENTS_CAP
 from tinarrative.benchmarking.calibration.periods import SpanSettings
-from tinarrative.benchmarking.calibration.readout import override_state
 from tinarrative.benchmarking.calibration.replay import replay
-from tinarrative.benchmarking.calibration.state import default_state
+from tinarrative.benchmarking.calibration.state import StateFlags, Tried, build_state, default_state, report_state
 from tinarrative.benchmarking.calibration.themes import Theme, ThemeFile, ThemesError
 from tinarrative.benchmarking.calibration.views import (
     TIERS,
@@ -154,7 +153,7 @@ def test_the_period_view_counts_every_period_with_deltas_only_away_from_the_code
     tables = {"c": rows}
     index = index_of(tables)
     code = calibration_document(index, tables, None, default_state(index), views=("period",), settings=SETTINGS)
-    lowered = override_state(default_state(index), index, bases=[f"{SECOND}=minor"])
+    lowered = report_state(None, StateFlags(type_bases=[f"{SECOND}=minor"]), index)
     tried = calibration_document(index, tables, None, lowered, views=("period",), state_hash="h", settings=SETTINGS)
 
     campaign = code["views"]["period"]["campaigns"]["c"]
@@ -174,7 +173,7 @@ def test_the_text_views_are_current(name: str, assert_golden: AssertGolden) -> N
     index = index_of(tables)
     state = default_state(index)
     if name == "lowered":
-        state = override_state(state, index, bases=[f"{SECOND}=minor"])
+        state = build_state(state, index, Tried(type_bases={SECOND: "minor"}))
     document = calibration_document(
         index, tables, None, state, views=("period", "tiers"), state_hash=name, settings=SETTINGS
     )
@@ -292,7 +291,7 @@ def test_a_top_level_event_a_context_rule_decides_names_the_rule() -> None:
 def test_the_events_view_shows_the_code_level_beside_the_tried_one_and_filters() -> None:
     tables = {"c": events_table()}
     index = index_of(tables)
-    lowered = override_state(default_state(index), index, bases=[f"{FIRST}=minor"])
+    lowered = report_state(None, StateFlags(type_bases=[f"{FIRST}=minor"]), index)
     document = calibration_document(index, tables, None, lowered, views=("events",), settings=SETTINGS)
     found = events_of(document)
 
@@ -511,7 +510,7 @@ def test_the_deciders_view_counts_evidence_cited_only_by_a_member() -> None:
 def test_the_deciders_view_follows_the_type_filter_and_shows_deltas(assert_golden: AssertGolden) -> None:
     tables = {"c": member_evidence_table()}
     index = index_of(tables)
-    lowered = override_state(default_state(index), index, bases=["atomic.strong=minor"])
+    lowered = report_state(None, StateFlags(type_bases=["atomic.strong=minor"]), index)
     every = calibration_document(
         index, tables, None, lowered, views=("deciders",), state_hash="lowered", settings=SETTINGS
     )

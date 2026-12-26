@@ -10,7 +10,7 @@ import math
 import threading
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final, Literal, TypedDict
 
@@ -22,12 +22,13 @@ from tinarrative.benchmarking.calibration.state import (
     adjustments_of,
     check_state,
     code_scaling,
-    default_state,
     novelties_of,
     scaling_order,
     switched_adjustments,
     switched_novelties,
     switched_types,
+    with_draft_bases,
+    with_every_rule_on,
 )
 from tinarrative.benchmarking.calibration.table import SCHEMA_VERSION as SCHEMA_VERSION
 from tinarrative.benchmarking.calibration.table import ReplayError, read_campaign, read_index, reason_entry
@@ -473,14 +474,14 @@ class Prepared:
 
     def _replay(self, state: CalibrationState, *, unfiltered: bool) -> tuple[Replay, Unfiltered | None]:
         index = self.index
-        state = _with_bases(index, state)
+        state = with_draft_bases(state, index)
         check_state(state, index, campaigns=self.plans)
         unknown = sorted(set(state.types) - self.types)
         if unknown:
             raise CalibrationStateError(f"unknown event type(s) in the filter: {', '.join(unknown)}")
         if state.rules_off:
             result, unfiltered_result = self._without_rules(state.rules_off)._replay(
-                replace(state, rules_off=()), unfiltered=unfiltered
+                with_every_rule_on(state), unfiltered=unfiltered
             )
             result["state"]["rules_off"] = sorted(state.rules_off)
             return result, unfiltered_result
@@ -797,12 +798,6 @@ def _adjustment_key(state: CalibrationState, index: Mapping[str, Any]) -> tuple[
 
 def _event(item: _Scored) -> EventResult:
     return {"id": item.row["id"], "score": item.score, "level": item.level, "decided_by": item.decided_by}
-
-
-def _with_bases(index: Mapping[str, Any], state: CalibrationState) -> CalibrationState:
-    if state.bases:
-        return state
-    return replace(state, bases=default_state(index).bases)
 
 
 def unruled_row(index: Mapping[str, Any], row: Row) -> Row:

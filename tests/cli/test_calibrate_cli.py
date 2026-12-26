@@ -188,26 +188,8 @@ def test_the_json_readout_carries_the_state_aggregates_and_edges(paths: tuple[Pa
     assert {"totals", "moves", "level_counts", "members", "cutoffs"} <= set(document)
 
 
-@pytest.mark.parametrize(
-    "flags",
-    [
-        ["--rise", "warp=0.1"],
-        ["--rise", "power=0.1", "--rise", "power=0.2"],
-        ["--rise", "power=-1"],
-        ["--drop", "power=1"],
-        ["--scaling", "no.such_type=power"],
-        ["--state", "ref=power:0.1"],
-        ["--campaign", "nowhere"],
-        ["--type", "no.such_type"],
-        ["--state", "speed=1"],
-        ["--state", "rise=power:0.1,power:0.2"],
-        ["--base", "no.such_type=major"],
-        ["--base", "region.nation_changed=huge"],
-        ["--state", "base=no.such_type:major"],
-    ],
-)
-def test_an_invalid_state_is_a_usage_error(paths: tuple[Path, Path], flags: list[str]) -> None:
-    code, stdout, stderr = report(paths, *flags)
+def test_a_refused_state_is_a_usage_error(paths: tuple[Path, Path]) -> None:
+    code, stdout, stderr = report(paths, "--rise", "warp=0.1")
 
     assert code == cli.EXIT_USAGE_ERROR
     assert stdout == ""

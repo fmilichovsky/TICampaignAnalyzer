@@ -1237,23 +1237,20 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
         return failed
     try:
         index, tables, drafts = calibration_replay.load(out)
-        state = (
-            calibration_state.decode_state(cast(str, args.state), index)
-            if args.state is not None
-            else calibration_state.default_state(index)
-        )
-        state = calibration_readout.override_state(
-            state,
+        state = calibration_state.report_state(
+            cast("str | None", args.state),
+            calibration_state.StateFlags(
+                rises=cast("list[str] | None", args.rise) or [],
+                drops=cast("list[str] | None", args.drop) or [],
+                scalings=cast("list[str] | None", args.scaling) or [],
+                campaigns=cast("list[str] | None", args.campaign) or [],
+                types=cast("list[str] | None", args.type) or [],
+                type_bases=cast("list[str] | None", args.base) or [],
+                rules_off=cast("list[str] | None", args.rule_off) or [],
+                novelties=cast("list[str] | None", args.novelty) or [],
+                body_adjustments=cast("list[str] | None", args.body_adjustment) or [],
+            ),
             index,
-            rises=cast("list[str] | None", args.rise) or [],
-            drops=cast("list[str] | None", args.drop) or [],
-            scalings=cast("list[str] | None", args.scaling) or [],
-            campaigns=cast("list[str] | None", args.campaign) or [],
-            types=cast("list[str] | None", args.type) or [],
-            bases=cast("list[str] | None", args.base) or [],
-            rules_off=cast("list[str] | None", args.rule_off) or [],
-            novelties=cast("list[str] | None", args.novelty) or [],
-            adjustments=cast("list[str] | None", args.body_adjustment) or [],
         )
         campaigns = state.campaigns
         sources = calibration_views.Sources(
@@ -1342,7 +1339,9 @@ def _run_benchmark_calibrate_finalize(args: argparse.Namespace) -> int:
     path = samples / campaign / MUST_TELL_FILE
     try:
         index, tables, drafts = calibration_replay.load(cast(Path, args.out))
-        state = calibration_readout.override_state(calibration_state.default_state(index), index, campaigns=[campaign])
+        state = calibration_state.build_state(
+            calibration_state.default_state(index), index, calibration_state.Tried(campaigns=(campaign,))
+        )
         if not path.is_file():
             raise MustTellError(f"{campaign} has no {MUST_TELL_FILE}")
         inputs = load_must_tell(samples, [campaign])

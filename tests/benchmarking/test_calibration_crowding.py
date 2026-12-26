@@ -14,8 +14,7 @@ from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
 from tinarrative.benchmarking.calibration.crowding import CROWD_CAP, render_crowding
 from tinarrative.benchmarking.calibration.must_tell import MustTellInputs
-from tinarrative.benchmarking.calibration.readout import override_state
-from tinarrative.benchmarking.calibration.state import default_state
+from tinarrative.benchmarking.calibration.state import StateFlags, report_state
 from tinarrative.benchmarking.calibration.views import ViewError, render_views
 
 GOLDEN = FIXTURES_ROOT / "benchmarking" / "calibration_crowding"
@@ -82,7 +81,7 @@ def document(
 ) -> dict[str, Any]:
     found = rows()
     index = index_of(found)
-    state = override_state(default_state(index), index, bases=list(bases), types=list(types))
+    state = report_state(None, StateFlags(type_bases=list(bases), types=list(types)), index)
     kwargs.setdefault("period", "year")
     return calibration_document(index, {"c": found}, None, state, views=views, must_tell=inputs(LIST), **kwargs)
 
@@ -162,7 +161,7 @@ def test_the_view_is_empty_at_the_codes_state_and_says_so() -> None:
 def test_a_campaign_without_a_list_has_no_best_matches_and_the_view_needs_the_lists() -> None:
     found = rows()
     index = index_of(found)
-    state = override_state(default_state(index), index, bases=list(TRIED))
+    state = report_state(None, StateFlags(type_bases=list(TRIED)), index)
 
     with pytest.raises(ViewError, match="no must-tell lists"):
         calibration_document(index, {"c": found}, None, state, views=("crowding",))

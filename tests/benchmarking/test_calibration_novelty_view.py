@@ -9,8 +9,7 @@ from typing import Any
 from tests.benchmarking.calibration_support import calibration_document, hand_built_index, row, synthetic_kinds
 from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
-from tinarrative.benchmarking.calibration.readout import override_state
-from tinarrative.benchmarking.calibration.state import default_state
+from tinarrative.benchmarking.calibration.state import StateFlags, default_state, report_state
 from tinarrative.benchmarking.calibration.views import render_views
 
 GOLDEN = FIXTURES_ROOT / "benchmarking" / "calibration_novelty"
@@ -93,7 +92,7 @@ def test_the_type_filter_narrows_the_view() -> None:
 
 def test_the_text_and_json_views_are_current(assert_golden: AssertGolden) -> None:
     index, tables = build({"one": 5, "two": 2}, 3)
-    state = override_state(default_state(index), index, novelties=[f"{NOVEL}=6"])
+    state = report_state(None, StateFlags(novelties=[f"{NOVEL}=6"]), index)
     document = calibration_document(index, tables, None, state, views=("novelty",), state_hash="novelty")
 
     assert_golden(render_views(document), GOLDEN / "tried.txt")
