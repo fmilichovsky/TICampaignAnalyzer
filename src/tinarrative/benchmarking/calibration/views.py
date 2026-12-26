@@ -32,7 +32,7 @@ from tinarrative.benchmarking.calibration.novelty_view import NOVELTY
 from tinarrative.benchmarking.calibration.period_view import PERIOD
 from tinarrative.benchmarking.calibration.periods import SpanSettings, period_bounds
 from tinarrative.benchmarking.calibration.place_view import PLACE
-from tinarrative.benchmarking.calibration.replay import SCHEMA_VERSION, ReplayState
+from tinarrative.benchmarking.calibration.replay import SCHEMA_VERSION, CalibrationState
 from tinarrative.benchmarking.calibration.theme_view import THEME
 from tinarrative.benchmarking.calibration.themes import Theme, select_themes
 from tinarrative.benchmarking.calibration.tiers_view import TIERS_VIEW
@@ -98,7 +98,7 @@ def parse_tiers(values: Sequence[str]) -> tuple[str, ...]:
     return tuple(tier for tier in TIERS if tier in chosen)
 
 
-def refuse_type_filter(views: Sequence[str], state: ReplayState) -> None:
+def refuse_type_filter(views: Sequence[str], state: CalibrationState) -> None:
     """``ViewError`` when ``state`` filters event types and one of ``views`` cannot apply the filter. The command line
     checks this; the evidence block reads the must-tell view beside a filtered state on purpose."""
     untyped = [view for view in views if view in UNTYPED_VIEWS]
@@ -123,7 +123,7 @@ def _names(views: Sequence[str]) -> str:
     return views[0] if len(views) == 1 else f"{', '.join(views[:-1])} and {views[-1]}"
 
 
-def themed_state(state: ReplayState, themes: Sequence[Theme], tables: Tables) -> ReplayState:
+def themed_state(state: CalibrationState, themes: Sequence[Theme], tables: Tables) -> CalibrationState:
     """``state`` filtered to the event types of ``themes`` that some row of ``tables`` has, narrowed by the types it
     already filters to. ``ViewError`` when no event type is left, as an empty filter would count every type."""
     present = {row["type"] for rows in tables.values() for row in rows}
@@ -172,7 +172,7 @@ class Request:
     index: Mapping[str, Any]
     tables: Tables
     drafts: Tables | None
-    state: ReplayState
+    state: CalibrationState
     views: tuple[str, ...]
     sources: Sources = dataclass_field(default_factory=Sources)
     given: Given = Given()
@@ -210,7 +210,7 @@ def parse_request(
     index: Mapping[str, Any],
     tables: Tables,
     drafts: Tables | None,
-    state: ReplayState,
+    state: CalibrationState,
     *,
     sources: Sources | None = None,
     settings: SpanSettings | None = None,
@@ -298,7 +298,7 @@ def document(request: Request, *, state_hash: str = "") -> dict[str, Any]:
     }
 
 
-def _atomic_types(tables: Tables, state: ReplayState) -> list[str]:
+def _atomic_types(tables: Tables, state: CalibrationState) -> list[str]:
     """The filtered types no narrative row has, which a view listing narrative rows only leaves empty; none when the
     atomic rows are asked for."""
     if state.atomic:

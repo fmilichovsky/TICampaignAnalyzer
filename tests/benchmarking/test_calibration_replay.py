@@ -33,10 +33,10 @@ from tests.benchmarking.calibration_support import (
 )
 from tests.fixtures import fixture_path
 from tinarrative.benchmarking.calibration.replay import (
+    CalibrationState,
+    CalibrationStateError,
     Replay,
     ReplayError,
-    ReplayState,
-    ReplayStateError,
     cutoff_steps,
     decode_state,
     default_state,
@@ -198,7 +198,7 @@ def test_totals_and_moves_count_the_moved_rows_most_first_and_follow_the_type_fi
     assert list(filtered["campaigns"]["one"]["level_counts"]) == ["atomic.b"]
     assert len(filtered["campaigns"]["one"]["events"]) == len(rows)
 
-    with pytest.raises(ReplayStateError, match="unknown event type"):
+    with pytest.raises(CalibrationStateError, match="unknown event type"):
         run(rows, types=("atomic.none",))
 
 
@@ -279,7 +279,7 @@ def test_the_default_state_encodes_to_an_empty_hash() -> None:
 
 
 def test_a_state_round_trips_through_its_hash_in_a_stable_key_order() -> None:
-    state = ReplayState(
+    state = CalibrationState(
         rises={**CODE.rises, "hab": 0.00002, "power": 0.002},
         campaigns=("two",),
         types=("war.arc", "faction.takeover"),
@@ -299,7 +299,7 @@ def test_asking_for_atomic_rows_round_trips_through_the_hash_before_the_focus() 
 
     assert encode_state(state, INDEX) == "atomic=yes&focus=hab"
     assert decode_state("focus=hab&atomic=yes", INDEX) == state
-    with pytest.raises(ReplayStateError, match="atomic=yes"):
+    with pytest.raises(CalibrationStateError, match="atomic=yes"):
         decode_state("atomic=no", INDEX)
 
 
@@ -370,18 +370,18 @@ def test_a_number_is_written_in_its_shortest_positional_digits_that_decode_back(
 
 @pytest.mark.parametrize(("text", "message"), INVALID_HASHES)
 def test_an_invalid_hash_fails_with_a_clear_error(text: str, message: str) -> None:
-    with pytest.raises(ReplayStateError, match=message):
+    with pytest.raises(CalibrationStateError, match=message):
         decode_state(text, INDEX)
 
 
 def test_a_state_that_misses_a_measure_or_names_an_unknown_campaign_is_rejected() -> None:
     missing = {name: value for name, value in CODE.rises.items() if name != "power"}
 
-    with pytest.raises(ReplayStateError, match="exactly the scalings"):
+    with pytest.raises(CalibrationStateError, match="exactly the scalings"):
         replay(INDEX, {"one": [], "two": []}, replace(CODE, rises=missing))
-    with pytest.raises(ReplayStateError, match="below"):
+    with pytest.raises(CalibrationStateError, match="below"):
         replay(INDEX, {"one": [], "two": []}, replace(CODE, drops={"power": 1.0}))
-    with pytest.raises(ReplayStateError, match="unknown campaign"):
+    with pytest.raises(CalibrationStateError, match="unknown campaign"):
         replay(INDEX, {"one": []}, CODE)
 
 
@@ -474,9 +474,9 @@ def test_a_draft_row_of_no_declared_draft_is_rejected() -> None:
 
 
 def test_a_state_needs_one_level_base_per_draft() -> None:
-    with pytest.raises(ReplayStateError, match="a base for exactly the draft shares"):
+    with pytest.raises(CalibrationStateError, match="a base for exactly the draft shares"):
         run_drafts(bases={"held": "major"})
-    with pytest.raises(ReplayStateError, match="must be a level"):
+    with pytest.raises(CalibrationStateError, match="must be a level"):
         run_drafts(bases={"held": "huge", "moved": "minor"})
 
 
@@ -490,7 +490,7 @@ def test_the_draft_bases_round_trip_through_the_hash() -> None:
     assert decode_state(text, DRAFT_INDEX) == state
     assert encode_state(code, DRAFT_INDEX) == ""
     for bad, message in [("base=held:huge", "must be a level"), ("base=held:major,held:minor", "repeated")]:
-        with pytest.raises(ReplayStateError, match=message):
+        with pytest.raises(CalibrationStateError, match=message):
             decode_state(bad, DRAFT_INDEX)
 
 
@@ -623,9 +623,9 @@ def test_the_type_bases_round_trip_through_the_hash_sorted_after_the_drafts() ->
 def test_a_state_switching_an_unknown_type_or_to_no_level_is_rejected() -> None:
     rows = based_rows()
 
-    with pytest.raises(ReplayStateError, match="unknown event type"):
+    with pytest.raises(CalibrationStateError, match="unknown event type"):
         run_based(rows, type_bases={"atomic.none": "major"})
-    with pytest.raises(ReplayStateError, match="must be a level"):
+    with pytest.raises(CalibrationStateError, match="must be a level"):
         run_based(rows, type_bases={"atomic.thing": "huge"})
 
 
@@ -676,7 +676,7 @@ def test_a_switched_off_rule_is_in_the_state_the_hash_and_refused_for_an_unruled
     assert "rule=atomic.judged" in encode_state(state, index).split("&")
     assert decode_state(encode_state(state, index), index) == state
     for refused in (("atomic.plain",), ("no.such",), ("atomic.judged", "atomic.judged")):
-        with pytest.raises(ReplayStateError):
+        with pytest.raises(CalibrationStateError):
             replay(index, {"one": rows}, replace(default_state(index), rules_off=refused))
 
 
@@ -794,7 +794,7 @@ def test_a_tried_body_adjustment_round_trips_through_the_hash_and_the_codes_stat
     ],
 )
 def test_an_invalid_tried_body_adjustment_in_the_hash_is_refused(text: str, message: str) -> None:
-    with pytest.raises(ReplayStateError, match=message):
+    with pytest.raises(CalibrationStateError, match=message):
         decode_state(text, placed_index(placed_rows(), None))
 
 
@@ -809,7 +809,7 @@ def test_an_invalid_tried_body_adjustment_in_the_hash_is_refused(text: str, mess
     ],
 )
 def test_an_invalid_tried_body_adjustment_in_a_state_is_refused(adjustment: Any, message: str) -> None:
-    with pytest.raises(ReplayStateError, match=message):
+    with pytest.raises(CalibrationStateError, match=message):
         run_placed(placed_rows(), None, body_adjustments={PLACED: adjustment})
 
 
@@ -954,16 +954,16 @@ def test_a_tried_novelty_round_trips_through_the_hash_and_the_codes_state_keeps_
     ],
 )
 def test_an_invalid_tried_novelty_in_the_hash_is_refused(text: str, message: str) -> None:
-    with pytest.raises(ReplayStateError, match=message):
+    with pytest.raises(CalibrationStateError, match=message):
         decode_state(text, novel_index(novel_rows(), None))
 
 
 @pytest.mark.parametrize("lasts", [0, -2, 1.5, True, "3"])
 def test_an_invalid_tried_novelty_in_a_state_is_refused(lasts: Any) -> None:
-    with pytest.raises(ReplayStateError, match="positive whole number"):
+    with pytest.raises(CalibrationStateError, match="positive whole number"):
         run_novel(novel_rows(), None, novelties={NOVEL: lasts})
 
 
 def test_a_novelty_tried_on_an_unknown_type_is_refused() -> None:
-    with pytest.raises(ReplayStateError, match="unknown event type"):
+    with pytest.raises(CalibrationStateError, match="unknown event type"):
         run_novel(novel_rows(), None, novelties={"no.such": 3})

@@ -22,7 +22,7 @@ from urllib.parse import unquote, urlsplit
 from tinarrative.benchmarking.calibration import readout
 from tinarrative.benchmarking.calibration import replay as calibration
 from tinarrative.benchmarking.calibration.drafts import draft_name
-from tinarrative.benchmarking.calibration.replay import ReplayError, ReplayState, ReplayStateError
+from tinarrative.benchmarking.calibration.replay import CalibrationState, CalibrationStateError, ReplayError
 from tinarrative.benchmarking.calibration.table import CalibrationTableError, read_index
 from tinarrative.model.events import Significance
 
@@ -156,7 +156,7 @@ def answer(
             else state_from_values(asked["state"], index)
         )
         result, unfiltered = prepared.replay_with_unfiltered(state)
-    except ReplayStateError as failure:
+    except CalibrationStateError as failure:
         error = str(failure)
         state = calibration.default_state(index)
         result, unfiltered = prepared.replay_with_unfiltered(state)
@@ -223,19 +223,19 @@ def meta(index: Mapping[str, Any], drafts: Tables) -> dict[str, Any]:
     }
 
 
-def state_from_values(values: Any, index: Mapping[str, Any]) -> ReplayState:
+def state_from_values(values: Any, index: Mapping[str, Any]) -> CalibrationState:
     """The state the page's controls give, as ``StateResult`` writes it; keys left out keep the code's.
 
-    Raises ``ReplayStateError`` for a value of the wrong shape, an unknown scaling, campaign, draft or type, a focus
-    naming no scaling of the state, a share that is not a positive number, a drop share not below its rise share, a
-    type reassigned across measures, a base that is not a level, a novelty that is neither a positive whole number of
-    occurrences nor null, a body adjustment ``validate_adjustments`` refuses, or an ``atomic`` that is not a
+    Raises ``CalibrationStateError`` for a value of the wrong shape, an unknown scaling, campaign, draft or type,
+    a focus naming no scaling of the state, a share that is not a positive number, a drop share not below its rise
+    share, a type reassigned across measures, a base that is not a level, a novelty that is neither a positive whole
+    number of occurrences nor null, a body adjustment ``validate_adjustments`` refuses, or an ``atomic`` that is not a
     boolean. The filter's types are checked by ``replay``.
     """
     if not isinstance(values, dict):
-        raise ReplayStateError("the state is not an object")
+        raise CalibrationStateError("the state is not an object")
     if "references" in values:
-        raise ReplayStateError(calibration.REFERENCE_RETIRED)
+        raise CalibrationStateError(calibration.REFERENCE_RETIRED)
     known = {
         "rises",
         "drops",
@@ -252,38 +252,42 @@ def state_from_values(values: Any, index: Mapping[str, Any]) -> ReplayState:
     }
     unknown = sorted(set(values) - known)
     if unknown:
-        raise ReplayStateError(f"unknown state key(s): {', '.join(unknown)}")
+        raise CalibrationStateError(f"unknown state key(s): {', '.join(unknown)}")
     default = calibration.default_state(index)
     levels = list(index["constants"]["level_bands"])
     reassigned = _mapping(values.get("scalings", {}), "scalings")
     if not all(isinstance(name, str) for name in reassigned.values()):
-        raise ReplayStateError("the state's scalings do not name scalings")
+        raise CalibrationStateError("the state's scalings do not name scalings")
     shares: dict[str, dict[str, float]] = {}
     for what in ("rises", "drops"):
         shares[what] = {}
         for name, number in _mapping(values.get(what, {}), what).items():
             if isinstance(number, bool) or not isinstance(number, int | float) or not math.isfinite(number):
-                raise ReplayStateError(f"the {what[:-1]} share of {name} must be a positive number, not {number!r}")
+                raise CalibrationStateError(
+                    f"the {what[:-1]} share of {name} must be a positive number, not {number!r}"
+                )
             shares[what][name] = float(number)
     campaigns = _names(values.get("campaigns", list(default.campaigns)), "campaigns")
     unknown = [name for name in campaigns if name not in index["campaigns"]]
     if unknown:
-        raise ReplayStateError(f"unknown campaign(s): {', '.join(unknown)} (known: {', '.join(index['campaigns'])})")
+        raise CalibrationStateError(
+            f"unknown campaign(s): {', '.join(unknown)} (known: {', '.join(index['campaigns'])})"
+        )
     bases = dict(default.bases)
     for name, level in _mapping(values.get("bases", {}), "bases").items():
         if name not in bases:
-            raise ReplayStateError(f"unknown draft share {name!r}")
+            raise CalibrationStateError(f"unknown draft share {name!r}")
         if level not in levels:
-            raise ReplayStateError(
+            raise CalibrationStateError(
                 f"the base of draft share {name} must be a level ({', '.join(levels)}), not {level!r}"
             )
         bases[name] = level
     type_bases: dict[str, str] = {}
     for event_type, level in _mapping(values.get("type_bases", {}), "type_bases").items():
         if event_type not in index["kinds"]:
-            raise ReplayStateError(f"unknown event type {event_type!r} among the base levels")
+            raise CalibrationStateError(f"unknown event type {event_type!r} among the base levels")
         if level not in levels:
-            raise ReplayStateError(
+            raise CalibrationStateError(
                 f"the base level of {event_type} must be a level ({', '.join(levels)}), not {level!r}"
             )
         type_bases[event_type] = level
@@ -295,11 +299,11 @@ def state_from_values(values: Any, index: Mapping[str, Any]) -> ReplayState:
     calibration.validate_adjustments(index, adjustments)
     atomic = values.get("atomic", False)
     if not isinstance(atomic, bool):
-        raise ReplayStateError(f"the state's atomic is true or false, not {atomic!r}")
+        raise CalibrationStateError(f"the state's atomic is true or false, not {atomic!r}")
     focus = values.get("focus")
     if focus is not None and not isinstance(focus, str):
-        raise ReplayStateError(f"the focus names a scaling, not {focus!r}")
-    state = ReplayState(
+        raise CalibrationStateError(f"the focus names a scaling, not {focus!r}")
+    state = CalibrationState(
         rises=default.rises,
         drops=default.drops,
         campaigns=tuple(name for name in index["campaigns"] if name in campaigns),
@@ -309,7 +313,7 @@ def state_from_values(values: Any, index: Mapping[str, Any]) -> ReplayState:
     state = calibration.with_scalings(state, index, reassigned)
     state = calibration.with_shares(state, index, rises=shares["rises"], drops=shares["drops"])
     if focus is not None and focus not in state.rises:
-        raise ReplayStateError(f"unknown focus scaling {focus!r} (known: {', '.join(state.rises)})")
+        raise CalibrationStateError(f"unknown focus scaling {focus!r} (known: {', '.join(state.rises)})")
     return replace(
         state,
         focus=focus,
@@ -370,22 +374,22 @@ def _columns(
 
 def _mapping(value: Any, what: str) -> dict[str, Any]:
     if not isinstance(value, dict) or not all(isinstance(key, str) for key in value):
-        raise ReplayStateError(f"the state's {what} is not an object")
+        raise CalibrationStateError(f"the state's {what} is not an object")
     return value
 
 
 def _names(value: Any, what: str) -> list[str]:
     if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
-        raise ReplayStateError(f"the state's {what} is not a list of names")
+        raise CalibrationStateError(f"the state's {what} is not a list of names")
     repeated = sorted({item for item in value if value.count(item) > 1})
     if repeated:
-        raise ReplayStateError(f"{what} repeated in the state: {', '.join(repeated)}")
+        raise CalibrationStateError(f"{what} repeated in the state: {', '.join(repeated)}")
     return value
 
 
 def _string(value: Any) -> str:
     if not isinstance(value, str):
-        raise ReplayStateError("the state hash is not a string")
+        raise CalibrationStateError("the state hash is not a string")
     return value
 
 

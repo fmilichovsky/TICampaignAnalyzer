@@ -13,8 +13,8 @@ from tinarrative.benchmarking.calibration.declaration import Declaration, Printi
 from tinarrative.benchmarking.calibration.replay import (
     LEVELS,
     TIER_NAMES,
+    CalibrationState,
     Replay,
-    ReplayState,
     adjustment_text,
     adjustments_of,
     switched_adjustments,
@@ -22,7 +22,7 @@ from tinarrative.benchmarking.calibration.replay import (
 
 
 def place_view(
-    index: Mapping[str, Any], tables: Tables, state: ReplayState, result: Replay, baseline: Replay
+    index: Mapping[str, Any], tables: Tables, state: CalibrationState, result: Replay, baseline: Replay
 ) -> dict[str, Any]:
     """Per event type with a place reading and a body adjustment, declared by its kind or tried in ``state``, sorted
     by type: the adjustment at ``state`` (``None`` for one tried away) and as its kind declares, and per campaign the

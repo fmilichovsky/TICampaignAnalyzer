@@ -17,10 +17,10 @@ from tinarrative.benchmarking.calibration.coverage import Tables, coverage
 from tinarrative.benchmarking.calibration.drafts import draft_name
 from tinarrative.benchmarking.calibration.replay import (
     SCHEMA_VERSION,
+    CalibrationState,
+    CalibrationStateError,
     Neighbour,
     Replay,
-    ReplayState,
-    ReplayStateError,
     adjustment_text,
     code_scaling,
     number_text,
@@ -42,7 +42,7 @@ _NUMBER = re.compile(r"(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?", re.ASCII)
 
 
 def override_state(
-    state: ReplayState,
+    state: CalibrationState,
     index: Mapping[str, Any],
     *,
     rises: Sequence[str] = (),
@@ -54,13 +54,13 @@ def override_state(
     rules_off: Sequence[str] = (),
     novelties: Sequence[str] = (),
     adjustments: Sequence[str] = (),
-) -> ReplayState:
+) -> CalibrationState:
     """``state`` with the report's flags applied; each flag value is a comma-separated list, and repeats accumulate.
 
     ``scalings`` (``TYPE=SCALING``, the type's own name to split it off) reassign the named types first, so a split
     scaling can take ``rises`` and ``drops`` (``SCALING=VALUE``), which change the named scalings only; given
     ``campaigns`` or ``types`` replace the state's. ``bases`` (``TYPE=LEVEL``) switch the named event types only, and
-    one at the code's base level clears its switch. Raises ``ReplayStateError`` for an unknown or repeated scaling,
+    one at the code's base level clears its switch. Raises ``CalibrationStateError`` for an unknown or repeated scaling,
     campaign or switched type, a share that is not a positive number, a drop share not below its rise share, a type
     reassigned across measures, a base level that is not a level and a ``rules_off`` type (``TYPE``, each switching
     its context rule off) that is unknown, repeated or without a rule, and a ``novelties`` type (``TYPE=OCCURRENCES``,
@@ -73,11 +73,11 @@ def override_state(
     for item in _items(scalings):
         event_type, separator, name = item.partition("=")
         if not separator or not name:
-            raise ReplayStateError(f"--scaling {item!r} is not TYPE=SCALING")
+            raise CalibrationStateError(f"--scaling {item!r} is not TYPE=SCALING")
         if event_type not in index["kinds"]:
-            raise ReplayStateError(f"unknown event type {event_type!r} (known: the table's event types)")
+            raise CalibrationStateError(f"unknown event type {event_type!r} (known: the table's event types)")
         if event_type in reassigned:
-            raise ReplayStateError(f"event type {event_type!r} is given twice")
+            raise CalibrationStateError(f"event type {event_type!r} is given twice")
         reassigned[event_type] = name
     if reassigned:
         state = with_scalings(state, index, reassigned)
@@ -87,29 +87,29 @@ def override_state(
         unknown = [name for name in names if name not in index["campaigns"]]
         if unknown:
             known = ", ".join(index["campaigns"])
-            raise ReplayStateError(f"unknown campaign(s): {', '.join(unknown)} (known: {known})")
+            raise CalibrationStateError(f"unknown campaign(s): {', '.join(unknown)} (known: {known})")
         repeated = sorted({name for name in names if names.count(name) > 1})
         if repeated:
-            raise ReplayStateError(f"campaign(s) given twice: {', '.join(repeated)}")
+            raise CalibrationStateError(f"campaign(s) given twice: {', '.join(repeated)}")
         state = replace(state, campaigns=tuple(name for name in index["campaigns"] if name in names))
     if types:
         names = _items(types)
         repeated = sorted({name for name in names if names.count(name) > 1})
         if repeated:
-            raise ReplayStateError(f"type(s) given twice: {', '.join(repeated)}")
+            raise CalibrationStateError(f"type(s) given twice: {', '.join(repeated)}")
         state = replace(state, types=tuple(sorted(names)))
     levels = list(index["constants"]["level_bands"])
     tried: dict[str, str] = {}
     for item in _items(bases):
         event_type, separator, level = item.partition("=")
         if not separator:
-            raise ReplayStateError(f"--base {item!r} is not TYPE=LEVEL")
+            raise CalibrationStateError(f"--base {item!r} is not TYPE=LEVEL")
         if event_type not in index["kinds"]:
-            raise ReplayStateError(f"unknown event type {event_type!r} (known: the table's event types)")
+            raise CalibrationStateError(f"unknown event type {event_type!r} (known: the table's event types)")
         if event_type in tried:
-            raise ReplayStateError(f"event type {event_type!r} is given twice")
+            raise CalibrationStateError(f"event type {event_type!r} is given twice")
         if level not in levels:
-            raise ReplayStateError(
+            raise CalibrationStateError(
                 f"the base level of {event_type} must be a level ({', '.join(levels)}), not {level!r}"
             )
         tried[event_type] = level
@@ -136,9 +136,9 @@ def _adjustments(values: Sequence[str], index: Mapping[str, Any]) -> dict[str, d
     for item in _items(values):
         event_type, separator, text = item.partition("=")
         if not separator:
-            raise ReplayStateError(f"--body-adjustment {item!r} is not TYPE=TIER+LEVELS/...")
+            raise CalibrationStateError(f"--body-adjustment {item!r} is not TYPE=TIER+LEVELS/...")
         if event_type in tried:
-            raise ReplayStateError(f"event type {event_type!r} is given twice")
+            raise CalibrationStateError(f"event type {event_type!r} is given twice")
         tried[event_type] = parse_adjustment(event_type, text, index)
     return tried
 
@@ -148,9 +148,9 @@ def _novelties(values: Sequence[str], index: Mapping[str, Any]) -> dict[str, int
     for item in _items(values):
         event_type, separator, count = item.partition("=")
         if not separator:
-            raise ReplayStateError(f"--novelty {item!r} is not TYPE=OCCURRENCES")
+            raise CalibrationStateError(f"--novelty {item!r} is not TYPE=OCCURRENCES")
         if event_type in tried:
-            raise ReplayStateError(f"event type {event_type!r} is given twice")
+            raise CalibrationStateError(f"event type {event_type!r} is given twice")
         tried[event_type] = parse_novelty(event_type, count, index)
     return tried
 
@@ -160,12 +160,12 @@ def _shares(values: Sequence[str], what: str) -> dict[str, float]:
     for item in _items(values):
         name, separator, number = item.partition("=")
         if not separator:
-            raise ReplayStateError(f"--{what} {item!r} is not SCALING=VALUE")
+            raise CalibrationStateError(f"--{what} {item!r} is not SCALING=VALUE")
         if name in changed:
-            raise ReplayStateError(f"scaling {name!r} is given twice")
+            raise CalibrationStateError(f"scaling {name!r} is given twice")
         value = float(number) if _NUMBER.fullmatch(number) else math.nan
         if not math.isfinite(value) or value <= 0:
-            raise ReplayStateError(f"the {what} share of {name} must be a positive number, not {number!r}")
+            raise CalibrationStateError(f"the {what} share of {name} must be a positive number, not {number!r}")
         changed[name] = value
     return changed
 

@@ -9,11 +9,11 @@ from typing import Any
 
 from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.declaration import Declaration, Printing, Shared, Traits, no_options
-from tinarrative.benchmarking.calibration.replay import Replay, ReplayState, novelties_of
+from tinarrative.benchmarking.calibration.replay import CalibrationState, Replay, novelties_of
 
 
 def novelty_view(
-    index: Mapping[str, Any], tables: Tables, state: ReplayState, result: Replay, baseline: Replay
+    index: Mapping[str, Any], tables: Tables, state: CalibrationState, result: Replay, baseline: Replay
 ) -> dict[str, Any]:
     """Per event type with a novelty, declared by its kind or tried in ``state``, sorted by type: the occurrences
     its novelty lasts at ``state`` (``None`` for one tried away) and as its kind declares, and per campaign the

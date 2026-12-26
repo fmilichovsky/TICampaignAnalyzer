@@ -14,7 +14,7 @@ from tomlkit.items import AoT, Array, Table
 
 from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.must_tell import MUST_TELL_FILE, MustTellError, MustTellInputs, parse_list
-from tinarrative.benchmarking.calibration.replay import ReplayState
+from tinarrative.benchmarking.calibration.replay import CalibrationState
 from tinarrative.benchmarking.calibration.views import Request, Sources, document
 
 
@@ -33,7 +33,7 @@ def list_reader(
     index: Mapping[str, Any],
     tables: Tables,
     drafts: Tables | None,
-    state: ReplayState,
+    state: CalibrationState,
     inputs: MustTellInputs,
     campaign: str,
 ) -> Callable[[str], Mapping[str, Any]]:

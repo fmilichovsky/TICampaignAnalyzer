@@ -12,9 +12,9 @@ from tinarrative.benchmarking.calibration.crowding import render_crowding
 from tinarrative.benchmarking.calibration.must_tell import VERDICTS, MustTellInputs
 from tinarrative.benchmarking.calibration.readout import draft_lines, scaling_changed, snippet
 from tinarrative.benchmarking.calibration.replay import (
+    CalibrationState,
     Replay,
     ReplayError,
-    ReplayState,
     code_scaling,
     replay,
     type_scaling,
@@ -56,7 +56,7 @@ def evidence_block(
     index: Mapping[str, Any],
     tables: Tables,
     drafts: Tables | None,
-    state: ReplayState,
+    state: CalibrationState,
     *,
     state_hash: str,
     must_tell: MustTellInputs,
@@ -110,7 +110,7 @@ def evidence_block(
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
-def _touched(index: Mapping[str, Any], result: Replay, state: ReplayState) -> dict[str, list[str]]:
+def _touched(index: Mapping[str, Any], result: Replay, state: CalibrationState) -> dict[str, list[str]]:
     """The types switched, reassigned, without their context rule, with a novelty or a body adjustment tried or on a
     scaling whose shares change; the scalings changed, and those a reassigned type leaves and joins; the measures of
     those scalings."""
