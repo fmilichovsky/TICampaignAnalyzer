@@ -125,7 +125,7 @@ def recalled_digest(entry: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def references(node: Any) -> Iterator[tuple[str, str | None]]:
-    """The ref rule: every ref under ``node`` in document order, each with the ``name`` carried beside it.
+    """The ref rule: every ref under ``node``, each with the ``name`` carried beside it; named ones in document order.
 
     The faction keys of ``shares`` and the ref strings of ``allies`` are references by ID only, so they carry none.
     """
