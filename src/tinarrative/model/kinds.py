@@ -29,8 +29,6 @@ class Rule(StrEnum):
     COLLAPSE_AFTER_STRIKES = "collapse_after_strikes"
     """A narrative-event kind's rule: a population collapse of nuked regions, or with nuclear strikes, is campaign
     defining."""
-    ENTERED_TOP = "entered_top"
-    """A narrative-event kind's rule: it raises the level when the nation entered the top of a space measure."""
     MILESTONE_TIER = "milestone_tier"
     """A narrative-event kind's rule: it sets the level from the curated tier of the completed template."""
 
@@ -48,6 +46,7 @@ class Measure(StrEnum):
     SPACE_LOSS = "space_loss"
     FACTION = "faction"
     NUCLEAR = "nuclear"
+    SPACE_PROGRAM = "space_program"
 
 
 class ShareOf(StrEnum):
@@ -88,6 +87,8 @@ class ShareOf(StrEnum):
     """A narrative-event share: the space-loss share of every ship and hab the cited space losses list."""
     NUCLEAR_ARC = "nuclear_arc"
     """A narrative-event share: the nuclear share of the arc's net move, its actor the nation."""
+    SPACE_PROGRAM = "space_program"
+    """A narrative-event share: the space program share of what the nation in the actor role added itself."""
 
 
 class Scaling(StrEnum):
@@ -103,11 +104,13 @@ class Scaling(StrEnum):
     SPACE_LOSS = "space_loss"
     FACTION = "faction"
     NUCLEAR = "nuclear"
+    SPACE_PROGRAM = "space_program"
     FACTION_TAKEOVER = "faction.takeover"
     FACTION_TAKEOVER_WAVE = "faction.takeover_wave"
     FACTION_SPACE_CAMPAIGN = "faction.space_campaign"
     NATION_CLAIMS_DECLARED = "nation.claims_declared"
     WAR_ARC = "war.arc"
+    NATION_SPACE_PROGRAM_GROWTH = "nation.space_program_growth"
 
 
 Template = Callable[[Event], str]

@@ -78,6 +78,7 @@ def test_every_geopolitics_nation_nuclear_and_scaled_space_kind_declares_its_sha
         "faction.colonisation_wave",
         "faction.fleet_buildup",
         "faction.space_campaign",
+        "nation.space_program_growth",
     }
 
 

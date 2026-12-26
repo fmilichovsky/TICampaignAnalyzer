@@ -275,7 +275,7 @@ def test_a_first_naval_army_establishes_a_navy() -> None:
     assert built([army(K1, 110, "Standard")], situations, NAVY_ESTABLISHED) == []
 
 
-def test_chained_boost_growth_is_a_space_program_major_when_the_nation_enters_the_top() -> None:
+def test_chained_boost_growth_is_one_space_program_that_says_the_nation_entered_the_top() -> None:
     stream = [space(K1, "boost", 5.0, 8.0), space(K2, "boost", 8.0, 20.0, 12.0), space(K2, "missionControl", 2.0, 4.0)]
     situations = reports(
         {"boost": 5.0, "mission_control": 2.0},
@@ -284,7 +284,7 @@ def test_chained_boost_growth_is_a_space_program_major_when_the_nation_enters_th
         south=[{"boost": 10.0}] * 3,
     )
     (program,) = built(stream, situations, SPACE_PROGRAM_GROWTH, ranking_top_n=1)
-    assert program.significance is Significance.MAJOR and program.open
+    assert program.open
     attributes = dict(program.attributes)
     assert (attributes["boost_before"], attributes["boost_after"], attributes["boost_rank"]) == (5.0, 20.0, 1)
     assert (attributes["mission_control_before"], attributes["mission_control_after"]) == (2.0, 4.0)
@@ -293,8 +293,46 @@ def test_chained_boost_growth_is_a_space_program_major_when_the_nation_enters_th
     assert describe_event(program) == (
         "Northland (nation:20) space program grew: boost 5.0 -> 20.0, mission control 2.0 -> 4.0"
     )
-    (minor,) = built(stream, situations, SPACE_PROGRAM_GROWTH, ranking_top_n=2)
-    assert minor.significance is Significance.MINOR
+    (already_there,) = built(stream, situations, SPACE_PROGRAM_GROWTH, ranking_top_n=2)
+    assert already_there.attribute("entered_top") is False
+    assert already_there.score == program.score
+
+
+def program_share(*stream: Event, boost: float = 100.0, mission_control: float = 100.0) -> float:
+    """The share of the one space program ``stream`` builds in a world of these totals."""
+    situations = reports({}, {}, south=[{"boost": boost, "mission_control": mission_control}] * 2)
+    (program,) = built(stream, situations, SPACE_PROGRAM_GROWTH)
+    basis = program.significance_basis
+    assert basis is not None and basis.measure is Measure.SPACE_PROGRAM and basis.entities == (NORTH,)
+    return basis.share
+
+
+def test_a_space_program_share_is_the_mean_of_its_own_growth_in_boost_and_mission_control() -> None:
+    boost, control = space(K1, "boost", 10.0, 30.0), space(K1, "missionControl", 4.0, 14.0)
+
+    assert program_share(boost, control) == pytest.approx((0.2 + 0.1) / 2)
+    assert program_share(boost) == pytest.approx(0.2 / 2)
+    assert program_share(boost, boost=200.0) == pytest.approx(0.1 / 2)
+
+
+def test_what_gained_regions_brought_is_no_part_of_a_space_program_share() -> None:
+    alone = program_share(space(K1, "boost", 10.0, 30.0))
+
+    assert program_share(space(K1, "boost", 10.0, 50.0, 20.0, gained=20.0)) == pytest.approx(alone)
+
+
+def test_a_leap_in_space_outranks_a_step_whoever_is_already_ahead() -> None:
+    def program(before: float, after: float) -> Event:
+        situations = reports({}, {}, south=[{"boost": 100.0}] * 2)
+        return built([space(K1, "boost", before, after)], situations, SPACE_PROGRAM_GROWTH)[0]
+
+    assert program(10.0, 90.0).score > program(50.0, 65.0).score
+
+
+def test_a_space_program_in_a_world_of_unknown_totals_is_not_scaled() -> None:
+    (program,) = built([space(K1, "boost", 10.0, 30.0)], reports({}, {}), SPACE_PROGRAM_GROWTH)
+
+    assert program.significance_basis is None
 
 
 @pytest.mark.parametrize(("days", "is_open"), [(140, True), (120, False)])

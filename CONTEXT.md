@@ -333,6 +333,11 @@ The warheads a nuclear arc built or dismantled, net, as a share of the world's w
 the arc's two ends, so a share never exceeds one.
 _Avoid_: arsenal share (an arsenal can mean every military asset), arsenal size
 
+**Space program share**:
+What a nation added itself to its boost and its mission control, as the mean of the two shares of the world's totals
+after the growth. What came with regions it gained is left out.
+_Avoid_: space share (a faction's habs and fleets), boost share (one of its two halves)
+
 **Established hab**:
 A hab whose core is known to have completed. Before that it is a staked site: no snapshot count or share counts
 it, and its own events are trivial evidence.

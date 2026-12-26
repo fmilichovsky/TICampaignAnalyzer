@@ -208,6 +208,10 @@ def shares_of(report: SituationReport, regions: Sequence[tuple[EntityRef, Observ
         power=power_shares(inputs, PowerSettings()),
         population=population_shares((region.entity_id, population) for region, population in regions),
         world_warheads=math.fsum(counts) if counts else None,
+        world_boost=math.fsum(value for row in report.nations if (value := number(row.boost)) is not None),
+        world_mission_control=math.fsum(
+            value for row in report.nations if (value := number(row.mission_control)) is not None
+        ),
     )
 
 

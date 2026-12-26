@@ -124,6 +124,7 @@ SCALINGS: Mapping[Scaling, ScalingSpec] = {
     Scaling.SPACE_LOSS: _starting(0.01, Measure.SPACE_LOSS),
     Scaling.FACTION: _starting(1 / 7, Measure.FACTION),  # an even split among the seven human factions
     Scaling.NUCLEAR: _starting(0.01, Measure.NUCLEAR),
+    Scaling.SPACE_PROGRAM: _starting(0.01, Measure.SPACE_PROGRAM),
     Scaling.FACTION_TAKEOVER: ScalingSpec(
         Measure.POWER,
         rise=0.0127,
@@ -173,6 +174,16 @@ SCALINGS: Mapping[Scaling, ScalingSpec] = {
             Principle.A_SHARE_IS_A_GAME_QUANTITY,
             "it rises at a war whose weaker side is itself a great power, the size of Russia, facing a stronger one; "
             "it drops only at a war on a microstate such as Bhutan",
+            revision=1,
+        ),
+    ),
+    Scaling.NATION_SPACE_PROGRAM_GROWTH: ScalingSpec(
+        Measure.SPACE_PROGRAM,
+        rise=0.03,
+        reason=Reason(
+            Principle.A_SHARE_IS_A_GAME_QUANTITY,
+            "it rises at a nation that adds, in one drive, as much as the whole space program of a second-rank space "
+            "power such as Japan or Germany",
             revision=1,
         ),
     ),

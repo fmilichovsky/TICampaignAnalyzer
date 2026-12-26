@@ -67,5 +67,12 @@ MEASURES: Mapping[Measure, MeasureSpec] = {
         label="Nuclear share",
         description="A nuclear arc's net move over the world's warheads at the arc's larger end.",
     ),
+    Measure.SPACE_PROGRAM: MeasureSpec(
+        label="Space program",
+        description=(
+            "The mean of the boost and the mission control a nation added itself, each over the world's total after "
+            "the growth."
+        ),
+    ),
 }
 """Every measure, one entry each."""

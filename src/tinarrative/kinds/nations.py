@@ -844,8 +844,13 @@ SPACE_PROGRAM_GROWTH = EventKind(
     | {"entered_top"},
     optional=frozenset({"boost_transferred", "mission_control_transferred"}),
     base=Significance.MINOR,
-    reason=UNEXAMINED,
-    rule=Rule.ENTERED_TOP,
+    reason=Reason(
+        Principle.THE_ORDINARY_INSTANCE,
+        "a spacefaring nation adding some launch sites and control centres, a step every such nation keeps taking",
+        revision=1,
+    ),
+    share=ShareOf.SPACE_PROGRAM,
+    scaling=Scaling.NATION_SPACE_PROGRAM_GROWTH,
     narrative=True,
 )
 SPACE_DEFENCES_ESTABLISHED = EventKind(
