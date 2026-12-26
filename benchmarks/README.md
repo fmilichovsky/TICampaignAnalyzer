@@ -154,6 +154,12 @@ error when they differ, and only excerpts are ever cut for length.
   dozens of near-identical sections. Grouping by everything that happens to an event was rejected too, because
   optional fields multiply the groups.
 - **No model writes any part of it.** Nothing would show what a written summary left out.
+- **An event is paired by what it centers on when its ID changed**, with the calibration compare's own matching. The
+  same type and dates are not enough, and neither is the same actor, because a space campaign has sides and no actor.
+  Both sides are read by one set of kind declarations, head's first, so a changed role does not unpair a kind.
+- **`trivial-all` is read only to say where an event that left went.** An event that another one absorbed is
+  recognized by its constituents: most of them are now cited by an event that did not cite them before. Fewer do not
+  count, because one change is often cited by the events of several nations.
 - **The parsed packages are compared**, not their text: a text diff of two long packages takes minutes.
 - **It is informational.** No content change fails it. Sizes stay in the package metrics, and verdicts, smells and
   package-level crossings in the calibration evidence.

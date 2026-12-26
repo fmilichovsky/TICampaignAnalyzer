@@ -8,6 +8,7 @@ from collections.abc import Callable, Iterable, Sequence
 from html import escape
 from typing import Any, Final
 
+from .calibration.state import LEVELS
 from .metrics import COMMENT_LIMIT
 from .package_diff import (
     PACKAGE,
@@ -25,6 +26,7 @@ from .package_diff import (
     mismatches,
     spelled,
 )
+from .package_episodes import Episode, Event, Fate, Kinds, Left, Outcome, center, prominence
 
 MARKER: Final = "<!-- package-diff -->"
 FULL_DIFF: Final = "full.diff"
@@ -34,6 +36,12 @@ VALUE_CHARS: Final = 160
 """Longer values are shortened in an excerpt."""
 UNIFORM_CHARS: Final = 60
 """Longer values are shortened in a pattern row, where they are shown when every edit has the same."""
+OPEN_PATTERNS: Final = 5
+"""A kind with more patterns of its own has their rows collapsed."""
+EXAMPLES: Final = 2
+"""The episodes shown per kind."""
+EXAMPLE_LINES: Final = 4
+"""The most events shown on either side of an episode's arrow."""
 _CUT_NOTE_ROOM: Final = 120
 """The characters kept for the line that counts the excerpts left out."""
 
@@ -201,12 +209,16 @@ def report(
         *(["", f"Every edit is in `{FULL_DIFF}`."] if full else []),
         "",
         *_campaigns(diff),
+    ]
+    rest = [
         *_patterns("Edit patterns of the narrative events", "Events", numbered, totals, narrative=True),
         *_patterns("Edit patterns of the envelope", "Entries", numbered, totals, narrative=False),
         *_one_sided(diff),
         *tail,
     ]
-    rows = _joined([*opening, *body])
+    rows = _joined([*opening, *body, *_episodes(diff), *rest])
+    if len(rows) > COMMENT_LIMIT:
+        rows = _joined([*opening, *body, *_episodes(diff, examples=0), *rest])
     return rows + _excerpts(numbered, COMMENT_LIMIT - len(rows))
 
 
@@ -229,23 +241,27 @@ def _summary(diff: PackageDiff, sides: str, compared: str) -> list[str]:
     matched = sum(campaign.matched_events for campaign in diff.campaigns)
     only_base = sum(len(campaign.only_base) for campaign in diff.campaigns)
     only_head = sum(len(campaign.only_head) for campaign in diff.campaigns)
+    renamed = sum(campaign.reidentified_events for campaign in diff.campaigns)
+    reidentified = f" ({renamed:,} of them re-identified: one event under two IDs)" if renamed else ""
     return [
         f"The `{PACKAGE}` packages of {sides} on {compared}: **{_count(len(edits), 'edit')}** in "
         f"**{_count(len(diff.patterns), 'pattern')}**, in {events:,} of the {_count(matched, 'narrative event')} both "
-        f"have and {_count(len(edited) - events, 'envelope entry', 'envelope entries')}. {only_base:,} narrative "
-        f"events are only at base and {only_head:,} only at head."
+        f"have{reidentified} and {_count(len(edited) - events, 'envelope entry', 'envelope entries')}. {only_base:,} "
+        f"narrative events are only at base and {only_head:,} only at head."
     ]
 
 
 def _campaigns(diff: PackageDiff) -> list[str]:
     rows = [
-        "| Campaign | Events in both | Edited events | Their edits | Envelope edits | Only at base | Only at head |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| Campaign | Events in both | Re-identified | Edited events | Their edits | Envelope edits | Only at base "
+        "| Only at head |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for campaign in diff.campaigns:
         narrative = [edit for edit in campaign.edits if edit.unit.narrative]
         numbers = (
             campaign.matched_events,
+            campaign.reidentified_events,
             len({edit.unit for edit in narrative}),
             len(narrative),
             len(campaign.edits) - len(narrative),
@@ -256,6 +272,82 @@ def _campaigns(diff: PackageDiff) -> list[str]:
     return [*rows, ""]
 
 
+# Episodes
+
+
+def _episodes(diff: PackageDiff, *, examples: int = EXAMPLES) -> list[str]:
+    """Per kind whose episodes do not all keep their dates: how many had each outcome, and the most prominent of the
+    changed ones as ``examples``."""
+    by_kind: dict[str, list[tuple[Episode, Left | None]]] = defaultdict(list)
+    new: Counter[str] = Counter()
+    for campaign in diff.campaigns:
+        went = {found.event["id"]: found.left for found in campaign.only_base}
+        for episode in campaign.episodes.of_base:
+            by_kind[episode.event["event_type"]].append((episode, went.get(episode.event["id"])))
+        new.update(event["event_type"] for event in campaign.episodes.new)
+    after = Counter(
+        event["event_type"]
+        for campaign in diff.campaigns
+        for event in {
+            **{event["id"]: event for episode in campaign.episodes.of_base for event in episode.after},
+            **{event["id"]: event for event in campaign.episodes.new},
+        }.values()
+    )
+    lines = []
+    for kind, episodes in sorted(by_kind.items()):
+        outcomes = Counter(episode.outcome for episode, _ in episodes)
+        if set(outcomes) == {Outcome.SAME}:
+            continue
+        added = f", {new[kind]:,} new" if new[kind] else ""
+        lines += ["```text", f"{kind}: {len(episodes):,} → {after[kind]:,} episodes{added}"]
+        lines += [f"{outcomes[outcome]:>5,}  {outcome.value}" for outcome in Outcome if outcomes[outcome]]
+        for episode, left in _telling(episodes)[:examples]:
+            lines += ["", *_example_episode(episode, left, diff.kinds)]
+        lines += ["```", ""]
+    return _section("Episodes that split, merged, moved or left", lines[:-1])
+
+
+def _telling(episodes: Sequence[tuple[Episode, Left | None]]) -> list[tuple[Episode, Left | None]]:
+    """The changed episodes, one per outcome before a second of any, each the most prominent left."""
+    ranked = []
+    for order, outcome in enumerate((Outcome.SPLIT, Outcome.MERGED, Outcome.MOVED, Outcome.GONE)):
+        found = [item for item in episodes if item[0].outcome is outcome]
+        found.sort(key=lambda item: prominence(item[0].event), reverse=True)
+        ranked += [(place, order, item) for place, item in enumerate(found)]
+    return [item for *_, item in sorted(ranked, key=lambda entry: entry[:2])]
+
+
+def _example_episode(episode: Episode, left: Left | None, kinds: Kinds) -> list[str]:
+    name = ", ".join(center(episode.event, kinds)) or episode.event["id"]
+    before = [_told(event) for event in (episode.event, *episode.merged_with)]
+    after = [_told(event) for event in episode.after]
+    if not after:
+        after = [_went(left, code=False) if left is not None else "gone"]
+    indent = " " * len(name)
+    rows = [f"{name if not number else indent}  {text}" for number, text in enumerate(_capped(before))]
+    return [f"  {row}" for row in (*rows, *(f"{' ' * max(len(name) - 1, 0)}→  {text}" for text in _capped(after)))]
+
+
+def _capped(texts: list[str]) -> list[str]:
+    if len(texts) <= EXAMPLE_LINES:
+        return texts
+    return [*texts[: EXAMPLE_LINES - 1], f"and {len(texts) - EXAMPLE_LINES + 1:,} more"]
+
+
+def _told(event: Event) -> str:
+    """An event as its months and the counts it states: ``2026-08 to 2029-08, 4 partners``."""
+    start, end = (str(event.get(side) or "?")[:7] for side in ("start", "end"))
+    counts = [
+        _count(value, name.removesuffix("_count").replace("_", " "))
+        for name, value in (event.get("attributes") or {}).items()
+        if name.endswith("_count") and isinstance(value, int)
+    ]
+    return ", ".join([f"{start} to {end}" if start != end else start, *counts])
+
+
+# The rows
+
+
 def _patterns(
     title: str,
     noun: str,
@@ -264,26 +356,38 @@ def _patterns(
     *,
     narrative: bool,
 ) -> list[str]:
-    rows = [
-        f"| {number} | {'<br>'.join(_fields(pattern))} | {len(pattern.edits):,} | {len(pattern.units):,} "
-        f"| {_kinds(pattern, totals)} |"
-        for number, pattern in numbered
-        if pattern.narrative is narrative
-    ]
-    if not rows:
+    own: dict[str | None, list[tuple[int, Pattern]]] = defaultdict(list)
+    """The rows of each kind that alone follows them; of several kinds under ``None``."""
+    for number, pattern in numbered:
+        if pattern.narrative is narrative:
+            touched = {unit.kind for unit in pattern.units}
+            own[touched.pop() if len(touched) == 1 else None].append((number, pattern))
+    if not own:
         return []
     kinds = "Kinds" if narrative else "Parts"
-    return _section(
-        title,
-        [
-            f"Rarest first. {kinds} where only some {noun.lower()} follow the pattern are in bold, with how many of "
-            "the ones both sides have.",
-            "",
+    collapsed = {kind: rows for kind, rows in own.items() if kind is not None and len(rows) > OPEN_PATTERNS}
+    shown = sorted((row for kind, rows in own.items() if kind not in collapsed for row in rows), key=lambda row: row[0])
+
+    def table(rows: Sequence[tuple[int, Pattern]]) -> list[str]:
+        return [
             f"| # | Fields | Edits | {noun} | {kinds} |",
             "| ---: | --- | ---: | ---: | --- |",
-            *rows,
-        ],
-    )
+            *(
+                f"| {number} | {'<br>'.join(_fields(pattern))} | {len(pattern.edits):,} | {len(pattern.units):,} "
+                f"| {_kinds(pattern, totals)} |"
+                for number, pattern in rows
+            ),
+        ]
+
+    lines = [
+        f"Rarest first. {kinds} where only some {noun.lower()} follow the pattern are in bold, with how many of the "
+        "ones both sides have.",
+        *(["", *table(shown)] if shown else []),
+    ]
+    for kind, rows in sorted(collapsed.items()):
+        summary = f"<code>{escape(kind)}</code>: {len(rows):,} patterns of its own"
+        lines += ["", f"<details><summary>{summary}</summary>", "", *table(rows), "", "</details>"]
+    return _section(title, lines)
 
 
 def _fields(pattern: Pattern) -> list[str]:
@@ -322,12 +426,14 @@ def _one_sided(diff: PackageDiff) -> list[str]:
         by_kind: dict[str, list[OneSided]] = defaultdict(list)
         for found in only:
             by_kind[found.event["event_type"]].append(found)
+        went = title == "base" and any(found.left is not None for found in only)
         rows = [
-            f"| {_code(kind)} | {len(events):,} | {_example(events)} |"
+            f"| {_code(kind)} | {len(events):,} | {_example(events)} |{f' {_fates(events)} |' if went else ''}"
             for kind, events in sorted(by_kind.items(), key=lambda item: (len(item[1]), item[0]))
         ]
         if rows:
-            table = ["| Kind | Events | Example |", "| --- | ---: | --- |", *rows]
+            heads = "| Kind | Events | Example |", "| --- | ---: | --- |"
+            table = [*(f"{head}{more}" for head, more in zip(heads, _FATES if went else ("", ""), strict=True)), *rows]
             lines += _section(f"Narrative events only at {title}", table)
     return lines
 
@@ -335,7 +441,32 @@ def _one_sided(diff: PackageDiff) -> list[str]:
 def _example(events: Sequence[OneSided]) -> str:
     shortest = min(events, key=lambda found: (len(json_text(found.event)), found.campaign, found.event["id"]))
     level = shortest.event.get("significance")
-    return f"{_code(shortest.campaign)} {_code(shortest.event['id'])}{f' ({level})' if level else ''}"
+    went = f": {_went(shortest.left)}" if shortest.left is not None else ""
+    return f"{_code(shortest.campaign)} {_code(shortest.event['id'])}{f' ({level})' if level else ''}{went}"
+
+
+_FATES: Final = (" What happened to them |", " --- |")
+
+
+def _fates(events: Sequence[OneSided]) -> str:
+    counts = Counter(found.left.fate if found.left is not None else None for found in events)
+    known = [f"{counts[fate]:,} {_fate_of(fate, counts[fate])}" for fate in Fate if counts[fate]]
+    return ", ".join([*known, *([f"{counts[None]:,} unknown"] if counts[None] else [])])
+
+
+def _fate_of(fate: Fate, number: int) -> str:
+    return "no longer exist" if fate is Fate.GONE and number > 1 else fate.value
+
+
+def _went(left: Left, *, code: bool = True) -> str:
+    """Where one event went: its fate, with its new level or the event that absorbed it."""
+    if left.to is None:
+        return left.fate.value
+    level = left.to.get("significance")
+    named = f" ({level})" if level in LEVELS else ""
+    if left.fate is Fate.BELOW:
+        return f"{left.fate.value}{named}"
+    return f"absorbed by {_code(left.to['id']) if code else left.to['id']}{named}"
 
 
 def _unexercised(kinds: Sequence[Unexercised]) -> list[str]:
@@ -377,7 +508,8 @@ def _excerpt_block(number: int, pattern: Pattern) -> str:
         edits[edit.unit].append(edit)
     unit = min(pattern.units, key=lambda unit: (unit.size, unit.campaign, unit.name))
     lines = "\n".join(excerpt(edits[unit]))
-    title = f"{number}: {escape(unit.campaign)} · <code>{escape(unit.name)}</code>"
+    was = f" (re-identified, was <code>{escape(unit.was)}</code>)" if unit.was is not None else ""
+    title = f"{number}: {escape(unit.campaign)} · <code>{escape(unit.name)}</code>{was}"
     return f"\n<details><summary>{title}</summary>\n\n```diff\n{lines}\n```\n\n</details>\n"
 
 
@@ -391,7 +523,8 @@ def full_diff(diff: PackageDiff) -> str:
         for edit in sorted(pattern.edits, key=lambda edit: (edit.unit.campaign, edit.unit.name)):
             if edit.unit != unit:
                 unit = edit.unit
-                lines.append(f"  {unit.campaign} {unit.name}")
+                was = f" (re-identified, was {unit.was})" if unit.was is not None else ""
+                lines.append(f"  {unit.campaign} {unit.name}{was}")
             path = spelled(edit.path) or WHOLE
             lines += [f"{sign} {path}: {json_text(value)}" for sign, value in edit.sides]
     for sign, side in (("-", "base"), ("+", "head")):
@@ -402,7 +535,10 @@ def full_diff(diff: PackageDiff) -> str:
         ]
         if only:
             lines.append(f"@@ narrative events only at {side}")
-            lines += [f"{sign} {found.campaign} {json_text(found.event)}" for found in only]
+            for found in only:
+                if found.left is not None:
+                    lines.append(f"  {found.campaign} {found.event['id']}: {_went(found.left, code=False)}")
+                lines.append(f"{sign} {found.campaign} {json_text(found.event)}")
     return "".join(f"{line}\n" for line in lines)
 
 
