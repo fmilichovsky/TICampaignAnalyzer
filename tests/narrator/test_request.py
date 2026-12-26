@@ -109,14 +109,15 @@ def test_chapter_package_reads_back_the_package_a_request_carries() -> None:
 
 
 def test_the_narrator_package_does_not_import_the_deterministic_half() -> None:
-    directory = Path(tinarrative.narrator.__file__).parent
+    package = Path(tinarrative.__file__).parent
+    sources = [*(package / "narrator").glob("*.py"), package / "rendering" / "trimming.py"]
     imported: set[str] = set()
-    for source in directory.glob("*.py"):
+    for source in sources:
         for node in ast.walk(ast.parse(source.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Import):
                 imported.update(alias.name for alias in node.names)
             elif isinstance(node, ast.ImportFrom):
-                base = ["tinarrative", "narrator"][: 3 - node.level] if node.level else []
+                base = ["tinarrative", source.parent.name][: 3 - node.level] if node.level else []
                 module = ".".join([*base, *([node.module] if node.module else [])])
                 imported.add(module)
                 imported.update(f"{module}.{alias.name}" for alias in node.names)
