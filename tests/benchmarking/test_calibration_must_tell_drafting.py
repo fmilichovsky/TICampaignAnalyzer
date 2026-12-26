@@ -31,6 +31,7 @@ from tinarrative.benchmarking.calibration.must_tell import (
     parse_list,
     shift_months,
 )
+from tinarrative.benchmarking.calibration.must_tell_finalize import finalize_list
 from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS
 from tinarrative.benchmarking.calibration.state import StateFlags, default_state, report_state
 from tinarrative.benchmarking.calibration.views import TIERS, ViewError, render_views
@@ -618,3 +619,39 @@ def test_a_draft_carries_its_known_gap_and_matches_no_event() -> None:
     assert (peace["known_gap"], peace["candidates"], peace["status"]) == (GAP, [], "no candidate")
     with pytest.raises(MustTellError, match="make peace.*judged"):
         parse_list(text.replace(marker, f'{marker}judged = ["reform"]\n'), "c")
+
+
+# --- Places -------------------------------------------------------------------------------------------------------
+
+SUMMIT = """
+[[entries]]
+title = "Korea hosts a summit"
+recalled_dates = 2030-10-01
+concerns = ["Korea"]
+where = ["Kanto"]
+source = "recalled"
+note = "Held in Kanto."
+"""
+
+
+def test_a_draft_lists_only_the_candidates_at_its_places() -> None:
+    elsewhere = event("elsewhere", SECOND, "major", 3, ("nation:5", "Korea", "actor"))
+    found = document(LIST + SUMMIT, extra=[elsewhere])
+    summit = drafts(found)["Korea hosts a summit"]
+
+    assert [item["id"] for item in summit["candidates"]] == ["summit"]
+    assert " - Korea - where Kanto" in render_views(found)
+
+
+def test_a_draft_flags_a_place_that_resolves_to_nothing_and_finalizing_refuses_it() -> None:
+    found = document(LIST + SUMMIT.replace('"Kanto"', '"Kanto", "Atlantis"'))
+    summit = drafts(found)["Korea hosts a summit"]
+
+    # It matches on the place that resolves, as it does on the concerns that do.
+    assert [item["id"] for item in summit["candidates"]] == ["summit"]
+    assert summit["unresolved_places"] == ["Atlantis"] and "unresolved name" in summit["flags"]
+    assert "where Kanto, Atlantis (unresolved)" in render_views(found)
+    lost = drafts(document(LIST + SUMMIT.replace('Kanto"]', 'Atlantis"]')))["Korea hosts a summit"]
+    assert lost["candidates"] == [] and lost["status"] == "no candidate"
+    with pytest.raises(MustTellError, match="Korea hosts a summit.*Atlantis"):
+        finalize_list(LIST + SUMMIT, [lost])

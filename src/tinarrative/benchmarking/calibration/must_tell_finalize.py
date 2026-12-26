@@ -67,14 +67,18 @@ def finalize_list(text: str, drafts: Sequence[Mapping[str, Any]]) -> str:
     """``text``, a must-tell list, with every draft made an entry: its printed period as ``period``, a judged draft's
     ``types`` the judged events' types (in place of a theme), and ``recalled_dates`` and ``judged`` dropped.
     ``drafts`` are the list's drafts as the must-tell view reads them, in file order. ``MustTellError``, naming
-    them, while a draft is unjudged or names a concern the campaign never had: neither makes an entry."""
+    them, while a draft is unjudged or names a concern or place the campaign never had: neither makes an entry."""
     unjudged = [draft["title"] for draft in drafts if draft["status"] == "unjudged"]
     if unjudged:
         raise MustTellError(f"{MUST_TELL_FILE} has unjudged drafts: {', '.join(repr(title) for title in unjudged)}")
-    unresolved = [f"{draft['title']!r} ({', '.join(draft['unresolved'])})" for draft in drafts if draft["unresolved"]]
+    unresolved = [
+        f"{draft['title']!r} ({', '.join(strays)})"
+        for draft in drafts
+        if (strays := [*draft["unresolved"], *draft["unresolved_places"]])
+    ]
     if unresolved:
         raise MustTellError(
-            f"{MUST_TELL_FILE} has drafts with concerns no nation or faction held: {'; '.join(unresolved)}"
+            f"{MUST_TELL_FILE} has drafts with names no nation, faction or place held: {'; '.join(unresolved)}"
         )
     document = tomlkit.parse(text)
     items = document["entries"]

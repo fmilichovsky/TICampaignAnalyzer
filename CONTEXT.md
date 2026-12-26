@@ -422,7 +422,8 @@ _Avoid_: ground truth, expected events
 **Must-tell entry**:
 One item of a must-tell list: an episode with an outcome, however long it runs. It names the period it spans in the
 data, the nations and factions it concerns (none for an episode about the whole world, which only events naming
-no nation or faction at all can state) and the lowest level it must reach. A sustained process with no outcome is not an entry; it belongs to a theme's description.
+no nation or faction at all can state) and the lowest level it must reach. It may name the places it happened at,
+each of which an event stating it must hold, in one event or in several. A sustained process with no outcome is not an entry; it belongs to a theme's description.
 _Avoid_: expected event (an entry is an episode, which events state), must-tell event, thread
 
 **Known gap**:

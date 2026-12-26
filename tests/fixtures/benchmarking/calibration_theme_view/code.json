@@ -217,6 +217,7 @@
                     }
                   ],
                   "series": [],
+                  "where": [],
                   "types": null,
                   "theme": null,
                   "note": "The first union.",
@@ -256,6 +257,7 @@
                   "crowd": [],
                   "unlinked": null,
                   "misroled": null,
+                  "misplaced": null,
                   "no_candidate_hint": false,
                   "relation": "best"
                 },
@@ -281,6 +283,7 @@
                     }
                   ],
                   "series": [],
+                  "where": [],
                   "types": [
                     "faction.takeover",
                     "nation.cession",
@@ -325,6 +328,7 @@
                   "crowd": [],
                   "unlinked": null,
                   "misroled": null,
+                  "misplaced": null,
                   "no_candidate_hint": false,
                   "relation": "names"
                 },
@@ -357,6 +361,7 @@
                     }
                   ],
                   "series": [],
+                  "where": [],
                   "types": [
                     "faction.takeover"
                   ],
@@ -409,6 +414,7 @@
                   ],
                   "unlinked": null,
                   "misroled": null,
+                  "misplaced": null,
                   "no_candidate_hint": false,
                   "relation": "types"
                 },
@@ -434,6 +440,7 @@
                     }
                   ],
                   "series": [],
+                  "where": [],
                   "types": null,
                   "theme": null,
                   "note": "Proposed by an agent.",
@@ -496,6 +503,7 @@
                   "crowd": [],
                   "unlinked": null,
                   "misroled": null,
+                  "misplaced": null,
                   "no_candidate_hint": false,
                   "relation": "best"
                 },
@@ -521,6 +529,7 @@
                     }
                   ],
                   "series": [],
+                  "where": [],
                   "types": [
                     "nation.cession"
                   ],
@@ -562,6 +571,7 @@
                   "crowd": [],
                   "unlinked": null,
                   "misroled": null,
+                  "misplaced": null,
                   "no_candidate_hint": false,
                   "relation": "types"
                 }

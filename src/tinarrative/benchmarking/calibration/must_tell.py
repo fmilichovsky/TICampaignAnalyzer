@@ -21,6 +21,7 @@ from tinarrative.benchmarking.calibration.concerns import (
     concerns_match,
     links,
     mentions,
+    places_held,
     roles_given,
 )
 from tinarrative.benchmarking.calibration.replay import CalibrationTable, CampaignResult, Replay
@@ -72,6 +73,7 @@ _ENTRY_KEYS: Final = frozenset(
         "judged",
         "concerns",
         "series",
+        "where",
         "floor",
         "source",
         "note",
@@ -124,6 +126,8 @@ class Entry:
     series: tuple[Concern, ...] = ()
     """The parts the episode must be told with one at a time, each with every concern; none for an entry told
     whole."""
+    where: tuple[str, ...] = ()
+    """The places the episode happened at, by name: every stating event holds one, and each is held by one."""
 
 
 @dataclass(frozen=True)
@@ -142,6 +146,7 @@ class Draft:
     theme: str | None = None
     known_gap: str | None = None
     series: tuple[Concern, ...] = ()
+    where: tuple[str, ...] = ()
     judged: tuple[str, ...] | None = None
     """Each an event id or an event's exact label, resolved among the draft's candidates."""
 
@@ -222,6 +227,13 @@ def _entry(item: Any, where: str) -> Entry | Draft:
         raise MustTellError(f"{where}: a series needs a concern to tell each part with")
     if "series" in item and len(series) < 2:
         raise MustTellError(f"{where}: a series needs at least two parts")
+    places = item.get("where", [])
+    if (
+        not isinstance(places, list)
+        or not all(isinstance(value, str) and value.strip() for value in places)
+        or ("where" in item and not places)
+    ):
+        raise MustTellError(f"{where}: where must be a list of place names")
     floor = item.get("floor", "major")
     if floor not in FLOORS:
         raise MustTellError(f"{where}: floor {floor!r} is not one of {', '.join(FLOORS)}")
@@ -257,6 +269,7 @@ def _entry(item: Any, where: str) -> Entry | Draft:
         "title": title.strip(),
         "concerns": concerns,
         "series": series,
+        "where": tuple(value.strip() for value in places),
         "floor": floor,
         "source": source,
         "note": note.strip(),
@@ -391,7 +404,9 @@ def name_key(name: str) -> str:
 class CampaignNames:
     """Names to entity ids over one campaign's time, through renames: the one resolver of the must-tell tooling."""
 
-    def __init__(self, held: Iterable[Held]) -> None:
+    def __init__(self, held: Iterable[Held], what: str = "nation or faction") -> None:
+        self._what = what
+        """What the names stand for, as an unknown one's error says it."""
         self.held = tuple(sorted(held, key=lambda item: (item.entity, item.first, item.name)))
         self._by_key: dict[str, list[Held]] = {}
         self._by_entity: dict[str, list[Held]] = {}
@@ -422,12 +437,17 @@ class CampaignNames:
         held.extend(Held(entity, name, first, last) for (entity, name), (first, last) in spans.items())
         return cls(held)
 
+    def places(self, rows: Iterable[Mapping[str, Any]]) -> CampaignNames:
+        """The names of the entities ``rows`` hold in a place role alone: what an entry's places resolve by."""
+        entities = {entity for row in rows for entity in places_held(row)}
+        return CampaignNames((item for item in self.held if item.entity in entities), "place of an event")
+
     def resolve(self, name: str, first: str, last: str) -> tuple[str, ...]:
         """The entities ``name`` stands for from ``first`` to ``last`` (ISO dates): those holding it then, else those
         that held it at another time and hold any name then (a rename). ``MustTellError`` when none does."""
         held = self._by_key.get(name_key(name), [])
         if not held:
-            raise MustTellError(f"no nation or faction is ever named {name!r}")
+            raise MustTellError(f"no {self._what} is ever named {name!r}")
         within = {item.entity for item in held if item.first <= last and item.last >= first}
         if within:
             return tuple(sorted(within))
@@ -507,14 +527,15 @@ def shift_months(day: str, months: int) -> str:
 
 @dataclass(frozen=True)
 class _Matched:
-    """A resolved entry: its concerns and the parts of its series, each as entity ids, its window and its type
-    filter."""
+    """A resolved entry: its concerns, the parts of its series and its places, each as entity ids, its window and its
+    type filter."""
 
     entry: Entry
     concerns: tuple[Resolved, ...]
     window: tuple[str, str]
     types: frozenset[str] | None
     parts: tuple[Resolved, ...] = ()
+    places: tuple[Resolved, ...] = ()
 
     @property
     def ids(self) -> frozenset[str]:
@@ -525,6 +546,11 @@ class _Matched:
     def groups(self) -> tuple[tuple[Resolved, ...], ...]:
         """What one statement must hold to state the entry: its concerns, with each part in turn for a series."""
         return _groups(self.concerns, self.parts, series=bool(self.entry.series))
+
+
+def _holds_place(row: Mapping[str, Any], places: Sequence[Resolved]) -> bool:
+    """Whether a row holds any of ``places`` in a place role; always, with none to hold."""
+    return not places or not {entity for place in places for entity in place.ids}.isdisjoint(places_held(row))
 
 
 def _groups(
@@ -646,12 +672,14 @@ def _campaign(
     names = CampaignNames.of(rows, index["names"].get(name, {}))
     saves = sorted({interval[edge][:10] for row in rows for interval in row["intervals"] for edge in ("start", "end")})
     _check_save(saves, chosen.cutoff, f"{name}/{MUST_TELL_FILE}: cutoff")
-    matched = [_match(chosen, entry, names, saves, inputs, settings) for entry in chosen.entries]
     narrative = [row for row in rows if row["tier"] == "narrative" and row_span(row) is not None]
+    place_names = names.places(narrative)
+    matched = [_match(chosen, entry, names, place_names, saves, inputs, settings) for entry in chosen.entries]
     by_id = {row["id"]: row for row in rows}
     spans = {row["id"]: row_span(row) for row in narrative}
     concerning = {row["id"]: centers_on(row) for row in narrative}
-    # Per entry, per group (its concerns, with each part in turn for a series), the candidates and the central ones.
+    # Per entry, per group (its concerns, with each part in turn for a series), the candidates and the central ones;
+    # each holds one of the entry's places, if it names any.
     grouped = [
         [
             [
@@ -660,6 +688,7 @@ def _campaign(
                 if meets(spans[row["id"]], item.window)
                 and (item.types is None or row["type"] in item.types)
                 and concerns_match(row, group)
+                and _holds_place(row, item.places)
             ]
             # A known gap is a placeholder no event can tell yet: it matches none.
             if item.entry.known_gap is None
@@ -673,6 +702,11 @@ def _campaign(
         for item, found in zip(matched, grouped, strict=True)
     ]
     candidates = [list(dict.fromkeys(identifier for ids in found for identifier in ids)) for found in grouped]
+    # Per entry, per place, the candidates holding it: a place is needed once, not once per part of a series.
+    located = [
+        [[identifier for identifier in ids if _holds_place(by_id[identifier], (place,))] for place in item.places]
+        for item, ids in zip(matched, candidates, strict=True)
+    ]
     now, then = (_state(rows, result, found) for result, found in zip(results, tiers, strict=True))
     parts_now = [
         [_read(now, item.entry.floor, ids, central) for ids, central in zip(found, own, strict=True)]
@@ -682,16 +716,23 @@ def _campaign(
         [_read(then, item.entry.floor, ids, central) for ids, central in zip(found, own, strict=True)]
         for item, found, own in zip(matched, grouped, centrals, strict=True)
     ]
+    places_now, places_then = (
+        [
+            [_read(state, item.entry.floor, ids, frozenset().union(*own)) for ids in found]
+            for item, found, own in zip(matched, located, centrals, strict=True)
+        ]
+        for state in (now, then)
+    )
     read = [
-        _weakest(now, item.entry.floor, ids, frozenset().union(*own), found)
-        for item, ids, own, found in zip(matched, candidates, centrals, parts_now, strict=True)
+        _weakest(now, item.entry.floor, ids, frozenset().union(*own), [*found, *at])
+        for item, ids, own, found, at in zip(matched, candidates, centrals, parts_now, places_now, strict=True)
     ]
     coded = [
-        _weakest(then, item.entry.floor, ids, frozenset().union(*own), found)
-        for item, ids, own, found in zip(matched, candidates, centrals, parts_then, strict=True)
+        _weakest(then, item.entry.floor, ids, frozenset().union(*own), [*found, *at])
+        for item, ids, own, found, at in zip(matched, candidates, centrals, parts_then, places_then, strict=True)
     ]
     context = _Context(narrative, spans, by_id, saves, now, concerning)
-    drafts = [_draft(chosen, draft, names, context, inputs, settings) for draft in chosen.drafts]
+    drafts = [_draft(chosen, draft, names, place_names, context, inputs, settings) for draft in chosen.drafts]
     judged = [item["id"] for draft in drafts for item in draft["candidates"] if item["judged"]]
     listed = {identifier for ids in candidates for identifier in ids}
     listed.update(judged)
@@ -705,8 +746,8 @@ def _campaign(
     # The events in the package, whatever their tier: where a hint looks for an event linking in other roles.
     placed = frozenset(row["id"] for row in narrative if row["id"] in now.placed)
     entries = []
-    for item, ids, reading, code, by_part, by_part_code in zip(
-        matched, candidates, read, coded, parts_now, parts_then, strict=True
+    for item, ids, reading, code, by_part, by_part_code, by_place, by_place_code in zip(
+        matched, candidates, read, coded, parts_now, parts_then, places_now, places_then, strict=True
     ):
         entry = item.entry
         gap = entry.known_gap is not None
@@ -714,6 +755,11 @@ def _campaign(
             _hints(group, item, part.verdict, by_id, now, concerning, placed) if not gap else (None, None)
             for group, part in zip(item.groups, by_part, strict=True)
         ]
+        misplaced = (
+            _misplaced(item, by_part, by_id, now, concerning, placed)
+            if not gap and reading.verdict == "missing"
+            else None
+        )
         crowd = sorted(
             (
                 identifier
@@ -748,6 +794,16 @@ def _campaign(
                 ]
                 if entry.series
                 else [],
+                "where": [
+                    {
+                        "name": place.name,
+                        "ids": list(place.ids),
+                        "verdict": at.verdict,
+                        "code_verdict": at_code.verdict,
+                        "best": None if at.best is None else _event(by_id, now, at.best, reading.marked),
+                    }
+                    for place, at, at_code in zip(item.places, by_place, by_place_code, strict=True)
+                ],
                 "types": None if item.types is None else sorted(item.types),
                 "theme": entry.theme,
                 "note": entry.note,
@@ -771,8 +827,9 @@ def _campaign(
                 # A series carries its hints by part.
                 "unlinked": None if entry.series else hints[0][0],
                 "misroled": None if entry.series else hints[0][1],
+                "misplaced": misplaced,
                 # No event links every concern, yet some share one: the entry may be what is wrong.
-                "no_candidate_hint": not ids and bool(crowd),
+                "no_candidate_hint": not ids and bool(crowd) and misplaced is None,
             }
         )
     unmatched = sorted(
@@ -890,7 +947,13 @@ def _misroled(
         return None
     ids = [concern.ids for concern in group]
     best = _hinted(
-        item, group, rows, state, concerning, lambda row: links(row, ids) and not concerns_match(row, group), placed
+        item,
+        group,
+        rows,
+        state,
+        concerning,
+        lambda row: links(row, ids) and not concerns_match(row, group),
+        placed,
     )
     if best is None:
         return None
@@ -902,6 +965,43 @@ def _misroled(
             for concern, roles in zip(group, given, strict=True)
             if concern.role is not None
         ],
+    }
+
+
+def _misplaced(
+    item: _Matched,
+    parts: Sequence[_Reading],
+    rows: Mapping[str, Mapping[str, Any]],
+    state: _State,
+    concerning: Mapping[str, frozenset[str]],
+    placed: frozenset[str],
+) -> dict[str, Any] | None:
+    """Why a missing entry that names places falls short when an event fits its concerns elsewhere: the best such event,
+    with the names of the places it does hold; ``None`` when no event does. A series with missing parts looks among
+    the events of those."""
+    if not item.places:
+        return None
+
+    def elsewhere(group: Sequence[Resolved]) -> str | None:
+        return _hinted(
+            item,
+            group,
+            rows,
+            state,
+            concerning,
+            lambda row: concerns_match(row, group) and not _holds_place(row, item.places),
+            placed,
+        )
+
+    lacking = [group for group, part in zip(item.groups, parts, strict=True) if part.verdict == "missing"]
+    found = [best for group in lacking or item.groups if (best := elsewhere(group)) is not None]
+    if not found:
+        return None
+    best = _read(state, item.entry.floor, found, frozenset(found)).ranked[0]
+    named = {ref["id"]: ref["name"] or ref["id"] for ref in rows[best]["entities"]}
+    return {
+        "event": _event(rows, state, best),
+        "places": [named.get(entity, entity) for entity in places_held(rows[best])],
     }
 
 
@@ -953,6 +1053,7 @@ def _match(
     chosen: MustTellList,
     entry: Entry,
     names: CampaignNames,
+    place_names: CampaignNames,
     saves: Sequence[str],
     inputs: MustTellInputs,
     settings: ReportSettings,
@@ -961,16 +1062,15 @@ def _match(
     for day in entry.period:
         _check_save(saves, day, f"{where}: period")
     window = widen(entry.period, settings)
-    resolved = []
-    for concern in (*entry.concerns, *entry.series):
-        try:
-            resolved.append(Resolved(concern.name, names.resolve(concern.name, *window), concern.role))
-        except MustTellError as error:
-            raise MustTellError(f"{where}: {error}") from error
-    count = len(entry.concerns)
-    return _Matched(
-        entry, tuple(resolved[:count]), window, _types(entry.types, entry.theme, inputs), tuple(resolved[count:])
-    )
+    try:
+        concerns, parts = (
+            tuple(Resolved(concern.name, names.resolve(concern.name, *window), concern.role) for concern in named)
+            for named in (entry.concerns, entry.series)
+        )
+        places = tuple(Resolved(name, place_names.resolve(name, *window)) for name in entry.where)
+    except MustTellError as error:
+        raise MustTellError(f"{where}: {error}") from error
+    return _Matched(entry, concerns, window, _types(entry.types, entry.theme, inputs), parts, places)
 
 
 def _types(types: tuple[str, ...], theme: str | None, inputs: MustTellInputs) -> frozenset[str] | None:
@@ -1013,13 +1113,14 @@ def _draft(
     chosen: MustTellList,
     draft: Draft,
     names: CampaignNames,
+    place_names: CampaignNames,
     context: _Context,
     inputs: MustTellInputs,
     settings: ReportSettings,
 ) -> dict[str, Any]:
     """A draft read against the package: its candidates within the recalled dates widened by the draft window and
-    snapped outward to the saves, matched on the concerns that resolve, and the period the judged ones span; with
-    none judged (or no candidate), the recalled dates snapped outward, flagged."""
+    snapped outward to the saves, matched on the concerns and places that resolve, and the period the judged ones
+    span; with none judged (or no candidate), the recalled dates snapped outward, flagged."""
     where = f"{chosen.campaign}/{MUST_TELL_FILE}: entry {draft.title!r}"
     first, last = draft.recalled
     window = _snap(
@@ -1028,17 +1129,19 @@ def _draft(
         shift_months(last, settings.draft_window_months),
     )
     unresolved: list[str] = []
+    unresolved_places: list[str] = []
 
-    def resolve(named: Sequence[Concern]) -> list[Resolved]:
+    def resolve(named: Sequence[Concern], by: CampaignNames, strays: list[str]) -> list[Resolved]:
         found = []
         for concern in named:
             try:
-                found.append(Resolved(concern.name, names.resolve(concern.name, *window), concern.role))
+                found.append(Resolved(concern.name, by.resolve(concern.name, *window), concern.role))
             except MustTellError:
-                unresolved.append(concern.name)
+                strays.append(concern.name)
         return found
 
-    concerns, parts = resolve(draft.concerns), resolve(draft.series)
+    concerns, parts = (resolve(named, names, unresolved) for named in (draft.concerns, draft.series))
+    places = resolve([Concern(name) for name in draft.where], place_names, unresolved_places)
     types = _types(draft.types, draft.theme, inputs)
     groups = _groups(concerns, parts, series=bool(draft.series))
     candidates = list(
@@ -1048,9 +1151,11 @@ def _draft(
             for row in context.narrative
             if draft.known_gap is None
             and (concerns or not draft.concerns)
+            and (places or not draft.where)
             and meets(context.spans[row["id"]], window)
             and (types is None or row["type"] in types)
             and concerns_match(row, group)
+            and _holds_place(row, places)
         )
     )
     central = frozenset().union(*(_central(context.concerning, group, candidates) for group in groups))
@@ -1067,7 +1172,7 @@ def _draft(
     else:
         status, period = "no candidate", _snap(context.saves, first, last)
         flags.add("no candidate")
-    if unresolved:
+    if unresolved or unresolved_places:
         flags.add("unresolved name")
     if period is not None and _gap_days(period, draft.recalled) > FAR_DAYS:
         flags.add("far from recalled")
@@ -1081,6 +1186,8 @@ def _draft(
         "concerns": [_resolved(concern) for concern in concerns],
         "series": [_resolved(part) for part in parts],
         "unresolved": unresolved,
+        "where": [{"name": place.name, "ids": list(place.ids)} for place in places],
+        "unresolved_places": unresolved_places,
         "types": None if types is None else sorted(types),
         "theme": draft.theme,
         "note": draft.note,
@@ -1163,7 +1270,7 @@ class _Reading:
     marked: frozenset[str]
     fragments: frozenset[str]
     best: str | None = None
-    """The candidate that gives the verdict: the first ranked, or a series' weakest part's best."""
+    """The candidate that gives the verdict: the first ranked, or the best of the weakest part or place."""
 
 
 def _verdict(state: _State, floor: str, identifier: str) -> str:
@@ -1209,9 +1316,9 @@ def _read(state: _State, floor: str, candidates: Sequence[str], central: frozens
 def _weakest(
     state: _State, floor: str, candidates: Sequence[str], central: frozenset[str], parts: Sequence[_Reading]
 ) -> _Reading:
-    """An entry read from the readings of its groups: the one group of an entry told whole, else a series, whose
-    weakest part gives the verdict and the best candidate. Its candidates rank as one entry's; the ones to judge and
-    the top-level events stating it are those of every part."""
+    """An entry read from the readings of its groups (the one group of an entry told whole, else a series' parts) and of
+    its places: the weakest gives the verdict and the best candidate. Its candidates rank as one entry's; the
+    ones to judge and the top-level events stating it are those of every reading."""
     if len(parts) == 1:
         return parts[0]
     weakest = max(parts, key=lambda part: VERDICTS.index(part.verdict))
@@ -1363,6 +1470,9 @@ def _draft_text(draft: Mapping[str, Any], *, uncapped: bool = False) -> list[str
     )
     if draft["series"]:
         concerns += f" - series {', '.join(_named(item) for item in draft['series'])}"
+    if draft["where"] or draft["unresolved_places"]:
+        places = [item["name"] for item in draft["where"]] + [f"{n} (unresolved)" for n in draft["unresolved_places"]]
+        concerns += f" - where {', '.join(places)}"
     narrowed = ""
     if draft["theme"] is not None:
         narrowed = f" - theme {draft['theme']}"
@@ -1516,6 +1626,8 @@ def entry_text(entry: Mapping[str, Any], code_state: bool, *, uncapped: bool = F
     concerns = ", ".join(_named(item) for item in entry["concerns"]) or WORLD
     if entry["series"]:
         concerns += f" - series {', '.join(_named(item) for item in entry['series'])}"
+    if entry["where"]:
+        concerns += f" - where {', '.join(item['name'] for item in entry['where'])}"
     head = [
         f"{entry['title']}",
         f"  {entry['source']} - floor {_level(entry['floor'])} - {period} - {concerns}{narrowed}",
@@ -1531,7 +1643,9 @@ def entry_text(entry: Mapping[str, Any], code_state: bool, *, uncapped: bool = F
         f"  verdict  {verdict}",
         *_unlinked_text(entry.get("unlinked")),
         *_misroled_text(entry.get("misroled")),
+        *_misplaced_text(entry["misplaced"], entry["where"]),
         *_series_text(entry["series"], code_state),
+        *_where_text(entry["where"], code_state),
         f"  fragmentation {fragmentation}",
         *(_event_text(item) for item in entry["shared"][:cap]),
     ]
@@ -1567,13 +1681,41 @@ def _series_text(parts: Sequence[Mapping[str, Any]], code_state: bool) -> list[s
     stated = sum(1 for part in parts if part["verdict"] == "stated")
     lines = [f"  series   {stated} of {len(parts)} parts stated"]
     for part in parts:
-        verdict = part["verdict"]
-        if not code_state and part["code_verdict"] != verdict:
-            verdict += f" (code: {part['code_verdict']})"
-        best = "" if part["best"] is None else f" - {part['best']['label']}"
-        lines.append(f"    {_named(part)}: {verdict}{best}")
+        lines.append(_part_text(part, code_state))
         lines += [f"  {line}" for line in (*_unlinked_text(part["unlinked"]), *_misroled_text(part["misroled"]))]
     return lines
+
+
+def _where_text(places: Sequence[Mapping[str, Any]], code_state: bool) -> list[str]:
+    """An entry's count of places stated, then each place's verdict and best candidate; none for a lone place, whose
+    verdict is the entry's or its series'."""
+    if len(places) < 2:
+        return []
+    stated = sum(1 for place in places if place["verdict"] == "stated")
+    return [
+        f"  where    {stated} of {len(places)} places stated",
+        *(_part_text(place, code_state) for place in places),
+    ]
+
+
+def _part_text(part: Mapping[str, Any], code_state: bool) -> str:
+    """The line of a series' part or a place: its verdict and its best candidate."""
+    verdict = part["verdict"]
+    if not code_state and part["code_verdict"] != verdict:
+        verdict += f" (code: {part['code_verdict']})"
+    best = "" if part["best"] is None else f" - {part['best']['label']}"
+    return f"    {_named(part)}: {verdict}{best}"
+
+
+def _misplaced_text(misplaced: Mapping[str, Any] | None, places: Sequence[Mapping[str, Any]]) -> list[str]:
+    """The line naming the event that fits the concerns at none of the entry's places, if any, and
+    the places no event tells."""
+    if misplaced is None:
+        return []
+    held = f"happened at {_and(misplaced['places'])}" if misplaced["places"] else "names no place"
+    unmet = [place["name"] for place in places if place["verdict"] == "missing"]
+    wanted = " or ".join(unmet or [place["name"] for place in places])
+    return [f"    {misplaced['event']['label']} fits the concerns but {held}, not {wanted}"]
 
 
 def _misroled_text(misroled: Mapping[str, Any] | None) -> list[str]:

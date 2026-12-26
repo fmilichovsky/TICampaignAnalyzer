@@ -782,3 +782,133 @@ def test_a_series_mixes_its_parts_verdicts_and_its_crowd_reads_its_concerns_only
     assert spain["verdict"] == "member"
     # The Academy's takeover of Japan shares a part, not the concern: no crowd.
     assert "academy" not in [item["id"] for item in spain["crowd"]]
+
+
+# --- Places -------------------------------------------------------------------------------------------------------
+
+SPAIN = ("nation:4", "Spain", "actor")
+MARS = ("body:1", "Mars", "theatre")
+CERES = ("body:2", "Ceres", "body")
+IBERIA = ("region:9", "Iberia", "location")
+SPACE_ENTRY = f"""
+[[entries]]
+title = "Spain wins in space"
+period = [2030-07-01, 2030-10-01]
+concerns = [{{ name = "Spain", role = "actor" }}]
+where = ["Mars"]
+types = ["{THIRD}"]
+source = "recalled"
+note = "Won there and nowhere else."
+"""
+BOTH_PLACES = SPACE_ENTRY.replace('["Mars"]', '["Mars", "Ceres"]')
+AT_MARS = event("at-mars", THIRD, "major", 3, SPAIN, MARS)
+AT_CERES = event("at-ceres", THIRD, "major", 3, SPAIN, CERES)
+AT_IBERIA = event("at-iberia", THIRD, "major", 3, SPAIN, IBERIA)
+CERES_ELSEWHERE = event("ceres-seen", SECOND, "major", 3, ("faction:2", "the Academy", "actor"), CERES)
+MARS_ELSEWHERE = event("mars-seen", SECOND, "major", 3, ("faction:2", "the Academy", "actor"), MARS)
+"""Events naming a place without Spain, so its name resolves where no event of Spain's holds it."""
+
+
+def space(text: str, *rows: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """The space entry of ``text`` read over ``rows``, and the report's text lines."""
+    document = view(LIST + text, rows=[*table(), *rows])
+    return entries(document)["Spain wins in space"], render_views(document).splitlines()
+
+
+def test_an_entry_may_name_the_places_it_happened_at() -> None:
+    found = parse_list(LIST + BOTH_PLACES, "c")
+
+    assert found.entries[-1].where == ("Mars", "Ceres")
+    assert found.entries[0].where == ()
+
+
+@pytest.mark.parametrize("value", ['"Mars"', "[]", '[" "]', '[{ name = "Mars", role = "body" }]'])
+def test_a_place_is_a_name_without_a_role(value: str) -> None:
+    with pytest.raises(MustTellError, match="Spain wins in space.*where"):
+        parse_list(LIST + SPACE_ENTRY.replace('["Mars"]', value), "c")
+
+
+@pytest.mark.parametrize(
+    ("place", "stating"), [("Mars", "at-mars"), ("Ceres", "at-ceres"), ("the iberia", "at-iberia")]
+)
+def test_only_an_event_holding_the_place_in_a_place_role_states_the_entry(place: str, stating: str) -> None:
+    entry, lines = space(SPACE_ENTRY.replace("Mars", place), AT_MARS, AT_CERES, AT_IBERIA)
+
+    assert entry["verdict"] == "stated"
+    assert [candidate["id"] for candidate in entry["candidates"]] == [stating]
+    assert entry["misplaced"] is None
+    assert any(f" - Spain as actor - where {place} - types " in line for line in lines)
+
+
+def test_an_unmet_place_leaves_the_entry_missing_and_names_the_event_that_happened_elsewhere() -> None:
+    entry, lines = space(SPACE_ENTRY, AT_CERES, MARS_ELSEWHERE)
+
+    assert entry["verdict"] == "missing" and entry["candidates"] == []
+    assert entry["misplaced"] == {"event": {**entry["misplaced"]["event"], "id": "at-ceres"}, "places": ["Ceres"]}
+    assert "    at-ceres fits the concerns but happened at Ceres, not Mars" in lines
+    # An event does link the concern: only its place is off.
+    assert entry["no_candidate_hint"] is False
+
+
+def test_a_misplaced_event_that_names_no_place_says_so() -> None:
+    entry, lines = space(SPACE_ENTRY, event("nowhere", THIRD, "major", 3, SPAIN), MARS_ELSEWHERE)
+
+    assert entry["misplaced"]["places"] == []
+    assert "    nowhere fits the concerns but names no place, not Mars" in lines
+
+
+def test_several_places_may_be_met_across_events_or_by_one() -> None:
+    apart, lines = space(BOTH_PLACES, AT_MARS, AT_CERES)
+    whole, _ = space(BOTH_PLACES, event("at-both", THIRD, "major", 3, SPAIN, MARS, CERES))
+
+    assert apart["verdict"] == "stated" and apart["fragmentation"]["replay"] == 2
+    assert [(place["name"], place["best"]["id"]) for place in apart["where"]] == [
+        ("Mars", "at-mars"),
+        ("Ceres", "at-ceres"),
+    ]
+    assert "  where    2 of 2 places stated" in lines
+    assert whole["verdict"] == "stated" and whole["fragmentation"]["replay"] == 1
+
+
+def test_the_weakest_place_decides_the_verdict() -> None:
+    entry, lines = space(BOTH_PLACES, AT_MARS, CERES_ELSEWHERE)
+
+    assert [place["verdict"] for place in entry["where"]] == ["stated", "missing"]
+    assert entry["verdict"] == "missing" and entry["best"] is None
+    assert [candidate["id"] for candidate in entry["candidates"]] == ["at-mars"]
+    assert "    Ceres: missing" in lines
+
+
+def test_the_hint_of_an_event_elsewhere_names_only_the_unmet_places() -> None:
+    _, lines = space(BOTH_PLACES, AT_MARS, AT_IBERIA, CERES_ELSEWHERE)
+
+    assert "    at-iberia fits the concerns but happened at Iberia, not Ceres" in lines
+
+
+def test_an_event_in_another_role_and_elsewhere_still_explains_its_role() -> None:
+    entry, _ = space(SPACE_ENTRY, event("lost", THIRD, "major", 3, (*SPAIN[:2], "loser"), CERES), MARS_ELSEWHERE)
+
+    assert entry["misroled"]["event"]["id"] == "lost"
+
+
+def test_a_series_needs_every_part_and_every_place_but_no_part_at_every_place() -> None:
+    text = LIST + SERIES.replace("types =", 'where = ["Mars", "Ceres"]\ntypes =')
+    france = {**WARS[0], "roles": {**WARS[0]["roles"], "theatre": ["body:1"]}}
+    france["entities"] = [*france["entities"], {"id": "body:1", "name": "Mars", "role": "theatre"}]
+    korea = {**WARS[1], "roles": {**WARS[1]["roles"], "body": ["body:2"]}}
+    korea["entities"] = [*korea["entities"], {"id": "body:2", "name": "Ceres", "role": "body"}]
+
+    told = entries(view(text, rows=[*table(), france, korea]))["Spain takes its neighbours"]
+    # Korea's war names no place: neither its part nor Ceres is told.
+    half = entries(view(text, rows=[*table(), france, WARS[1], CERES_ELSEWHERE]))["Spain takes its neighbours"]
+
+    assert told["verdict"] == "stated"
+    assert [part["verdict"] for part in half["series"]] == ["stated", "missing"]
+    assert half["verdict"] == "missing" and half["misplaced"]["event"]["id"] == "war-korea"
+
+
+@pytest.mark.parametrize("name", ["Atlantis", "France"])
+def test_a_name_no_event_holds_as_a_place_names_the_entry(name: str) -> None:
+    # France is a nation: no event ever holds it as a place.
+    with pytest.raises(MustTellError, match=f"Spain wins in space.*place.*{name}"):
+        space(SPACE_ENTRY.replace("Mars", name), AT_MARS)
