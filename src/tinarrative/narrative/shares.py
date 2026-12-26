@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from typing import assert_never
 
 from ..analyzers.common import Lookup, Side
-from ..analyzers.politics.nation_assets import assets, strength
+from ..analyzers.politics.nation_assets import BOOST, MISSION_CONTROL, assets, strength
 from ..analyzers.space.masses import ship_masses
 from ..config import PowerSettings, SignificanceSettings
 from ..model.body_significance import BODY_SIGNIFICANCE, BodySignificance
@@ -200,6 +200,10 @@ class SaveShares:
     """The control points each nation lists; a nation without any is not a key."""
     world_warheads: float | None = None
     """The warheads of every nation whose count is known (ADR-0005: absent is not zero); ``None`` when none is."""
+    world_boost: float = 0.0
+    """The boost of every region whose value is known."""
+    world_mission_control: float = 0.0
+    """The mission control of every region whose value is known."""
     world_ship_mass: float = 0.0
     """Σ dry mass (kg) of every faction's ships, alien ships weighted up: the world total of a battle."""
     theatres: Mapping[EntityId, BodySignificance] = field(default_factory=dict)
@@ -230,6 +234,8 @@ class SaveShares:
                 raise ValueError("a battle share is read from a combat record, not from shares")
             case Measure.NUCLEAR:
                 raise ValueError("a nuclear share is a narrative arc's net move, not a save's shares")
+            case Measure.SPACE_PROGRAM:
+                raise ValueError("a space program share is what a nation added, not a save's shares")
             case _:
                 assert_never(measure)
 
@@ -273,6 +279,8 @@ def build_shares(snapshot: SaveSnapshot, settings: SignificanceSettings) -> Save
             if isinstance(listed := state.get("controlPoints"), tuple) and listed
         },
         world_warheads=math.fsum(warheads) if warheads else None,
+        world_boost=_world_total(snapshot, BOOST),
+        world_mission_control=_world_total(snapshot, MISSION_CONTROL),
         world_ship_mass=sum(
             masses.by_faction.get(entity, 0.0) * (ALIEN_MASS_WEIGHT if kind == "alien" else 1.0)
             for entity, kind in kinds.items()
@@ -280,6 +288,10 @@ def build_shares(snapshot: SaveSnapshot, settings: SignificanceSettings) -> Save
         theatres=theatre_significance(snapshot),
         placed=theatre_places(snapshot),
     )
+
+
+def _world_total(snapshot: SaveSnapshot, field_name: str) -> float:
+    return math.fsum(value for state in snapshot.regions if (value := number(state.get(field_name))) is not None)
 
 
 def theatre_places(snapshot: SaveSnapshot) -> dict[EntityId, EntityId]:

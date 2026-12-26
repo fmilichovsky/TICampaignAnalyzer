@@ -35,8 +35,8 @@ class DraftShare:
         label="Space program share",
         issue=361,
         event_types=("nation.space_program_growth",),
-        readings=(ShareReading(Measure.BOOST, actor), ShareReading(Measure.MISSION_CONTROL, actor)),
-        scalings=(ScalingSpec(Measure.BOOST, rise=0.2, reason=UNEXAMINED), Scaling.MISSION_CONTROL),
+        readings=(ShareReading(Measure.POWER, actor),),
+        scalings=(ScalingSpec(Measure.POWER, rise=0.2, reason=UNEXAMINED),),
     )
 
     A reading's measure without a scaling here takes that measure's starting scaling.

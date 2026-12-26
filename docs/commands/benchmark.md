@@ -938,8 +938,8 @@ first review by how noisy each smell turns out. A threshold changes no score. It
 own, with a reason about noise, never in the same pull request as a proposal, so a smell is never silenced to make a
 change look clean.
 
-Known gap: flat scores misses a kind whose level is all rule and no share. `nation.space_program_growth` has only two
-scores, 37 and 62, so its 10th to 90th percentile span is 25 points and the smell is not raised.
+Known gap: flat scores misses a kind whose level is all rule and no share. Such a kind can have only two scores a
+level apart, so its 10th to 90th percentile span is 25 points and the smell is not raised.
 
 ```sh
 tinarrative benchmark calibrate report --view smells --campaign resist-long --theme "Blocs and unions"

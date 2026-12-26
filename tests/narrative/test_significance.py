@@ -389,6 +389,7 @@ def test_only_the_declared_variants_take_a_share_otherwise_than_by_summing_entit
         ShareOf.CONTROL_POINT: ShareVariant.PER_POINT,
         ShareOf.COMBAT: ShareVariant.BATTLE,
         ShareOf.NUCLEAR_ARC: ShareVariant.NET_MOVE,
+        ShareOf.SPACE_PROGRAM: ShareVariant.OWN_GROWTH,
         ShareOf.CONTESTED_POWER: ShareVariant.CONTESTED,
     }
 
@@ -804,29 +805,13 @@ def test_the_share_is_the_size_contribution_and_a_cited_score_only_raises_the_se
     assert applied.contributions == raised.contributions
 
 
-def test_a_space_program_is_major_only_when_the_nation_entered_a_top() -> None:
-    measures = {
-        f"{metric}_{measure}": None
-        for metric in ("boost", "mission_control")
-        for measure in ("before", "after", "territory_share", "rank")
-    }
-    assert narrative_level("nation.space_program_growth", **measures, entered_top=True) is Significance.MAJOR
-    assert narrative_level("nation.space_program_growth", **measures, entered_top=False) is Significance.MINOR
-
-
 def test_a_narrative_score_names_the_context_rule_only_where_it_decided_the_level() -> None:
-    kind = KINDS["nation.space_program_growth"]
-    measures = {
-        f"{metric}_{measure}": None
-        for metric in ("boost", "mission_control")
-        for measure in ("before", "after", "territory_share", "rank")
-    }
+    kind = next(kind for kind in KINDS.values() if kind.rule is Rule.COLLAPSE_AFTER_STRIKES)
 
-    def rule(entered: bool) -> Rule | None:
-        event = bare_event(kind.event_type, **measures, entered_top=entered)
-        return score_event(kind, event).rule
+    def rule(nuclear_strikes: bool) -> Rule | None:
+        return score_event(kind, replace(bare_event("x"), attributes=(("nuclear_strikes", nuclear_strikes),))).rule
 
-    assert rule(True) is Rule.ENTERED_TOP
+    assert rule(True) is Rule.COLLAPSE_AFTER_STRIKES
     assert rule(False) is None
 
 

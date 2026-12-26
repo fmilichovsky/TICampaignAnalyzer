@@ -117,6 +117,18 @@ def test_a_nation_without_a_known_arsenal_counts_no_warheads_and_none_known_give
     assert build_shares(mixed, SignificanceSettings()).world_warheads == 3
 
 
+def test_a_save_shares_totals_the_boost_and_mission_control_of_the_regions_with_a_known_value() -> None:
+    save = snapshot(
+        AFTER,
+        state(REGION, "40", AFTER, boostPerYear_dekatons=2.5, missionControl=3),
+        state(REGION, "41", AFTER, boostPerYear_dekatons=1.5, missionControl=Unknown()),
+    )
+
+    shares = build_shares(save, SignificanceSettings())
+
+    assert (shares.world_boost, shares.world_mission_control) == (4.0, 3.0)
+
+
 def test_a_save_shares_is_built_from_plain_numbers_with_no_snapshot_or_settings() -> None:
     shares = SaveShares(power={nid("20"): 0.4}, world_warheads=12.0)
 
@@ -125,8 +137,8 @@ def test_a_save_shares_is_built_from_plain_numbers_with_no_snapshot_or_settings(
     assert shares.world_warheads == 12.0
 
 
-@pytest.mark.parametrize("measure", [Measure.BATTLE, Measure.NUCLEAR])
-def test_a_battle_or_nuclear_share_is_not_a_save_share(measure: Measure) -> None:
+@pytest.mark.parametrize("measure", [Measure.BATTLE, Measure.NUCLEAR, Measure.SPACE_PROGRAM])
+def test_a_share_read_from_an_event_is_not_a_save_share(measure: Measure) -> None:
     with pytest.raises(ValueError):
         SaveShares().of(measure)
 

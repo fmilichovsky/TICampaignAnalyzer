@@ -13,6 +13,7 @@
       "space_loss": 0.1778279410038923,
       "faction": 2.540399157198461,
       "nuclear": 0.1778279410038923,
+      "space_program": 0.1778279410038923,
       "atomic.near": 0.5623413251903492
     },
     "drops": {
@@ -491,6 +492,14 @@
         "label": "thin"
       },
       "nuclear": {
+        "campaigns": {
+          "alpha": 0,
+          "beta": 0
+        },
+        "total": 0,
+        "label": "thin"
+      },
+      "space_program": {
         "campaigns": {
           "alpha": 0,
           "beta": 0
@@ -1491,6 +1500,7 @@
     "space_loss": [],
     "faction": [],
     "nuclear": [],
+    "space_program": [],
     "atomic.near": [
       {
         "step": 1,

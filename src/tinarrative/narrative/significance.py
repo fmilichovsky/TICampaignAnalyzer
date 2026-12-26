@@ -6,6 +6,7 @@ One path scores atomic and narrative events alike; evidence for the entries is i
 from __future__ import annotations
 
 import logging
+import math
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -158,11 +159,6 @@ def _collapse_after_strikes(event: Event) -> Significance | None:
     return None
 
 
-def _entered_top(event: Event) -> Significance | None:
-    """A nation entering the top of a space measure is a major event."""
-    return Significance.MAJOR if event.attribute("entered_top") is True else None
-
-
 def _milestone_tier(event: Event) -> Significance | None:
     """A completion's level is the tier the curated milestone list gives its template."""
     template = event.attribute("template")
@@ -178,7 +174,6 @@ RULE_IMPLEMENTATIONS: Mapping[Rule, ContextRule] = {
     Rule.STAKED_HAB_DESTROYED: _from_snapshots(_staked_hab_destroyed),
     Rule.BAND_SHIFT: _from_event(_band_shift),
     Rule.COLLAPSE_AFTER_STRIKES: _from_event(_collapse_after_strikes),
-    Rule.ENTERED_TOP: _from_event(_entered_top),
     Rule.MILESTONE_TIER: _from_event(_milestone_tier),
 }
 """Every ``Rule``'s implementation."""
@@ -257,6 +252,8 @@ class ShareVariant(StrEnum):
     """What the event's two sides contest (``_contested_power``), not the sum of their shares."""
     NET_MOVE = "net_move"
     """The share is the arc's net move over the world total at its larger end (``_nuclear_share``)."""
+    OWN_GROWTH = "own_growth"
+    """The share is what the event says the nation added itself (``_space_program_share``)."""
 
 
 @dataclass(frozen=True)
@@ -416,6 +413,7 @@ SHARE_IMPLEMENTATIONS: Mapping[ShareOf, ShareReading] = {
     ShareOf.NEW_SHIPS: ShareReading(Measure.FLEET, _cited_ships),
     ShareOf.SPACE_CAMPAIGN: ShareReading(Measure.SPACE_LOSS, _cited_losses),
     ShareOf.NUCLEAR_ARC: ShareReading(Measure.NUCLEAR, _actor, ShareVariant.NET_MOVE),
+    ShareOf.SPACE_PROGRAM: ShareReading(Measure.SPACE_PROGRAM, _actor, ShareVariant.OWN_GROWTH),
 }
 """Every ``ShareOf``'s implementation; any kind may declare any of them."""
 
@@ -438,6 +436,22 @@ def _nuclear_share(event: Event, first: IntervalShares, last: IntervalShares) ->
         return None
     moved = abs(after - before)
     return moved / max(*totals, moved) if moved > 0 else None
+
+
+def _space_program_share(event: Event, last: IntervalShares) -> float | None:
+    """The mean of the nation's own boost and mission control growth, each over the world's total in the later save of
+    the event's last interval (ADR-0038). Own growth leaves out what gained regions brought. A metric the event
+    records no growth of adds nothing; ``None`` when it records none of either."""
+    world = last.save(Side.AFTER)
+    totals = {"boost": world.world_boost, "mission_control": world.world_mission_control}
+    grown: list[float] = []
+    for metric, total_after in totals.items():
+        before, after = number(event.attribute(f"{metric}_before")), number(event.attribute(f"{metric}_after"))
+        if before is None or after is None or total_after <= 0:
+            continue
+        transferred = number(event.attribute(f"{metric}_transferred")) or 0.0
+        grown.append(max(after - before - transferred, 0.0) / total_after)
+    return math.fsum(grown) / len(totals) if grown else None
 
 
 def _unique(refs: Iterable[EntityRef]) -> tuple[EntityRef, ...]:
@@ -467,6 +481,8 @@ def _basis(
         refs = _unique(reading.entities(event, cited))
         if reading.variant is ShareVariant.NET_MOVE:
             share = _nuclear_share(event, shares, last)
+        elif reading.variant is ShareVariant.OWN_GROWTH:
+            share = _space_program_share(event, last)
         elif reading.variant is ShareVariant.CONTESTED:
             share = _contested_power(event, reading.measure, shares)
         else:

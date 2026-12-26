@@ -12,7 +12,8 @@
       "battle": 0.058683220531284455,
       "space_loss": 0.1778279410038923,
       "faction": 2.540399157198461,
-      "nuclear": 0.1778279410038923
+      "nuclear": 0.1778279410038923,
+      "space_program": 0.1778279410038923
     },
     "drops": {},
     "scalings": {},
@@ -244,6 +245,14 @@
         },
         "total": 0,
         "label": "thin"
+      },
+      "space_program": {
+        "campaigns": {
+          "alpha": 0,
+          "beta": 0
+        },
+        "total": 0,
+        "label": "thin"
       }
     }
   },
@@ -400,7 +409,8 @@
     "battle": [],
     "space_loss": [],
     "faction": [],
-    "nuclear": []
+    "nuclear": [],
+    "space_program": []
   },
   "drafts": [
     {
