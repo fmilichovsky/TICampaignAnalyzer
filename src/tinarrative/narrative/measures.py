@@ -55,8 +55,8 @@ MEASURES: Mapping[Measure, MeasureSpec] = {
     Measure.SPACE_LOSS: MeasureSpec(
         label="Space loss",
         description=(
-            "The dry mass of the ships and the tier² of the habs a faction lost, over the human ships' and habs' "
-            "totals, which have floors."
+            "The dry mass of the ships and the tier² of the habs a faction lost, or of the fleet a battle staked, over "
+            "the human ships' and habs' totals, which have floors."
         ),
     ),
     Measure.FACTION: MeasureSpec(

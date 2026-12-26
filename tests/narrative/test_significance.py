@@ -391,6 +391,7 @@ def test_only_the_declared_variants_take_a_share_otherwise_than_by_summing_entit
         ShareOf.NUCLEAR_ARC: ShareVariant.NET_MOVE,
         ShareOf.SPACE_PROGRAM: ShareVariant.OWN_GROWTH,
         ShareOf.CONTESTED_POWER: ShareVariant.CONTESTED,
+        ShareOf.SPACE_OPERATION: ShareVariant.LOST_OR_STAKED,
     }
 
 

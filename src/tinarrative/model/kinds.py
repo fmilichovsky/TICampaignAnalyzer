@@ -85,7 +85,8 @@ class ShareOf(StrEnum):
     NEW_SHIPS = "new_ships"
     """A narrative-event share: the fleet share of every ship the cited appearance events are about."""
     SPACE_OPERATION = "space_operation"
-    """A narrative-event share: the space-loss share of every ship and hab the cited space losses list."""
+    """A narrative-event share: the space-loss share of every ship and hab the cited space losses list, or the
+    stake of the largest combat it cites where that is larger."""
     NUCLEAR_ARC = "nuclear_arc"
     """A narrative-event share: the nuclear share of the arc's net move, its actor the nation."""
     SPACE_PROGRAM = "space_program"

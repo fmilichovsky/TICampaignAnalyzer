@@ -23,13 +23,11 @@ from tinarrative.analyzers.space import CombatAnalyzer, HabAnalyzer
 from tinarrative.analyzers.space.masses import dry_mass, ship_masses
 from tinarrative.config import DEFAULT_SETTINGS
 from tinarrative.kinds import KINDS
-from tinarrative.model.entities import EntityDomain
+from tinarrative.model.entities import EntityDomain, EntityId
 from tinarrative.model.events import SCORE_BANDS, SCORE_MAX, Confidence, DateBasis, Event, EventStatus, Significance
-from tinarrative.model.kinds import Measure, Scaling
 from tinarrative.model.records import CombatEntry, RecordKind
 from tinarrative.model.snapshot import EntityState, SaveSnapshot
 from tinarrative.model.values import FrozenMap, Unknown
-from tinarrative.narrative.scalings import SCALINGS
 from tinarrative.narrative.shares import (
     CONTEST_RATIO,
     FLEET_SATURATION,
@@ -41,7 +39,7 @@ from tinarrative.narrative.shares import (
     hab_share,
     space_weight,
 )
-from tinarrative.narrative.significance import IntervalShares, ShareReading, ShareVariant, score_event
+from tinarrative.narrative.significance import IntervalShares, score_event
 
 HAB, SHIP, FLEET, FACTION = (
     EntityDomain.SPACE_OBJECT,
@@ -359,33 +357,40 @@ def fought(key: str, *masses: object) -> Event:
     )
 
 
-def staked(*cited: Event, human_kt: float = 2000) -> float | None:
-    """The stake share an operation reads from the events it cites."""
-    save = SaveShares(human_ship_mass=human_kt * KG)
-    reading = ShareReading(Measure.SPACE_LOSS, lambda event, cited: (), ShareVariant.STAKED)
+def operation_share(*cited: Event, human_kt: float = 2000, fleet: dict[EntityId, float] | None = None) -> float | None:
+    """The share a space operation reads from the events it cites, by the kind's own share."""
+    save = SaveShares(human_ship_mass=human_kt * KG, fleet=fleet or {})
     operation = replace(loss(), id="faction.space_operation/x", event_type="faction.space_operation")
     basis = score_event(
         KINDS["faction.space_operation"],
         operation,
         cited,
         shares=IntervalShares(save, save),
-        reading=reading,
-        scaling=SCALINGS[Scaling.FACTION_SPACE_OPERATION],
     ).basis
     return None if basis is None else basis.share
 
 
 def test_a_stake_is_the_smaller_side_of_the_largest_battle_over_the_human_ships() -> None:
-    assert staked(fought("a", 300, 100)) == staked(fought("a", 100, 300)) == pytest.approx(0.05)
-    assert staked(fought("a", 300, 100), fought("b", 160, 200)) == pytest.approx(0.08)
+    assert operation_share(fought("a", 300, 100)) == operation_share(fought("a", 100, 300)) == pytest.approx(0.05)
+    assert operation_share(fought("a", 300, 100), fought("b", 160, 200)) == pytest.approx(0.08)
 
 
 def test_a_stake_is_read_over_the_fleet_floor_while_humanity_has_few_ships() -> None:
-    assert staked(fought("a", 50, 50), human_kt=10) == pytest.approx(50 * KG / FLEET_SATURATION)
+    assert operation_share(fought("a", 50, 50), human_kt=10) == pytest.approx(50 * KG / FLEET_SATURATION)
 
 
 def test_a_stake_needs_a_battle_with_two_sides_of_known_mass() -> None:
-    assert staked() is None
-    assert staked(loss()) is None
-    assert staked(fought("a", 100)) is None
-    assert staked(fought("a", 100, Unknown())) is None
+    assert operation_share() is None
+    assert operation_share(loss()) is None
+    assert operation_share(fought("a", 100)) is None
+    assert operation_share(fought("a", 100, Unknown())) is None
+
+
+def test_an_operation_is_sized_by_the_larger_of_its_losses_and_its_stake() -> None:
+    fleet = {ref(SHIP, "71").entity_id: 0.03, ref(SHIP, "72").entity_id: 0.04}
+    lost = loss(ships=("71", "72"))
+
+    assert operation_share(lost, fleet=fleet) == pytest.approx(0.07)
+    assert operation_share(lost, fought("a", 100, 100), fleet=fleet) == pytest.approx(0.07)
+    assert operation_share(lost, fought("a", 200, 200), fleet=fleet) == pytest.approx(0.1)
+    assert operation_share(lost, fought("a", 200, Unknown()), fleet=fleet) == pytest.approx(0.07)

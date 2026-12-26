@@ -251,6 +251,16 @@ def _staked_share(cited: Sequence[Event], shares: IntervalShares) -> tuple[float
     return max(found, key=lambda item: item[0], default=None)
 
 
+def _lost_or_staked(
+    lost: tuple[EntityRef, ...], measure: Measure, cited: Sequence[Event], shares: IntervalShares
+) -> tuple[float, tuple[EntityRef, ...]] | None:
+    """The larger of the summed share of what was ``lost`` and the stake of the largest cited combat, with the
+    entities it is read from (ADR-0040); ``None`` when neither is known."""
+    share = shares.share(measure, (ref.entity_id for ref in lost))
+    found = [item for item in ((share, lost) if share is not None else None, _staked_share(cited, shares)) if item]
+    return max(found, key=lambda item: item[0], default=None)
+
+
 Selector = Callable[[Event, Sequence[Event]], tuple[EntityRef, ...]]
 """An event and the events it cites in, the entities whose summed share is the event's share out; no entities, no
 scale."""
@@ -264,8 +274,9 @@ class ShareVariant(StrEnum):
     BATTLE = "battle"
     """The share is read from the side masses the event carries (``_contested_share``), not from the shares of the
     entities."""
-    STAKED = "staked"
-    """The share is the stake of the largest combat the event cites (``_staked_share``)."""
+    LOST_OR_STAKED = "lost_or_staked"
+    """The share of the entities, or the stake of the largest combat the event cites where that is larger
+    (``_lost_or_staked``)."""
     CONTESTED = "contested"
     """What the event's two sides contest (``_contested_power``), not the sum of their shares."""
     NET_MOVE = "net_move"
@@ -430,7 +441,7 @@ SHARE_IMPLEMENTATIONS: Mapping[ShareOf, ShareReading] = {
     ShareOf.REGION_WEIGHT: ShareReading(Measure.REGION_WEIGHT, _listed_regions),
     ShareOf.COLONY: ShareReading(Measure.HAB, _cited_habs),
     ShareOf.NEW_SHIPS: ShareReading(Measure.FLEET, _cited_ships),
-    ShareOf.SPACE_OPERATION: ShareReading(Measure.SPACE_LOSS, _cited_losses),
+    ShareOf.SPACE_OPERATION: ShareReading(Measure.SPACE_LOSS, _cited_losses, ShareVariant.LOST_OR_STAKED),
     ShareOf.NUCLEAR_ARC: ShareReading(Measure.NUCLEAR, _actor, ShareVariant.NET_MOVE),
     ShareOf.SPACE_PROGRAM: ShareReading(Measure.SPACE_PROGRAM, _actor, ShareVariant.OWN_GROWTH),
 }
@@ -496,11 +507,11 @@ def _basis(
         if measured is None:
             return None
         share, refs = measured
-    elif reading.variant is ShareVariant.STAKED:
-        staked = _staked_share(cited, shares)
-        if staked is None:
+    elif reading.variant is ShareVariant.LOST_OR_STAKED:
+        larger = _lost_or_staked(_unique(reading.entities(event, cited)), reading.measure, cited, shares)
+        if larger is None:
             return None
-        share, refs = staked
+        share, refs = larger
     else:
         refs = _unique(reading.entities(event, cited))
         if reading.variant is ShareVariant.NET_MOVE:

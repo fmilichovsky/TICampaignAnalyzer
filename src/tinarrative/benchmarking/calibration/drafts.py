@@ -13,9 +13,9 @@ from typing import Final
 
 from tinarrative.kinds.registry import kind_for
 from tinarrative.model.events import Significance
-from tinarrative.model.kinds import Measure, Scaling, ShareOf
+from tinarrative.model.kinds import Measure, Scaling
 from tinarrative.narrative.scalings import SCALINGS, ScalingSpec
-from tinarrative.narrative.significance import SHARE_IMPLEMENTATIONS, ShareReading, ShareVariant
+from tinarrative.narrative.significance import ShareReading
 
 ROW_PREFIX: Final = "draft:"
 _SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
@@ -58,19 +58,7 @@ class DraftShare:
     with a reason."""
 
 
-DRAFT_SHARES: tuple[DraftShare, ...] = (
-    DraftShare(
-        name="operation-stake",
-        label="Losses or largest battle",
-        issue=1113,
-        event_types=("faction.space_operation",),
-        readings=(
-            SHARE_IMPLEMENTATIONS[ShareOf.SPACE_OPERATION],
-            ShareReading(Measure.SPACE_LOSS, lambda event, cited: (), ShareVariant.STAKED),
-        ),
-        scalings=(Scaling.FACTION_SPACE_OPERATION,),
-    ),
-)
+DRAFT_SHARES: tuple[DraftShare, ...] = ()
 """The declared draft shares; read at call time, so tests patch it."""
 
 
