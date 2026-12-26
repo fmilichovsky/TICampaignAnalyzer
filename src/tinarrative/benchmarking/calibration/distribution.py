@@ -11,13 +11,12 @@ from typing import Any, Final
 
 from tinarrative.benchmarking.calibration.declaration import Declaration, Given, Printing, Shared, Traits
 from tinarrative.benchmarking.calibration.readout import restated_text
-from tinarrative.benchmarking.calibration.replay import restated_reason
+from tinarrative.benchmarking.calibration.replay import CalibrationTable, restated_reason
 from tinarrative.benchmarking.calibration.state import CalibrationState, code_scaling, scaling_order, type_scaling
 from tinarrative.benchmarking.calibration.stats import PERCENTILES, percentiles
 from tinarrative.benchmarking.calibration.table import (
     Index,
     ScalingEntry,
-    Tables,
 )
 from tinarrative.model.contributions import Source
 from tinarrative.model.events import Significance
@@ -69,9 +68,7 @@ def _landing(index: Index, level: str, median: float, rise: float, drop: float |
 
 
 def distribution_view(
-    index: Index,
-    tables: Tables,
-    drafts: Tables | None,
+    table: CalibrationTable,
     state: CalibrationState,
     *,
     non_standard: Mapping[str, Sequence[str]],
@@ -88,50 +85,52 @@ def distribution_view(
     left_out = {name: list(non_standard[name]) for name in state.campaigns if non_standard.get(name)}
     used = [name for name in state.campaigns if include_non_standard or name not in left_out]
     types = frozenset(state.types)
-    ends = {name: _ends(tables[name]) for name in used}
-    names = set(index["kinds"]) | {row["type"] for name in used for row in tables[name]}
-    draft_index = {draft["name"]: draft for draft in index["drafts"]}
+    ends = {name: _ends(table.rows[name]) for name in used}
+    names = set(table.index["kinds"]) | {row["type"] for name in used for row in table.rows[name]}
+    draft_index = {draft["name"]: draft for draft in table.index["drafts"]}
     scalings: dict[str, Any] = {}
-    for scaling in scaling_order(index, state):
-        spec = code_scaling(index, scaling)
+    for scaling in scaling_order(table.index, state):
+        spec = code_scaling(table.index, scaling)
         measure = str(spec["measure"])
         rise = state.rises.get(scaling, float(spec["rise"]))
         drop = state.drops.get(scaling)
         kinds: dict[str, Any] = {}
         for event_type in sorted(names):
-            if type_scaling(index, state, event_type) != scaling or (types and event_type not in types):
+            if type_scaling(table.index, state, event_type) != scaling or (types and event_type not in types):
                 continue
-            kind = index["kinds"].get(event_type)
+            kind = table.index["kinds"].get(event_type)
             level = state.type_bases.get(event_type) or (None if kind is None else kind["base"])
             if level is None:
                 continue
-            rows = {name: [row for row in tables[name] if row["type"] == event_type] for name in used}
-            kinds[event_type] = _kind(index, rows, ends, measure, level, rise, drop)
+            rows = {name: [row for row in table.rows[name] if row["type"] == event_type] for name in used}
+            kinds[event_type] = _kind(table.index, rows, ends, measure, level, rise, drop)
         for name, draft in draft_index.items():
-            if draft["scalings"].get(measure) != scaling or not drafts:
+            if draft["scalings"].get(measure) != scaling or not table.drafts:
                 continue
             rows = {
                 campaign: [
                     row
-                    for row in drafts.get(campaign, ())
+                    for row in table.drafts.get(campaign, ())
                     if row["id"].startswith(f"draft:{name}:") and (not types or row["type"] in types)
                 ]
                 for campaign in used
             }
             kinds[f"{DRAFT_PREFIX}{name}"] = _kind(
-                index, rows, ends, measure, state.bases.get(name, draft["base"]), rise, drop
+                table.index, rows, ends, measure, state.bases.get(name, draft["base"]), rise, drop
             )
         if not any(kind["pooled"] for kind in kinds.values()):
             continue
         medians = [kind["pooled"]["p50"] for kind in kinds.values() if kind["pooled"] and kind["pooled"]["p50"] > 0]
         scalings[scaling] = {
             "measure": measure,
-            "label": index["measures"][measure]["label"],
+            "label": table.index["measures"][measure]["label"],
             "rise": rise,
             "drop": drop_share(rise, drop),
-            "reason": _reason(index, spec),
+            "reason": _reason(table.index, spec),
             "median_span": max(medians) / min(medians) if len(medians) > 1 else None,
-            "world": {name: found for name in used if (found := index.get("world", {}).get(name, {}).get(measure))},
+            "world": {
+                name: found for name in used if (found := table.index.get("world", {}).get(name, {}).get(measure))
+            },
             "kinds": kinds,
         }
     return {"campaigns": used, "left_out": left_out, "scalings": scalings}
@@ -244,9 +243,7 @@ def _options(given: Given) -> DistributionOptions:
 
 def _build(shared: Shared, options: DistributionOptions) -> dict[str, Any]:
     return distribution_view(
-        shared.index,
-        shared.tables,
-        shared.drafts,
+        shared.table,
         shared.state,
         non_standard=shared.sources.non_standard,
         include_non_standard=options.include_non_standard,

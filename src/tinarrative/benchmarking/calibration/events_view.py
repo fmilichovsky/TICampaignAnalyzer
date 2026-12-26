@@ -20,9 +20,9 @@ from tinarrative.benchmarking.calibration.counting import (
 from tinarrative.benchmarking.calibration.declaration import Declaration, Given, Printing, Shared, Traits
 from tinarrative.benchmarking.calibration.must_tell import CampaignNames, event_date
 from tinarrative.benchmarking.calibration.readout import reason_text
-from tinarrative.benchmarking.calibration.replay import Replay, replayed_reason
+from tinarrative.benchmarking.calibration.replay import CalibrationTable, Replay, replayed_reason
 from tinarrative.benchmarking.calibration.state import CalibrationState, type_scaling
-from tinarrative.benchmarking.calibration.table import Index, Tables
+from tinarrative.benchmarking.calibration.table import Index
 from tinarrative.narrative.scalings import decided_outright
 
 EVENTS_CAP: Final = 15
@@ -65,8 +65,7 @@ def _decided(
 
 
 def events_view(
-    index: Index,
-    tables: Tables,
+    table: CalibrationTable,
     state: CalibrationState,
     result: Replay,
     baseline: Replay,
@@ -84,9 +83,9 @@ def events_view(
     tried = replace(state, types=(), focus=None)
     campaigns: dict[str, Any] = {}
     listed: set[str] = set()
-    wanted = _concern_ids(index, tables, list(counted), items_of(concerns))
+    wanted = _concern_ids(table, list(counted), items_of(concerns))
     for name, (placed, found) in counted.items():
-        rows = {row["id"]: row for row in tables[name]}
+        rows = {row["id"]: row for row in table.rows[name]}
         named = _Named(
             {identifier: row["label"] for identifier, row in rows.items()},
             {item.id: item.period for item in placed},
@@ -123,7 +122,7 @@ def events_view(
                     "code_level": then[item.id]["level"],
                     "tier": tier,
                     "score": event["score"],
-                    "decided_by": _decided(index, tried, row, event["decided_by"], named, item.period),
+                    "decided_by": _decided(table.index, tried, row, event["decided_by"], named, item.period),
                     "members": {"kept": kept, "lost": lost},
                     "cited": len(row["cited"]),
                 }
@@ -136,7 +135,7 @@ def events_view(
         }
     return {
         "tiers": [tier for tier in TIERS if tier in tiers],
-        "reasons": {event_type: reason_of(index, event_type) for event_type in sorted(listed)},
+        "reasons": {event_type: reason_of(table.index, event_type) for event_type in sorted(listed)},
         "campaigns": campaigns,
     }
 
@@ -159,7 +158,7 @@ def text_matches(row: Mapping[str, Any], words: Sequence[str]) -> bool:
 
 
 def _concern_ids(
-    index: Index, tables: Tables, campaigns: Sequence[str], concerns: Sequence[str]
+    table: CalibrationTable, campaigns: Sequence[str], concerns: Sequence[str]
 ) -> dict[str, list[frozenset[str]]] | None:
     """Per campaign, the entities each of ``concerns`` ever stood for, by the names view's resolver; ``None`` without
     concerns. A campaign that has no entity of a name keeps none of the events. ``ViewError`` for a name no campaign
@@ -168,7 +167,7 @@ def _concern_ids(
         return None
     found: dict[str, list[frozenset[str]]] = {}
     for campaign in campaigns:
-        resolver = CampaignNames.of(tables[campaign], index["names"].get(campaign, {}))
+        resolver = CampaignNames.of(table.rows[campaign], table.index["names"].get(campaign, {}))
         found[campaign] = [
             frozenset(entity for entity, exact in resolver.lookup(concern) if exact) for concern in concerns
         ]
@@ -284,8 +283,7 @@ def _options(given: Given) -> EventsOptions:
 
 def _build(shared: Shared, options: EventsOptions) -> dict[str, Any]:
     return events_view(
-        shared.index,
-        shared.tables,
+        shared.table,
         shared.state,
         shared.result,
         shared.baseline,

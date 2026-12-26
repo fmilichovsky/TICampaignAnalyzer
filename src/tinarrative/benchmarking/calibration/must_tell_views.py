@@ -109,7 +109,7 @@ def _names_options(given: Given) -> NamesOptions:
 
 
 def _names(shared: Shared, options: NamesOptions) -> dict[str, Any]:
-    return names_view(shared.index, shared.tables, shared.state.campaigns, options.names)
+    return names_view(shared.table, shared.state.campaigns, options.names)
 
 
 NAMES: Declaration[NamesOptions] = Declaration(
@@ -124,8 +124,7 @@ NAMES: Declaration[NamesOptions] = Declaration(
 
 def _crowding(shared: Shared, options: None) -> dict[str, Any]:
     return crowding_view(
-        shared.index,
-        shared.tables,
+        shared.table,
         shared.result,
         shared.baseline,
         shared.placements,
@@ -147,7 +146,7 @@ CROWDING: Declaration[None] = Declaration(
 def _smells(shared: Shared, options: None) -> dict[str, Any]:
     """The smells view at the replayed state, raised and cleared against the code's unless the two are one; the
     code's must-tell reading is matched afresh, as the must-tell view reads only the replayed state in full."""
-    tables, campaigns, tiers = shared.tables, shared.state.campaigns, shared.tiers
+    tables, campaigns, tiers = shared.table.rows, shared.state.campaigns, shared.tiers
 
     def readings(replayed: Replay, read: Mapping[str, Any], at: int) -> dict[str, Reading]:
         return {
@@ -164,9 +163,7 @@ def _smells(shared: Shared, options: None) -> dict[str, Any]:
     then = None
     if shared.baseline is not shared.result:
         coded = {name: (pair[1], pair[1]) for name, pair in tiers.items()}
-        code_view = must_tell_view(
-            shared.index, tables, shared.baseline, shared.baseline, campaigns, shared.must_tell, coded
-        )
+        code_view = must_tell_view(shared.table, shared.baseline, shared.baseline, campaigns, shared.must_tell, coded)
         then = readings(shared.baseline, code_view, 1)
     placements = {
         name: SmellPlacement(
@@ -187,9 +184,7 @@ SMELLS: Declaration[None] = Declaration(
 
 
 def _narrative(shared: Shared, options: None) -> dict[str, Any]:
-    return narrative_view(
-        shared.index, shared.tables, shared.result, shared.placements, shared.reading.view["campaigns"]
-    )
+    return narrative_view(shared.table, shared.result, shared.placements, shared.reading.view["campaigns"])
 
 
 NARRATIVE: Declaration[None] = Declaration(

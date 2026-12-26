@@ -30,7 +30,7 @@ from tests.golden import AssertGolden
 from tinarrative.benchmarking.calibration.counting import campaign_periods, row_tiers
 from tinarrative.benchmarking.calibration.events_view import EVENTS_CAP
 from tinarrative.benchmarking.calibration.periods import SpanSettings
-from tinarrative.benchmarking.calibration.replay import replay
+from tinarrative.benchmarking.calibration.replay import CalibrationTable, replay
 from tinarrative.benchmarking.calibration.state import StateFlags, Tried, build_state, default_state, report_state
 from tinarrative.benchmarking.calibration.themes import Theme, ThemeFile, ThemesError
 from tinarrative.benchmarking.calibration.views import (
@@ -88,7 +88,12 @@ def index_of(tables: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
 def tiers_of(rows: list[dict[str, Any]], **state: Any) -> dict[str, tuple[str, str] | None]:
     index = index_of({"c": rows})
     result = replay(index, {"c": rows}, replace(default_state(index), **state))
-    return {item["id"]: tier for item, tier in zip(rows, row_tiers(index, rows, result["campaigns"]["c"]), strict=True)}
+    return {
+        item["id"]: tier
+        for item, tier in zip(
+            rows, row_tiers(CalibrationTable(index, {"c": rows}), "c", result["campaigns"]["c"]), strict=True
+        )
+    }
 
 
 def test_each_row_takes_the_first_tier_that_holds_and_unused_atomic_rows_are_not_counted() -> None:
@@ -110,7 +115,13 @@ def test_a_group_that_falls_apart_is_not_counted_and_keeps_no_members() -> None:
     index = index_of({"c": rows})
     state = replace(default_state(index), rises={**default_state(index).rises, "power": POWER_RISE / 10**0.2})
     result = replay(index, {"c": rows}, state)
-    found = dict(zip((item["id"] for item in rows), row_tiers(index, rows, result["campaigns"]["c"]), strict=True))
+    found = dict(
+        zip(
+            (item["id"] for item in rows),
+            row_tiers(CalibrationTable(index, {"c": rows}), "c", result["campaigns"]["c"]),
+            strict=True,
+        )
+    )
 
     assert [member["verdict"] for member in result["campaigns"]["c"]["members"]] == ["falls_apart"]
     assert found["gone-group"] is None
@@ -570,7 +581,7 @@ def test_the_request_step_refuses_flags_its_views_cannot_take(flags: dict[str, A
     index = index_of(tables)
 
     with pytest.raises(ViewError, match=message):
-        parse_request(Flags(**flags), index, tables, None, default_state(index), settings=SETTINGS)
+        parse_request(Flags(**flags), CalibrationTable(index, tables), default_state(index), settings=SETTINGS)
 
 
 def test_the_request_step_filters_the_state_by_theme_and_asks_it_for_atomic_rows() -> None:
@@ -581,7 +592,7 @@ def test_the_request_step_filters_the_state_by_theme_and_asks_it_for_atomic_rows
     sources = Sources(themes=lambda: themes)
 
     def parse(**flags: Any) -> Any:
-        return parse_request(Flags(**flags), index, tables, None, default_state(index), sources=sources)
+        return parse_request(Flags(**flags), CalibrationTable(index, tables), default_state(index), sources=sources)
 
     request = parse(themes=["Blocs"], include_atomic=True)
     assert (request.state.types, request.state.atomic, request.views) == ((present[0],), True, ())

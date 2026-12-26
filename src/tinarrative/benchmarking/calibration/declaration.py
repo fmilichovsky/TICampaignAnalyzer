@@ -23,7 +23,6 @@ from tinarrative.benchmarking.calibration.must_tell import MustTellInputs, MustT
 from tinarrative.benchmarking.calibration.periods import SpanSettings
 from tinarrative.benchmarking.calibration.replay import CalibrationTable, Replay
 from tinarrative.benchmarking.calibration.state import CalibrationState, default_state, tries_no_lever
-from tinarrative.benchmarking.calibration.table import Index, Tables
 from tinarrative.benchmarking.calibration.themes import Theme, ThemeFile
 
 NationSaves = Mapping[str, Sequence[Mapping[str, Any]]]
@@ -136,9 +135,7 @@ class Shared:
 
     def __init__(
         self,
-        index: Index,
-        tables: Tables,
-        drafts: Tables | None,
+        table: CalibrationTable,
         state: CalibrationState,
         *,
         period: str | None,
@@ -146,15 +143,12 @@ class Shared:
         chosen: frozenset[str],
         sources: Sources,
     ) -> None:
-        self.index = index
-        self.tables = tables
-        self.drafts = drafts
+        self.table = table
         self.state = state
         self.period = period
         self.settings = settings
         self.chosen = chosen
         self.sources = sources
-        self._table = CalibrationTable(index, tables, drafts or {})
 
     @cached_property
     def tried(self) -> CalibrationState:
@@ -164,22 +158,22 @@ class Shared:
     @cached_property
     def code(self) -> CalibrationState:
         """The code's state on the same campaigns, listing atomic rows as the tried state does."""
-        return replace(default_state(self.index), campaigns=self.state.campaigns, atomic=self.state.atomic)
+        return replace(default_state(self.table.index), campaigns=self.state.campaigns, atomic=self.state.atomic)
 
     @cached_property
     def code_state(self) -> bool:
         """Whether the tried state is the code's."""
-        return tries_no_lever(self.tried, self.index)
+        return tries_no_lever(self.tried, self.table.index)
 
     @cached_property
     def result(self) -> Replay:
         """The replay at the tried state."""
-        return self._table.replay(self.tried)
+        return self.table.replay(self.tried)
 
     @cached_property
     def baseline(self) -> Replay:
         """The replay at the code's state; the tried replay itself when the two states are one."""
-        return self.result if self.code_state else self._table.replay(self.code)
+        return self.result if self.code_state else self.table.replay(self.code)
 
     @cached_property
     def types(self) -> frozenset[str]:
@@ -191,12 +185,11 @@ class Shared:
         """Each enabled campaign's rows placed in its periods, every tier."""
         return {
             name: count_campaign(
-                self.index,
-                self.tables[name],
+                self.table,
                 self.result,
                 self.baseline,
                 name,
-                campaign_periods(self.tables[name], self.period, self.settings),
+                campaign_periods(self.table.rows[name], self.period, self.settings),
             )
             for name in self.state.campaigns
         }
@@ -213,8 +206,8 @@ class Shared:
         """Each enabled campaign's row tiers at the replayed state and at the code's."""
         return {
             name: (
-                row_tiers(self.index, self.tables[name], self.result["campaigns"][name]),
-                row_tiers(self.index, self.tables[name], self.baseline["campaigns"][name]),
+                row_tiers(self.table, name, self.result["campaigns"][name]),
+                row_tiers(self.table, name, self.baseline["campaigns"][name]),
             )
             for name in self.state.campaigns
         }
@@ -228,7 +221,13 @@ class Shared:
     def reading(self) -> MustTellReading:
         """The must-tell match at the replayed state against the code's, and the blind spots."""
         return must_tell_reading(
-            self.index, self.tables, self.result, self.baseline, self.state.campaigns, self.must_tell, self.tiers
+            self.table.index,
+            self.table.rows,
+            self.result,
+            self.baseline,
+            self.state.campaigns,
+            self.must_tell,
+            self.tiers,
         )
 
     @cached_property

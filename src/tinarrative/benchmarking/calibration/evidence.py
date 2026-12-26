@@ -15,7 +15,7 @@ from tinarrative.benchmarking.calibration.coverage import THIN, coverage
 from tinarrative.benchmarking.calibration.crowding import render_crowding
 from tinarrative.benchmarking.calibration.must_tell import VERDICTS, MustTellInputs
 from tinarrative.benchmarking.calibration.readout import draft_lines, scaling_changed, snippet
-from tinarrative.benchmarking.calibration.replay import Replay, replay
+from tinarrative.benchmarking.calibration.replay import CalibrationTable, Replay, replay
 from tinarrative.benchmarking.calibration.smells import smell_text
 from tinarrative.benchmarking.calibration.state import CalibrationState, code_scaling, type_scaling
 from tinarrative.benchmarking.calibration.table import (
@@ -71,7 +71,12 @@ def evidence_block(
     ``parse_principles``; ``themes`` are the themes a touched type may belong to, named on the Touches line."""
     result = replay(index, tables, state, drafts)
     effect = document(
-        Request(index, tables, drafts, state, EFFECT_VIEWS, sources=Sources(must_tell=lambda: must_tell)),
+        Request(
+            CalibrationTable(index, tables, drafts or {}),
+            state,
+            EFFECT_VIEWS,
+            sources=Sources(must_tell=lambda: must_tell),
+        ),
         state_hash=state_hash,
     )
     touched = _touched(index, result, state)

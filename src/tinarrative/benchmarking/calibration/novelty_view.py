@@ -8,23 +8,22 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from tinarrative.benchmarking.calibration.declaration import Declaration, Printing, Shared, Traits, no_options
-from tinarrative.benchmarking.calibration.replay import Replay
+from tinarrative.benchmarking.calibration.replay import CalibrationTable, Replay
 from tinarrative.benchmarking.calibration.state import CalibrationState, novelties_of
-from tinarrative.benchmarking.calibration.table import Index, Tables
 
 
-def novelty_view(
-    index: Index, tables: Tables, state: CalibrationState, result: Replay, baseline: Replay
-) -> dict[str, Any]:
+def novelty_view(table: CalibrationTable, state: CalibrationState, result: Replay, baseline: Replay) -> dict[str, Any]:
     """Per event type with a novelty, declared by its kind or tried in ``state``, sorted by type: the occurrences
     its novelty lasts at ``state`` (``None`` for one tried away) and as its kind declares, and per campaign the
     count of its non-trivial events (the occurrences) with the level each of the first ``lasts`` reached at ``state``
     and at the code's. A type is ``outlasting`` when its novelty lasts past the count of every campaign, so every
     event of it is lifted. A type filter of ``state`` narrows the types."""
     declared = {
-        event_type: kind["novelty"] for event_type, kind in index["kinds"].items() if kind.get("novelty") is not None
+        event_type: kind["novelty"]
+        for event_type, kind in table.index["kinds"].items()
+        if kind.get("novelty") is not None
     }
-    lasts = novelties_of(state, index)
+    lasts = novelties_of(state, table.index)
     wanted = frozenset(state.types)
     types: dict[str, Any] = {}
     for event_type in sorted({*declared, *state.novelties}):
@@ -33,7 +32,7 @@ def novelty_view(
         found = lasts.get(event_type)
         campaigns: dict[str, Any] = {}
         for name in state.campaigns:
-            rows = tables[name]
+            rows = table.rows[name]
             now, then = result["campaigns"][name]["events"], baseline["campaigns"][name]["events"]
             placed = sorted(
                 (row["occurrence"], at)
@@ -118,7 +117,7 @@ def novelty_changes(old: Mapping[str, Any], new: Mapping[str, Any]) -> Sequence[
 
 
 def _build(shared: Shared, options: None) -> dict[str, Any]:
-    return novelty_view(shared.index, shared.tables, shared.state, shared.result, shared.baseline)
+    return novelty_view(shared.table, shared.state, shared.result, shared.baseline)
 
 
 def _render(view: Mapping[str, Any], printing: Printing) -> list[str]:

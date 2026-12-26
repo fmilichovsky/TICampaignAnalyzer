@@ -9,7 +9,7 @@ from typing import Any, Final
 from tinarrative.benchmarking.calibration.counting import ViewError, items_of
 from tinarrative.benchmarking.calibration.declaration import Declaration, Given, NationSaves, Printing, Shared, Traits
 from tinarrative.benchmarking.calibration.must_tell import CampaignNames
-from tinarrative.benchmarking.calibration.table import Index, Tables
+from tinarrative.benchmarking.calibration.replay import CalibrationTable
 from tinarrative.parsing.nation_values import (
     EXECUTIVE_HOLDER,
     HOLDERS,
@@ -44,8 +44,7 @@ def check_field(field: str) -> None:
 
 
 def nation_field_view(
-    index: Index,
-    tables: Tables,
+    table: CalibrationTable,
     nations: NationSaves,
     campaigns: Sequence[str],
     names: Sequence[str],
@@ -56,7 +55,7 @@ def nation_field_view(
     ``NationFieldError``; in a campaign where it resolves to none its column is all ``absent``."""
     check_field(field)
     holders = field == HOLDERS
-    resolvers = {c: CampaignNames.of(tables[c], index["names"].get(c, {})) for c in campaigns}
+    resolvers = {c: CampaignNames.of(table.rows[c], table.index["names"].get(c, {})) for c in campaigns}
     found: dict[str, list[list[str]]] = {}
     for name in names:
         per_campaign = {c: [e for e, exact in resolvers[c].lookup(name) if exact] for c in campaigns}
@@ -164,7 +163,7 @@ def _options(given: Given) -> NationFieldOptions:
 def _build(shared: Shared, options: NationFieldOptions) -> dict[str, Any]:
     try:
         return nation_field_view(
-            shared.index, shared.tables, shared.sources.nations, shared.state.campaigns, options.names, options.field
+            shared.table, shared.sources.nations, shared.state.campaigns, options.names, options.field
         )
     except NationFieldError as error:
         raise ViewError(str(error)) from error

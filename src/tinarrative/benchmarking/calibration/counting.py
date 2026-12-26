@@ -18,10 +18,9 @@ from tinarrative.benchmarking.calibration.periods import (
     period_label,
     span_period,
 )
-from tinarrative.benchmarking.calibration.replay import CampaignResult, Replay
+from tinarrative.benchmarking.calibration.replay import CalibrationTable, CampaignResult, Replay
 from tinarrative.benchmarking.calibration.state import LEVELS
 from tinarrative.benchmarking.calibration.table import (
-    Index,
     ReplayError,
 )
 from tinarrative.narrator.chapters import filing_position
@@ -153,18 +152,17 @@ def campaign_periods(
     )
 
 
-def row_tiers(
-    index: Index, rows: Sequence[Mapping[str, Any]], campaign: CampaignResult
-) -> list[tuple[str, str] | None]:
-    """Each row's replayed level and tier, in table order, ``None`` for a row not counted. ``campaign`` is the rows'
-    campaign in a replay without a type filter.
+def row_tiers(table: CalibrationTable, name: str, campaign: CampaignResult) -> list[tuple[str, str] | None]:
+    """Each row's replayed level and tier, in table order, ``None`` for a row not counted. ``campaign`` is campaign
+    ``name`` in a replay without a type filter.
 
     A row takes the first tier that holds: top-level (a narrative row at the package level or above, no member);
     member (kept by a group in the package); cited only (reached through the citations of a top-level row, never
     through a member's, as the narrator listing digests members); explained (``explained_by`` a top-level row or
     member); below (any other narrative row). A group that falls apart is not counted.
     """
-    package_levels = frozenset(LEVELS[LEVELS.index(index["constants"]["package_level"]) :])
+    rows = table.rows[name]
+    package_levels = frozenset(LEVELS[LEVELS.index(table.index["constants"]["package_level"]) :])
     level = {event["id"]: event["level"] for event in campaign["events"]}
     fallen = {member["id"] for member in campaign["members"] if member["verdict"] == "falls_apart"}
     in_package = {
@@ -225,15 +223,15 @@ Counted = list[Placed]
 
 
 def count_campaign(
-    index: Index,
-    rows: Sequence[Mapping[str, Any]],
+    table: CalibrationTable,
     result: Replay,
     baseline: Replay,
     name: str,
     found: CampaignPeriods,
 ) -> tuple[Counted, CampaignPeriods]:
-    now = row_tiers(index, rows, result["campaigns"][name])
-    then = now if baseline is result else row_tiers(index, rows, baseline["campaigns"][name])
+    rows = table.rows[name]
+    now = row_tiers(table, name, result["campaigns"][name])
+    then = now if baseline is result else row_tiers(table, name, baseline["campaigns"][name])
     placed: Counted = [
         Placed(row["id"], row["type"], found.of_row(row), replayed, coded, row["tier"] == "narrative")
         for row, replayed, coded in zip(rows, now, then, strict=True)

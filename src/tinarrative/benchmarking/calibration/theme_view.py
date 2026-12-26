@@ -14,8 +14,8 @@ from tinarrative.benchmarking.calibration.declaration import Declaration, Given,
 from tinarrative.benchmarking.calibration.events_view import reason_of
 from tinarrative.benchmarking.calibration.must_tell import entry_text
 from tinarrative.benchmarking.calibration.period_view import period_view
+from tinarrative.benchmarking.calibration.replay import CalibrationTable
 from tinarrative.benchmarking.calibration.state import CalibrationState, type_scaling
-from tinarrative.benchmarking.calibration.table import Index, Tables
 from tinarrative.benchmarking.calibration.themes import Theme
 
 NOTE: Final = (
@@ -26,8 +26,7 @@ _LEVEL_NAMES: Final = {"campaign_defining": "defining"}
 
 
 def theme_view(
-    index: Index,
-    tables: Tables,
+    table: CalibrationTable,
     state: CalibrationState,
     themes: Sequence[Theme],
     *,
@@ -40,12 +39,10 @@ def theme_view(
     view of its types and its must-tell entries. ``periods`` is each campaign's period view of the theme's types
     (``theme name`` then campaign), ``must_tell`` the must-tell view's ``campaigns``, ``reasons`` each type's reason
     and ``state`` the replayed state, whose type bases and scalings the types show against the code's."""
-    covered = coverage(index, tables)["types"]
+    covered = coverage(table.index, table.rows)["types"]
     found: dict[str, Any] = {}
     for theme in themes:
-        types = {
-            event_type: _type(index, state, event_type, covered, tables, reasons) for event_type in theme.event_types
-        }
+        types = {event_type: _type(table, state, event_type, covered, reasons) for event_type in theme.event_types}
         found[theme.name] = {
             "description": theme.description,
             "note": NOTE,
@@ -62,21 +59,20 @@ def theme_view(
 
 
 def _type(
-    index: Index,
+    table: CalibrationTable,
     state: CalibrationState,
     event_type: str,
     covered: Mapping[str, Mapping[str, Any]],
-    tables: Tables,
     reasons: Mapping[str, Mapping[str, Any]],
 ) -> dict[str, Any]:
-    kind = index["kinds"].get(event_type)
+    kind = table.index["kinds"].get(event_type)
     code_base = None if kind is None else kind["base"]
-    counts = {name: 0 for name in tables}
+    counts = {name: 0 for name in table.rows}
     own = covered.get(event_type, {"campaigns": counts, "total": 0, "label": coverage_label(counts)})
     return {
         "base": state.type_bases.get(event_type, code_base),
         "code_base": code_base,
-        "scaling": type_scaling(index, state, event_type),
+        "scaling": type_scaling(table.index, state, event_type),
         "code_scaling": None if kind is None else kind["scaling"],
         "reason": reasons[event_type],
         "coverage": {"campaigns": own["campaigns"], "total": own["total"], "label": own["label"]},
@@ -203,18 +199,19 @@ def _options(given: Given) -> ThemeOptions:
 def _build(shared: Shared, options: ThemeOptions) -> dict[str, Any]:
     themes = options.themes
     return theme_view(
-        shared.index,
-        shared.tables,
+        shared.table,
         shared.tried,
         themes,
         campaigns=shared.state.campaigns,
         reasons={
-            event_type: reason_of(shared.index, event_type) for theme in themes for event_type in theme.event_types
+            event_type: reason_of(shared.table.index, event_type)
+            for theme in themes
+            for event_type in theme.event_types
         },
         periods={
             theme.name: {
                 name: period_view(
-                    shared.tables[name],
+                    shared.table.rows[name],
                     rows,
                     found,
                     frozenset(theme.event_types) & shared.types or frozenset(theme.event_types),

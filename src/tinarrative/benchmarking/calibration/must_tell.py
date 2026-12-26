@@ -23,7 +23,7 @@ from tinarrative.benchmarking.calibration.concerns import (
     mentions,
     roles_given,
 )
-from tinarrative.benchmarking.calibration.replay import CampaignResult, Replay
+from tinarrative.benchmarking.calibration.replay import CalibrationTable, CampaignResult, Replay
 from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS, ReportSettings
 from tinarrative.benchmarking.calibration.state import LEVELS
 from tinarrative.benchmarking.calibration.table import (
@@ -545,8 +545,7 @@ class MustTellReading:
 
 
 def must_tell_view(
-    index: Index,
-    tables: Tables,
+    table: CalibrationTable,
     result: Replay,
     baseline: Replay,
     campaigns: Sequence[str],
@@ -558,7 +557,7 @@ def must_tell_view(
     state, its verdict and fragmentation at the code's, each draft's candidates and period, and the balance and ratio
     lines; ``{"list": False}`` for a campaign without a list. ``tiers`` is each campaign's ``row_tiers`` at the
     replayed and at the code's state."""
-    return must_tell_reading(index, tables, result, baseline, campaigns, inputs, tiers, settings).view
+    return must_tell_reading(table.index, table.rows, result, baseline, campaigns, inputs, tiers, settings).view
 
 
 def must_tell_reading(
@@ -1280,12 +1279,12 @@ def _tally(entries: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     }
 
 
-def names_view(index: Index, tables: Tables, campaigns: Sequence[str], names: Sequence[str]) -> dict[str, Any]:
+def names_view(table: CalibrationTable, campaigns: Sequence[str], names: Sequence[str]) -> dict[str, Any]:
     """The names view's document: per campaign, each of ``names`` looked up through the resolver the must-tell
     matcher uses, each matching entity with every name it held and when, and the entities that held more than one."""
     found: dict[str, Any] = {}
     for campaign in campaigns:
-        resolver = CampaignNames.of(tables[campaign], index["names"].get(campaign, {}))
+        resolver = CampaignNames.of(table.rows[campaign], table.index["names"].get(campaign, {}))
         found[campaign] = {
             "lookups": [
                 {

@@ -31,9 +31,9 @@ from tinarrative.benchmarking.calibration.novelty_view import NOVELTY
 from tinarrative.benchmarking.calibration.period_view import PERIOD
 from tinarrative.benchmarking.calibration.periods import SpanSettings, period_bounds
 from tinarrative.benchmarking.calibration.place_view import PLACE
-from tinarrative.benchmarking.calibration.replay import SCHEMA_VERSION
+from tinarrative.benchmarking.calibration.replay import SCHEMA_VERSION, CalibrationTable
 from tinarrative.benchmarking.calibration.state import CalibrationState
-from tinarrative.benchmarking.calibration.table import Index, Tables
+from tinarrative.benchmarking.calibration.table import Tables
 from tinarrative.benchmarking.calibration.theme_view import THEME
 from tinarrative.benchmarking.calibration.themes import Theme, select_themes
 from tinarrative.benchmarking.calibration.tiers_view import TIERS_VIEW
@@ -124,10 +124,10 @@ def _names(views: Sequence[str]) -> str:
     return views[0] if len(views) == 1 else f"{', '.join(views[:-1])} and {views[-1]}"
 
 
-def themed_state(state: CalibrationState, themes: Sequence[Theme], tables: Tables) -> CalibrationState:
-    """``state`` filtered to the event types of ``themes`` that some row of ``tables`` has, narrowed by the types it
+def themed_state(state: CalibrationState, themes: Sequence[Theme], table: CalibrationTable) -> CalibrationState:
+    """``state`` filtered to the event types of ``themes`` that some row of ``table`` has, narrowed by the types it
     already filters to. ``ViewError`` when no event type is left, as an empty filter would count every type."""
-    present = {row["type"] for rows in tables.values() for row in rows}
+    present = {row["type"] for rows in table.rows.values() for row in rows}
     wanted = {event_type for theme in themes for event_type in theme.event_types}
     types = wanted & present
     names = ", ".join(theme.name for theme in themes)
@@ -170,9 +170,7 @@ class Request:
     headline still counts its full window). ``sources`` is what views read besides the table.
     """
 
-    index: Index
-    tables: Tables
-    drafts: Tables | None
+    table: CalibrationTable
     state: CalibrationState
     views: tuple[str, ...]
     sources: Sources = dataclass_field(default_factory=Sources)
@@ -195,9 +193,7 @@ class Request:
     def shared(self) -> Shared:
         """What the chosen views read, each part computed on first use."""
         return Shared(
-            self.index,
-            self.tables,
-            self.drafts,
+            self.table,
             self.state,
             period=self.period,
             settings=self.settings,
@@ -208,9 +204,7 @@ class Request:
 
 def parse_request(
     flags: Flags,
-    index: Index,
-    tables: Tables,
-    drafts: Tables | None,
+    table: CalibrationTable,
     state: CalibrationState,
     *,
     sources: Sources | None = None,
@@ -228,7 +222,7 @@ def parse_request(
     views = parse_views(flags.views)
     themes = select_themes(sources.themes, chosen) if (chosen := items_of(flags.themes)) else ()
     if themes:
-        state = themed_state(state, themes, tables)
+        state = themed_state(state, themes, table)
     refuse_type_filter(views, state)
     keys = tuple(items_of(flags.periods))
     if not views and (flags.period is not None or keys):
@@ -249,9 +243,7 @@ def parse_request(
         one_line=flags.one_line,
     )
     request = Request(
-        index,
-        tables,
-        drafts,
+        table,
         state,
         views,
         sources=sources,
@@ -282,13 +274,13 @@ def document(request: Request, *, state_hash: str = "") -> dict[str, Any]:
     shared = request.shared
     return {
         "schema_version": SCHEMA_VERSION,
-        "key": request.index["key"],
+        "key": request.table.index["key"],
         "hash": state_hash,
         "code_state": shared.code_state,
         "state": shared.result["state"],
         "periods": list(request.periods),
         "atomic_types": (
-            _atomic_types(request.tables, request.state)
+            _atomic_types(request.table.rows, request.state)
             if any(declaration.traits.atomic for declaration in request.chosen)
             else []
         ),

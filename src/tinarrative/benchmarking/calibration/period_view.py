@@ -66,7 +66,7 @@ def render_period(name: str, campaign: Mapping[str, Any]) -> list[str]:
 def _build(shared: Shared, options: None) -> dict[str, Any]:
     return {
         "campaigns": {
-            name: period_view(shared.tables[name], rows, found, shared.types, shared.chosen, shared.state.atomic)
+            name: period_view(shared.table.rows[name], rows, found, shared.types, shared.chosen, shared.state.atomic)
             for name, (rows, found) in shared.listing.items()
         }
     }

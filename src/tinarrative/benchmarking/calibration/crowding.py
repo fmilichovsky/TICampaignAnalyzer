@@ -10,10 +10,9 @@ from typing import Any, Final
 
 from tinarrative.benchmarking.calibration.concerns import centers_on
 from tinarrative.benchmarking.calibration.must_tell import event_date, meets, row_span, widen
-from tinarrative.benchmarking.calibration.replay import Replay
+from tinarrative.benchmarking.calibration.replay import CalibrationTable, Replay
 from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS, ReportSettings
 from tinarrative.benchmarking.calibration.state import LEVELS
-from tinarrative.benchmarking.calibration.table import Index, Tables
 
 MOVED_CAP: Final = 15
 """Moved events the text lists one by one per list and period before it prints a count of the cut ones."""
@@ -38,8 +37,7 @@ class Placement:
 
 
 def crowding_view(
-    index: Index,
-    tables: Tables,
+    table: CalibrationTable,
     result: Replay,
     baseline: Replay,
     placements: Mapping[str, Placement],
@@ -53,12 +51,12 @@ def crowding_view(
     to the package level or above), each with what it crowds, and its **left** events (fallen below it), each with
     the must-tell verdicts it changed. ``must_tell`` is the must-tell view's ``campaigns``; ``types`` filters the
     moved events, never the crowd, and ``chosen`` the periods printed."""
-    package = LEVELS.index(index["constants"]["package_level"])
+    package = LEVELS.index(table.index["constants"]["package_level"])
     return {
         "settings": {"span_margin_months": settings.span_margin_months},
         "campaigns": {
             name: _campaign(
-                tables[name],
+                table.rows[name],
                 result["campaigns"][name]["events"],
                 baseline["campaigns"][name]["events"],
                 placement,
@@ -74,8 +72,7 @@ def crowding_view(
 
 
 def narrative_view(
-    index: Index,
-    tables: Tables,
+    table: CalibrationTable,
     result: Replay,
     placements: Mapping[str, Placement],
     must_tell: Mapping[str, Any],
@@ -86,10 +83,10 @@ def narrative_view(
     key (type, concerns and widened span), its period, level, score and tier, and, at the package level or above,
     what it crowds. It is what ``benchmark calibrate compare`` matches base and head by; ``must_tell`` is the
     must-tell view's ``campaigns``."""
-    package = LEVELS.index(index["constants"]["package_level"])
+    package = LEVELS.index(table.index["constants"]["package_level"])
     campaigns: dict[str, Any] = {}
     for name, placement in placements.items():
-        rows = tables[name]
+        rows = table.rows[name]
         crowd = _Crowd.of(rows, result["campaigns"][name]["events"], placement, must_tell[name], settings)
         events = []
         for row in rows:
@@ -119,7 +116,7 @@ def narrative_view(
         events.sort(key=lambda entry: (-entry["score"], entry["id"]))
         campaigns[name] = {"list": bool(must_tell[name]["list"]), "events": events}
     return {
-        "package_level": index["constants"]["package_level"],
+        "package_level": table.index["constants"]["package_level"],
         "settings": {"span_margin_months": settings.span_margin_months},
         "campaigns": campaigns,
     }
