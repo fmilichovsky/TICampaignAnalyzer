@@ -46,8 +46,8 @@ class Principle(Enum):
     ATOMIC_KINDS_ARE_JUDGED_ALONE = (
         "atomic-kinds-are-judged-alone",
         "Atomic kinds are judged alone",
-        1,
-        "c053ba45a92aaf4c",
+        2,
+        "477ff0f304809dba",
     )
 
     ONE_JUDGE_PER_FACT = (
