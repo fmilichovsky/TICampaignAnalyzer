@@ -162,10 +162,12 @@ SCALINGS: Mapping[Scaling, ScalingSpec] = {
     Scaling.FACTION_SPACE_OPERATION: ScalingSpec(
         Measure.SPACE_LOSS,
         rise=0.03,
+        drop=0.0018,
         reason=Reason(
             Principle.A_SHARE_IS_A_GAME_QUANTITY,
-            "it rises at a fleet action that destroys a battle fleet's worth of warships, or habs worth as much, a few "
-            "hundredths of everything in space; a lost hab or a ship or two stays below it",
+            "it rises where one theatre costs as much as the whole navy of a lesser space power, and its next level "
+            "begins at half of everything humanity has in space, which breaks a leading space power; a lost hab or a "
+            "ship or two stays below both",
             revision=1,
         ),
     ),
