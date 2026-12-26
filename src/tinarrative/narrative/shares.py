@@ -101,6 +101,56 @@ def population_shares(regions: Iterable[tuple[EntityId, Observed]]) -> dict[Enti
     )
 
 
+REGION_POPULATION_WEIGHT = 0.4
+REGION_GDP_WEIGHT = 0.4
+REGION_COUNT_WEIGHT = 0.2
+"""People and economy say most about what a region is worth; its land counts half as much as either, and the region
+count is the proxy for land, as a region carries no area."""
+
+
+def region_weights(
+    nations: Iterable[tuple[Observed, Iterable[tuple[EntityId, Observed]]]],
+) -> dict[EntityId, float]:
+    """Each region's weighted shares of world population, GDP and region count, from each nation's GDP and regions'
+    populations. A region has no GDP of its own, so its nation's is split by population.
+
+    A nation counts only when its GDP and all its regions' populations are known. The weights are divided by their sum
+    and a quantity with a zero world total drops out, as in ``power_shares``.
+    """
+    population: dict[EntityId, float] = {}
+    gdp: dict[EntityId, float] = {}
+    for observed_gdp, regions in nations:
+        listed = [(region, number(value)) for region, value in regions]
+        known = {region: max(value, 0.0) for region, value in listed if value is not None}
+        nation_gdp = number(observed_gdp)
+        if nation_gdp is None or len(known) != len(listed):
+            continue
+        people = math.fsum(known.values())
+        for region, value in known.items():
+            population[region] = value
+            gdp[region] = max(nation_gdp, 0.0) * value / people if people > 0 else 0.0
+    quantities = (
+        (REGION_POPULATION_WEIGHT, population),
+        (REGION_GDP_WEIGHT, gdp),
+        (REGION_COUNT_WEIGHT, dict.fromkeys(population, 1.0)),
+    )
+    live = [(weight, shares) for weight, values in quantities if (shares := _normalized(values))]
+    weight_sum = math.fsum(weight for weight, _ in live)
+    return {region: math.fsum(weight * shares[region] for weight, shares in live) / weight_sum for region in population}
+
+
+def _region_weights(snapshot: SaveSnapshot) -> dict[EntityId, float]:
+    people = {state.ref.entity_id: state.get("populationInMillions") for state in snapshot.regions}
+    return region_weights(
+        (
+            state.get("GDP"),
+            tuple((ref.entity_id, people.get(ref.entity_id)) for ref in regions if isinstance(ref, EntityRef)),
+        )
+        for state in snapshot.nations
+        if isinstance(regions := state.get("regions"), tuple)
+    )
+
+
 def organization_shares(snapshot: SaveSnapshot, exponent: int) -> dict[EntityId, float]:
     """Each organization's ``tier ** exponent`` over the total of all organizations with a known tier."""
     weights = {
@@ -195,6 +245,7 @@ class SaveShares:
     organization: Mapping[EntityId, float] = field(default_factory=dict)
     hab: Mapping[EntityId, float] = field(default_factory=dict)
     fleet: Mapping[EntityId, float] = field(default_factory=dict)
+    region_weight: Mapping[EntityId, float] = field(default_factory=dict)
     faction: Mapping[EntityId, float] = field(default_factory=dict)
     control_points: Mapping[EntityId, int] = field(default_factory=dict)
     """The control points each nation lists; a nation without any is not a key."""
@@ -230,6 +281,8 @@ class SaveShares:
                 return {**self.fleet, **self.hab}  # ship and hab IDs never collide
             case Measure.FACTION:
                 return self.faction
+            case Measure.REGION_WEIGHT:
+                return self.region_weight
             case Measure.BATTLE:
                 raise ValueError("a battle share is read from a combat record, not from shares")
             case Measure.NUCLEAR:
@@ -269,6 +322,7 @@ def build_shares(snapshot: SaveSnapshot, settings: SignificanceSettings) -> Save
     return SaveShares(
         power=power,
         population=region_shares(snapshot),
+        region_weight=_region_weights(snapshot),
         organization=organization_shares(snapshot, settings.tier_exponent),
         hab={hab: hab_share(weight, human_hab) for hab, weight in weights.items()},
         fleet={asset: fleet_share(mass, human_mass) for asset, mass in masses.by_asset.items()},

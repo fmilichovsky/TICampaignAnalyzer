@@ -13,7 +13,8 @@
       "space_loss": 0.1778279410038923,
       "faction": 2.540399157198461,
       "nuclear": 0.1778279410038923,
-      "space_program": 0.1778279410038923
+      "space_program": 0.1778279410038923,
+      "region_weight": 0.1778279410038923
     },
     "drops": {},
     "scalings": {},
@@ -504,6 +505,14 @@
         "label": "thin"
       },
       "space_program": {
+        "campaigns": {
+          "alpha": 0,
+          "beta": 0
+        },
+        "total": 0,
+        "label": "thin"
+      },
+      "region_weight": {
         "campaigns": {
           "alpha": 0,
           "beta": 0
@@ -1551,7 +1560,8 @@
     "space_loss": [],
     "faction": [],
     "nuclear": [],
-    "space_program": []
+    "space_program": [],
+    "region_weight": []
   },
   "drafts": [
     {

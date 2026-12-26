@@ -47,6 +47,7 @@ class Measure(StrEnum):
     FACTION = "faction"
     NUCLEAR = "nuclear"
     SPACE_PROGRAM = "space_program"
+    REGION_WEIGHT = "region_weight"
 
 
 class ShareOf(StrEnum):
@@ -103,6 +104,7 @@ class Scaling(StrEnum):
     FACTION = "faction"
     NUCLEAR = "nuclear"
     SPACE_PROGRAM = "space_program"
+    REGION_WEIGHT = "region_weight"
     FACTION_TAKEOVER = "faction.takeover"
     FACTION_TAKEOVER_WAVE = "faction.takeover_wave"
     FACTION_SPACE_CAMPAIGN = "faction.space_campaign"

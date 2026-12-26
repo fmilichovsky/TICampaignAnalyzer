@@ -13,11 +13,15 @@ from tinarrative.model.kinds import Measure
 from tinarrative.model.snapshot import EntityState, SaveSnapshot
 from tinarrative.model.values import FrozenMap, Observed, Unknown
 from tinarrative.narrative.shares import (
+    REGION_COUNT_WEIGHT,
+    REGION_GDP_WEIGHT,
+    REGION_POPULATION_WEIGHT,
     SaveShares,
     build_shares,
     nation_power,
     organization_shares,
     region_shares,
+    region_weights,
     total,
 )
 
@@ -93,6 +97,25 @@ def test_a_save_shares_covers_the_measures_of_its_snapshot() -> None:
     assert shares.of(Measure.POPULATION) == region_shares(save)
     assert shares.world_warheads == 1
     assert math.fsum(shares.power.values()) == pytest.approx(1.0)
+
+
+def test_a_region_weight_mixes_its_population_its_part_of_the_gdp_and_its_count() -> None:
+    weights = build_shares(world(), SignificanceSettings()).of(Measure.REGION_WEIGHT)
+
+    total_weight = REGION_POPULATION_WEIGHT + REGION_GDP_WEIGHT + REGION_COUNT_WEIGHT
+    expected = REGION_POPULATION_WEIGHT * 100 / 1100 + REGION_GDP_WEIGHT * 100 / 1300 + REGION_COUNT_WEIGHT / 12
+    assert weights[region_ref("40").entity_id] == pytest.approx(expected / total_weight)
+    assert math.fsum(weights.values()) == pytest.approx(1.0)
+
+
+def test_a_nation_with_an_unknown_gdp_or_region_population_gives_its_regions_no_weight() -> None:
+    first, second, third = (region_ref(key).entity_id for key in ("40", "50", "51"))
+
+    weights = region_weights(
+        [(100.0, ((first, 10.0),)), (Unknown(), ((second, 10.0),)), (100.0, ((third, Unknown()),))]
+    )
+
+    assert weights == {first: pytest.approx(1.0)}
 
 
 def test_a_save_shares_uses_the_given_settings() -> None:

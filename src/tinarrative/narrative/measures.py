@@ -74,5 +74,9 @@ MEASURES: Mapping[Measure, MeasureSpec] = {
             "the growth."
         ),
     ),
+    Measure.REGION_WEIGHT: MeasureSpec(
+        label="Region weight",
+        description="Regions' weighted shares of world population, GDP and region count.",
+    ),
 }
 """Every measure, one entry each."""
