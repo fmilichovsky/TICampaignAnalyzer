@@ -648,7 +648,7 @@ distribution views always show atomic kinds, since they exist to show what decid
 them by its own rule; they refuse `--include-atomic`, as do the views that read narrative events only. A `--type`
 naming an atomic kind leaves those four views empty for it, with a line that points to `--include-atomic` and
 `--view deciders`. Every view is at the replayed state, each count followed by
-its change against the code's state (`61 -6`) wherever the two differ; at the code's state no count has one. The
+its change against the default state (`61 -6`) wherever the two differ; at the default state no count has one. The
 `period` and `tiers` views are count grids: they list no events and cut nothing; the `events` view lists them, and
 its text caps each period's list and prints a count of what it cut. `--format json` carries the same counts, a cell as
 `{"replay": n, "code": m}`, and leaves out the cells that are 0 at both states.
@@ -708,7 +708,7 @@ tinarrative benchmark calibrate report --view tiers --in-period 2031 \
 
 ### The events view
 
-`--view events` lists the top-level events at the replayed state or at the code's state. `--tier` (comma-separated,
+`--view events` lists the top-level events at the replayed state or at the default state. `--tier` (comma-separated,
 repeatable) lists the events of other tiers instead, as the tiers view counts them: `top-level`, `member`,
 `cited-only`, `explained`, `below`, or `all`. With `--include-atomic`, atomic and reconstructed events are listed in
 the tiers they hold, so `--tier all --type TYPE --include-atomic` names every instance the tiers view counts for an
@@ -771,7 +771,7 @@ beside the ids, and the `moved` and cut-off rows also the label of the event tha
 The period view of a small test campaign `c` with a base level lowered, so one top-level event drops below:
 
 ```
-state  #lowered (delta against the code's state)
+state  #lowered (delta against the default state)
 
 period view - c - by year (span 2.7 years, default)
 campaign  top-level 1 -1 - rows 10
@@ -813,7 +813,7 @@ A small test campaign `c` where one member of a takeover wave cites a strong ato
 that event's base level so it no longer decides:
 
 ```
-state  #lowered (delta against the code's state)
+state  #lowered (delta against the default state)
 
 deciders view - the events the tiers view counts and the events members cite, every period
 
@@ -871,7 +871,7 @@ something moved in, as the [period view](#views) places events, it lists:
 - **left**: the narrative events that fell below major, each with any must-tell entry whose verdict changed and that
   it was matched to, as a candidate or through a shared constituent (`must-tell "Germany unites" stated>missing`).
 
-At the code's state nothing moves, and the view says so. `--type` and `--theme` narrow the moved events, never the
+At the default state nothing moves, and the view says so. `--type` and `--theme` narrow the moved events, never the
 crowd, and `--in-period` the periods printed; a crowded event outside the printed period carries `@date`, as in the
 [events view](#the-events-view). A campaign without a must-tell list says so: it lists crowds without best matches
 and no verdicts.
@@ -927,7 +927,7 @@ The view follows `--campaign`, `--type` and `--theme`, so a theme review sees on
 
 `--period` sets the periods as for the period view; the view reads every period, and `--in-period` does not apply. A
 smell in a low-resolution period says so. At a tried state each smell prints with its numbers there, marked
-`raised` when the code's state does not raise it; a smell the tried state clears prints with the code's numbers,
+`raised` when the default state does not raise it; a smell the tried state clears prints with the code's numbers,
 marked `cleared`. `--format json` carries every smell with its status (`standing`, `raised` or `cleared`) and the
 events it names.
 
@@ -1312,7 +1312,7 @@ A first milestone is one step of a programme the reader meets again at its end; 
 
 Top-level events, the campaign and each period whose count changes:
 
-| Campaign | Period | Top-level | Code's | Change |
+| Campaign | Period | Top-level | Default | Change |
 | --- | --- | --- | --- | --- |
 | c | the campaign | 15 | 16 | -1 |
 | c | 2030-H2 | 10 | 12 | -2 |
@@ -1320,7 +1320,7 @@ Top-level events, the campaign and each period whose count changes:
 
 #### Must-tell verdict changes
 
-| Campaign | Entry | Verdict | Code's | Change |
+| Campaign | Entry | Verdict | Default | Change |
 | --- | --- | --- | --- | --- |
 | c | The Resistance's first milestone | missing | stated | worsened |
 

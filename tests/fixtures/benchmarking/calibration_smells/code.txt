@@ -1,4 +1,4 @@
-state  the code's state
+state  the default state
 
 smells view - a smell is a trigger to look, never a reason or a target; thresholds unexamined
 

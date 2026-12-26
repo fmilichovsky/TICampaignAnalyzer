@@ -2,7 +2,7 @@
 
 ## Calibration state
 
-| Scaling | Measure | Rise share | Drop share | Code's |
+| Scaling | Measure | Rise share | Drop share | Default |
 | --- | --- | ---: | ---: | ---: |
 | power | power | 0.1778279410038923 | default | 0.1778279410038923 / default |
 | population | population | 0.1778279410038923 | default | 0.1778279410038923 / default |
@@ -17,12 +17,12 @@
 | region_weight | region_weight | 0.1778279410038923 | default | 0.1778279410038923 / default |
 | atomic.near (changed) | power | 0.5623413251903492 | 0.01778279410038923 | 0.1778279410038923 / default |
 
-| Event type | Scaling | Code's |
+| Event type | Scaling | Default |
 | --- | --- | ---: |
 | atomic.far | joined to atomic.near | power |
 | atomic.near | split off | power |
 
-Every event type is at the code's base level.
+Every event type is at the default base level.
 
 Every event type keeps its context rule.
 
@@ -37,7 +37,7 @@ No event type has a body adjustment.
 
 ## Summary
 
-Scalings: atomic.near (split off) rise 0.5623413251903492 (code 0.1778279410038923), drop 0.01778279410038923 (code default); every other scaling at the code's. Kinds: atomic.far joined to atomic.near (code power), atomic.near split off (code power). Base levels: every type at the code's. Context rules: every rule on. Novelties: every type at the code's. Body adjustments: every type at the code's. Campaigns: alpha, beta. Types: all. 1 event move level; the narrator package goes from 14 to 14 events at major or above (0); 0 events with members change. What moves: atomic.far minor -> trivial 1. Drafts: held (#1) at base minor: 3 events (minor 2, major 1), 2 set by a cited event; moved (#2) at base trivial: 1 event (minor 1), 1 set by a cited event.
+Scalings: atomic.near (split off) rise 0.5623413251903492 (code 0.1778279410038923), drop 0.01778279410038923 (code default); every other scaling at the default. Kinds: atomic.far joined to atomic.near (code power), atomic.near split off (code power). Base levels: every type at the default. Context rules: every rule on. Novelties: every type at the default. Body adjustments: every type at the default. Campaigns: alpha, beta. Types: all. 1 event move level; the narrator package goes from 14 to 14 events at major or above (0); 0 events with members change. What moves: atomic.far minor -> trivial 1. Drafts: held (#1) at base minor: 3 events (minor 2, major 1), 2 set by a cited event; moved (#2) at base trivial: 1 event (minor 1), 1 set by a cited event.
 
 ## Level counts
 

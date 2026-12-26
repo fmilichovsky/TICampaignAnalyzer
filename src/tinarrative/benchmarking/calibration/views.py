@@ -304,7 +304,7 @@ def render_views(document: Mapping[str, Any], *, one_line: bool = False) -> str:
     """The views as plain text: a state line, then each view's headlines and grids. Every count prints as ``N``,
     or ``N +d`` / ``N -d`` where it differs from the code's state. ``one_line`` prints the events view as one
     uncut line per event."""
-    state = "the code's state" if document["code_state"] else f"#{document['hash']} (delta against the code's state)"
+    state = "the default state" if document["code_state"] else f"#{document['hash']} (delta against the code's state)"
     lines = [f"state  {state}"]
     lines += [
         f"{event_type} is atomic: its rows are listed with --include-atomic, and what it decides in --view deciders"

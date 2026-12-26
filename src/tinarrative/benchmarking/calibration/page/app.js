@@ -294,7 +294,7 @@
     full: null,
     chosenCuts: {},
     hash: "",
-    isCode: true,
+    atDefault: true,
     meta: null,
     readout: null,
     asked: 0,
@@ -418,10 +418,10 @@
       this.meta = answer.meta;
       if (!options.summary) {
         this.hash = answer.hash;
-        this.isCode = answer.is_code;
+        this.atDefault = answer.at_default;
         this.readout = { paragraph: answer.paragraph, snippet: answer.snippet };
       }
-      if (answer.error) this.hashError = `The link's state could not be read (${answer.error}), so the page shows the code's scalings.`;
+      if (answer.error) this.hashError = `The link's state could not be read (${answer.error}), so the page shows the default scalings.`;
       this.result = this.expand(answer.replay);
       this.full = answer.unfiltered ? this.withUnfiltered(this.result, answer.unfiltered) : this.result;
       this.lookup = null;
@@ -1209,7 +1209,7 @@
       for (const button of document.querySelectorAll("#campaigns .toggle")) {
         button.setAttribute("aria-pressed", String(this.state.campaigns.includes(button.dataset.campaign)));
       }
-      $("reset").disabled = this.isCode;
+      $("reset").disabled = this.atDefault;
       $("atomic").setAttribute("aria-pressed", String(Boolean(this.state.atomic)));
       $("table-key").textContent = `Table ${this.index.key.slice(0, 8)} · ${this.index.extracted_at.slice(0, 16).replace("T", " ")}`;
       $("table-key").title = `Cache key ${this.index.key}, extracted ${this.index.extracted_at}`;
@@ -1277,17 +1277,17 @@
       const codeRise = this.codeRise(focus);
       const codeDrop = this.codeDrop(focus);
       const label = this.scalingLabel(focus);
-      $("rise-slider").setAttribute("aria-valuetext", `${fmt(rise)} (code's ${fmt(codeRise)})`);
+      $("rise-slider").setAttribute("aria-valuetext", `${fmt(rise)} (default ${fmt(codeRise)})`);
       $("drop-slider").setAttribute("aria-valuetext", this.hasDrop(focus) ? fmt(drop) : `${fmt(drop)}, the default width`);
       $("rise-code").disabled = rise === codeRise;
-      $("rise-code").title = `Set the rise share of ${label} back to the code's ${codeRise}`;
+      $("rise-code").title = `Set the rise share of ${label} back to the default ${codeRise}`;
       const dropCode = $("drop-code");
-      dropCode.textContent = codeDrop === null ? "Default width" : "Code's";
+      dropCode.textContent = codeDrop === null ? "Default width" : "Default";
       dropCode.disabled = this.hasDrop(focus) ? this.state.drops[focus] === codeDrop : codeDrop === null;
       dropCode.title =
         codeDrop === null
           ? `Drop the own drop share of ${label}: it falls back to the rise share ÷ ${fmt(this.index.constants.default_width)}`
-          : `Set the drop share of ${label} back to the code's ${codeDrop}`;
+          : `Set the drop share of ${label} back to the default ${codeDrop}`;
       // The stretch of the track between the two thumbs is the window, as the band behind the chart's bars is.
       const band = $("slider-band");
       band.style.left = `calc(7px + (100% - 14px) * ${at(drop)})`;
@@ -1490,7 +1490,7 @@
         const at = x(Math.log10(code));
         if (at < plotLeft || at > plotRight || code === now) continue;
         nodes.push(svg("line", { class: "code-line", x1: at, x2: at, y1: plotTop, y2: plotBottom }));
-        nodes.push(svg("text", { class: "code-text", x: at + 4, y: plotTop + 10, "text-anchor": "start" }, "code's"));
+        nodes.push(svg("text", { class: "code-text", x: at + 4, y: plotTop + 10, "text-anchor": "start" }, "default"));
       }
 
       // The window's two cut-offs, each named by its share above the plot: the drop share's reads leftwards from its
@@ -1946,8 +1946,8 @@
       }
       const occurrences = (count) => (count === null ? "none" : plural(count, "occurrence"));
       const said = [];
-      if (base) said.push(`base level ${levelName(tried)}, the code's is ${levelName(kind.base)}`);
-      if (novel) said.push(`novelty ${occurrences(lasts)}, the code's is ${occurrences(kind.novelty)}`);
+      if (base) said.push(`base level ${levelName(tried)}, the default is ${levelName(kind.base)}`);
+      if (novel) said.push(`novelty ${occurrences(lasts)}, the default is ${occurrences(kind.novelty)}`);
       const text = `${type}: ${said.join("; ")}. Show it in Base levels.`;
       mark.title = text;
       mark.setAttribute("aria-label", text);
@@ -2087,7 +2087,7 @@
               el("td", {
                 class: "num scaling-code",
                 text: codeText,
-                title: this.isSplit(name) ? `The code's ${this.index.kinds[name].scaling}, which this split scaling copied` : `Rise ${code.rise}, drop ${code.drop === null ? "the default width" : code.drop}`,
+                title: this.isSplit(name) ? `The default ${this.index.kinds[name].scaling}, which this split scaling copied` : `Rise ${code.rise}, drop ${code.drop === null ? "the default width" : code.drop}`,
               }),
               cells.kinds,
             );
@@ -2122,7 +2122,7 @@
       if (split) parts.push(plural(split, "split scaling"));
       if (joined) parts.push(`${joined} joined`);
       if (changed - split > 0) parts.push(`${changed - split} tried`);
-      $("scalings-note").textContent = parts.length ? parts.join(" · ") : "Every scaling at the code's";
+      $("scalings-note").textContent = parts.length ? parts.join(" · ") : "Every scaling at the default";
     },
 
     // The kinds on the focused scaling's measure, in a fixed order per measure: each one's events with a share there
@@ -2174,7 +2174,7 @@
                       ? "its own (split off)"
                       : "split off into its own"
                     : name === code
-                      ? `${name} (code's)`
+                      ? `${name} (default)`
                       : this.isSplit(name)
                         ? `${name} (split)`
                         : name,
@@ -2229,7 +2229,7 @@
             class: `base-option${level === code ? " base-code" : ""}`,
             "data-level": level,
             "aria-pressed": "false",
-            title: level === code ? `${levelName(level)}: the code's base level of ${type}` : `Try ${levelName(level)} as the base level of ${type}`,
+            title: level === code ? `${levelName(level)}: the default base level of ${type}` : `Try ${levelName(level)} as the base level of ${type}`,
             onclick: () => this.setTypeBase(type, level),
           },
           levelGauge(level),
@@ -2263,9 +2263,9 @@
       const reset = el("button", {
         type: "button",
         class: "novelty-code",
-        text: "code's",
-        title: `Back to the code's novelty of ${type}: ${code}`,
-        "aria-label": `Back to the code's novelty of ${type}, ${code}`,
+        text: "default",
+        title: `Back to the default novelty of ${type}: ${code}`,
+        "aria-label": `Back to the default novelty of ${type}, ${code}`,
         onclick: () => {
           this.showNovelty(input, declared);
           this.setNovelty(type, declared);
@@ -2395,13 +2395,13 @@
         button.setAttribute("aria-pressed", String(button.dataset.show === this.basesShow));
       }
       const tried = novelties ? ` · ${plural(novelties, "novelty", "novelties")} tried` : "";
-      $("bases-note").textContent = switched ? `${switched} of ${plural(this.baseOrder.length, "type")} switched${tried}` : "Every type at the code's";
+      $("bases-note").textContent = switched ? `${switched} of ${plural(this.baseOrder.length, "type")} switched${tried}` : "Every type at the default";
       const empty = $("bases-empty");
       empty.hidden = shown > 0;
       if (shown === 0) {
         empty.textContent =
           this.basesShow === "switched" && switched === 0
-            ? "No type is switched; every type has the code's base level and novelty."
+            ? "No type is switched; every type has the default base level and novelty."
             : `No ${this.basesShow === "switched" ? "switched " : ""}type matches “${this.basesFind}”.`;
       }
     },
@@ -2805,7 +2805,7 @@
         "",
         this.readout.paragraph,
         "",
-        hash ? `State: #${hash}` : "State: the code's (no hash)",
+        hash ? `State: #${hash}` : "State: the default (no hash)",
         hash ? `tinarrative benchmark calibrate report --state '${hash}'` : "tinarrative benchmark calibrate report",
         "",
       ].join("\n");
@@ -3222,7 +3222,7 @@
       const result = App.result;
       const replayed = result.campaigns[campaign] ? result.campaigns[campaign].events[position] : null;
       parts.off.hidden = replayed !== null;
-      parts.off.textContent = `${campaign} is switched off, so these are the code's values.`;
+      parts.off.textContent = `${campaign} is switched off, so these are the default values.`;
       const level = replayed ? replayed.level : row.level;
       const score = replayed ? replayed.score : row.score;
       const decidedBy = replayed ? replayed.decided_by : row.id;
@@ -3231,21 +3231,21 @@
       const rank = (name) => App.levels.indexOf(name);
       const moved = level !== row.level;
       parts.level.note.className = `ins-note${moved ? (rank(level) > rank(row.level) ? " rise" : " drop") : ""}`;
-      parts.level.note.textContent = moved ? `${rank(level) > rank(row.level) ? "rose" : "dropped"} from ${levelName(row.level)}` : "as the code's";
+      parts.level.note.textContent = moved ? `${rank(level) > rank(row.level) ? "rose" : "dropped"} from ${levelName(row.level)}` : "as the default";
       parts.score.value.textContent = String(score);
-      parts.score.note.textContent = score === row.score ? "as the code's" : `code's ${row.score}`;
+      parts.score.note.textContent = score === row.score ? "as the default" : `default ${row.score}`;
 
       // The replay starts a rule-free row of a switched type from the tried level's base score.
       const switched = App.isSwitched(row.type);
       const tried = App.index.kinds[row.type] ? App.typeBase(row.type) : null;
       const applies = switched && row.rule === null;
       parts.base.value.textContent = String(applies ? App.meta.level_bases[tried] : row.base);
-      parts.base.note.textContent = applies ? `tried ${levelName(tried)}; code's ${row.base}` : "before shares";
+      parts.base.note.textContent = applies ? `tried ${levelName(tried)}; default ${row.base}` : "before shares";
       parts.base.note.classList.toggle("moved", applies);
       if (parts.baseButtons.length) {
         App.syncBaseOptions(parts.baseButtons, row.type);
         const code = App.index.kinds[row.type].base;
-        parts.baseCode.textContent = switched ? `code's ${levelName(code)}` : `the code's`;
+        parts.baseCode.textContent = switched ? `default ${levelName(code)}` : `the default`;
         parts.baseCode.classList.toggle("moved", switched);
       }
       if (parts.ruled) {

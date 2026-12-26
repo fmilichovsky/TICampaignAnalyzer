@@ -1,4 +1,4 @@
-state  the code's state
+state  the default state
 
 blind-spots view - top-level events no entry or judged draft matches
 

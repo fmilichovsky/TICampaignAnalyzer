@@ -1,4 +1,4 @@
-state  the code's state
+state  the default state
 
 names view - names to ids over time, as the must-tell matcher resolves them
 

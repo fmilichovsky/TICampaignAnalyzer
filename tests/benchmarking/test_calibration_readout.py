@@ -115,8 +115,8 @@ def test_the_paragraph_and_the_snippet_are_ascii_and_name_only_changed_scalings(
         assert text.isascii()
     lines = snippet(index, result).splitlines()
     assert [line.split(":")[0] for line in lines] == ["Scaling.POWER", "Scaling.FACTION"]
-    assert "every other scaling at the code's" in shared_paragraph(index, result)
-    assert "every scaling at the code's" in shared_paragraph(index, replay(index, tables, default_state(index)))
+    assert "every other scaling at the default" in shared_paragraph(index, result)
+    assert "every scaling at the default" in shared_paragraph(index, replay(index, tables, default_state(index)))
 
 
 def test_the_paragraph_and_the_snippet_state_the_switched_base_levels(golden_table: CalibrationTable) -> None:
@@ -133,9 +133,9 @@ def test_the_paragraph_and_the_snippet_state_the_switched_base_levels(golden_tab
         replace(code, type_bases={name: "trivial" if kinds[name]["base"] != "trivial" else "minor" for name in kinds}),
     )
 
-    assert "Base levels: every type at the code's. " in shared_paragraph(index, none)
-    assert snippet(index, none) == "# Every scaling, kind's scaling and base level is the code's."
-    assert "Base levels: atomic.thing major (code minor); every other type at the code's. " in shared_paragraph(
+    assert "Base levels: every type at the default. " in shared_paragraph(index, none)
+    assert snippet(index, none) == "# Every scaling, kind's scaling and base level is the default."
+    assert "Base levels: atomic.thing major (code minor); every other type at the default. " in shared_paragraph(
         index, one
     )
     assert snippet(index, one) == "# atomic.thing: base MINOR -> MAJOR"

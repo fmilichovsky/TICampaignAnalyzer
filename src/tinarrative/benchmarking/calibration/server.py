@@ -169,7 +169,7 @@ def answer(
         "schema_version": calibration.SCHEMA_VERSION,
         "key": table.index.get("key"),
         "hash": state_hash,
-        "is_code": at_default(state, table.index),
+        "at_default": at_default(state, table.index),
         "state": result["state"],
         "replay": compact(table, result, summary=summary),
         "unfiltered": unfiltered,

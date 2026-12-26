@@ -92,7 +92,7 @@ def evidence_block(
     lines.append(
         f"`{state_hash}`: the calibration page's URL hash; `--state '{state_hash}'` replays it."
         if state_hash
-        else "The code's state (no hash)."
+        else "The default state (no hash)."
     )
     code_state = bool(effect["code_state"])
     views = effect["views"]
@@ -148,7 +148,7 @@ def _headline(campaigns: Mapping[str, Any]) -> list[str]:
     return [
         "Top-level events, the campaign and each period whose count changes:",
         "",
-        *_table(["Campaign", "Period", "Top-level", "Code's", "Change"], rows),
+        *_table(["Campaign", "Period", "Top-level", "Default", "Change"], rows),
     ]
 
 
@@ -173,7 +173,7 @@ def _verdicts(campaigns: Mapping[str, Any]) -> list[str]:
             changes.append((worse, f"| {name} | {title} | {now} | {then} | {mark} |"))
     changes.sort(key=lambda pair: not pair[0])
     lines = (
-        _table(["Campaign", "Entry", "Verdict", "Code's", "Change"], [line for _, line in changes])
+        _table(["Campaign", "Entry", "Verdict", "Default", "Change"], [line for _, line in changes])
         if changes
         else ["No must-tell verdict changes."]
     )

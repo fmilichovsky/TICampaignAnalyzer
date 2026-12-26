@@ -26,7 +26,7 @@ _Write the reason here: about the class of events, standing on its own, with the
 
 Top-level events, the campaign and each period whose count changes:
 
-| Campaign | Period | Top-level | Code's | Change |
+| Campaign | Period | Top-level | Default | Change |
 | --- | --- | --- | --- | --- |
 | c | the campaign | 15 | 16 | -1 |
 | c | 2030-H2 | 10 | 12 | -2 |
@@ -34,7 +34,7 @@ Top-level events, the campaign and each period whose count changes:
 
 #### Must-tell verdict changes
 
-| Campaign | Entry | Verdict | Code's | Change |
+| Campaign | Entry | Verdict | Default | Change |
 | --- | --- | --- | --- | --- |
 | c | The Resistance's first milestone | missing | stated | worsened |
 

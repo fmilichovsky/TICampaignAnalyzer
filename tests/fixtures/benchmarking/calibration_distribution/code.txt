@@ -1,4 +1,4 @@
-state  the code's state
+state  the default state
 
 distribution view - the shares of each kind, per scaling
 left out (non-standard sample; --include-non-standard keeps it): odd (scenario)

@@ -155,7 +155,7 @@ def test_the_view_is_empty_at_the_codes_state_and_says_so() -> None:
     found = document(())
 
     assert found["views"]["crowding"]["campaigns"]["c"]["periods"] == []
-    assert "the code's state: no event moves" in render_views(found)
+    assert "the default state: no event moves" in render_views(found)
 
 
 def test_a_campaign_without_a_list_has_no_best_matches_and_the_view_needs_the_lists() -> None:
