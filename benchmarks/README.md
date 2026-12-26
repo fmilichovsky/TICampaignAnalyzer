@@ -132,6 +132,32 @@ python3 -m venv ../tinarrative-main/.venv && ../tinarrative-main/.venv/bin/pytho
     build/package-metrics/metrics.json --out build/package-metrics/report.md
 ```
 
+To see how the packages' content differs, not their size, diff the two output directories:
+
+```sh
+.venv/bin/python -m tinarrative.cli benchmark metrics diff build/package-metrics-main build/package-metrics \
+    --out build/package-diff/diff.md
+```
+
+## The package diff
+
+[`benchmark metrics diff`](../docs/commands/benchmark.md#benchmark-metrics-diff) writes the
+[package diff](../CONTEXT.md) of the `major` packages, the ones `narrate` builds by default. It shows effects its
+author did not notice, so nothing is left out silently: it checks its totals against its groups and exits with an
+error when they differ, and only excerpts are ever cut for length.
+
+- **Edits are grouped by the events they occur in**, not by kind first: one rule applied to every kind would read as
+  dozens of near-identical sections. Grouping by everything that happens to an event was rejected too, because
+  optional fields multiply the groups.
+- **No model writes any part of it.** Nothing would show what a written summary left out.
+- **The parsed packages are compared**, not their text: a text diff of two long packages takes minutes.
+- **It is informational.** No content change fails it. Sizes stay in the package metrics, and verdicts, smells and
+  package-level crossings in the calibration evidence.
+
+`measure` also writes `kinds.json`, read with the measured revision's own interpreter, so that the diff can name the
+added or changed kinds the samples do not exercise. A revision whose kinds cannot be read gets none, and the diff says
+so.
+
 ## Adding a run
 
 Add an entry to `matrix.toml`. An `[[events]]` entry needs an `id` and its `args`. A `[[narrate]]` entry also names the
