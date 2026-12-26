@@ -236,6 +236,26 @@ def test_smells_are_matched_by_where_never_by_their_numbers() -> None:
     assert compare(base, head) == compare(base, base)
 
 
+def test_broad_matches_of_two_entries_are_two_smells() -> None:
+    base = report(rows())
+    head = json.loads(json.dumps(base))
+    broad = {
+        "smell": "broad match",
+        "campaign": "c",
+        "period": ["2030-07-01", "2030-07-01"],
+        "window": ["2030-04-01", "2030-10-01"],
+        "events": [{"label": "war", "span": ["2030-01-01", "2031-01-01"]}],
+        "status": "standing",
+    }
+    base["views"]["smells"]["smells"].append({**broad, "entry": "One battle"})
+    head["views"]["smells"]["smells"].append({**broad, "entry": "Another battle"})
+
+    text = compare(base, head)
+
+    assert "1 raised, 1 cleared" in text
+    assert 'broad match - c - "Another battle"' in text and 'broad match - c - "One battle"' in text
+
+
 def test_the_same_code_on_both_sides_shows_no_change() -> None:
     same = report(rows())
     text = compare(same, same)

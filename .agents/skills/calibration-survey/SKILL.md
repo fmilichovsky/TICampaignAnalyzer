@@ -81,8 +81,8 @@ tinarrative benchmark calibrate report
 ```
 
 Keep the rows in a working file of your own. Group the smells into rows by smell and type; the outranked-entry and
-fragmentation smells belong to their entries' rows. Add each type the readout marks with a **stale** reason as a row
-of its own.
+fragmentation smells belong to their entries' rows. A broad-match smell makes its entry a row, at stake or not. Add
+each type the readout marks with a **stale** reason as a row of its own.
 
 Done when every smell the views print sits in a row and every entry at stake is a row.
 
@@ -114,8 +114,10 @@ tinarrative benchmark calibrate report --view must-tell --campaign <campaign> --
 
 An outranked entry's deciding kind is the type of its highest-scoring outranking event at a higher level: that event's
 level is what to question. Any other entry takes its best candidate's deciding kind, read from that candidate's events
-as above. A concern is a name the entity held; look it up with `--view names --name <name> --campaign <campaign>`. Two
-outcomes take no deciding kind:
+as above. An entry a broad-match smell names is first worked by [the three
+steps](../../../docs/commands/benchmark.md#working-a-broad-match): its `stated` verdict may come from an event far
+longer than the episode, and what the steps find decides where the row goes. A concern is a name the entity held; look
+it up with `--view names --name <name> --campaign <campaign>`. Two outcomes take no deciding kind:
 
 - **Absent content**: no event in the package states the entry: no candidate, and nothing in its crowd states it.
 - **Data limit**: the episode falls before the first save, or inside a gap between saves too long for them to show

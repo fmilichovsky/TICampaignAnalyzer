@@ -10,7 +10,7 @@ from dataclasses import asdict, dataclass
 from typing import Any, Final
 
 from tinarrative.benchmarking.calibration.concerns import centers_on, undeclared_roles
-from tinarrative.benchmarking.calibration.must_tell import event_date, shift_months
+from tinarrative.benchmarking.calibration.must_tell import event_date, row_span, shift_months
 from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS, SMELL_THRESHOLDS, ReportSettings
 from tinarrative.benchmarking.calibration.state import LEVELS
 from tinarrative.benchmarking.calibration.stats import percentiles
@@ -21,6 +21,7 @@ SMELLS: Final = (
     "repeats",
     "fragmentation",
     "outranked entry",
+    "broad match",
     "flat scores",
     "inverted pyramid",
     "undeclared role",
@@ -125,7 +126,7 @@ def _smells(
         *_pyramids(rows, placement, reading, types, settings),
         *_undeclared(rows, reading, types),
     )
-    must_tell = tuple(_must_tell(reading, types))
+    must_tell = tuple(_must_tell(rows, reading, types))
     every = (*filtered, *(found for found, _ in must_tell))
     printable = (*filtered, *(found for found, passes_filter in must_tell if passes_filter))
     return _Smells(
@@ -242,13 +243,17 @@ def _repeats(
         )
 
 
-def _must_tell(reading: Reading, types: frozenset[str]) -> Iterator[tuple[Raised, bool]]:
-    """Fragmentation (two or more top-level events state an entry) and an outranked entry (an event of its crowd
-    scores at or above its best candidate), each with whether the filter keeps it, through the entry's types or the
-    events named."""
+def _must_tell(
+    rows: Sequence[Mapping[str, Any]], reading: Reading, types: frozenset[str]
+) -> Iterator[tuple[Raised, bool]]:
+    """Fragmentation (two or more top-level events state an entry), a broad match (every top-level event stating an
+    entry starts before its widened period and ends after it) and an outranked entry (an event of its crowd scores at
+    or above its best candidate), each with whether the filter keeps it, through the entry's types or the events
+    named."""
     campaign = reading.must_tell
     if not campaign["list"]:
         return
+    spans = {row["id"]: row_span(row) for row in rows}
     for order, entry in enumerate(campaign["entries"]):
         narrowed = frozenset(entry["types"] or ())
 
@@ -269,6 +274,22 @@ def _must_tell(reading: Reading, types: frozenset[str]) -> Iterator[tuple[Raised
                 "threshold": None,
             }
             yield ((order,), fragmented), kept(stating)
+        opens, closes = entry["window"]
+        straddling = [
+            {**_listed(item), "span": list(span)}
+            for item in stating
+            if (span := spans[item["id"]]) is not None and span[0] < opens and span[1] > closes
+        ]
+        if stating and len(straddling) == len(stating):
+            broad = {
+                "smell": "broad match",
+                "entry": entry["title"],
+                "period": entry["period"],
+                "window": entry["window"],
+                "events": straddling,
+                "threshold": None,
+            }
+            yield ((order,), broad), kept(stating)
         best = entry["best"]
         if best is None:
             continue
@@ -393,7 +414,10 @@ def render_smells(view: Mapping[str, Any], code_state: bool) -> list[str]:
     """The view as text lines: one per smell with where it was raised, its numbers and its threshold; at a tried
     state each smell only it raises is marked ``raised`` and each it clears ``cleared``."""
     lines = ["smells view - a smell is a trigger to look, never a reason or a target; thresholds unexamined"]
-    lines += [f"{name} - no must-tell list: fragmentation and outranked entry skipped" for name in view["skipped"]]
+    lines += [
+        f"{name} - no must-tell list: fragmentation, outranked entry and broad match skipped"
+        for name in view["skipped"]
+    ]
     if not view["smells"]:
         return [*lines, "", "no smell raised" + ("" if code_state else ", none cleared")]
     lines.append("")
@@ -442,6 +466,14 @@ def _outranked_text(item: Mapping[str, Any]) -> str:
     )
 
 
+def _broad_text(item: Mapping[str, Any]) -> str:
+    spanned = [{**each, "label": f"{each['label']} {'..'.join(each['span'])}"} for each in item["events"]]
+    return (
+        f'"{item["entry"]}" {"..".join(item["period"])} - stated only by events that span it: {_names(spanned)}'
+        f" - threshold every one starts before and ends after {'..'.join(item['window'])} (fixed)"
+    )
+
+
 def _flat_text(item: Mapping[str, Any]) -> str:
     threshold = item["threshold"]
     return (
@@ -469,6 +501,7 @@ _TEXT: Final = {
     "repeats": _repeats_text,
     "fragmentation": _fragmentation_text,
     "outranked entry": _outranked_text,
+    "broad match": _broad_text,
     "flat scores": _flat_text,
     "inverted pyramid": _pyramid_text,
     "undeclared role": _undeclared_text,

@@ -136,11 +136,13 @@ Take the rows one by one:
    ```
 
    Add `--concern <name>` for a repeats smell, `--tier all` for evidence and `--include-atomic` for atomic evidence or
-   a smell on an atomic kind (the views list narrative events only by default); `--one-line` to scan, without it to see
-   what decided each level. Where the row turns on a first (an entry names one, or a kind's early instances deserve more
-   than its later ones) or the kind declares a novelty, read `--view novelty --type <type>` too: it gives each
-   campaign's count of occurrences and the level each lifted one reached. A concern is a name the entity held (`United
-   States of America`, not `USA`); look it up with `--view names --name <name> --campaign <campaign>`.
+   a smell on an atomic kind (the views list narrative events only by default); `--one-line` to scan, without it to
+   see what decided each level. Where the row turns on a first (an entry names one, or a kind's early instances
+   deserve more than its later ones) or the kind declares a novelty, read `--view novelty --type <type>` too: it gives
+   each campaign's count of occurrences and the level each lifted one reached. A broad-match smell questions the entry
+   before any level: work it by [its three steps](../../../docs/commands/benchmark.md#working-a-broad-match) instead
+   of steps 2 to 6 here. A concern is a name the entity held (`United States of America`, not `USA`); look it up with
+   `--view names --name <name> --campaign <campaign>`.
 2. **Name the judge**: for each event, what decided its level, from its `decided by`: its own share, a context rule,
    or a cited event. When another item in review is working that deciding kind, the row is theirs: comment your
    reading on that item and mark the row left to it. **Stop** and ask the dev only when you both mean to change it. A wrapper, or a reading pinned by its evidence, is judged at the deciding kind; a change to the
