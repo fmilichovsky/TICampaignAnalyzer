@@ -150,7 +150,7 @@ def draft(**changes: Any) -> DraftShare:
         ((draft(name="space:program"),), "not a lowercase slug"),
         ((draft(event_types=()),), "names no event type"),
         ((draft(readings=()),), "has no reading"),
-        ((draft(event_types=(CLAIMS, CESSION)),), "needs a base"),
+        ((draft(event_types=(CLAIMS, "nation.expansion")),), "needs a base"),
     ],
 )
 def test_a_draft_that_cannot_be_scored_is_rejected(drafts_given: tuple[DraftShare, ...], message: str) -> None:

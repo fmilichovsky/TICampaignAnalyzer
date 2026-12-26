@@ -409,6 +409,7 @@ SHARE_IMPLEMENTATIONS: Mapping[ShareOf, ShareReading] = {
     ShareOf.CONTESTED_POWER: ShareReading(Measure.POWER, _war_sides, ShareVariant.CONTESTED),
     ShareOf.MEMBERS: ShareReading(Measure.POWER, _federation_members),
     ShareOf.REGIONS: ShareReading(Measure.POPULATION, _listed_regions),
+    ShareOf.REGION_WEIGHT: ShareReading(Measure.REGION_WEIGHT, _listed_regions),
     ShareOf.COLONY: ShareReading(Measure.HAB, _cited_habs),
     ShareOf.NEW_SHIPS: ShareReading(Measure.FLEET, _cited_ships),
     ShareOf.SPACE_CAMPAIGN: ShareReading(Measure.SPACE_LOSS, _cited_losses),

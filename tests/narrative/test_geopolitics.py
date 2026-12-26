@@ -1472,11 +1472,11 @@ def test_a_cession_is_a_transfer_no_reading_or_war_explains_with_allies_as_conte
 
     assert roles(cession) == [(Role.ACTOR, "nation:20"), (Role.BENEFICIARY, "nation:21"), (Role.LOCATION, "region:42")]
     assert (cession.attribute("allied"), cession.attribute("shared_federation")) == (True, UNION)
-    assert (cession.confidence, cession.significance, cession.open) == (Confidence.MEDIUM, Significance.MAJOR, False)
+    assert (cession.confidence, cession.significance, cession.open) == (Confidence.MEDIUM, Significance.MINOR, False)
     assert describe_event(cession) == "Northland (nation:20) ceded 1 region to Southland (nation:21)"
 
 
-def test_a_cession_scales_with_the_population_share_of_the_regions_it_moved() -> None:
+def test_a_cession_scales_with_the_weight_of_the_regions_it_moved() -> None:
     populations = [(SOUTH_REGION, 50.0), (NORTH_REGION, 950.0)]
 
     cession = only(
@@ -1485,7 +1485,11 @@ def test_a_cession_scales_with_the_population_share_of_the_regions_it_moved() ->
 
     basis = cession.significance_basis
     assert basis is not None
-    assert (basis.measure, basis.share, basis.entities) == (Measure.POPULATION, 0.05, (SOUTH_REGION,))
+    assert (basis.measure, basis.share, basis.entities) == (
+        Measure.REGION_WEIGHT,
+        pytest.approx(0.14),  # a twentieth of the people and of the GDP, one of the two regions
+        (SOUTH_REGION,),
+    )
     assert cession.score > Significance.MAJOR.base
 
 
