@@ -75,7 +75,7 @@ states them together; the names view and step 3 show which. An episode about the
 kinds that state it.
 
 Give a concern a role only where the kinds that state the outcome hold it in that role: a takeover's taker is
-`actor`, but both factions of a space campaign are `side`. A role the kind does not give empties the draft's
+`actor`, but both factions of a space operation are `side`. A role the kind does not give empties the draft's
 candidates; drop it and run again.
 
 Look up every name in one names-view run. Write each concern by a name the entity held, never by one marked

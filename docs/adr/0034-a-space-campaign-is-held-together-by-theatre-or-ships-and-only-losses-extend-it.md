@@ -1,3 +1,5 @@
+Superseded in part by [ADR-0039](0039-a-space-operation-is-fought-in-one-theatre-and-ships-only-place-or-link.md)
+
 # A space campaign is held together by theatre or by ships, and only losses extend it
 
 A space campaign used to join any hostile space events between the same two factions within the episode gap, so

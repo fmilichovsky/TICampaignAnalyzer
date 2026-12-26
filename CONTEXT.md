@@ -216,17 +216,22 @@ the save itself. A loss nothing ties to a destroyer belongs to no one.
 _Avoid_: battle, battle outcome
 
 **Theatre**:
-The stretch of space a space campaign is fought around: a planet with its moons, the Lagrange points between them,
+The stretch of space a space operation is fought around: a planet with its moons, the Lagrange points between them,
 and the planet's L1 and L2 with the Sun; or any other body, or a Sun–planet L3, L4 or L5, on its own. Every
 asteroid is a theatre of its own.
 _Avoid_: system (the solar system), region (a region is on Earth), location
 
-**Space campaign**:
-Two factions' hostile space manoeuvres over a stretch of time, held together by place or by ships: the space losses
-either side inflicted on the other in the theatres it has already been fought in, or by ships that already fought
-in it, told as one story with two sides. Only losses start or extend a campaign; a combat between the two belongs to
-it when no other campaign of theirs could claim it, and is otherwise told in none.
-_Avoid_: battle, war (a war is between nations)
+**Space operation**:
+Two factions' hostile space manoeuvres in one theatre over a stretch of time: the space losses either side inflicted on
+the other there, told as one story with two sides. Only losses start or extend an operation. A loss the save places
+nowhere joins the one operation its ships fought in, and never moves its span. A combat between the two belongs to an
+operation when no other operation of theirs could claim it, and is otherwise told in none.
+_Avoid_: space campaign, battle, war (a war is between nations)
+
+**Sweep**:
+The space operations the same ships fought one after another between two factions. It is not an event: each operation
+names where its ships fought before.
+_Avoid_: space campaign, offensive
 
 ### Research
 

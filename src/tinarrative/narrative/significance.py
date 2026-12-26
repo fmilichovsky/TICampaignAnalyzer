@@ -412,7 +412,7 @@ SHARE_IMPLEMENTATIONS: Mapping[ShareOf, ShareReading] = {
     ShareOf.REGION_WEIGHT: ShareReading(Measure.REGION_WEIGHT, _listed_regions),
     ShareOf.COLONY: ShareReading(Measure.HAB, _cited_habs),
     ShareOf.NEW_SHIPS: ShareReading(Measure.FLEET, _cited_ships),
-    ShareOf.SPACE_CAMPAIGN: ShareReading(Measure.SPACE_LOSS, _cited_losses),
+    ShareOf.SPACE_OPERATION: ShareReading(Measure.SPACE_LOSS, _cited_losses),
     ShareOf.NUCLEAR_ARC: ShareReading(Measure.NUCLEAR, _actor, ShareVariant.NET_MOVE),
     ShareOf.SPACE_PROGRAM: ShareReading(Measure.SPACE_PROGRAM, _actor, ShareVariant.OWN_GROWTH),
 }

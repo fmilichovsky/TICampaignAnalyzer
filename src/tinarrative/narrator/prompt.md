@@ -219,16 +219,14 @@ How to read the fields:
   known only within the same interval: this order comes from the losing
   faction recorded on the later one, so tell the two as one turn of control
   ("took the executive, then lost it to ...").
-- A space campaign has two `side` roles and counts per side, in the order of
+- A space operation has two `side` roles and counts per side, in the order of
   its `sides`: `ships_lost`, `habs_lost` and `combats_won` hold one number for
-  each, and `alien` says which side is the aliens.  It is one targeted
-  operation: fighting around one place, or the same ships moving between
-  places.  `theatres` names where it was fought, in the order the fighting
-  reached them, each a planet with its moons or a body or point of its own,
-  with a `theatre` role each; two campaigns of the same sides at the same time
-  were fought in different places by different ships.  `ships_lost` and
+  each, and `alien` says which side is the aliens.  It is the fighting between
+  the two around one place: `theatre`, also its `theatre` role, is a planet
+  with its moons or a body or point of its own; without one the save does not
+  say where the losses fell.  `ships_lost` and
   `habs_lost` are what each side lost to the other; `combat_count` counts the
-  combats the save logged between them that only this campaign could have
+  combats the save logged between them that only this operation could have
   been, and `combats` lists them by date with the ships and habs each cost,
   named, their owner, their destroyer and their `theatre` when known; one
   with no `recorded_on` is a loss the save does not date.  A space-losses event is what one
@@ -236,6 +234,12 @@ How to read the fields:
   A combat is only what the save logged: call fighting a battle only when the
   development lists recorded combats; otherwise describe the losses.  Ships
   and habs that vanished without a recorded destroyer are not in the package.
+- A space operation's `sweep` lists the operations of the same two sides that
+  its ships also fought in and that started earlier or at the same save, each
+  by its `theatre` and `start`.  Tell such operations as the same fleet moving
+  on from one place to the next.  With the same `start` the order is unknown.
+  A link says nothing about how the earlier operation ended: never infer from
+  it that the place was won, lost or left.
 - A federation lifecycle's `side` role holds every nation that was ever its
   member, not a side in a fight: `members_initial`, `member_changes` and
   `members_final` say who was in it when.  One that cites `nation.merger`

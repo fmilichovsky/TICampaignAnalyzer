@@ -1,4 +1,4 @@
-"""Fleets, habs, ships and space-combat events, and the campaigns, colonisation waves and fleet buildups told from
+"""Fleets, habs, ships and space-combat events, and the operations, colonisation waves and fleet buildups told from
 them."""
 
 from __future__ import annotations
@@ -468,7 +468,7 @@ def _years(start: Observed, end: Observed) -> str:
     return first if first == last else f"{first}\u2013{last}"
 
 
-def _space_campaign(event: Event) -> str:
+def _space_operation(event: Event) -> str:
     sides, aliens = event.attribute("sides"), event.attribute("alien")
     ships, habs = event.attribute("ships_lost"), event.attribute("habs_lost")
     won = event.attribute("combats_won")
@@ -478,8 +478,8 @@ def _space_campaign(event: Event) -> str:
     labels = [_side_label(name, alien) for name, alien in zip(names, aliens, strict=True)]
     lost = ", ".join(_lost(label, *pair) for label, pair in zip(labels, zip(ships, habs, strict=True), strict=True))
     text = f"{' and '.join(labels)} conducted hostile space manoeuvres"
-    if event.attribute("theatres"):
-        text += f" around {_refs(event, 'theatres')}"
+    if isinstance(event.attribute("theatre"), EntityRef):
+        text += f" around {render_event_value(event.attribute('theatre'))}"
     text += f", {_years(event.attribute('span_from'), event.attribute('span_to'))}: {lost}"
     if event.attribute("combat_count"):
         text += f"; {_count(event.attribute('combat_count'), 'recorded combat')}"
@@ -504,9 +504,9 @@ def _fleet_buildup(event: Event) -> str:
     )
 
 
-SPACE_CAMPAIGN = EventKind(
-    "faction.space_campaign",
-    _space_campaign,
+SPACE_OPERATION = EventKind(
+    "faction.space_operation",
+    _space_operation,
     required=frozenset(
         {
             "sides",
@@ -516,20 +516,20 @@ SPACE_CAMPAIGN = EventKind(
             "combat_count",
             "combats",
             "combats_won",
-            "theatres",
             "bodies",
             "span_from",
             "span_to",
         }
     ),
+    optional=frozenset({"theatre", "sweep"}),
     base=Significance.MINOR,
     reason=Reason(
         Principle.THE_ORDINARY_INSTANCE,
         "a skirmish in one theatre that costs one side a hab or a ship or two",
         revision=1,
     ),
-    share=ShareOf.SPACE_CAMPAIGN,
-    scaling=Scaling.FACTION_SPACE_CAMPAIGN,
+    share=ShareOf.SPACE_OPERATION,
+    scaling=Scaling.FACTION_SPACE_OPERATION,
     shared_roles=frozenset({Role.SIDE}),
     place=PlaceOf.THEATRES,
     body_adjustment=BodyAdjustment(
@@ -596,7 +596,7 @@ KINDS = (
     FACTION_FIRST_HAB_ON_BODY,
     HAB_DESTROYED,
     FACTION_SPACE_LOSSES,
-    SPACE_CAMPAIGN,
+    SPACE_OPERATION,
     COLONISATION_WAVE,
     FLEET_BUILDUP,
 )

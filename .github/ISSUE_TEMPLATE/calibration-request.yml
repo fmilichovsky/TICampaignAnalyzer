@@ -79,8 +79,8 @@ body:
         - faction.hab_destruction_recorded
         - faction.nation_control_changed
         - faction.project_completed
-        - faction.space_campaign
         - faction.space_losses
+        - faction.space_operation
         - faction.takeover
         - faction.takeover_wave
         - faction.transaction_recorded

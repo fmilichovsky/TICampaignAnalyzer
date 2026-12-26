@@ -31,7 +31,7 @@ def test_grouped_settings_and_profile(tmp_path: Path) -> None:
         )
     )
     assert settings.narrative.geopolitics.expansion_gap_days == 500
-    assert settings.narrative.space.campaign_gap_days == 500
+    assert settings.narrative.space.operation_gap_days == 500
     assert settings.narrator.recalled_narrative_events == 12
     assert settings.narrator.with_profile("local").model == "local"
     assert settings.councilors.article_words == 420

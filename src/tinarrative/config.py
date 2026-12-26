@@ -96,9 +96,9 @@ class GeopoliticsSettings:
 class SpaceSettings:
     """Thresholds and windows of the space narrative rules (``narrative.space``); windows in game days."""
 
-    campaign_gap_days: int = _int(270, 0)
-    """Space losses between one pair of factions extend a space campaign while each comes this soon after the
-    campaign's latest one and shares a theatre or a ship with it (ADR-0034)."""
+    operation_gap_days: int = _int(270, 0)
+    """Space losses between one pair of factions in one theatre extend a space operation while each comes this soon
+    after its latest one; a loss without a theatre and a sweep link reach no further either (ADR-0039)."""
     colonisation_window_days: int = _int(180, 0)
     """First habs on new bodies of one faction this soon after the first form one colonisation wave."""
     buildup_min_ships: int = _int(5, 2)
@@ -314,7 +314,7 @@ def load_settings(path: Path | None) -> Settings:
         normalized["narrative"] = {
             "significance": {"w_space": weight},
             "geopolitics": {"expansion_gap_days": gap, "realignment_window_days": gap},
-            "space": {"campaign_gap_days": gap},
+            "space": {"operation_gap_days": gap},
             "nation_metrics": {
                 "space_assets_window_days": gap,
                 "nuclear_window_days": gap,
