@@ -7,18 +7,20 @@ import json
 import re
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from difflib import SequenceMatcher
 from enum import Enum, StrEnum, auto
 from pathlib import Path
 from typing import Any, Final, NamedTuple
 
 from .declared_kinds import DECLARED_KINDS, changed_kinds
+from .package_episodes import Episodes, Kinds, Left, fates, follow, reidentified, with_absorbed
 
 PACKAGE: Final = "major"
 """The ``events`` run compared: the package ``narrate`` builds by default."""
 FULL_PACKAGE: Final = "trivial-all"
-"""The ``events`` run that lists every event, read only to tell whether a changed kind has any event."""
+"""The ``events`` run that lists every event, read only to tell where an event that left the package went and whether
+a changed kind has any event."""
 UNIT_DEPTH: Final = 2
 """How many lists deep an envelope entry is still a unit of its own: a nation of a save is, a war of that nation is a
 field of the nation."""
@@ -70,10 +72,12 @@ class Unit:
     kind: str
     """The event type, or the path of an envelope entry's list."""
     name: str
-    """The event's ID, or the concrete path of an envelope entry."""
+    """The event's ID, at head, or the concrete path of an envelope entry."""
     narrative: bool
     size: int = field(compare=False)
     """The characters of both sides as compact JSON, by which a pattern's smallest unit is chosen."""
+    was: str | None = None
+    """The base ID of a re-identified event: one event under two IDs."""
 
 
 @dataclass(frozen=True)
@@ -116,6 +120,8 @@ class OneSided:
 
     campaign: str
     event: Mapping[str, Any]
+    left: Left | None = None
+    """Where a base event went; ``None`` for a head event, or when the head's every event is unknown."""
 
 
 @dataclass
@@ -131,10 +137,16 @@ class Compared:
     edits: list[Edit] = field(default_factory=list)
     only_base: list[OneSided] = field(default_factory=list)
     only_head: list[OneSided] = field(default_factory=list)
+    episodes: Episodes = field(default_factory=lambda: Episodes((), ()))
 
     @property
     def matched_events(self) -> int:
+        """The events both sides have, the re-identified ones included."""
         return sum(unit.narrative for unit in self.units)
+
+    @property
+    def reidentified_events(self) -> int:
+        return sum(unit.was is not None for unit in self.units)
 
 
 @dataclass(frozen=True)
@@ -158,6 +170,8 @@ class PackageDiff:
     unexercised: tuple[Unexercised, ...]
     notes: tuple[str, ...]
     """What could not be compared, and why."""
+    kinds: Kinds = field(default_factory=dict)
+    """The kind declarations the events were paired by."""
 
     @property
     def identical(self) -> bool:
@@ -232,8 +246,10 @@ class _Walk:
     def __init__(self, found: Compared) -> None:
         self.found = found
 
-    def unit(self, kind: str, name: str, before: Any, after: Any, *, narrative: bool = False) -> Unit:
-        unit = Unit(self.found.campaign, kind, name, narrative, len(_text(before)) + len(_text(after)))
+    def unit(
+        self, kind: str, name: str, before: Any, after: Any, *, narrative: bool = False, was: str | None = None
+    ) -> Unit:
+        unit = Unit(self.found.campaign, kind, name, narrative, len(_text(before)) + len(_text(after)), was)
         self.found.units.append(unit)
         return unit
 
@@ -310,20 +326,33 @@ def _either(before: Mapping[str, Any], after: Mapping[str, Any]) -> list[str]:
     return [*before, *(key for key in after if key not in before)]
 
 
-def compare_packages(campaign: str, base: Mapping[str, Any], head: Mapping[str, Any]) -> Compared:
-    """The units both packages of ``campaign`` have, their edits, and the narrative events only one has."""
+def compare_packages(
+    campaign: str, base: Mapping[str, Any], head: Mapping[str, Any], kinds: Kinds | None = None
+) -> Compared:
+    """The units both packages of ``campaign`` have, their edits, the narrative events only one has, and what each
+    episode of the base became. ``kinds`` are the kind declarations the events are paired by."""
+    kinds = kinds or {}
     old_events, new_events = base.get("narrative") or [], head.get("narrative") or []
     found = Compared(campaign, len(old_events), len(new_events), identical=_text(base) == _text(head))
     walk = _Walk(found)
     old, new = ({event["id"]: event for event in events} for events in (old_events, new_events))
+    left, added = (
+        [event for name, event in side.items() if name not in other] for side, other in ((old, new), (new, old))
+    )
+    renamed = {before["id"]: after for before, after in reidentified(left, added, kinds)}
     for identifier, event in old.items():
-        if identifier in new:
-            unit = walk.unit(new[identifier]["event_type"], identifier, event, new[identifier], narrative=True)
-            walk.value(unit, (), event, new[identifier], 0)
-        else:
+        after = new.get(identifier) or renamed.get(identifier)
+        if after is None:
             found.only_base.append(OneSided(campaign, event))
-    found.only_head.extend(OneSided(campaign, event) for identifier, event in new.items() if identifier not in old)
+            continue
+        was = identifier if identifier in renamed else None
+        unit = walk.unit(after["event_type"], after["id"], event, after, narrative=True, was=was)
+        walk.value(unit, (), event, after, 0)
+    paired = {event["id"] for event in renamed.values()}
+    found.only_head.extend(OneSided(campaign, event) for event in added if event["id"] not in paired)
+    found.episodes = follow(list(old.values()), list(new.values()), kinds)
     package = walk.unit(PACKAGE_UNIT, PACKAGE_UNIT, None, None)
+    # A re-identified event stands where its new dates put it, so only the shared IDs are compared for order.
     walk.order(package, (Step("narrative"),), old, new)
     envelopes = [{**side, "narrative": None} if "narrative" in side else side for side in (base, head)]
     walk.value(package, (), envelopes[0], envelopes[1], UNIT_DEPTH)
@@ -377,6 +406,12 @@ def mismatches(diff: PackageDiff) -> list[str]:
                     f"{name}: {side} has {total:,} narrative events, but {campaign.matched_events:,} were matched "
                     f"and {len(only):,} are only there"
                 )
+        outcomes = len(campaign.episodes.of_base)
+        if outcomes != campaign.base_events:
+            problems.append(
+                f"{name}: base has {campaign.base_events:,} narrative events, but the episode summaries count "
+                f"{outcomes:,}"
+            )
         if not campaign.identical and not (campaign.edits or campaign.only_base or campaign.only_head):
             problems.append(f"{name}: the packages differ, but no edit was found")
     return problems
@@ -428,6 +463,8 @@ def diff_measurements(base: Path, head: Path) -> PackageDiff:
         for what, key in (("samples", "samples_sha256"), ("matrices", "matrix_sha256"))
         if measured[0].get(key) != measured[1].get(key)
     ]
+    declared = _declared(sides)
+    kinds = {kind: declaration for found in declared if found is not None for kind, declaration in found.items()}
     campaigns = []
     types: set[str] = set()
     for name in sorted({*measured[0]["campaigns"], *measured[1]["campaigns"]}):
@@ -442,8 +479,16 @@ def diff_measurements(base: Path, head: Path) -> PackageDiff:
         if lacking:
             notes.append(f"`{name}` is not compared: {' and '.join(lacking)}.")
         else:
-            campaigns.append(compare_packages(name, *packages))
-    unexercised, unknown = _unexercised(sides, types)
+            compared = compare_packages(name, packages[0], packages[1], kinds)
+            full = [path.with_name(f"{FULL_PACKAGE}.json") for path in paths]
+            if compared.only_base and full[1].is_file():
+                compared = _with_fates(compared, packages, full, kinds)
+            elif compared.only_base:
+                notes.append(
+                    f"Where the events that left `{name}` went is unknown: head lacks its `{FULL_PACKAGE}` package."
+                )
+            campaigns.append(compared)
+    unexercised, unknown = _unexercised(sides, declared, types)
     return PackageDiff(
         base_label=str(measured[0].get("label", "base")),
         head_label=str(measured[1].get("label", "head")),
@@ -451,23 +496,48 @@ def diff_measurements(base: Path, head: Path) -> PackageDiff:
         patterns=group_edits([edit for campaign in campaigns for edit in campaign.edits]),
         unexercised=unexercised,
         notes=(*notes, *unknown),
+        kinds=kinds,
     )
 
 
-def _unexercised(sides: Sequence[Path], types: set[str]) -> tuple[tuple[Unexercised, ...], list[str]]:
+def _declared(sides: Sequence[Path]) -> list[dict[str, Any] | None]:
+    """Each side's kind declarations, ``None`` where they could not be read when it was measured."""
+    paths = [side / DECLARED_KINDS for side in sides]
+    return [_read(path) if path.is_file() else None for path in paths]
+
+
+def _with_fates(
+    compared: Compared, packages: Sequence[Mapping[str, Any]], full: Sequence[Path], kinds: Kinds
+) -> Compared:
+    """``compared`` with where each event that left the package went, read from head's ``full`` package. The base's,
+    if any, only adds what the events that left were built from."""
+    base = _read(full[0]) if full[0].is_file() else packages[0]
+    listed = [event["id"] for event in packages[1]["narrative"]]
+    left = [found.event for found in compared.only_base]
+    known = {event["id"]: event for package in (packages[0], base) for event in package["narrative"]}
+    went = fates(left, list(known.values()), _read(full[1])["narrative"], listed, kinds)
+    return replace(
+        compared,
+        only_base=[replace(found, left=went[found.event["id"]]) for found in compared.only_base],
+        episodes=with_absorbed(compared.episodes, went, listed),
+    )
+
+
+def _unexercised(
+    sides: Sequence[Path], declared: Sequence[Mapping[str, Any] | None], types: set[str]
+) -> tuple[tuple[Unexercised, ...], list[str]]:
     """The kinds added or declared differently with no event among ``types``, and a note when that is unknown."""
-    without = [
-        label for label, side in zip(("base", "head"), sides, strict=True) if not (side / DECLARED_KINDS).is_file()
-    ]
-    if without:
-        return (), [
-            f"Kinds not exercised by the samples are unknown: {' and '.join(without)} has no `{DECLARED_KINDS}`."
-        ]
-    changed = {
-        kind: fields
-        for kind, fields in changed_kinds(*(_read(side / DECLARED_KINDS) for side in sides)).items()
-        if not _has_event(kind, types)
-    }
+    base, head = declared
+    if base is None or head is None:
+        without = [label for label, found in (("base", base), ("head", head)) if found is None]
+        notes = [f"Kinds not exercised by the samples are unknown: {' and '.join(without)} has no `{DECLARED_KINDS}`."]
+        if base is None and head is None:
+            notes.append(
+                f"Without a `{DECLARED_KINDS}`, an event that centers on several holders of one role, such as the "
+                "sides of a space campaign, is not re-identified."
+            )
+        return (), notes
+    changed = {kind: fields for kind, fields in changed_kinds(base, head).items() if not _has_event(kind, types)}
     if not changed:
         return (), []
     full = [path for side in sides for path in sorted((side / "packages").glob(f"*/{FULL_PACKAGE}.json"))]

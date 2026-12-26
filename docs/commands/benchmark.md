@@ -214,13 +214,36 @@ With `--out`, every edit with its whole values, and every narrative event only o
 beside the report. `--full-diff-url` links that file from the report, where CI publishes it. Pull requests that touch the
 pipeline get this report [as a comment](../../benchmarks/README.md#workflow-runs).
 
+- **Re-identified events**: an event's ID holds a date, so an event whose dates move gets another ID. Two events only
+  one side has are paired when they have the same type, [center on](#the-role-rule) the same nations, factions and
+  federations, and overlap in time. Their edits count like any other.
+- **Episodes that split, merged, moved or left**: for each kind whose events do not all keep their dates, how many of
+  the base's events had each outcome in head's `major` package, and up to two examples. The outcomes add up to the
+  base's events; `new` counts the head's events that continue none of them.
+
+  ```text
+  nation.expansion: 10 → 11 episodes
+      7  same dates
+      2  split into several
+      1  gone
+
+    Atlantis  2030-01 to 2036-01, 12 regions
+           →  2030-01 to 2032-01, 8 regions
+           →  2033-01 to 2036-01, 4 regions
+  ```
+
 - **Edit patterns**: the fields edited in exactly the same narrative events, or the same entries of the rest of the
   package, make one row, the rarest first. A row gives the value when it is the same everywhere (`"campaign_defining"`
   → `"major"`; a long value is shortened), the number of edits and events, and the kinds; a kind where only some events follow the pattern is in
   bold, as `2 of 82`. In a field, `[]` stands for any list entry and `*` for any ID or date.
+  A kind with more than five patterns that no other kind follows has their rows collapsed.
 - **Excerpts**: the smallest event of each pattern, with only its edited fields, in at most 12 lines. The last line
-  says what was cut. When the comment gets too long, excerpts are left out, never rows.
-- **Narrative events only at base** or **only at head**: a count per kind and one example.
+  says what was cut. When the comment gets too long, the examples of the episodes and then excerpts are left out, never rows.
+- **Narrative events only at base** or **only at head**: a count per kind and one example. For the events only at
+  base, the report says how many are below the `major` level, were absorbed by another event, or no longer exist;
+  `full.diff` says it for each event. An event below the level may have been there at base too, listed only as a
+  member of another event. This needs the `trivial-all` run at head, and at base too to recognize an event
+  absorbed by one of another kind.
 - **Kinds not exercised by the samples**: the kinds head adds or declares differently that have no event in any
   sample, or only events left out of the `major` package. A change made only in code, such as in a narrative rule, a
   description or a scaling's shares, is not visible in a kind's declaration and is not listed. Measure with a matrix

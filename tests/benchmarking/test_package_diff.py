@@ -30,12 +30,14 @@ from tinarrative.benchmarking.package_diff import (
 from tinarrative.benchmarking.package_diff_report import (
     EXCERPT_LINES,
     FULL_DIFF,
+    OPEN_PATTERNS,
     VALUE_CHARS,
     excerpt,
     full_diff,
     problems_of,
     report,
 )
+from tinarrative.benchmarking.package_episodes import Fate, Outcome
 
 Package = dict[str, Any]
 Change = Callable[[Package], None]
@@ -213,6 +215,247 @@ def test_events_only_one_side_has_are_counted_per_kind_with_an_example(tmp_path:
 
     assert f"| `a.one` | 2 | `camp` `a.one/nation:1@{SAVE}` (major) |" in text
     assert f"| `c.three` | 1 | `camp` `c.three/nation:7@{SAVE}` (major) |" in text
+
+
+# Episodes
+
+
+NATION, FACTION, ALIENS = "nation:1", "faction:1", "faction:2"
+SHARED_SIDES = {"d.campaign": {"shared_roles": ["side"]}}
+
+
+def _episode(kind: str, start: str, end: str, *held: tuple[str, str], **fields: Any) -> dict[str, Any]:
+    """An event from ``start`` to ``end`` (years) whose ID, like a real one, holds its subjects and its start."""
+    subject = "/".join(entity for _, entity in held)
+    return {
+        "id": f"{kind}/{subject}@{start}-01-01T00:00:00",
+        "event_type": kind,
+        "significance": "major",
+        "start": f"{start}-01-01T00:00:00",
+        "end": f"{end}-01-01T00:00:00",
+        "roles": [{"role": role, "entity": {"ref": entity, "name": entity.upper()}} for role, entity in held],
+        **fields,
+    }
+
+
+def _realignment(start: str, end: str, nation: str = NATION, **fields: Any) -> dict[str, Any]:
+    return _episode("c.realignment", start, end, ("actor", nation), **fields)
+
+
+def _episodes_diff(
+    tmp_path: Path,
+    before: list[dict[str, Any]],
+    after: list[dict[str, Any]],
+    *,
+    full: list[dict[str, Any]] | None = None,
+    base_full: list[dict[str, Any]] | None = None,
+) -> PackageDiff:
+    """The diff of two packages of these events; ``full`` are the head's events left out of its package."""
+    base, head = (
+        _measured(
+            tmp_path / side,
+            {"camp": {"narrative": events}},
+            kinds=SHARED_SIDES,
+            full=None if every is None else {"narrative": every},
+        )
+        for side, events, every in (
+            ("base", before, base_full),
+            ("head", after, None if full is None else [*after, *full]),
+        )
+    )
+    return diff_measurements(base, head)
+
+
+def _outcomes(diff: PackageDiff) -> list[Outcome]:
+    return [episode.outcome for campaign in diff.campaigns for episode in campaign.episodes.of_base]
+
+
+def test_a_split_episode_is_paired_once_and_shown_with_every_part(tmp_path: Path) -> None:
+    diff = _episodes_diff(
+        tmp_path,
+        [_realignment("2030", "2036", attributes={"partner_count": 4})],
+        [
+            _realignment("2030", "2032", attributes={"partner_count": 1}),
+            _realignment("2033", "2036", attributes={"partner_count": 3}),
+        ],
+    )
+
+    assert _outcomes(diff) == [Outcome.SPLIT]
+    assert mismatches(diff) == []
+    text = report(diff)
+    assert "c.realignment: 1 → 2 episodes\n" in text
+    assert "    1  split into several" in text
+    before, first, second = re.findall(r"^.*20\d\d-01 to .*$", text, re.MULTILINE)
+    assert before.strip() == "NATION:1  2030-01 to 2036-01, 4 partners"
+    assert first.strip() == "→  2030-01 to 2032-01, 1 partner"
+    assert second.strip() == "→  2033-01 to 2036-01, 3 partners"
+    assert text.index("c.realignment: 1") < text.index("### Edit patterns")
+
+
+def test_merged_episodes_each_count_and_the_one_left_over_was_absorbed(tmp_path: Path) -> None:
+    diff = _episodes_diff(
+        tmp_path,
+        [_realignment("2030", "2032"), _realignment("2033", "2036")],
+        [_realignment("2030", "2036")],
+        full=[],
+    )
+
+    assert _outcomes(diff) == [Outcome.MERGED, Outcome.MERGED]
+    assert mismatches(diff) == []
+    (campaign,) = diff.campaigns
+    (gone,) = campaign.only_base
+    assert gone.left is not None
+    assert gone.left.fate is Fate.ABSORBED
+    assert "absorbed by `c.realignment/nation:1@2030-01-01T00:00:00` (major)" in report(diff)
+
+
+def test_an_episode_absorbed_by_one_whose_dates_stay_was_merged(tmp_path: Path) -> None:
+    kept = _realignment("2030", "2036", constituents=["a"])
+    absorbed = _realignment("2032", "2033", constituents=["b"])
+    before = [kept, absorbed]
+    after = [{**kept, "constituents": ["a", "b"]}]
+
+    diff = _episodes_diff(tmp_path, before, after, full=[], base_full=before)
+
+    assert _outcomes(diff) == [Outcome.SAME, Outcome.MERGED]
+    assert mismatches(diff) == []
+
+
+def test_one_merge_is_one_example_with_its_parts_in_date_order(tmp_path: Path) -> None:
+    first, second = _realignment("2030", "2032"), _realignment("2033", "2036", score=0.9)
+
+    text = report(_episodes_diff(tmp_path, [first, second], [_realignment("2030", "2036")], full=[]))
+
+    shown = [line.split()[-3] for line in re.findall(r"^.*20\d\d-01 to .*$", text, re.MULTILINE)]
+    assert shown == ["2030-01", "2033-01", "2030-01"]
+
+
+def test_moved_dates_re_identify_the_event_and_its_edits_count(tmp_path: Path) -> None:
+    diff = _episodes_diff(tmp_path, [_realignment("2030", "2036", x=1)], [_realignment("2031", "2036", x=2)], full=[])
+
+    assert _outcomes(diff) == [Outcome.MOVED]
+    assert mismatches(diff) == []
+    (campaign,) = diff.campaigns
+    assert (campaign.matched_events, campaign.reidentified_events) == (1, 1)
+    assert not campaign.only_base
+    assert not campaign.only_head
+    assert {"id", "start", "x"} <= {edit.field for edit in campaign.edits}
+    was = "c.realignment/nation:1@2030-01-01T00:00:00"
+    assert f"re-identified, was <code>{was}</code>" in report(diff)
+    assert f"re-identified, was {was}" in full_diff(diff)
+
+
+def test_an_event_without_an_actor_is_re_identified_by_its_sides(tmp_path: Path) -> None:
+    sides = ("side", FACTION), ("side", ALIENS)
+    other = ("side", FACTION), ("side", "faction:3")
+
+    diff = _episodes_diff(
+        tmp_path,
+        [_episode("d.campaign", "2030", "2036", *sides)],
+        [_episode("d.campaign", "2031", "2036", *other), _episode("d.campaign", "2032", "2036", *sides)],
+    )
+
+    (campaign,) = diff.campaigns
+    assert [unit.name for unit in campaign.units if unit.was] == ["d.campaign/faction:1/faction:2@2032-01-01T00:00:00"]
+    assert len(campaign.only_head) == 1
+
+
+@pytest.mark.parametrize("held", [[("actor", NATION)], []], ids=["other entities", "no entity"])
+def test_events_that_share_only_a_type_and_dates_are_not_paired(tmp_path: Path, held: list[tuple[str, str]]) -> None:
+    before = _episode("e.five", "2030", "2036", *held)
+    after = _episode("e.five", "2031", "2036", *(("actor", "nation:2") for _ in held))
+
+    diff = _episodes_diff(tmp_path, [before], [after])
+
+    (campaign,) = diff.campaigns
+    assert campaign.reidentified_events == 0
+    assert (len(campaign.only_base), len(campaign.only_head)) == (1, 1)
+    assert _outcomes(diff) == [Outcome.GONE]
+
+
+def test_episodes_that_only_share_the_save_between_them_are_not_one(tmp_path: Path) -> None:
+    diff = _episodes_diff(tmp_path, [_realignment("2030", "2032")], [_realignment("2032", "2036")])
+
+    assert _outcomes(diff) == [Outcome.GONE]
+    assert diff.campaigns[0].reidentified_events == 0
+
+
+def test_overlapping_episodes_that_keep_their_ids_are_no_split(tmp_path: Path) -> None:
+    diff = _episodes_diff(
+        tmp_path,
+        [_realignment("2030", "2036"), _realignment("2031", "2036")],
+        [_realignment("2030", "2037"), _realignment("2031", "2037")],
+    )
+
+    assert _outcomes(diff) == [Outcome.MOVED, Outcome.MOVED]
+
+
+def test_every_event_that_left_says_where_it_went(tmp_path: Path) -> None:
+    lower = _realignment("2030", "2032", "nation:2", constituents=["x"])
+    absorbed = _realignment("2030", "2032", "nation:3", constituents=["a", "b", "c"])
+    gone = _realignment("2030", "2032", "nation:4", constituents=["p", "q", "shared"])
+    union = _episode("f.merger", "2031", "2032", ("actor", NATION), constituents=["a", "b", "shared"])
+    before = [lower, absorbed, gone]
+    # The package itself lists no constituents.
+    listed = [{key: value for key, value in event.items() if key != "constituents"} for event in before]
+
+    diff = _episodes_diff(tmp_path, listed, [], full=[{**lower, "significance": "minor"}, union], base_full=before)
+
+    (campaign,) = diff.campaigns
+    went = [found.left for found in campaign.only_base]
+    assert [left.fate if left else None for left in went] == [Fate.BELOW, Fate.ABSORBED, Fate.GONE]
+    assert went[1] is not None
+    assert went[1].to == union
+    text = report(diff)
+    assert "1 below the level, 1 absorbed by another event, 1 no longer exists" in text
+    lines = full_diff(diff)
+    assert f"{lower['id']}: below the level (minor)" in lines
+    assert f"{absorbed['id']}: absorbed by {union['id']} (major)" in lines
+    assert f"{gone['id']}: no longer exists" in lines
+
+
+def test_without_the_full_package_where_the_events_went_is_noted_as_unknown(tmp_path: Path) -> None:
+    diff = _episodes_diff(tmp_path, [_realignment("2030", "2032")], [])
+
+    assert diff.campaigns[0].only_base[0].left is None
+    assert f"head lacks its `{FULL_PACKAGE}` package" in report(diff)
+
+
+def test_kinds_whose_episodes_keep_their_dates_get_no_summary(tmp_path: Path) -> None:
+    diff = _episodes_diff(tmp_path, [_realignment("2030", "2032", x=1)], [_realignment("2030", "2032", x=2)])
+
+    assert _outcomes(diff) == [Outcome.SAME]
+    assert "```text" not in report(diff)
+
+
+def test_only_a_kind_with_many_patterns_of_its_own_has_them_collapsed(tmp_path: Path) -> None:
+    base = _package()
+    many = OPEN_PATTERNS + 1
+    base["narrative"] = [_event("a.one", number) for number in range(many)] + [
+        _event("b.two", number) for number in range(OPEN_PATTERNS)
+    ]
+    diff = _diff(tmp_path, _many_patterns, base)
+
+    text = report(diff)
+
+    section = text[text.index("### Edit patterns") : text.index("### Excerpts")]
+    shown, collapsed = section.split("<details>")
+    assert len(_rows(shown)) == OPEN_PATTERNS
+    assert len(_rows(collapsed)) == many
+    assert all("`a.one`" in row for row in _rows(collapsed))
+
+
+def test_episode_examples_give_way_to_the_pattern_rows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    diff = _episodes_diff(tmp_path, [_realignment("2030", "2036")], [_realignment("2031", "2036")])
+    rows = report(diff).index("\n### Excerpts")
+
+    monkeypatch.setattr(package_diff_report, "COMMENT_LIMIT", rows - 1)
+    text = report(diff)
+
+    assert "same episode, different dates" in text
+    assert "→  2031-01" not in text
+    assert "examples did not fit in a comment" in text
+    assert problems_of(diff, text) == []
 
 
 # Totals
