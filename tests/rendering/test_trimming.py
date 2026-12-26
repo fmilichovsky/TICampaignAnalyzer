@@ -1,7 +1,8 @@
-"""Trimming: what the narrator package leaves out of the report document."""
+"""Trimming: what the narrator package leaves out of the report document, and a chapter out of the package."""
 
 from __future__ import annotations
 
+import copy
 from datetime import datetime
 from typing import Any
 
@@ -10,7 +11,15 @@ from tinarrative.kinds.control import TAKEOVER, TAKEOVER_WAVE
 from tinarrative.model.entities import EntityDomain, EntityId, EntityRef, IdentityConfidence
 from tinarrative.model.events import Confidence, DateBasis, Event, EventStatus, Role, Significance
 from tinarrative.model.values import to_jsonable
-from tinarrative.rendering.trimming import member_digest, referenced, trim_package, trim_situations
+from tinarrative.rendering.trimming import (
+    GDP_BN,
+    member_digest,
+    recalled_digest,
+    referenced,
+    trim_chapter,
+    trim_package,
+    trim_situations,
+)
 
 ALLY = {
     "ref": "nation:4",
@@ -427,3 +436,158 @@ def test_a_nation_named_in_a_role_keeps_its_statistics() -> None:
     unnamed, named = package["saves"][0]["situation"]["nations"]
     assert "statistics" not in unnamed
     assert named["statistics"]["GDP_bn"] == 2000.0
+
+
+def _ranked(ref: str, gdp: float, regions: Any = 1, **fields: Any) -> dict[str, Any]:
+    """A nation as the narrator package reports it."""
+    return {"nation": {"ref": ref}, "regions": regions, "statistics": {GDP_BN: gdp}, **fields}
+
+
+def _names(identifier: str, ref: str) -> dict[str, Any]:
+    return {"id": identifier, "roles": [{"role": "target", "entity": {"ref": ref}}]}
+
+
+def _chapter(
+    *,
+    narrative: list[dict[str, Any]] | None = None,
+    continuing: list[dict[str, Any]] | None = None,
+    earlier: list[dict[str, Any]] | None = None,
+    nations: list[dict[str, Any]] | None = None,
+    intervals: list[dict[str, Any]] | None = None,
+    package: dict[str, Any] | None = None,
+    top_economies: int = 0,
+) -> dict[str, Any]:
+    return trim_chapter(
+        {"glossary": [], **(package or {})},
+        saves=[{"situation": {"nations": nations or [], "world": {"nations": 9}}}],
+        intervals=intervals or [],
+        narrative=narrative or [],
+        continuity={"continuing": continuing or [], "earlier": earlier or [], "earlier_omitted": 0},
+        top_economies=top_economies,
+    )
+
+
+def _kept(chapter: dict[str, Any]) -> list[str]:
+    return [nation["nation"]["ref"] for nation in chapter["saves"][0]["situation"]["nations"]]
+
+
+def test_a_chapter_drops_atomic_events_and_the_packages_constituents_setting() -> None:
+    interval = {"key": "k", "events": [{"id": "a"}], "inferred": [{"id": "i"}]}
+
+    chapter = _chapter(intervals=[interval], package={"constituents": "all", "campaign": {"key": "c"}})
+
+    assert chapter["intervals"] == [{"key": "k"}]
+    assert "constituents" not in chapter
+    assert chapter["campaign"] == {"key": "c"}
+
+
+def test_a_chapter_keeps_only_the_constituents_it_lists_and_drops_an_emptied_list() -> None:
+    chapter = _chapter(
+        narrative=[
+            {"id": "told", "constituents": ["continuing", "recalled", "elsewhere"]},
+            {"id": "emptied", "constituents": ["elsewhere"]},
+        ],
+        continuing=[{"id": "continuing", "constituents": ["told", "elsewhere"]}],
+        earlier=[{"id": "recalled"}],
+    )
+
+    assert chapter["narrative"] == [{"id": "told", "constituents": ["continuing", "recalled"]}, {"id": "emptied"}]
+    assert chapter["continuity"]["continuing"] == [{"id": "continuing", "constituents": ["told"]}]
+
+
+def test_a_carried_event_leaves_out_its_intervals_and_standings() -> None:
+    event = {"id": "a", "intervals": ["k"], "standings": {"k": {}}, "start": "2030-01-01"}
+
+    chapter = _chapter(narrative=[event], continuing=[{**event, "id": "b"}])
+
+    assert chapter["narrative"] == [{"id": "a", "start": "2030-01-01"}]
+    assert chapter["continuity"]["continuing"] == [{"id": "b", "start": "2030-01-01"}]
+
+
+def test_a_carried_event_lists_its_constituents_last() -> None:
+    event = {"id": "a", "constituents": ["a"], "start": "2030-01-01"}
+
+    (carried,) = _chapter(narrative=[event])["narrative"]
+
+    assert list(carried) == ["id", "start", "constituents"]
+
+
+def test_trimming_a_chapter_leaves_the_package_as_it_was() -> None:
+    event = {"id": "a", "intervals": ["k"], "constituents": ["elsewhere"]}
+    package = {"constituents": "all", "narrative": [event], "glossary": [{"ref": "nation:1"}]}
+    before = copy.deepcopy(package)
+
+    _chapter(narrative=[event], package=package)
+
+    assert package == before
+
+
+def test_a_chapter_situation_keeps_the_referenced_nations_and_the_largest_economies() -> None:
+    nations = [_ranked(f"nation:{number}", 100.0 - number) for number in range(1, 6)]
+
+    chapter = _chapter(
+        narrative=[_names("told", "nation:3")],
+        earlier=[_names("recalled", "nation:4")],
+        nations=nations,
+        top_economies=1,
+    )
+
+    assert _kept(chapter) == ["nation:1", "nation:3", "nation:4"]
+    assert chapter["saves"][0]["situation"]["world"] == {"nations": 9}
+
+
+def test_only_a_nation_known_to_hold_regions_takes_an_economy_slot() -> None:
+    nations = [
+        _ranked("nation:1", 900.0, regions=0),
+        _ranked("nation:2", 800.0, regions={"unknown": "missing"}),
+        _ranked("nation:3", 100.0),
+    ]
+
+    assert _kept(_chapter(nations=nations, top_economies=1)) == ["nation:3"]
+
+
+def test_a_landless_nation_stays_only_when_the_chapter_tells_it() -> None:
+    nations = [_ranked("nation:1", 900.0, regions=0)]
+    event = _names("a", "nation:1")
+
+    assert _kept(_chapter(narrative=[event], nations=nations)) == ["nation:1"]
+    assert _kept(_chapter(continuing=[event], nations=nations)) == ["nation:1"]
+    assert _kept(_chapter(earlier=[event], nations=nations)) == []
+
+
+def test_a_chapter_glossary_keeps_only_what_the_chapter_references() -> None:
+    glossary = [{"ref": f"nation:{number}", "name": f"Fixture {number}"} for number in range(1, 5)]
+
+    chapter = _chapter(
+        earlier=[_names("recalled", "nation:1")],
+        nations=[_ranked("nation:2", 2.0, allies=["nation:3"]), _ranked("nation:3", 1.0)],
+        package={"glossary": glossary},
+        top_economies=1,
+    )
+
+    assert _kept(chapter) == ["nation:2"]  # an ally is named in the glossary, not reported on
+    assert chapter["glossary"] == glossary[:3]
+
+
+def test_a_recalled_digest_names_who_it_concerns_by_id_alone() -> None:
+    entity = {"ref": "nation:1", "name": "Fixture"}
+    entry = {
+        "id": "a",
+        "event_type": "t",
+        "significance": "major",
+        "start": "2030-01-01",
+        "start_basis": "record",
+        "end": "2030-02-01",
+        "roles": [{"role": "target", "entity": entity}],
+        "attributes": {},
+    }
+
+    assert recalled_digest(entry) == {
+        "id": "a",
+        "event_type": "t",
+        "significance": "major",
+        "start": "2030-01-01",
+        "end": "2030-02-01",
+        "roles": [{"role": "target", "entity": {"ref": "nation:1"}}],
+    }
+    assert recalled_digest({**entry, "roles": None})["roles"] is None

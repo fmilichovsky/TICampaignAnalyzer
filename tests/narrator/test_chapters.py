@@ -54,6 +54,7 @@ def _situation(date: str) -> dict[str, Any]:
             {
                 "nation": {"ref": ref, "name": name},
                 "shares": {},
+                "regions": 1,
                 "statistics": {"GDP_bn": {"unknown": "missing"} if gdp is None else gdp},
             }
             for ref, name, gdp in NATIONS
@@ -347,25 +348,7 @@ def test_an_interval_that_cannot_fit_stops_the_plan_with_the_budget_it_needs() -
     assert result.needed > len(system_prompt()) + 40_000
 
 
-def test_a_chapter_strips_the_constituents_it_does_not_list_and_drops_an_emptied_list() -> None:
-    date = QUARTERS[1]
-    package = _package(
-        QUARTERS[:2],
-        [
-            _narrative_event("cited", QUARTERS[0], date, significance="minor"),
-            _narrative_event("kept", QUARTERS[0], date, constituents=("cited", f"objective@{date}")),
-            _narrative_event("emptied", QUARTERS[0], date, constituents=(f"objective@{date}",)),
-        ],
-        {0: [_atomic(f"objective@{date}")]},
-    )
-
-    narrative = {event["id"]: event for event in _embedded(_plan(package, NarratorSettings()), 0)["narrative"]}
-
-    assert narrative["kept"]["constituents"] == ["cited"]
-    assert "constituents" not in narrative["emptied"]
-
-
-def test_situations_keep_the_referenced_nations_and_the_largest_economies() -> None:
+def test_a_chapter_is_trimmed_to_what_the_planner_selected_and_the_settings_economies() -> None:
     roles = [{"role": "target", "entity": {"ref": "nation:3", "name": "Eastland"}}]
     package = _package(QUARTERS[:3], [_narrative_event("ne", QUARTERS[0], QUARTERS[1], roles=roles)])
 
@@ -377,59 +360,6 @@ def test_situations_keep_the_referenced_nations_and_the_largest_economies() -> N
         assert save["situation"]["world"] == original["situation"]["world"]
         assert save["situation"]["nations"][0] == original["situation"]["nations"][0]
     assert [entry["ref"] for entry in embedded["glossary"]] == ["nation:1", "nation:3"]
-
-
-def _landless(package: dict[str, Any], ref: str) -> dict[str, Any]:
-    """``package`` with ``ref`` holding no region, and every other nation holding one, in every save."""
-    for save in package["saves"]:
-        for nation in save["situation"]["nations"]:
-            nation["regions"] = 0 if nation["nation"]["ref"] == ref else 1
-    return package
-
-
-def _listed(embedded: dict[str, Any]) -> list[list[str]]:
-    return [[nation["nation"]["ref"] for nation in save["situation"]["nations"]] for save in embedded["saves"]]
-
-
-def test_a_nation_without_regions_takes_no_economy_slot() -> None:
-    package = _landless(_package(QUARTERS[:3], [_narrative_event("ne", QUARTERS[0], QUARTERS[1])]), "nation:1")
-
-    embedded = _embedded(_plan(package, replace(NarratorSettings(), top_economies=1)), 0)
-
-    assert _listed(embedded) == [["nation:2"], ["nation:2"]]
-
-
-def test_a_nation_without_regions_stays_when_a_narrative_event_of_the_chapter_names_it() -> None:
-    roles = [{"role": "target", "entity": {"ref": "nation:3", "name": "Eastland"}}]
-    package = _landless(
-        _package(QUARTERS[:3], [_narrative_event("ne", QUARTERS[0], QUARTERS[1], roles=roles)]), "nation:3"
-    )
-
-    embedded = _embedded(_plan(package, replace(NarratorSettings(), top_economies=1)), 0)
-
-    assert _listed(embedded) == [["nation:1", "nation:3"], ["nation:1", "nation:3"]]
-
-
-def test_a_nation_without_regions_named_only_by_an_earlier_digest_is_left_out() -> None:
-    package = _landless(_quarterly({position: 20_000 for position in range(4)}), "nation:3")
-    package["narrative"][0]["roles"] = [{"role": "target", "entity": {"ref": "nation:3", "name": "Eastland"}}]
-
-    embedded = _embedded(_plan(package, _budget(30_000, top_economies=1)), 1)
-
-    assert [digest["id"] for digest in embedded["continuity"]["earlier"]] == [f"ne0@{QUARTERS[1]}"]
-    assert _listed(embedded) == [["nation:1"], ["nation:1"]]
-    assert "nation:3" in {entry["ref"] for entry in embedded["glossary"]}
-
-
-def test_ally_refs_reach_the_chapter_glossary() -> None:
-    package = _package(QUARTERS[:3], [_narrative_event("ne", QUARTERS[0], QUARTERS[1])])
-    for save in package["saves"]:
-        save["situation"]["nations"][0]["allies"] = ["nation:2"]
-
-    embedded = _embedded(_plan(package, replace(NarratorSettings(), top_economies=1)), 0)
-
-    assert _listed(embedded) == [["nation:1"], ["nation:1"]]
-    assert "nation:2" in {entry["ref"] for entry in embedded["glossary"]}
 
 
 def test_a_later_chapter_opens_on_the_closing_save_of_the_one_before() -> None:
@@ -1076,21 +1006,6 @@ def test_a_name_another_entity_bears_at_the_time_is_never_offered_from_saves_to_
         "domain": "nation",
         "name": "Australia",
     }
-
-
-def test_a_chapter_never_carries_atomic_events_whatever_the_package_holds() -> None:
-    date = QUARTERS[1]
-    package = _package(
-        QUARTERS[:2],
-        [_narrative_event(f"ne@{date}", QUARTERS[0], date, intervals=(date,), constituents=(f"objective@{date}",))],
-        {0: [_atomic(f"objective@{date}")]},
-    )
-    package["intervals"][0]["inferred"] = [_atomic(f"inferred@{date}", constituents=(f"objective@{date}",))]
-
-    embedded = _embedded(_plan(package, NarratorSettings()), 0)
-
-    assert not {"events", "inferred"} & {key for interval in embedded["intervals"] for key in interval}
-    assert "constituents" not in embedded["narrative"][0]
 
 
 def _standing_past(name: str, intervals: tuple[str, ...], constituents: tuple[str, ...] = ()) -> dict[str, Any]:
