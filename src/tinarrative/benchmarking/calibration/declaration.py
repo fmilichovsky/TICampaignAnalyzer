@@ -23,7 +23,7 @@ from tinarrative.benchmarking.calibration.crowding import Placement
 from tinarrative.benchmarking.calibration.must_tell import MustTellInputs, MustTellReading, must_tell_reading
 from tinarrative.benchmarking.calibration.periods import SpanSettings
 from tinarrative.benchmarking.calibration.replay import Replay, replay
-from tinarrative.benchmarking.calibration.state import CalibrationState, default_state
+from tinarrative.benchmarking.calibration.state import CalibrationState, default_state, tries_no_lever
 from tinarrative.benchmarking.calibration.themes import Theme, ThemeFile
 
 NationSaves = Mapping[str, Sequence[Mapping[str, Any]]]
@@ -168,7 +168,7 @@ class Shared:
     @cached_property
     def code_state(self) -> bool:
         """Whether the tried state is the code's."""
-        return self.tried == self.code
+        return tries_no_lever(self.tried, self.index)
 
     @cached_property
     def result(self) -> Replay:

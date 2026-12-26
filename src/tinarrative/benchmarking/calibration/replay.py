@@ -9,7 +9,7 @@ import heapq
 import math
 import threading
 from collections import Counter
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Final, Literal, TypedDict
@@ -20,6 +20,7 @@ from tinarrative.benchmarking.calibration.state import (
     CalibrationState,
     CalibrationStateError,
     adjustments_of,
+    check_state,
     code_scaling,
     default_state,
     novelties_of,
@@ -27,10 +28,6 @@ from tinarrative.benchmarking.calibration.state import (
     switched_adjustments,
     switched_novelties,
     switched_types,
-    validate_adjustments,
-    validate_novelties,
-    validate_rules_off,
-    with_scalings,
 )
 from tinarrative.benchmarking.calibration.table import SCHEMA_VERSION as SCHEMA_VERSION
 from tinarrative.benchmarking.calibration.table import ReplayError, read_campaign, read_index, reason_entry
@@ -39,7 +36,7 @@ from tinarrative.model.events import SIGNIFICANCE_ORDER, Significance
 from tinarrative.model.kinds import UNEXAMINED, ReasonStatus
 from tinarrative.narrative.contributions import body_points, own_score
 from tinarrative.narrative.novelty import lift_points
-from tinarrative.narrative.scalings import check_shares, cut_off, decided_outright, midpoint, scale
+from tinarrative.narrative.scalings import cut_off, decided_outright, midpoint, scale
 from tinarrative.narrative.significance import settled_score
 
 Row = Mapping[str, Any]
@@ -477,7 +474,10 @@ class Prepared:
     def _replay(self, state: CalibrationState, *, unfiltered: bool) -> tuple[Replay, Unfiltered | None]:
         index = self.index
         state = _with_bases(index, state)
-        _validate(index, self.plans, self.types, state)
+        check_state(state, index, campaigns=self.plans)
+        unknown = sorted(set(state.types) - self.types)
+        if unknown:
+            raise CalibrationStateError(f"unknown event type(s) in the filter: {', '.join(unknown)}")
         if state.rules_off:
             result, unfiltered_result = self._without_rules(state.rules_off)._replay(
                 replace(state, rules_off=()), unfiltered=unfiltered
@@ -803,50 +803,6 @@ def _with_bases(index: Mapping[str, Any], state: CalibrationState) -> Calibratio
     if state.bases:
         return state
     return replace(state, bases=default_state(index).bases)
-
-
-def _validate(
-    index: Mapping[str, Any], campaigns: Collection[str], known: frozenset[str], state: CalibrationState
-) -> None:
-    split = sorted(name for event_type, name in state.scalings.items() if name == event_type)
-    names = [*index["scalings"], *split]
-    if sorted(state.rises) != sorted(names):
-        raise CalibrationStateError(f"the state needs a rise share for exactly the scalings {', '.join(names)}")
-    unknown = sorted(set(state.drops) - set(names))
-    if unknown:
-        raise CalibrationStateError(f"drop share(s) for unknown scaling(s): {', '.join(unknown)}")
-    for name, value in state.rises.items():
-        try:
-            check_shares(value, state.drops.get(name))
-        except ValueError as error:
-            raise CalibrationStateError(f"scaling {name}: {error}") from None
-    if with_scalings(replace(state, scalings={}), index, state.scalings).scalings != dict(state.scalings):
-        raise CalibrationStateError("the state's scalings are not reassigned types (use with_scalings)")
-    for name in state.campaigns:
-        if name not in campaigns:
-            raise CalibrationStateError(f"unknown campaign {name!r} (known: {', '.join(campaigns)})")
-    unknown = sorted(set(state.types) - known)
-    if unknown:
-        raise CalibrationStateError(f"unknown event type(s) in the filter: {', '.join(unknown)}")
-    if state.focus is not None and state.focus not in state.rises:
-        raise CalibrationStateError(f"unknown focus scaling {state.focus!r} (known: {', '.join(names)})")
-    names = [draft["name"] for draft in index["drafts"]]
-    if sorted(state.bases) != sorted(names):
-        raise CalibrationStateError(
-            f"the state needs a base for exactly the draft shares {', '.join(names) or '(none)'}"
-        )
-    for name, level in state.bases.items():
-        if level not in LEVELS:
-            raise CalibrationStateError(f"the base of draft share {name} must be a level, not {level!r}")
-    unswitchable = sorted(set(state.type_bases) - set(index["kinds"]))
-    if unswitchable:
-        raise CalibrationStateError(f"unknown event type(s) in the base levels: {', '.join(unswitchable)}")
-    for event_type, level in state.type_bases.items():
-        if level not in LEVELS:
-            raise CalibrationStateError(f"the base level of {event_type} must be a level, not {level!r}")
-    validate_rules_off(index, state.rules_off)
-    validate_novelties(index, state.novelties)
-    validate_adjustments(index, state.body_adjustments)
 
 
 def unruled_row(index: Mapping[str, Any], row: Row) -> Row:
