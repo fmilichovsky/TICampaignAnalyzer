@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from ..rendering.trimming import MEMBER_OF
 from .chapters import PLANNER_KEYS, SIGNIFICANCE
 from .request import chapter_package
 from .run_directory import SENT_WITH
@@ -206,7 +207,7 @@ def assemble(
         expected.extend(
             {"chapter": chapter.index, "id": event["id"], "significance": event["significance"]}
             for event in chapter.package.get("narrative") or ()
-            if event.get("significance") in SIGNIFICANCE[floor:] and "member_of" not in event
+            if event.get("significance") in SIGNIFICANCE[floor:] and MEMBER_OF not in event
         )
     uncited = [item for item in expected if item["id"] not in cited] if footnotes else None
     header = _header(chapters, plan, generated)

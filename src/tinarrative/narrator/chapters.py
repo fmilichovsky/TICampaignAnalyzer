@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..config import NarratorSettings
-from ..rendering.trimming import recalled_digest, trim_chapter
+from ..rendering.trimming import MEMBER_OF, recalled_digest, trim_chapter
 from .request import build_request, chapter_package, digest, prompt_version, render_request
 
 SIGNIFICANCE = ("trivial", "minor", "major", "campaign_defining")
@@ -133,9 +133,7 @@ class OverBudget:
 def narrative_weight(narrative_events: Iterable[Mapping[str, Any]]) -> int:
     """Members are told through the narrative event they belong to, so they add none."""
     return sum(
-        NARRATIVE_WEIGHTS.get(str(event.get("significance")), 1)
-        for event in narrative_events
-        if "member_of" not in event
+        NARRATIVE_WEIGHTS.get(str(event.get("significance")), 1) for event in narrative_events if MEMBER_OF not in event
     )
 
 
@@ -579,7 +577,7 @@ class _Planner:
 
     def _runs_past(self, event: Mapping[str, Any], chapter: Chapter) -> bool:
         end = self._end(event)
-        return "member_of" not in event and end is not None and end > chapter.last
+        return MEMBER_OF not in event and end is not None and end > chapter.last
 
     def _continuity(self, chapter: Chapter) -> dict[str, Any]:
         """Earlier narrative events active in the chapter, as ``_view``, and a capped digest of the others from
@@ -590,7 +588,7 @@ class _Planner:
         before = [
             (position, event)
             for position, (event, start) in enumerate(zip(self.package["narrative"], self.starts, strict=True))
-            if start < chapter.first and "member_of" not in event
+            if start < chapter.first and MEMBER_OF not in event
         ]
         views = [self._view(event, chapter) for _, event in before if self._inside(event["id"], chapter)]
         active = self._active(views, chapter)
