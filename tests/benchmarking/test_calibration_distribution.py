@@ -3,7 +3,6 @@ the samples a profile marks non-standard."""
 
 from __future__ import annotations
 
-import json
 from dataclasses import replace
 from typing import Any
 
@@ -14,6 +13,7 @@ from tests.benchmarking.calibration_support import (
     FIRST,
     POWER,
     SECOND,
+    assert_view_goldens,
     calibration_document,
     drafted,
     hand_built_index,
@@ -218,5 +218,4 @@ def test_the_text_view_is_current(assert_golden: AssertGolden) -> None:
         non_standard={"odd": ["scenario"]},
     )
 
-    assert_golden(render_views(document), GOLDEN / f"{name}.txt")
-    assert_golden(json.dumps(document, indent=2) + "\n", GOLDEN / f"{name}.json")
+    assert_view_goldens(assert_golden, document, GOLDEN / name)

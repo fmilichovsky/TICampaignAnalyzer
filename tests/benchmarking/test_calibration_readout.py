@@ -1,4 +1,4 @@
-"""The calibration readout over the golden table: the goldens the page's formatters match, and the report's shape."""
+"""The calibration readout over the golden table: the text and JSON goldens of the golden states, and its shape."""
 
 from __future__ import annotations
 
@@ -61,6 +61,13 @@ joins, each with the atomic rows asked for, as the table's rows are mostly atomi
 only."""
 
 
+SHARED_KEYS = frozenset({"schema_version", "key", "hash", "state", "coverage"})
+"""What a JSON readout holds besides the replay's outcome."""
+JSON_STATES: dict[str, frozenset[str]] = {"code": frozenset(), "lower": SHARED_KEYS, "free": SHARED_KEYS}
+"""The golden states with a JSON golden, each with the keys it leaves out: ``code`` pins the whole document, ``lower``
+the moved events and changed members, ``free`` the filters. The JSON treats the other states no differently."""
+
+
 def golden_state(name: str, index: dict[str, Any]) -> CalibrationState:
     """The golden state ``name`` over ``index``."""
     return STATES[name](replace(default_state(index), atomic=True), index)
@@ -88,10 +95,11 @@ def test_the_readouts_of_the_golden_states_are_current(
     result = replay(index, golden_table.rows, state, golden_table.drafts)
     state_hash = encode_state(state, index)
 
-    assert_golden(shared_paragraph(index, result) + "\n" + snippet(index, result) + "\n", READOUT / f"{name}.txt")
     assert_golden(render_text(golden_table, result, state_hash=state_hash), READOUT / f"{name}.md")
-    document = render_json(golden_table, result, state_hash=state_hash)
-    assert_golden(json.dumps(document, indent=2) + "\n", READOUT / f"{name}.json")
+    if name in JSON_STATES:
+        document = render_json(golden_table, result, state_hash=state_hash)
+        pinned = {key: value for key, value in document.items() if key not in JSON_STATES[name]}
+        assert_golden(json.dumps(pinned, indent=2) + "\n", READOUT / f"{name}.json")
 
 
 @pytest.mark.parametrize("name", list(STATES))

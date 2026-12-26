@@ -1,254 +1,216 @@
 {
-  "schema_version": 16,
-  "key": "views",
-  "hash": "lowered",
-  "code_state": false,
-  "state": {
-    "rises": {
-      "power": 0.1778279410038923,
-      "population": 0.1778279410038923,
-      "organization": 0.1778279410038923,
-      "hab": 0.2667419115058384,
-      "fleet": 0.1778279410038923,
-      "battle": 0.058683220531284455,
-      "space_loss": 0.1778279410038923,
-      "faction": 2.540399157198461,
-      "nuclear": 0.1778279410038923,
-      "space_program": 0.1778279410038923,
-      "region_weight": 0.1778279410038923
-    },
-    "drops": {},
-    "scalings": {},
-    "campaigns": [
-      "c"
-    ],
-    "types": [],
-    "bases": {},
-    "type_bases": {
-      "nation.expansion": "minor"
-    },
-    "rules_off": [],
-    "novelties": {},
-    "body_adjustments": {},
-    "atomic": false,
-    "focus": null
-  },
-  "periods": [],
-  "atomic_types": [],
-  "views": {
-    "period": {
-      "campaigns": {
-        "c": {
-          "period": "year",
-          "basis": "campaign_span",
-          "span_days": 974,
-          "coarsened": [],
-          "rows": 7,
-          "top_level": {
-            "replay": 1,
-            "code": 2
-          },
-          "periods": [
-            {
-              "key": "2030",
-              "low_resolution": 639,
-              "top_level": {
-                "replay": 0,
-                "code": 0
-              },
-              "grid": {
-                "minor": {
-                  "cited only": {
-                    "replay": 0,
-                    "code": 1
-                  },
-                  "below": {
-                    "replay": 1,
-                    "code": 0
-                  }
-                }
-              }
+  "period": {
+    "campaigns": {
+      "c": {
+        "period": "year",
+        "basis": "campaign_span",
+        "span_days": 974,
+        "coarsened": [],
+        "rows": 7,
+        "top_level": {
+          "replay": 1,
+          "code": 2
+        },
+        "periods": [
+          {
+            "key": "2030",
+            "low_resolution": 639,
+            "top_level": {
+              "replay": 0,
+              "code": 0
             },
-            {
-              "key": "2031",
-              "low_resolution": 639,
-              "top_level": {
-                "replay": 0,
-                "code": 0
-              },
-              "grid": {}
-            },
-            {
-              "key": "2032",
-              "low_resolution": 639,
-              "top_level": {
-                "replay": 1,
-                "code": 2
-              },
-              "grid": {
-                "major": {
-                  "top-level": {
-                    "replay": 1,
-                    "code": 2
-                  },
-                  "member": {
-                    "replay": 3,
-                    "code": 3
-                  }
+            "grid": {
+              "minor": {
+                "cited only": {
+                  "replay": 0,
+                  "code": 1
                 },
-                "minor": {
-                  "below": {
-                    "replay": 1,
-                    "code": 0
-                  }
-                },
-                "trivial": {
-                  "below": {
-                    "replay": 1,
-                    "code": 1
-                  }
+                "below": {
+                  "replay": 1,
+                  "code": 0
                 }
               }
             }
-          ]
-        }
+          },
+          {
+            "key": "2031",
+            "low_resolution": 639,
+            "top_level": {
+              "replay": 0,
+              "code": 0
+            },
+            "grid": {}
+          },
+          {
+            "key": "2032",
+            "low_resolution": 639,
+            "top_level": {
+              "replay": 1,
+              "code": 2
+            },
+            "grid": {
+              "major": {
+                "top-level": {
+                  "replay": 1,
+                  "code": 2
+                },
+                "member": {
+                  "replay": 3,
+                  "code": 3
+                }
+              },
+              "minor": {
+                "below": {
+                  "replay": 1,
+                  "code": 0
+                }
+              },
+              "trivial": {
+                "below": {
+                  "replay": 1,
+                  "code": 1
+                }
+              }
+            }
+          }
+        ]
       }
-    },
-    "tiers": {
-      "types": {
-        "faction.takeover": {
-          "top_level": {
-            "replay": 0,
-            "code": 0
-          },
-          "grid": {
-            "major": {
-              "member": {
-                "replay": 3,
-                "code": 3
-              }
+    }
+  },
+  "tiers": {
+    "types": {
+      "faction.takeover": {
+        "top_level": {
+          "replay": 0,
+          "code": 0
+        },
+        "grid": {
+          "major": {
+            "member": {
+              "replay": 3,
+              "code": 3
             }
-          },
-          "campaigns": {
-            "c": {
-              "2032": {
-                "major": {
-                  "member": {
-                    "replay": 3,
-                    "code": 3
-                  }
+          }
+        },
+        "campaigns": {
+          "c": {
+            "2032": {
+              "major": {
+                "member": {
+                  "replay": 3,
+                  "code": 3
                 }
               }
             }
           }
+        }
+      },
+      "faction.takeover_wave": {
+        "top_level": {
+          "replay": 1,
+          "code": 1
         },
-        "faction.takeover_wave": {
-          "top_level": {
-            "replay": 1,
-            "code": 1
-          },
-          "grid": {
-            "major": {
-              "top-level": {
-                "replay": 1,
-                "code": 1
-              }
+        "grid": {
+          "major": {
+            "top-level": {
+              "replay": 1,
+              "code": 1
             }
-          },
-          "campaigns": {
-            "c": {
-              "2032": {
-                "major": {
-                  "top-level": {
-                    "replay": 1,
-                    "code": 1
-                  }
+          }
+        },
+        "campaigns": {
+          "c": {
+            "2032": {
+              "major": {
+                "top-level": {
+                  "replay": 1,
+                  "code": 1
                 }
               }
             }
           }
+        }
+      },
+      "nation.cession": {
+        "top_level": {
+          "replay": 0,
+          "code": 0
         },
-        "nation.cession": {
-          "top_level": {
-            "replay": 0,
-            "code": 0
-          },
-          "grid": {
-            "minor": {
-              "cited only": {
-                "replay": 0,
-                "code": 1
-              },
-              "below": {
-                "replay": 1,
-                "code": 0
-              }
+        "grid": {
+          "minor": {
+            "cited only": {
+              "replay": 0,
+              "code": 1
             },
-            "trivial": {
-              "below": {
-                "replay": 1,
-                "code": 1
-              }
+            "below": {
+              "replay": 1,
+              "code": 0
             }
           },
-          "campaigns": {
-            "c": {
-              "2030": {
-                "minor": {
-                  "cited only": {
-                    "replay": 0,
-                    "code": 1
-                  },
-                  "below": {
-                    "replay": 1,
-                    "code": 0
-                  }
-                }
-              },
-              "2032": {
-                "trivial": {
-                  "below": {
-                    "replay": 1,
-                    "code": 1
-                  }
-                }
-              }
+          "trivial": {
+            "below": {
+              "replay": 1,
+              "code": 1
             }
           }
         },
-        "nation.expansion": {
-          "top_level": {
-            "replay": 0,
-            "code": 1
-          },
-          "grid": {
-            "major": {
-              "top-level": {
-                "replay": 0,
-                "code": 1
-              }
-            },
-            "minor": {
-              "below": {
-                "replay": 1,
-                "code": 0
-              }
-            }
-          },
-          "campaigns": {
-            "c": {
-              "2032": {
-                "major": {
-                  "top-level": {
-                    "replay": 0,
-                    "code": 1
-                  }
+        "campaigns": {
+          "c": {
+            "2030": {
+              "minor": {
+                "cited only": {
+                  "replay": 0,
+                  "code": 1
                 },
-                "minor": {
-                  "below": {
-                    "replay": 1,
-                    "code": 0
-                  }
+                "below": {
+                  "replay": 1,
+                  "code": 0
+                }
+              }
+            },
+            "2032": {
+              "trivial": {
+                "below": {
+                  "replay": 1,
+                  "code": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "nation.expansion": {
+        "top_level": {
+          "replay": 0,
+          "code": 1
+        },
+        "grid": {
+          "major": {
+            "top-level": {
+              "replay": 0,
+              "code": 1
+            }
+          },
+          "minor": {
+            "below": {
+              "replay": 1,
+              "code": 0
+            }
+          }
+        },
+        "campaigns": {
+          "c": {
+            "2032": {
+              "major": {
+                "top-level": {
+                  "replay": 0,
+                  "code": 1
+                }
+              },
+              "minor": {
+                "below": {
+                  "replay": 1,
+                  "code": 0
                 }
               }
             }

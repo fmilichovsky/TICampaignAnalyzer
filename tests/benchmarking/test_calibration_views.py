@@ -15,6 +15,7 @@ from tests.benchmarking.calibration_support import (
     GROUP,
     MEMBER,
     SECOND,
+    assert_view_goldens,
     base,
     calibration_document,
     hand_built_index,
@@ -189,8 +190,22 @@ def test_the_text_views_are_current(name: str, assert_golden: AssertGolden) -> N
         index, tables, None, state, views=("period", "tiers"), state_hash=name, settings=SETTINGS
     )
 
-    assert_golden(render_views(document), GOLDEN / f"{name}.txt")
-    assert_golden(json.dumps(document, indent=2) + "\n", GOLDEN / f"{name}.json")
+    assert_view_goldens(assert_golden, document, GOLDEN / name)
+
+
+def test_the_whole_document_of_a_view_is_current(assert_golden: AssertGolden) -> None:
+    """The one golden of what a document holds around its views; the request fills its periods and atomic types."""
+    tables = {"c": table()}
+    index = index_of(tables)
+    state = build_state(default_state(index), index, Tried(type_bases={SECOND: "minor"}))
+    state = replace(state, types=("atomic.thing", FIRST, SECOND))
+    document = calibration_document(
+        index, tables, None, state, views=("events",), periods=("2032",), state_hash="events", settings=SETTINGS
+    )
+
+    assert not document["code_state"] and document["periods"] and document["atomic_types"]
+    assert_golden(render_views(document), GOLDEN / "events.txt")
+    assert_golden(json.dumps(document, indent=2) + "\n", GOLDEN / "events.json")
 
 
 def test_a_period_filter_prints_only_its_periods_and_the_campaign_line_counts_the_full_window() -> None:

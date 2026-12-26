@@ -3,12 +3,11 @@ crowds out."""
 
 from __future__ import annotations
 
-import json
 from typing import Any
 
 import pytest
 
-from tests.benchmarking.calibration_support import FIRST, SECOND, THIRD, calibration_document
+from tests.benchmarking.calibration_support import FIRST, SECOND, THIRD, assert_view_goldens, calibration_document
 from tests.benchmarking.test_calibration_must_tell import event, index_of, inputs, table
 from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
@@ -260,5 +259,4 @@ def test_the_narrative_view_text_counts_what_the_json_lists() -> None:
 def test_the_crowding_view_is_current(name: str, bases: tuple[str, ...], assert_golden: AssertGolden) -> None:
     found = {**document(bases), "hash": name}
 
-    assert_golden(render_views(found), GOLDEN / f"{name}.txt")
-    assert_golden(json.dumps(found, indent=2) + "\n", GOLDEN / f"{name}.json")
+    assert_view_goldens(assert_golden, found, GOLDEN / name)

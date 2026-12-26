@@ -15,6 +15,7 @@ from tests.benchmarking.calibration_support import (
     MEMBER,
     SECOND,
     THIRD,
+    assert_view_goldens,
     calibration_document,
     declared_roles,
     hand_built_index,
@@ -521,8 +522,7 @@ def test_the_must_tell_view_is_current(
     document = view(text, bases=bases)
     document = {**document, "hash": name}
 
-    assert_golden(render_views(document), GOLDEN / f"{name}.txt")
-    assert_golden(json.dumps(document, indent=2) + "\n", GOLDEN / f"{name}.json")
+    assert_view_goldens(assert_golden, document, GOLDEN / name)
 
 
 def test_the_command_page_documents_every_report_setting_with_its_default_and_status() -> None:

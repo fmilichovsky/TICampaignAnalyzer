@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
-import json
 from dataclasses import replace
 from typing import Any
 
-from tests.benchmarking.calibration_support import calibration_document, hand_built_index, row, synthetic_kinds
+from tests.benchmarking.calibration_support import (
+    assert_view_goldens,
+    calibration_document,
+    hand_built_index,
+    row,
+    synthetic_kinds,
+)
 from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
 from tinarrative.benchmarking.calibration.state import StateFlags, default_state, report_state
@@ -95,8 +100,7 @@ def test_the_text_and_json_views_are_current(assert_golden: AssertGolden) -> Non
     state = report_state(None, StateFlags(novelties=[f"{NOVEL}=6"]), index)
     document = calibration_document(index, tables, None, state, views=("novelty",), state_hash="novelty")
 
-    assert_golden(render_views(document), GOLDEN / "tried.txt")
-    assert_golden(json.dumps(document, indent=2) + "\n", GOLDEN / "tried.json")
+    assert_view_goldens(assert_golden, document, GOLDEN / "tried")
 
 
 def test_the_comparison_names_a_novelty_that_moved_a_level_and_one_that_is_gone() -> None:
