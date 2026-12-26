@@ -193,10 +193,12 @@ would change, and any of the three **live questions** it raises:
 Only these three are asked; every other cell is your call under this skill. A procedural question you want to ask
 here is a gap in the skill: note it as friction (`instruction-silent`) and decide.
 
-With the dev in the conversation, ask in chat. Otherwise run `python scripts/skill_friction.py post`, post the table
-and its printed text in the record, and file only what no answer bears on.
+- **No live question**: show the table, in chat or in the record, and go on to step 7 without waiting.
+- **Any live question, however marginal, with the dev in the conversation**: ask in chat and wait for the answer.
+- **Any live question, without the dev**: run `python scripts/skill_friction.py post`, post the table and its printed
+  text in the record, and file only what no answer bears on.
 
-Done when every live question has the dev's answer or is posted.
+Done when the table is shown or posted, and every live question it raises has the dev's answer or is posted.
 
 ### 7. File
 
