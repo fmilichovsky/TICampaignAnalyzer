@@ -12,8 +12,7 @@ from tests.benchmarking.calibration_support import FIRST, GROUP, MEMBER, SECOND,
 from tests.benchmarking.test_calibration_must_tell import JAPAN, LIST, index_of, inputs, table
 from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
-from tinarrative.benchmarking.calibration.readout import override_state
-from tinarrative.benchmarking.calibration.state import default_state
+from tinarrative.benchmarking.calibration.state import StateFlags, default_state, report_state
 from tinarrative.benchmarking.calibration.themes import Theme, ThemeFile, ThemesError, select_themes
 from tinarrative.benchmarking.calibration.views import ViewError, render_views, themed_state
 
@@ -34,7 +33,7 @@ def theme_document(
 ) -> dict[str, Any]:
     rows = table()
     index = index_of(rows)
-    state = override_state(default_state(index), index, bases=list(bases))
+    state = report_state(None, StateFlags(type_bases=list(bases)), index)
     must_tell = replace(inputs(text), theme_types={theme.name: theme.event_types for theme in names})
     return calibration_document(
         index, {"c": rows}, None, state, views=views, themes=names, must_tell=must_tell, periods=periods

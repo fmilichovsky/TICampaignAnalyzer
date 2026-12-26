@@ -7,8 +7,7 @@ from typing import Any
 import pytest
 
 from tests.benchmarking.calibration_support import base, calibration_document, hand_built_index, synthetic_kinds
-from tinarrative.benchmarking.calibration.readout import override_state
-from tinarrative.benchmarking.calibration.state import default_state
+from tinarrative.benchmarking.calibration.state import StateFlags, report_state
 from tinarrative.benchmarking.calibration.views import ViewError, render_views
 
 
@@ -50,7 +49,7 @@ NATIONS = [
 def document(names: str | list[str], field: str | None, **extra: Any) -> dict[str, Any]:
     tables = {"c": ROWS}
     index = hand_built_index(["c"], key="k", extracted_at="", kinds=synthetic_kinds(tables), names={})
-    state = override_state(default_state(index), index)
+    state = report_state(None, StateFlags(), index)
     listed = [names] if isinstance(names, str) else names
     return calibration_document(
         index, tables, None, state, views=("nation-field",), names=listed, field=field, nations={"c": NATIONS}, **extra
@@ -100,7 +99,7 @@ def test_the_view_needs_a_field_and_a_name_and_a_field_needs_the_view() -> None:
         document([], "armies")
     tables = {"c": ROWS}
     index = hand_built_index(["c"], key="k", extracted_at="", kinds=synthetic_kinds(tables), names={})
-    state = override_state(default_state(index), index)
+    state = report_state(None, StateFlags(), index)
     with pytest.raises(ViewError, match="--field belongs"):
         calibration_document(index, tables, None, state, views=("names",), field="armies")
 
@@ -140,7 +139,7 @@ HOLDER_NATIONS = [
 def holders(names: list[str]) -> dict[str, Any]:
     tables = {"c": HOLDER_ROWS}
     index = hand_built_index(["c"], key="k", extracted_at="", kinds=synthetic_kinds(tables), names={})
-    state = override_state(default_state(index), index)
+    state = report_state(None, StateFlags(), index)
     return calibration_document(
         index,
         tables,

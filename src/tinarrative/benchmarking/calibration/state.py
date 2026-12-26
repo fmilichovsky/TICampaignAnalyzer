@@ -1,5 +1,5 @@
 """A calibration state: what the replay is asked, its builder and checks, its URL-hash codec and the
-parser of the page's values (ADR-0022)."""
+parsers of the page's values and the report's flags (ADR-0022)."""
 
 from __future__ import annotations
 
@@ -91,6 +91,16 @@ def default_state(index: Mapping[str, Any]) -> CalibrationState:
     drops = {name: float(spec["drop"]) for name, spec in scalings.items() if spec["drop"] is not None}
     bases = {draft["name"]: draft["base"] for draft in index["drafts"]}
     return CalibrationState(rises=rises, drops=drops, campaigns=tuple(index["campaigns"]), bases=bases)
+
+
+def with_draft_bases(state: CalibrationState, index: Mapping[str, Any]) -> CalibrationState:
+    """``state``, given each draft's own base when it names none."""
+    return state if state.bases else replace(state, bases=default_state(index).bases)
+
+
+def with_every_rule_on(state: CalibrationState) -> CalibrationState:
+    """``state`` without its switched-off context rules, for a replay over rows already scored without them."""
+    return replace(state, rules_off=())
 
 
 @dataclass(frozen=True)
@@ -704,6 +714,82 @@ def _names(value: str, what: str, *, allow_empty: bool) -> list[str]:
             raise CalibrationStateError(f"state hash {what} {name!r} is not a name")
     refuse_repeated(names, f"the state hash's {what}s")
     return names
+
+
+# --- The report's flags -----------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class StateFlags:
+    """The state flags of ``benchmark calibrate report`` as the command line gives them: each value a comma-separated
+    list, repeats accumulating."""
+
+    rises: Sequence[str] = ()
+    drops: Sequence[str] = ()
+    scalings: Sequence[str] = ()
+    campaigns: Sequence[str] = ()
+    types: Sequence[str] = ()
+    type_bases: Sequence[str] = ()
+    rules_off: Sequence[str] = ()
+    novelties: Sequence[str] = ()
+    body_adjustments: Sequence[str] = ()
+
+
+def report_state(state_hash: str | None, flags: StateFlags, index: Mapping[str, Any]) -> CalibrationState:
+    """The report's state: ``flags`` applied to the state of ``state_hash``, or to the code's state without one.
+
+    Raises ``CalibrationStateError`` for what is wrong with a flag's own shape, for a repeated name and for what
+    ``decode_state`` and ``build_state`` refuse. The filter's type names are checked against the rows by ``replay``.
+    """
+    base = default_state(index) if state_hash is None else decode_state(state_hash, index)
+    return build_state(base, index, _parse_flags(flags, index))
+
+
+def _parse_flags(flags: StateFlags, index: Mapping[str, Any]) -> Tried:
+    novelties = _assignments(flags.novelties, "--novelty", "TYPE=OCCURRENCES")
+    adjustments = _assignments(flags.body_adjustments, "--body-adjustment", "TYPE=TIER+LEVELS/...")
+    return Tried(
+        rises=_flag_shares(flags.rises, "--rise"),
+        drops=_flag_shares(flags.drops, "--drop"),
+        scalings=_assignments(flags.scalings, "--scaling", "TYPE=SCALING", value_required=True),
+        type_bases=_assignments(flags.type_bases, "--base", "TYPE=LEVEL"),
+        rules_off=_flag_names(flags.rules_off, "--rule-off"),
+        novelties={name: parse_novelty(name, count, index) for name, count in novelties.items()},
+        body_adjustments={name: parse_adjustment(name, text, index) for name, text in adjustments.items()},
+        campaigns=_flag_names(flags.campaigns, "--campaign") if flags.campaigns else None,
+        types=_flag_names(flags.types, "--type") if flags.types else None,
+    )
+
+
+def _flag_items(values: Sequence[str]) -> list[str]:
+    return [item.strip() for value in values for item in value.split(",") if item.strip()]
+
+
+def _flag_names(values: Sequence[str], flag: str) -> list[str]:
+    names = _flag_items(values)
+    refuse_repeated(names, flag)
+    return names
+
+
+def _assignments(values: Sequence[str], flag: str, shape: str, *, value_required: bool = False) -> dict[str, str]:
+    """The ``name=text`` items of ``flag``, by name; ``shape`` is how one reads."""
+    pairs: list[tuple[str, str]] = []
+    for item in _flag_items(values):
+        name, separator, text = item.partition("=")
+        if not separator or (value_required and not text):
+            raise CalibrationStateError(f"{flag} {item!r} is not {shape}")
+        pairs.append((name, text))
+    refuse_repeated([name for name, _ in pairs], flag)
+    return dict(pairs)
+
+
+def _flag_shares(values: Sequence[str], flag: str) -> dict[str, float]:
+    shares: dict[str, float] = {}
+    for name, number in _assignments(values, flag, "SCALING=VALUE").items():
+        if not _NUMBER.fullmatch(number):
+            raise CalibrationStateError(f"{flag} {f'{name}={number}'!r} is not SCALING=VALUE")
+        shares[name] = float(number)
+    return shares
 
 
 # --- The page's values ------------------------------------------------------------------------------------

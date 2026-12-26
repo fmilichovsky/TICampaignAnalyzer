@@ -24,8 +24,7 @@ from tests.benchmarking.calibration_support import (
 )
 from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
-from tinarrative.benchmarking.calibration.readout import override_state
-from tinarrative.benchmarking.calibration.state import default_state
+from tinarrative.benchmarking.calibration.state import StateFlags, default_state, report_state
 from tinarrative.benchmarking.calibration.stats import percentiles
 from tinarrative.benchmarking.calibration.table import extract_campaign
 from tinarrative.benchmarking.calibration.views import render_views
@@ -116,7 +115,7 @@ def test_a_tried_rise_share_moves_the_marks_and_the_filters_narrow_the_kinds() -
     rows = spread((FIRST, SECOND), [-30, -30, 0, 0, 30, 30])
     tables = {"c": rows}
     index = index_of(tables)
-    tried = override_state(default_state(index), index, rises=["power=0.001"])
+    tried = report_state(None, StateFlags(rises=["power=0.001"]), index)
     document = calibration_document(index, tables, None, tried, views=("distribution",))
     scaling = document["views"]["distribution"]["scalings"]["power"]
 

@@ -14,6 +14,7 @@ from tinarrative.benchmarking.calibration.replay import replay
 from tinarrative.benchmarking.calibration.state import (
     CalibrationState,
     CalibrationStateError,
+    StateFlags,
     Tried,
     at_default,
     build_state,
@@ -22,6 +23,7 @@ from tinarrative.benchmarking.calibration.state import (
     default_state,
     encode_state,
     number_text,
+    report_state,
     state_from_values,
     tries_no_lever,
     with_scalings,
@@ -402,3 +404,118 @@ def test_the_values_reach_the_builders_refusals(values: dict[str, Any], message:
 def test_a_state_hash_that_is_not_a_string_is_refused() -> None:
     with pytest.raises(CalibrationStateError, match="the state hash is not a string"):
         decode_state(3, INDEX)
+
+
+# --- The report's flags -----------------------------------------------------------------------------------
+
+
+def flagged(state_hash: str | None = None, **flags: list[str]) -> CalibrationState:
+    return report_state(state_hash, StateFlags(**flags), INDEX)
+
+
+def test_no_flag_leaves_the_codes_state_or_the_hashs() -> None:
+    assert flagged() == CODE
+    assert flagged("rise=power:0.3") == build(rises={"power": 0.3})
+
+
+def test_every_flag_reads_comma_separated_and_repeated_values() -> None:
+    state = flagged(
+        rises=["war.arc=0.3, hab=0.03"],
+        drops=["power=0.003"],
+        scalings=["war.arc=war.arc"],
+        campaigns=["two", "one"],
+        types=["war.arc,atomic.thing"],
+        type_bases=["atomic.thing=minor", "atomic.plain=minor"],
+        rules_off=["atomic.thing"],
+        novelties=[f"{NOVEL}=none,{FIRST}=2"],
+        body_adjustments=[f"{PLACED}=none", f"{FIRST}=frontier-2/notable+1"],
+    )
+
+    assert state == build(
+        rises={"war.arc": 0.3, "hab": 0.03},
+        drops={"power": 0.003},
+        scalings={"war.arc": "war.arc"},
+        campaigns=("one", "two"),
+        types=("atomic.thing", "war.arc"),
+        type_bases={"atomic.thing": "minor", "atomic.plain": "minor"},
+        rules_off=("atomic.thing",),
+        novelties={NOVEL: None, FIRST: 2},
+        body_adjustments={PLACED: None, FIRST: {"notable": 1, "frontier": -2}},
+    )
+
+
+def test_flags_merge_onto_the_state_of_the_hash_and_campaigns_and_types_replace_it() -> None:
+    held = encode_state(
+        build(
+            rises={"power": 0.3},
+            campaigns=("one",),
+            types=("war.arc",),
+            type_bases={"atomic.plain": "minor"},
+            novelties={"atomic.thing": 2},
+            focus="hab",
+        ),
+        INDEX,
+    )
+
+    state = flagged(
+        held, rises=["hab=0.03"], campaigns=["two"], types=["atomic.thing"], type_bases=["atomic.thing=minor"]
+    )
+
+    assert state == build(
+        rises={"power": 0.3, "hab": 0.03},
+        campaigns=("two",),
+        types=("atomic.thing",),
+        type_bases={"atomic.plain": "minor", "atomic.thing": "minor"},
+        novelties={"atomic.thing": 2},
+        focus="hab",
+    )
+
+
+def test_a_flag_at_the_kinds_own_value_clears_the_hashs_try() -> None:
+    held = f"base=atomic.thing:minor&novelty={NOVEL}:none&body={PLACED}:none"
+
+    state = flagged(
+        held, type_bases=["atomic.thing=major"], novelties=[f"{NOVEL}=3"], body_adjustments=[f"{PLACED}=frontier+1"]
+    )
+
+    assert state == CODE
+
+
+FLAG_REFUSALS: list[tuple[dict[str, list[str]], str]] = [
+    ({"rises": ["power"]}, "--rise 'power' is not SCALING=VALUE"),
+    ({"rises": ["power=nan"]}, "--rise 'power=nan' is not SCALING=VALUE"),
+    ({"drops": ["power=-1"]}, "--drop 'power=-1' is not SCALING=VALUE"),
+    ({"scalings": ["war.arc"]}, "--scaling 'war.arc' is not TYPE=SCALING"),
+    ({"scalings": ["war.arc="]}, "--scaling 'war.arc=' is not TYPE=SCALING"),
+    ({"type_bases": ["atomic.thing"]}, "--base 'atomic.thing' is not TYPE=LEVEL"),
+    ({"novelties": [NOVEL]}, "--novelty 'atomic.novel' is not TYPE=OCCURRENCES"),
+    ({"body_adjustments": [PLACED]}, "--body-adjustment 'atomic.placed' is not TYPE=TIER+LEVELS/..."),
+    ({"rises": ["power=0.1,power=0.2"]}, "repeated in --rise: power"),
+    ({"drops": ["power=0.01", "power=0.02"]}, "repeated in --drop: power"),
+    ({"scalings": ["war.arc=power", "war.arc=power"]}, "repeated in --scaling: war.arc"),
+    ({"campaigns": ["one", "one"]}, "repeated in --campaign: one"),
+    ({"types": ["war.arc,war.arc"]}, "repeated in --type: war.arc"),
+    ({"type_bases": ["atomic.thing=major", "atomic.thing=minor"]}, "repeated in --base: atomic.thing"),
+    ({"rules_off": ["atomic.thing,atomic.thing"]}, "repeated in --rule-off: atomic.thing"),
+    ({"novelties": [f"{NOVEL}=3", f"{NOVEL}=none"]}, "repeated in --novelty: atomic.novel"),
+    ({"body_adjustments": [f"{PLACED}=none,{PLACED}=none"]}, "repeated in --body-adjustment: atomic.placed"),
+]
+
+
+@pytest.mark.parametrize(("flags", "message"), FLAG_REFUSALS)
+def test_the_flags_refuse_what_is_wrong_with_their_own_shape(flags: dict[str, list[str]], message: str) -> None:
+    with pytest.raises(CalibrationStateError, match=re.escape(message)):
+        flagged(**flags)
+
+
+@pytest.mark.parametrize(
+    ("flags", "message"),
+    [
+        ({"rises": ["power=0"]}, "must be a positive number"),
+        ({"campaigns": ["three"]}, "unknown campaign(s): three"),
+        ({"type_bases": ["held=major"]}, "unknown event type(s) among the base levels: held"),
+    ],
+)
+def test_the_flags_reach_the_builders_refusals(flags: dict[str, list[str]], message: str) -> None:
+    with pytest.raises(CalibrationStateError, match=re.escape(message)):
+        flagged(**flags)

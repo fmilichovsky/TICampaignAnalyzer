@@ -33,8 +33,7 @@ from tinarrative.benchmarking.calibration.compare import (
     match_events,
 )
 from tinarrative.benchmarking.calibration.must_tell import shift_months
-from tinarrative.benchmarking.calibration.readout import override_state
-from tinarrative.benchmarking.calibration.state import LEVELS, default_state
+from tinarrative.benchmarking.calibration.state import LEVELS, StateFlags, default_state, report_state
 from tinarrative.cli import main
 
 GOLDEN = FIXTURES_ROOT / "benchmarking" / "calibration_compare"
@@ -44,7 +43,7 @@ MAJOR = LEVELS.index("major")
 def report(found: list[dict[str, Any]], bases: tuple[str, ...] = ()) -> dict[str, Any]:
     """One side's report of the compared views: ``bases`` stand in for that side's code."""
     index = index_of(found)
-    state = override_state(default_state(index), index, bases=list(bases))
+    state = report_state(None, StateFlags(type_bases=list(bases)), index)
     return calibration_document(
         index, {"c": found}, None, state, views=COMPARED_VIEWS, period="year", must_tell=inputs(LIST)
     )

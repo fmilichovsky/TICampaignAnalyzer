@@ -32,9 +32,8 @@ from tinarrative.benchmarking.calibration.must_tell import (
     parse_list,
     shift_months,
 )
-from tinarrative.benchmarking.calibration.readout import override_state
 from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS
-from tinarrative.benchmarking.calibration.state import default_state
+from tinarrative.benchmarking.calibration.state import StateFlags, default_state, report_state
 from tinarrative.benchmarking.calibration.views import TIERS, ViewError, render_views
 
 GOLDEN = FIXTURES_ROOT / "benchmarking" / "calibration_must_tell_drafting"
@@ -85,7 +84,7 @@ def document(
     """The views of ``text`` over the must-tell table and ``extra`` rows, relabelled by id with ``labels``."""
     rows = [{**row, "label": (labels or {}).get(row["id"], row["label"])} for row in [*table(), *(extra or [])]]
     index = index_of(rows)
-    state = override_state(default_state(index), index, bases=list(bases))
+    state = report_state(None, StateFlags(type_bases=list(bases)), index)
     return calibration_document(
         index,
         {"c": rows},
@@ -180,7 +179,7 @@ def test_a_draft_reads_narrative_rows_only_while_the_events_concern_filter_lists
     ]
     rows += extra
     index = index_of(rows)
-    state = override_state(default_state(index), index, bases=["nation.expansion=major"])
+    state = report_state(None, StateFlags(type_bases=["nation.expansion=major"]), index)
 
     def listed(atomic: bool) -> set[str]:
         found = calibration_document(

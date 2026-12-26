@@ -7,168 +7,21 @@ written by ``number_text``.
 
 from __future__ import annotations
 
-import math
-import re
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
 from typing import Any, Final
 
 from tinarrative.benchmarking.calibration.coverage import Tables, coverage
 from tinarrative.benchmarking.calibration.drafts import draft_name
 from tinarrative.benchmarking.calibration.replay import SCHEMA_VERSION, Neighbour, Replay, replayed_reason
 from tinarrative.benchmarking.calibration.state import (
-    CalibrationState,
-    CalibrationStateError,
     adjustment_text,
     code_scaling,
     number_text,
-    parse_adjustment,
-    parse_novelty,
-    switched_adjustments,
-    switched_novelties,
-    switched_types,
-    validate_rules_off,
-    with_scalings,
-    with_shares,
 )
 from tinarrative.model.kinds import ReasonStatus
 
 TOP_MOVES: Final = 5
 """The What moves rows the shared paragraph names."""
-_NUMBER = re.compile(r"(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?", re.ASCII)
-
-
-def override_state(
-    state: CalibrationState,
-    index: Mapping[str, Any],
-    *,
-    rises: Sequence[str] = (),
-    drops: Sequence[str] = (),
-    scalings: Sequence[str] = (),
-    campaigns: Sequence[str] = (),
-    types: Sequence[str] = (),
-    bases: Sequence[str] = (),
-    rules_off: Sequence[str] = (),
-    novelties: Sequence[str] = (),
-    adjustments: Sequence[str] = (),
-) -> CalibrationState:
-    """``state`` with the report's flags applied; each flag value is a comma-separated list, and repeats accumulate.
-
-    ``scalings`` (``TYPE=SCALING``, the type's own name to split it off) reassign the named types first, so a split
-    scaling can take ``rises`` and ``drops`` (``SCALING=VALUE``), which change the named scalings only; given
-    ``campaigns`` or ``types`` replace the state's. ``bases`` (``TYPE=LEVEL``) switch the named event types only, and
-    one at the code's base level clears its switch. Raises ``CalibrationStateError`` for an unknown or repeated scaling,
-    campaign or switched type, a share that is not a positive number, a drop share not below its rise share, a type
-    reassigned across measures, a base level that is not a level and a ``rules_off`` type (``TYPE``, each switching
-    its context rule off) that is unknown, repeated or without a rule, and a ``novelties`` type (``TYPE=OCCURRENCES``,
-    or ``TYPE=none`` to try none on a type that declares one) that is unknown or repeated, or tries no positive whole
-    number; one at the type's declared novelty clears its try. ``adjustments`` (``TYPE=TIER+LEVELS/...``, or
-    ``TYPE=none``) try a body adjustment on a type with a place reading, refused as ``parse_adjustment`` refuses it;
-    one at the type's declared adjustment clears its try. ``replay`` checks the filter's types against the rows.
-    """
-    reassigned: dict[str, str] = {}
-    for item in _items(scalings):
-        event_type, separator, name = item.partition("=")
-        if not separator or not name:
-            raise CalibrationStateError(f"--scaling {item!r} is not TYPE=SCALING")
-        if event_type not in index["kinds"]:
-            raise CalibrationStateError(f"unknown event type {event_type!r} (known: the table's event types)")
-        if event_type in reassigned:
-            raise CalibrationStateError(f"event type {event_type!r} is given twice")
-        reassigned[event_type] = name
-    if reassigned:
-        state = with_scalings(state, index, reassigned)
-    state = with_shares(state, index, rises=_shares(rises, "rise"), drops=_shares(drops, "drop"))
-    if campaigns:
-        names = _items(campaigns)
-        unknown = [name for name in names if name not in index["campaigns"]]
-        if unknown:
-            known = ", ".join(index["campaigns"])
-            raise CalibrationStateError(f"unknown campaign(s): {', '.join(unknown)} (known: {known})")
-        repeated = sorted({name for name in names if names.count(name) > 1})
-        if repeated:
-            raise CalibrationStateError(f"campaign(s) given twice: {', '.join(repeated)}")
-        state = replace(state, campaigns=tuple(name for name in index["campaigns"] if name in names))
-    if types:
-        names = _items(types)
-        repeated = sorted({name for name in names if names.count(name) > 1})
-        if repeated:
-            raise CalibrationStateError(f"type(s) given twice: {', '.join(repeated)}")
-        state = replace(state, types=tuple(sorted(names)))
-    levels = list(index["constants"]["level_bands"])
-    tried: dict[str, str] = {}
-    for item in _items(bases):
-        event_type, separator, level = item.partition("=")
-        if not separator:
-            raise CalibrationStateError(f"--base {item!r} is not TYPE=LEVEL")
-        if event_type not in index["kinds"]:
-            raise CalibrationStateError(f"unknown event type {event_type!r} (known: the table's event types)")
-        if event_type in tried:
-            raise CalibrationStateError(f"event type {event_type!r} is given twice")
-        if level not in levels:
-            raise CalibrationStateError(
-                f"the base level of {event_type} must be a level ({', '.join(levels)}), not {level!r}"
-            )
-        tried[event_type] = level
-    if tried:
-        state = replace(state, type_bases={**state.type_bases, **tried})
-        state = replace(state, type_bases=switched_types(state, index))
-    if rules_off:
-        names = _items(rules_off)
-        validate_rules_off(index, names)
-        state = replace(state, rules_off=tuple(sorted({*state.rules_off, *names})))
-    novel = _novelties(novelties, index)
-    if novel:
-        merged = replace(state, novelties={**state.novelties, **novel})
-        state = replace(state, novelties=switched_novelties(merged, index))
-    adjusted = _adjustments(adjustments, index)
-    if adjusted:
-        merged = replace(state, body_adjustments={**state.body_adjustments, **adjusted})
-        state = replace(state, body_adjustments=switched_adjustments(merged, index))
-    return state
-
-
-def _adjustments(values: Sequence[str], index: Mapping[str, Any]) -> dict[str, dict[str, int] | None]:
-    tried: dict[str, dict[str, int] | None] = {}
-    for item in _items(values):
-        event_type, separator, text = item.partition("=")
-        if not separator:
-            raise CalibrationStateError(f"--body-adjustment {item!r} is not TYPE=TIER+LEVELS/...")
-        if event_type in tried:
-            raise CalibrationStateError(f"event type {event_type!r} is given twice")
-        tried[event_type] = parse_adjustment(event_type, text, index)
-    return tried
-
-
-def _novelties(values: Sequence[str], index: Mapping[str, Any]) -> dict[str, int | None]:
-    tried: dict[str, int | None] = {}
-    for item in _items(values):
-        event_type, separator, count = item.partition("=")
-        if not separator:
-            raise CalibrationStateError(f"--novelty {item!r} is not TYPE=OCCURRENCES")
-        if event_type in tried:
-            raise CalibrationStateError(f"event type {event_type!r} is given twice")
-        tried[event_type] = parse_novelty(event_type, count, index)
-    return tried
-
-
-def _shares(values: Sequence[str], what: str) -> dict[str, float]:
-    changed: dict[str, float] = {}
-    for item in _items(values):
-        name, separator, number = item.partition("=")
-        if not separator:
-            raise CalibrationStateError(f"--{what} {item!r} is not SCALING=VALUE")
-        if name in changed:
-            raise CalibrationStateError(f"scaling {name!r} is given twice")
-        value = float(number) if _NUMBER.fullmatch(number) else math.nan
-        if not math.isfinite(value) or value <= 0:
-            raise CalibrationStateError(f"the {what} share of {name} must be a positive number, not {number!r}")
-        changed[name] = value
-    return changed
-
-
-def _items(values: Sequence[str]) -> list[str]:
-    return [item.strip() for value in values for item in value.split(",") if item.strip()]
 
 
 # --- Shared with the page -----------------------------------------------------------------------------------

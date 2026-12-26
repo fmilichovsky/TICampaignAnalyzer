@@ -17,7 +17,7 @@ from tests.benchmarking.calibration_golden import GOLDEN
 from tests.benchmarking.calibration_support import check_cached_answers, page_session, random_states
 from tinarrative.benchmarking.calibration import readout, server
 from tinarrative.benchmarking.calibration.replay import Replay, load, replay
-from tinarrative.benchmarking.calibration.state import decode_state, default_state
+from tinarrative.benchmarking.calibration.state import StateFlags, decode_state, default_state, report_state
 from tinarrative.benchmarking.calibration.table import read_index, write_index, write_status
 
 PAGE = files("tinarrative.benchmarking.calibration").joinpath("page")
@@ -130,7 +130,7 @@ def test_a_tried_novelty_answers_the_replay_the_report_gives_and_reads_back_thro
     _, answer = ask(calibration, {"state": {"novelties": {"atomic.thing": 2}}})
     _, by_hash = ask(calibration, {"hash": answer["hash"]})
 
-    state = readout.override_state(default_state(INDEX), INDEX, novelties=["atomic.thing=2"])
+    state = report_state(None, StateFlags(novelties=["atomic.thing=2"]), INDEX)
     assert (answer["hash"], answer["is_code"]) == ("novelty=atomic.thing:2", False)
     assert answer["state"]["novelties"] == {"atomic.thing": 2}
     assert answer["replay"] == projected(replay(INDEX, TABLES, state, DRAFTS))
