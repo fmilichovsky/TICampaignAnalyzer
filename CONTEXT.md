@@ -617,6 +617,22 @@ planned chapter's request, split into their parts against the input budgets. A c
 the head's parts and the base's total.
 _Avoid_: size chart, budget chart, report (the report is the comparison's Markdown)
 
+**Package diff**:
+How the narrator package of the sample campaigns differs between two revisions: its edits, grouped by edit pattern,
+and the narrative events only one side has. It shows how the content changes, not how much its size does.
+_Avoid_: digest (a digest is a narrative event), package metrics (those are sizes), calibration evidence (that is what
+crosses the package level and the must-tell verdicts)
+
+**Edit**:
+One field that a package diff finds added, removed or changed in something both revisions have, such as a narrative
+event or a nation of a situation report.
+_Avoid_: change (a change is the literal diff beneath an event), delta
+
+**Edit pattern**:
+The edits that always occur together: the same fields, edited the same way, in the same narrative events or other
+parts of the package. Every edit belongs to exactly one pattern.
+_Avoid_: structural change, rule (a rule builds narrative events)
+
 **Standing**:
 What a narrative event shows at one save inside its span: its attributes, who it concerns and whether it is still
 open, judged only from what happened up to that save. It is not an event of its own; its ID, type, level and start
