@@ -1,6 +1,6 @@
 name: Calibration evidence
 
-# The independent check of a calibration pull request's evidence block, posted as one comment updated in place.
+# The full effect of a calibration pull request, posted as one comment updated in place.
 # Informational: nothing fails on what it shows. See benchmarks/README.md.
 
 on:

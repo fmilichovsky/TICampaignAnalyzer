@@ -103,3 +103,19 @@ Each fact has exactly one home. Point to it; do not restate it.
 - Small and focused, matching one roadmap item or linked to a specific issue.
 - Naming conventions: PR titles end up as commit messages on `main`. Describe the change in imperative form
 ("If applied, this commit/PR will [description]").
+- **Fill in the [template](.github/pull_request_template.md).** The description is what people review besides the
+  diff, so keep it short. Leave out what CI already shows, such as passing checks.
+- **Show the visible effect under Before / after.** Required when the calibration page, a command's output, the
+  narrator package or the rendered narrative changes. When nothing visible changes, say so and how you established
+  it, e.g. "None: the `protectorate-short` package is byte-identical".
+    - **Pages**: screenshots of the same state and crop on both sides. Reference them in the description as
+      `![Before](./before.png)` and pass each file to `gh pr create` or `gh pr edit` with `--attach`, which uploads it
+      and rewrites the reference. This needs a `gh` whose `gh pr create --help` lists `--attach`.
+    - **Narrator package**: a small table or about five named events at most, each with why it changed, plus one line
+      for the totals and must-tell verdicts. Always include unexpected and worsened results. No raw JSON diffs or
+      full reports.
+- **Let CI carry the full numbers.** Write the excerpt from a local run of both sides before opening the pull request,
+  then trigger the [on-demand workflows](benchmarks/README.md#on-demand-runs) that apply: comment `/calibration` when
+  the change affects which events exist or how they score (the `calibration` label already runs it), and
+  `/benchmarks` when it could affect package size or runtime. Name their comments in the description instead of
+  copying them. When a result or a later push contradicts the excerpt, correct the description.

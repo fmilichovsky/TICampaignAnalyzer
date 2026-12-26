@@ -1249,7 +1249,7 @@ tinarrative benchmark calibrate report --view blind-spots --group --campaign pro
 
 ### The evidence block
 
-`--format markdown` prints the **evidence block** a value proposal carries in its pull request description. Everything
+`--format markdown` prints the **evidence block** a value proposal's pull request description is written from. Everything
 in it is generated except the reason, which the agent writes under the principle it names with `--principle`
 (comma-separated, repeatable; the identifiers are the markers on the
 [calibration principles](../calibration-principles.md) page). The block takes every flag the readout does and no

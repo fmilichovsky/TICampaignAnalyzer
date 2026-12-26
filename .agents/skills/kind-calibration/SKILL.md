@@ -203,6 +203,11 @@ Done when each event read sits at the level it deserves, or is listed with why n
 Run `python scripts/skill_friction.py post` first; its printed text goes into the PR description, issue or comment
 below.
 
+Every PR description follows [the template](../../../.github/pull_request_template.md) and
+[its standard](../../../CONTRIBUTING.md#pull-requests): the reason goes under **Why**, and **Before / after** holds the
+few events and verdicts from step 4 that show the effect. Never paste a generated evidence block or compare; the CI
+evidence job posts the full effect as a comment.
+
 - **Value proposal**: one PR, labelled `calibration`. Generate the evidence block from the tried state *before*
   changing the code, since on the changed code that state is the code's and the block shows no effect:
 
@@ -222,10 +227,21 @@ below.
   Update the tests that test the kind itself to its new values. A test that still fails uses the kind as a stand-in
   for something general, which a test should do on a synthetic kind: list it as an open question and leave it.
 
-  The description carries the block with only its Reason written by you, about the class of events, standing on its
-  own; its `Calibration:` and `Touches:` lines, with `principles=`, are generated. Open it as a draft PR with the
-  open question on top when a must-tell verdict worsened, when coverage is thin on everything it touches, or when
-  an open question is left from step 3 or the tests.
+  Write the description from the block:
+
+  - its `Calibration:` and `Touches:` lines, with `principles=`, copied as they are, outside any code block: the
+    registry reads them;
+  - under **Why**, the reason, about the class of events, standing on its own;
+  - under **For reviewers**, the command that replays the tried state on the base commit, and the coverage where it
+    is thin:
+
+    ```sh
+    # at <base commit>
+    tinarrative benchmark calibrate report --state '<state hash>'
+    ```
+
+  Open it as a draft PR with the open question on top when a must-tell verdict worsened, when coverage is thin on
+  everything it touches, or when an open question is left from step 3 or the tests.
 - **Scoring proposal, new**: an issue with the reason, the event types, the quantity sentence, the measure, and
   example events from the events view, filed with the registry script, which writes its two lines, labels it and
   links it; add `--parent <number>`, the item in review or the review issue, when a review handed the kind over:
@@ -241,7 +257,7 @@ below.
   that blocks it, and the draft's numbers if there is a draft; then the add-draft PR. **Stop**: graduating or
   implementing waits for the dev's go on the item.
 - **Reshaped context rule, implemented** after the dev's go: no state expresses it, so the PR, labelled
-  `calibration`, carries a compare in place of the evidence block:
+  `calibration`, is written from a compare in place of the evidence block:
 
   ```sh
   # before changing the code
@@ -251,7 +267,7 @@ below.
   tinarrative benchmark calibrate compare base.json head.json --out compare.md
   ```
 
-  The description holds `compare.md` and the reason, with `Calibration: scoring proposal` and a `Touches:` line
+  The description has the reason, an excerpt of `compare.md`, `Calibration: scoring proposal` and a `Touches:` line
   written by hand that names the rule's event types under `types=`, plus `principles=`. The label runs the CI
   evidence job; a `/calibration` comment reruns it.
 - **New kind's feature PR**: the values and the reasons go into the kind's declaration in the PR itself, and its
