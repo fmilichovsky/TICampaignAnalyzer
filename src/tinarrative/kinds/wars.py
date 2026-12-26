@@ -51,22 +51,34 @@ APPEARED = EventKind(
     _presence("appeared"),
     frozenset({"side"}),
     optional=frozenset({"started_on"}),
-    base=Significance.MAJOR,
-    reason=UNEXAMINED,
+    base=Significance.MINOR,
+    reason=Reason(
+        Principle.EVIDENCE_NEVER_OUTRANKS_ITS_READING,
+        "a war starting is a step of the war, which its arc may judge as detail by who fights",
+        revision=1,
+    ),
 )
 DISAPPEARED = EventKind(
     "war.disappeared",
     _presence("disappeared"),
     frozenset({"side"}),
-    base=Significance.MAJOR,
-    reason=UNEXAMINED,
+    base=Significance.MINOR,
+    reason=Reason(
+        Principle.EVIDENCE_NEVER_OUTRANKS_ITS_READING,
+        "a war ending is a step of the war, which its arc may judge as detail by who fought",
+        revision=1,
+    ),
 )
 ALLIANCE_CHANGED = EventKind(
     "war.alliance_changed",
     _alliance_changed,
     frozenset({"side", "member", "transition"}),
-    base=Significance.MAJOR,
-    reason=UNEXAMINED,
+    base=Significance.MINOR,
+    reason=Reason(
+        Principle.EVIDENCE_NEVER_OUTRANKS_ITS_READING,
+        "a nation joining or leaving a side is a step of the war, which its arc may judge as detail by who fights",
+        revision=1,
+    ),
 )
 ATTACKER_CHANGED = EventKind(
     "war.attacker_changed",
