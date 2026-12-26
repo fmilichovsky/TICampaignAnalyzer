@@ -14,7 +14,8 @@ When a standard here can be checked mechanically, a test enforces it and the sta
   provenance back to save data.
 - **Version-specific parsing stays in `parsing`.** Downstream stages use model types only.
 - **Stage boundaries.** `inspection` describes raw structure and does not import `parsing`. `narrator` reads the
-  narrator package dict only and does not import `parsing`, `sequence` or `model`
+  narrator package dict only and does not import `parsing`, `sequence` or `model`, nor does `rendering/trimming.py`,
+  which it may import
   (`tests/narrator/test_request.py::test_the_narrator_package_does_not_import_the_deterministic_half`). Of
   `scripts/`, only `narrator_prompt.py` imports `tinarrative`.
 - **Diagnostics through `tinarrative.log`.** `get_logger(__name__)`, `fields(...)`, aggregate counts, nothing above

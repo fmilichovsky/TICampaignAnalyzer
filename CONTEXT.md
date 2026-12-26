@@ -563,8 +563,16 @@ _Avoid_: placement, layer (atomic and narrative are layers, not tiers)
 **Digest**:
 A narrative event listed only by what identifies it: its type, level, span and who it concerns, because something
 else tells it. A member is a digest, told inside its group and with its group's certainty, which is never above
-its own; a narrative event recalled from an earlier chapter is another.
+its own; a narrative event recalled from an earlier chapter is another. The two differ in shape. A member digest is
+told in its chapter, so it names who it concerns and says how its start is known. A recalled digest is only referred
+back to, so it gives who it concerns by ID alone.
 _Avoid_: headline (a headline narrative event is one told on its own), summary, stub
+
+**Trim**:
+To leave out of the narrator package, or of what a chapter carries of it, what its reader never reads or what
+another field already states. A number may be shortened (fewer digits, GDP in billions), but nothing is reworded:
+that is a plain term's job. The full report is never trimmed.
+_Avoid_: slim, prune, strip, narrator form (the trimmed report is the narrator package)
 
 **Chapter**:
 A run of consecutive whole intervals of the narrator package, small enough to be told in one model request. Its

@@ -1,4 +1,4 @@
-"""The narrator form of the JSON report: slimmed situation reports, rounded floats and shift entries without IDs."""
+"""Trimming: what the narrator package leaves out of the report document."""
 
 from __future__ import annotations
 
@@ -9,11 +9,15 @@ from tests.narrative.support import declared_attributes
 from tinarrative.kinds.control import TAKEOVER, TAKEOVER_WAVE
 from tinarrative.model.entities import EntityDomain, EntityId, EntityRef, IdentityConfidence
 from tinarrative.model.events import Confidence, DateBasis, Event, EventStatus, Role, Significance
+from tinarrative.model.values import to_jsonable
+from tinarrative.rendering.trimming import member_digest, referenced, trim_package, trim_situations
 
-# Private seam: the slimming rules are intricate enough to need cases the CLI goldens cannot isolate.
-from tinarrative.rendering.json_report import _drop_shift_events, _entry, _narrator_package, _slim, _slim_situations
-
-ALLY = {"ref": "nation:4", "state_type": "TINationState", "confidence": "in_save_id", "name": "Fixture Ally"}
+ALLY = {
+    "ref": "nation:4",
+    "state_type": "TINationState",
+    "confidence": IdentityConfidence.IN_SAVE_ID.value,
+    "name": "Fixture Ally",
+}
 
 
 def _saves(nation: dict[str, Any], faction: dict[str, Any]) -> list[dict[str, Any]]:
@@ -24,7 +28,7 @@ def _body(ref: str, habs: int) -> dict[str, Any]:
     return {"body": {"ref": ref, "name": ref}, "habs": habs}
 
 
-def test_situations_lose_bookkeeping_and_allies() -> None:
+def test_situation_reports_trim_bookkeeping_and_allies() -> None:
     nation = {
         "nation": {"ref": "nation:1"},
         "seat_basis": "executive_point",
@@ -33,12 +37,12 @@ def test_situations_lose_bookkeeping_and_allies() -> None:
     }
     saves = _saves(nation, {"habs_by_body": []})
 
-    _slim_situations(saves, top_economies=0, cast=set())
+    trim_situations(saves, top_economies=0, cast=set())
 
     assert saves[1]["situation"]["nations"] == [{"nation": {"ref": "nation:1"}}]
     saves = _saves({"allies": {"unknown": "missing"}}, {"habs_by_body": []})
 
-    _slim_situations(saves, top_economies=0, cast=set())
+    trim_situations(saves, top_economies=0, cast=set())
 
     assert saves[1]["situation"]["nations"] == [{}]
 
@@ -47,7 +51,7 @@ def test_unresolved_points_stay_when_not_zero() -> None:
     for value in (2, {"unknown": "missing"}):
         saves = _saves({"unresolved_points": value}, {"habs_by_body": []})
 
-        _slim_situations(saves, top_economies=0, cast=set())
+        trim_situations(saves, top_economies=0, cast=set())
 
         assert saves[1]["situation"]["nations"] == [{"unresolved_points": value}]
 
@@ -56,7 +60,7 @@ def test_defaults_are_dropped_and_set_values_stay() -> None:
     defaults = {"alien": False, "wars": [], "federation": None}
     saves = _saves(dict(defaults), {"habs_by_body": []})
 
-    _slim_situations(saves, top_economies=0, cast=set())
+    trim_situations(saves, top_economies=0, cast=set())
 
     assert saves[1]["situation"]["nations"] == [{}]
     war = {"war": {"ref": "war:1"}, "side": "a"}
@@ -65,7 +69,7 @@ def test_defaults_are_dropped_and_set_values_stay() -> None:
     for set_values in ({"alien": True}, {"wars": [war]}, {"federation": federation}, {"federation": unknown}):
         saves = _saves({**defaults, **set_values}, {"habs_by_body": []})
 
-        _slim_situations(saves, top_economies=0, cast=set())
+        trim_situations(saves, top_economies=0, cast=set())
 
         assert saves[1]["situation"]["nations"] == [set_values]
 
@@ -83,13 +87,13 @@ def test_shares_are_dropped_only_when_they_repeat_the_executive_and_control_poin
     ]
     saves = _saves(dict(repeated), {"habs_by_body": []})
 
-    _slim_situations(saves, top_economies=0, cast=set())
+    trim_situations(saves, top_economies=0, cast=set())
 
     assert saves[1]["situation"]["nations"] == [{"executive": executive, "control_points": 4}]
     for nation in kept:
         saves = _saves(dict(nation), {"habs_by_body": []})
 
-        _slim_situations(saves, top_economies=0, cast=set())
+        trim_situations(saves, top_economies=0, cast=set())
 
         assert saves[1]["situation"]["nations"] == [nation]
 
@@ -103,19 +107,19 @@ def test_single_hab_bodies_are_counted_not_listed() -> None:
     }
     saves = _saves({}, faction)
 
-    _slim_situations(saves, top_economies=0, cast=set())
+    trim_situations(saves, top_economies=0, cast=set())
 
-    slimmed = saves[1]["situation"]["factions"][0]
-    assert list(slimmed) == ["faction", "habs", "habs_by_body", "other_bodies", "fleets"]
-    assert slimmed["habs"] == 6
-    assert slimmed["habs_by_body"] == [_body("space_body:2", 3)]
-    assert slimmed["other_bodies"] == 2
+    trimmed = saves[1]["situation"]["factions"][0]
+    assert list(trimmed) == ["faction", "habs", "habs_by_body", "other_bodies", "fleets"]
+    assert trimmed["habs"] == 6
+    assert trimmed["habs_by_body"] == [_body("space_body:2", 3)]
+    assert trimmed["other_bodies"] == 2
 
 
 def test_floats_keep_four_significant_digits() -> None:
-    assert _slim(
-        {"GDP": 263196806407.196, "democracy": 6.818421, "regions": 12, "flag": True, "small": 0.000123456}
-    ) == {
+    values = {"GDP": 263196806407.196, "democracy": 6.818421, "regions": 12, "flag": True, "small": 0.000123456}
+
+    assert _package_of([{"id": "a", "attributes": values}])["narrative"][0]["attributes"] == {
         "GDP": 263200000000.0,
         "democracy": 6.818,
         "regions": 12,
@@ -124,24 +128,45 @@ def test_floats_keep_four_significant_digits() -> None:
     }
 
 
+def test_a_state_reference_states_its_identity_confidence_only_when_it_is_not_the_in_save_id() -> None:
+    nation = EntityId(EntityDomain.NATION, "1")
+    certain, *others = [
+        _package_of([{"id": "a", "nation": to_jsonable(EntityRef(nation, confidence, "TINationState"))}])["narrative"][
+            0
+        ]["nation"]
+        for confidence in (
+            IdentityConfidence.IN_SAVE_ID,
+            *(c for c in IdentityConfidence if c is not IdentityConfidence.IN_SAVE_ID),
+        )
+    ]
+
+    assert certain == {"ref": str(nation)}
+    assert others and all(set(other) == {"ref", "confidence"} for other in others)
+
+
+def test_refs_include_the_holders_of_shares_and_the_allies_named_by_id() -> None:
+    node = {"nations": [{"nation": {"ref": "nation:1"}, "shares": {"faction:2": 1}, "allies": ["nation:3"]}]}
+
+    assert referenced(node) == {"nation:1", "faction:2", "nation:3"}
+
+
 def test_shift_entries_lose_their_event_ids_and_nothing_else() -> None:
     entry = {"nation": {"ref": "nation:1"}, "statistic": "GDP", "events": ["nation.statistic_shifted/nation:1@k"]}
     narrative = [
-        {"attributes": {"metric_shifts": [entry], "metric_shifts_omitted": 3, "events": ["kept"]}},
-        {"attributes": {"region_count": 2}},
+        {"id": "a", "attributes": {"metric_shifts": [entry], "metric_shifts_omitted": 3, "events": ["kept"]}},
+        {"id": "b", "attributes": {"region_count": 2}},
     ]
 
-    _drop_shift_events(narrative)
-
-    assert narrative == [
+    assert _package_of(narrative)["narrative"] == [
         {
+            "id": "a",
             "attributes": {
                 "metric_shifts": [{"nation": {"ref": "nation:1"}, "statistic": "GDP"}],
                 "metric_shifts_omitted": 3,
                 "events": ["kept"],
-            }
+            },
         },
-        {"attributes": {"region_count": 2}},
+        {"id": "b", "attributes": {"region_count": 2}},
     ]
 
 
@@ -161,14 +186,14 @@ def test_the_narrator_package_drops_the_significance_basis_and_the_contributions
         "intervals": [{"before": {}, "after": {}, "events": [dict(scaled)], "inferred": [dict(scaled)]}],
     }
 
-    package = _narrator_package(document, top_economies=10)
+    package = trim_package(document, top_economies=10)
 
     assert package["narrative"] == [{"id": "a", "score": 70}]
     assert package["intervals"][0]["events"] == [{"id": "a", "score": 70}]
     assert package["intervals"][0]["inferred"] == [{"id": "a", "score": 70}]
 
 
-def test_a_digested_member_keeps_its_headline_and_names_its_wave() -> None:
+def test_a_member_digest_keeps_its_headline_and_names_its_wave() -> None:
     nation = EntityRef(EntityId(EntityDomain.NATION, "1"), IdentityConfidence.IN_SAVE_ID)
     date = datetime(2030, 2, 1).isoformat()
     member = Event(
@@ -193,16 +218,15 @@ def test_a_digested_member_keeps_its_headline_and_names_its_wave() -> None:
     )
 
     wave_id = f"{TAKEOVER_WAVE.event_type}/faction:2@k"
-    digest = _entry(member, {member.id: wave_id})
+    digest = member_digest(member.to_dict(), wave_id)
 
     assert set(digest) == {
         "id", "event_type", "significance", "start", "start_basis", "end", "roles", "intervals", "member_of"
     }  # fmt: skip
     assert digest["member_of"] == wave_id
-    assert _entry(member, {}) == member.to_dict()
 
 
-def test_the_narrator_package_strips_constituents_it_does_not_list_and_drops_an_emptied_list() -> None:
+def test_the_narrator_package_trims_constituents_it_does_not_list_and_drops_an_emptied_list() -> None:
     document = {
         "campaign": {},
         "skipped": [],
@@ -214,7 +238,7 @@ def test_the_narrator_package_strips_constituents_it_does_not_list_and_drops_an_
         "intervals": [{"before": {}, "after": {}, "events": [{"id": "listed"}], "inferred": None}],
     }
 
-    package = _narrator_package(document, top_economies=10)
+    package = trim_package(document, top_economies=10)
 
     assert package["narrative"] == [{"id": "wave", "constituents": ["member", "listed"]}, {"id": "member"}]
 
@@ -246,7 +270,7 @@ def _duplicating_event() -> dict[str, Any]:
 
 def _package_of(narrative: list[dict[str, Any]]) -> dict[str, Any]:
     document = {"campaign": {}, "skipped": [], "saves": [], "narrative": narrative, "intervals": []}
-    return _narrator_package(document, top_economies=0)
+    return trim_package(document, top_economies=0)
 
 
 def test_the_narrator_package_drops_what_a_narrative_event_states_twice() -> None:
@@ -325,7 +349,7 @@ def _one_interval(events: list[dict[str, Any]], inferred: list[dict[str, Any]] |
 def test_an_atomic_event_keeps_its_fields_for_drill_down() -> None:
     recorded = _atomic("r", date="2030-01-15T00:00:00", date_basis="record", not_before="2029-12-01T00:00:00")
 
-    package = _narrator_package(_one_interval([_atomic("a"), recorded], [_atomic("i")]), top_economies=10)
+    package = trim_package(_one_interval([_atomic("a"), recorded], [_atomic("i")]), top_economies=10)
 
     kept, dated = package["intervals"][0]["events"]
     assert {"score", "significance", "constituents", "date", "date_basis", "not_before"} <= set(kept)
@@ -338,8 +362,8 @@ def test_an_atomic_event_keeps_its_fields_for_drill_down() -> None:
     assert "sources" not in kept and "date" in package["intervals"][0]["inferred"][0]
 
 
-def test_interval_entries_lose_their_audit_data() -> None:
-    package = _narrator_package(_one_interval([_atomic("a")]), top_economies=10)
+def test_interval_entries_are_trimmed_of_their_audit_data() -> None:
+    package = trim_package(_one_interval([_atomic("a")]), top_economies=10)
 
     assert "changes" not in package["intervals"][0]
     assert "omitted" not in package["intervals"][0]
@@ -373,7 +397,7 @@ def test_only_the_top_economies_and_the_cast_keep_statistics_and_assets() -> Non
     ]
     saves = [{"situation": {"nations": nations, "factions": []}}]
 
-    _slim_situations(saves, top_economies=1, cast={"nation:3"})
+    trim_situations(saves, top_economies=1, cast={"nation:3"})
 
     largest, outside, cast, landless = saves[0]["situation"]["nations"]
     assert largest["statistics"] == {"democracy": 5.0, "GDP_bn": 3000.0}
@@ -398,7 +422,7 @@ def test_a_nation_named_in_a_role_keeps_its_statistics() -> None:
         "intervals": [],
     }
 
-    package = _narrator_package(document, top_economies=0)
+    package = trim_package(document, top_economies=0)
 
     unnamed, named = package["saves"][0]["situation"]["nations"]
     assert "statistics" not in unnamed
