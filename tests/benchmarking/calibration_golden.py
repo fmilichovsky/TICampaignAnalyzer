@@ -8,7 +8,10 @@ them with ``make update-goldens``.
 from __future__ import annotations
 
 import random
+from pathlib import Path
 from typing import Any
+
+import pytest
 
 from tests.benchmarking.calibration_support import (
     CONSTANTS,
@@ -28,13 +31,39 @@ from tests.benchmarking.calibration_support import (
     with_oracle,
 )
 from tests.fixtures import FIXTURES_ROOT
-from tinarrative.benchmarking.calibration.table import reason_entry
+from tests.golden import UPDATE_OPTION, check_golden
+from tinarrative.benchmarking.calibration.replay import CalibrationTable, load
+from tinarrative.benchmarking.calibration.table import reason_entry, write_campaign, write_index
 from tinarrative.model.kinds import Reason
 from tinarrative.model.principles import Principle
 
 GOLDEN = FIXTURES_ROOT / "benchmarking" / "calibration_table_v1" / "golden"
 CAMPAIGNS = ("alpha", "beta")
 STALE = Principle.TRIVIAL_IS_A_ROLE
+
+
+def check_golden_table(scratch: Path, *, update: bool) -> None:
+    """Write the table into ``scratch`` and compare each file with its golden, or rewrite the golden."""
+    write_index(scratch, golden_index())
+    for name, document in golden_tables().items():
+        write_campaign(scratch, name, document)
+
+    for path in sorted(scratch.rglob("*.js")):
+        check_golden(path.read_text(encoding="utf-8"), GOLDEN / path.relative_to(scratch), update=update)
+
+
+@pytest.fixture(scope="session")
+def golden_table_dir(pytestconfig: pytest.Config, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The directory of the golden table, rewritten first under ``--update-goldens``, whichever tests are selected."""
+    if pytestconfig.getoption(UPDATE_OPTION):
+        check_golden_table(tmp_path_factory.mktemp("golden-table"), update=True)
+    return GOLDEN
+
+
+@pytest.fixture(scope="session")
+def golden_table(golden_table_dir: Path) -> CalibrationTable:
+    """The golden table, loaded."""
+    return load(golden_table_dir)
 
 
 def golden_index() -> dict[str, Any]:

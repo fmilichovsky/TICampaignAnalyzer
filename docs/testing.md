@@ -24,7 +24,9 @@ skipped.
 
 The golden table in `tests/fixtures/benchmarking/calibration_table_v1/` feeds the replay, readout and calibration
 server tests. It is built from the hand-built rows in `tests/benchmarking/calibration_golden.py`; after changing
-them, rewrite it with `make update-goldens TESTS=tests/benchmarking/test_calibration_golden.py`. The calibration page's
+them, rewrite it with `make update-goldens TESTS=tests/benchmarking/test_calibration_golden.py`. Tests read the table
+through the `golden_table_dir` and `golden_table` fixtures, which rewrite it first under `--update-goldens`, so that
+goldens derived from it never come from an older table. Do not load it at import or collection. The calibration page's
 `app.js` has no automated tests; the server's request handler is tested as a function
 (`tests/benchmarking/test_calibration_server.py`).
 

@@ -12,7 +12,6 @@ from typing import Any
 import pytest
 
 from tests.benchmark_support import synthetic_samples
-from tests.benchmarking.calibration_golden import GOLDEN
 from tinarrative import cli
 from tinarrative.benchmarking.calibration import cache, progress, timing
 
@@ -27,12 +26,12 @@ def run_cli(argv: list[str]) -> tuple[int, str, str]:
 
 
 @pytest.fixture
-def paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
+def paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, golden_table_dir: Path) -> tuple[Path, Path]:
     """Synthetic samples, and a refresh that leaves the golden table in the cache directory."""
     samples = synthetic_samples(tmp_path)
 
     def refresh(samples: Path, out: Path, **_: Any) -> cache.CacheCheck:
-        shutil.copytree(GOLDEN, out, dirs_exist_ok=True)
+        shutil.copytree(golden_table_dir, out, dirs_exist_ok=True)
         return cache.check(samples, out)
 
     monkeypatch.setattr(cache, "refresh", refresh)
