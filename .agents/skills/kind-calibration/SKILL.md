@@ -97,7 +97,7 @@ Does a measure the kind reads, or could read, test step 1's sentence?
     score. A draft is tried on existing narrative types only.
 
     ```sh
-    python -m pytest --update-goldens tests/benchmarking/test_calibration_golden.py
+    make update-goldens TESTS=tests/benchmarking/test_calibration_golden.py
     ```
 
   - **Anything more**: it reshapes a context rule, or the quantity sentence is still open. No draft and no code
@@ -223,7 +223,7 @@ evidence job posts the full effect as a comment.
   the goldens and read their diff, then run `make check`:
 
   ```sh
-  python -m pytest --update-goldens
+  make update-goldens
   ```
 
   Update the tests that test the kind itself to its new values. A test that still fails uses the kind as a stand-in
