@@ -13,7 +13,7 @@ note = "The campaign's opening move and the money behind everything after. Flavo
 
 [[entries]]
 title = "Israel takes a region from Palestine"
-concerns = ["Israel", "Palestine"]
+concerns = [{ name = "Israel", role = "actor" }, { name = "Palestine", role = "target" }]
 types = ["war.arc"]
 period = [2027-02-16, 2027-12-16]
 floor = "major"
@@ -130,7 +130,7 @@ note = "Russia modernises and grows its military and navy while fighting Ukraine
 
 [[entries]]
 title = "Russia absorbs Ukraine"
-concerns = ["Russia", "Ukraine"]
+concerns = [{ name = "Russia", role = "actor" }, { name = "Ukraine", role = "target" }]
 types = ["war.arc"]
 period = [2027-02-16, 2029-08-16]
 floor = "major"
@@ -149,6 +149,7 @@ note = "Under the Resistance China expands launch capacity and above all mission
 [[entries]]
 title = "First Moon mining base"
 concerns = ["Resistance"]
+where = ["Luna"]
 types = ["campaign.first_milestone"]
 period = [2027-05-16, 2027-05-16]
 floor = "major"
@@ -157,7 +158,7 @@ note = "Humanity's first foothold beyond orbit; its output jumpstarts Mars. See 
 
 [[entries]]
 title = "Australia and New Zealand form the Southern Cross"
-concerns = ["Republic of the Southern Cross", "New Zealand"]
+concerns = [{ name = "Republic of the Southern Cross", role = "actor" }, "New Zealand"]
 types = ["federation.lifecycle", "nation.merger"]
 period = [2028-02-16, 2031-01-14]
 floor = "major"
@@ -167,6 +168,7 @@ note = "The two original countries unify: a federation of Australia and New Zeal
 [[entries]]
 title = "First colonies on Mars"
 concerns = ["Resistance"]
+where = ["Mars"]
 types = ["campaign.first_milestone", "faction.colonisation_wave"]
 period = [2029-08-16, 2029-08-16]
 floor = "major"
@@ -194,6 +196,7 @@ note = "Taken from the Protectorate and brought back into the EU. See recollecti
 [[entries]]
 title = "The Resistance reaches Mercury"
 concerns = ["Resistance"]
+where = ["Mercury"]
 types = ["campaign.first_milestone", "faction.colonisation_wave"]
 period = [2031-08-01, 2031-09-16]
 floor = "major"
@@ -283,7 +286,7 @@ series = [
   { name = "Slovenia", role = "target" },
   { name = "Sweden", role = "target" },
 ]
-types = ["federation.lifecycle", "nation.expansion", "nation.merger", "war.arc"]
+types = ["nation.expansion", "nation.merger", "war.arc"]
 period = [2027-02-16, 2035-05-16]
 floor = "major"
 source = "recalled"
@@ -291,7 +294,7 @@ note = "One manoeuvre of many annexations. Pulls the bloc into wars with Türkiy
 
 [[entries]]
 title = "The European Union annexes Türkiye"
-concerns = ["European Union", "Türkiye"]
+concerns = [{ name = "European Union", role = "actor" }, { name = "Türkiye", role = "target" }]
 types = ["war.arc"]
 period = [2030-03-01, 2033-11-01]
 floor = "major"
@@ -345,7 +348,7 @@ note = "One of the middle powers arming in the proliferation waves. No strike is
 
 [[entries]]
 title = "The Caliphate takes four of Iran's five regions and its warhead"
-concerns = ["Caliphate", "Iran"]
+concerns = [{ name = "Caliphate", role = "actor" }, { name = "Iran", role = "target" }]
 types = ["nation.breakaway"]
 period = [2036-12-16, 2036-12-16]
 floor = "major"
@@ -363,7 +366,7 @@ note = "One of the middle powers arming in the proliferation waves."
 
 [[entries]]
 title = "China and Taiwan unify under Taipei"
-concerns = ["Taiwan", "China"]
+concerns = [{ name = "Taiwan", role = "actor" }, { name = "China", role = "target" }]
 types = ["nation.merger"]
 period = [2034-01-11, 2034-01-11]
 floor = "major"
@@ -372,7 +375,7 @@ note = "A surprise: the unified China is highly democratic. See recollection/ter
 
 [[entries]]
 title = "China breaks away from the Republic of China"
-concerns = ["Taiwan", "China"]
+concerns = [{ name = "Taiwan", role = "actor" }, { name = "China", role = "beneficiary" }]
 types = ["nation.release"]
 period = [2037-10-01, 2037-10-01]
 floor = "major"
@@ -381,7 +384,7 @@ note = "The Taipei-led union splits, China released again."
 
 [[entries]]
 title = "China reabsorbs Taiwan"
-concerns = ["China", "Taiwan"]
+concerns = [{ name = "China", role = "actor" }, { name = "Taiwan", role = "target" }]
 types = ["nation.merger"]
 period = [2038-10-26, 2038-10-26]
 floor = "major"
@@ -409,7 +412,7 @@ note = "India under split Servant and Protectorate control neglects everything f
 [[entries]]
 title = "Coup in India"
 concerns = ["India"]
-types = ["nation.government_shift", "nation.new_government_recorded", "nation.unrest_shift"]
+types = ["nation.government_shift", "nation.unrest_shift"]
 period = [2031-09-16, 2033-01-01]
 floor = "major"
 source = "recalled"
@@ -444,7 +447,12 @@ note = "Two equatorial states brought into the EU, China and Japan bloc for thei
 
 [[entries]]
 title = "India attacks Brunei"
-concerns = ["India", "Brunei Darussalam", "European Union", "Japan"]
+concerns = [
+  { name = "India", role = "actor" },
+  { name = "Brunei Darussalam", role = "target" },
+  { name = "European Union", role = "target" },
+  { name = "Japan", role = "target" },
+]
 types = ["war.arc"]
 period = [2033-05-16, 2036-12-16]
 floor = "major"
@@ -453,7 +461,7 @@ note = "The EU and Japan step in to defend their ally; China stays neutral for f
 
 [[entries]]
 title = "The Caliphate splits from Saudi Arabia, claiming the Middle East and North Africa"
-concerns = ["Caliphate", "Saudi Arabia"]
+concerns = [{ name = "Caliphate", role = "beneficiary" }, { name = "Saudi Arabia", role = "actor" }]
 types = ["nation.release"]
 period = [2033-08-16, 2034-07-01]
 floor = "major"
@@ -462,7 +470,11 @@ note = "A new state around Mecca and Jeddah, aligned with and backed by the Secu
 
 [[entries]]
 title = "The Resistance takes Indonesia from Exodus"
-concerns = [{ name = "Resistance", role = "actor" }, "Indonesia", "Project Exodus"]
+concerns = [
+  { name = "Resistance", role = "actor" },
+  { name = "Indonesia", role = "target" },
+  { name = "Project Exodus", role = "loser" },
+]
 types = ["faction.takeover"]
 period = [2034-07-01, 2034-07-01]
 floor = "major"
@@ -472,6 +484,7 @@ note = "A quick Japan-EU military operation; Indonesia aligns with the bloc. See
 [[entries]]
 title = "The Resistance settles every viable Mars site"
 concerns = ["Resistance"]
+where = ["Mars"]
 types = ["faction.colonisation_wave"]
 period = [2033-11-01, 2035-02-01]
 floor = "major"
@@ -481,7 +494,8 @@ note = "Mars becomes the Resistance's. Flavour: orbital mirrors, tens of thousan
 [[entries]]
 title = "Mars sites are lost to alien bombardment"
 concerns = ["Aliens", "Resistance"]
-types = ["faction.space_losses", "faction.hab_destruction_recorded", "faction.space_campaign", "faction.combat_recorded"]
+where = ["Mars"]
+types = ["faction.space_campaign"]
 period = [2033-11-01, 2035-02-01]
 floor = "major"
 source = "recalled"
@@ -490,7 +504,8 @@ note = "The Mars fleet stays docked against a superior alien fleet; sites are lo
 [[entries]]
 title = "The Resistance repels the alien fleets"
 concerns = ["Resistance", "Aliens"]
-types = ["faction.space_campaign", "faction.combat_recorded", "campaign.first_milestone"]
+where = ["Earth", "Mars"]
+types = ["faction.space_campaign"]
 period = [2033-11-01, 2035-02-01]
 floor = "major"
 source = "recalled"
@@ -516,7 +531,7 @@ note = "The Resistance coup ends the federation. See recollection/terra_invicta_
 
 [[entries]]
 title = "The Caliphate absorbs Saudi Arabia"
-concerns = ["Caliphate", "Saudi Arabia"]
+concerns = [{ name = "Caliphate", role = "actor" }, { name = "Saudi Arabia", role = "target" }]
 types = ["nation.merger"]
 period = [2034-11-21, 2034-11-21]
 floor = "major"
@@ -542,7 +557,7 @@ note = "Swift invasions, assisted mainly by Japanese forces and backed by the EU
 
 [[entries]]
 title = "The Caliphate claims a Greater Caliphate"
-concerns = ["Caliphate"]
+concerns = [{ name = "Caliphate", role = "actor" }]
 types = ["nation.claims_declared"]
 period = [2036-05-01, 2036-07-23]
 floor = "major"
@@ -551,7 +566,7 @@ note = "A further expansion of its ambitions beyond its initial claims on the Mi
 
 [[entries]]
 title = "Iran goes to war with the Security Bloc"
-concerns = ["Iran", "Japan"]
+concerns = [{ name = "Iran", role = "target" }, { name = "Japan", role = "actor" }]
 types = ["war.arc"]
 period = [2034-11-21, 2035-03-16]
 floor = "major"
@@ -560,7 +575,7 @@ note = "Iran sides with the Caliphate's targets. Japan named as the bloc member 
 
 [[entries]]
 title = "The Southern Cross goes to war with the Security Bloc"
-concerns = ["Republic of the Southern Cross", "Japan"]
+concerns = [{ name = "Republic of the Southern Cross", role = "target" }, { name = "Japan", role = "actor" }]
 types = ["war.arc"]
 period = [2035-02-01, 2037-10-01]
 floor = "major"
@@ -615,7 +630,7 @@ note = "Every Muslim-majority nation of North Africa annexed, backed by Japanese
 
 [[entries]]
 title = "Israel releases Palestine"
-concerns = ["Israel", "Palestine"]
+concerns = [{ name = "Israel", role = "actor" }, { name = "Palestine", role = "beneficiary" }]
 types = ["nation.release"]
 period = [2037-05-01, 2037-05-01]
 floor = "major"
@@ -624,7 +639,7 @@ note = "Israel gives Palestine back its independence, ending its occupation."
 
 [[entries]]
 title = "Pakistan merges into the Caliphate"
-concerns = ["Caliphate", "Pakistan"]
+concerns = [{ name = "Caliphate", role = "actor" }, { name = "Pakistan", role = "target" }]
 types = ["nation.merger"]
 period = [2038-10-26, 2038-10-26]
 floor = "major"
@@ -633,7 +648,7 @@ note = "A peaceful merger. See recollection/terra_invicta_narrative_transcript.m
 
 [[entries]]
 title = "Iran merges into the Caliphate"
-concerns = ["Caliphate", "Iran"]
+concerns = [{ name = "Caliphate", role = "actor" }, { name = "Iran", role = "target" }]
 types = ["nation.merger"]
 period = [2039-02-12, 2039-02-12]
 floor = "major"
@@ -683,7 +698,7 @@ note = "Japan stays outside though allied with every member (the unstated reason
 
 [[entries]]
 title = "South Korea joins the Pan-Asian Combine"
-concerns = ["South Korea", "Pan-Asian Combine"]
+concerns = [{ name = "South Korea", role = "target" }, { name = "Pan-Asian Combine", role = "actor" }]
 types = ["nation.merger"]
 period = [2040-10-16, 2040-10-16]
 floor = "major"
@@ -715,7 +730,7 @@ note = "One of the middle powers arming in the proliferation waves: armed 2039, 
 
 [[entries]]
 title = "Russia's war on the Philippines ends in peace"
-concerns = ["Russia", "Philippines"]
+concerns = [{ name = "Russia", role = "actor" }, { name = "Philippines", role = "target" }]
 types = ["war.arc"]
 period = [2039-07-01, 2039-09-16]
 floor = "major"
@@ -743,6 +758,7 @@ note = "Investment redirected to ground-based mission control. See recollection/
 [[entries]]
 title = "The Resistance reaches the Kuiper belt, Jupiter and Uranus"
 concerns = ["Resistance"]
+where = ["Jupiter", "Uranus"]
 types = ["campaign.first_milestone", "faction.colonisation_wave"]
 period = [2036-12-16, 2045-08-01]
 floor = "major"
@@ -760,7 +776,7 @@ note = "Russia's realignment towards the bloc. See recollection/terra_invicta_na
 
 [[entries]]
 title = "China unifies the Pan-Asian Combine into one nation"
-concerns = ["China"]
+concerns = [{ name = "China", role = "actor" }]
 types = ["nation.expansion", "nation.merger"]
 period = [2038-10-26, 2044-02-01]
 floor = "major"
@@ -769,7 +785,7 @@ note = "Population close to 2.5 billion. See recollection/terra_invicta_narrativ
 
 [[entries]]
 title = "South Korea absorbs North Korea and its warhead"
-concerns = ["North Korea", "South Korea"]
+concerns = [{ name = "North Korea", role = "target" }, { name = "South Korea", role = "actor" }]
 types = ["nation.merger"]
 period = [2040-02-16, 2040-02-16]
 floor = "major"
@@ -780,7 +796,7 @@ note = "North Korea cedes its last region to South Korea, its warhead with it (S
 title = "The European Union turns to clean energy"
 concerns = ["European Union"]
 types = ["nation.pollution_decline"]
-period = [2039-10-16, 2040-10-16]
+period = [2039-09-16, 2041-10-03]
 floor = "major"
 source = "recalled"
 note = "Heavy investment in clean energy cuts its greenhouse emissions: its sustainability value moves from 0.47 in 2039-09 to 0 in 2041-10. The clean-energy technologies only enable it. See recollection/terra_invicta_narrative_transcript.md#11-russia-realignment-pac-unification-and-clean-energy-early-2040: 'heavily investing in clean energy technologies'."
@@ -806,7 +822,8 @@ note = "Heavy investment in clean energy cuts its greenhouse emissions: its sust
 [[entries]]
 title = "The Resistance wins at 391 Ingeborg"
 concerns = ["Resistance", "Aliens"]
-types = ["faction.space_campaign", "faction.space_losses", "faction.hab_destruction_recorded", "faction.combat_recorded"]
+where = ["391 Ingeborg"]
+types = ["faction.space_campaign"]
 period = [2039-10-16, 2040-10-16]
 floor = "major"
 source = "recalled"
@@ -823,7 +840,7 @@ note = "The totalitarian Caliphate federates with the democratic EU, Kazakhstan 
 
 [[entries]]
 title = "Russia joins the European Union"
-concerns = ["European Union", "Russia"]
+concerns = [{ name = "European Union", role = "actor" }, { name = "Russia", role = "target" }]
 types = ["nation.expansion", "nation.merger"]
 period = [2044-06-16, 2045-08-01]
 floor = "major"
@@ -832,7 +849,7 @@ note = "Core European Russia is prepared in the background for a full merger int
 
 [[entries]]
 title = "Russia cedes Siberia to the Pan-Asian Combine"
-concerns = ["Russia", "China"]
+concerns = [{ name = "Russia", role = "actor" }, { name = "China", role = "beneficiary" }]
 types = ["nation.cession"]
 period = [2041-10-12, 2043-03-16]
 floor = "major"
@@ -841,7 +858,8 @@ note = "A peaceful transfer of non-core territory. See recollection/terra_invict
 
 [[entries]]
 title = "Russia cedes Central Asia to the Caliphate"
-concerns = ["Caliphate", "Russia", "Kazakhstan"]
+concerns = ["Caliphate", { name = "Russia", role = "actor" }, { name = "Kazakhstan", role = "target" }]
+where = ["Almaty", "Astana", "Dushanbe"]
 types = ["nation.cession", "nation.merger"]
 period = [2043-03-16, 2043-03-16]
 floor = "major"
@@ -850,7 +868,7 @@ note = "Kazakhstan unifies with the Caliphate (Almaty, Astana) and Russia hands 
 
 [[entries]]
 title = "Ethiopia unifies with Tanzania"
-concerns = ["Ethiopia", "Tanzania"]
+concerns = [{ name = "Ethiopia", role = "actor" }, { name = "Tanzania", role = "target" }]
 types = ["nation.merger"]
 period = [2043-03-16, 2043-03-16]
 floor = "major"
@@ -868,7 +886,7 @@ note = "The African Union federation of Ethiopia and Kenya, both just taken over
 
 [[entries]]
 title = "The African Union claims the rest of Africa"
-concerns = ["Ethiopia"]
+concerns = [{ name = "Ethiopia", role = "actor" }]
 types = ["nation.claims_declared"]
 period = [2043-03-16, 2043-03-16]
 floor = "major"
@@ -904,7 +922,7 @@ note = "Tunisia absorbed (2044-11), then Israel's last region and a region of Ni
 
 [[entries]]
 title = "The European Union releases England, which claims the Commonwealth"
-concerns = ["European Union", "England"]
+concerns = [{ name = "European Union", role = "actor" }, { name = "England", role = "beneficiary" }]
 types = ["nation.release"]
 period = [2041-10-12, 2044-02-01]
 floor = "major"
@@ -913,7 +931,7 @@ note = "England reborn, its ambitions announced. See recollection/terra_invicta_
 
 [[entries]]
 title = "The Southern Cross unifies with England"
-concerns = ["England", "Republic of the Southern Cross"]
+concerns = [{ name = "England", role = "actor" }, { name = "Republic of the Southern Cross", role = "target" }]
 types = ["nation.merger"]
 period = [2044-11-22, 2044-11-22]
 floor = "major"
@@ -922,7 +940,7 @@ note = "Australia and New Zealand rejoin England. See recollection/terra_invicta
 
 [[entries]]
 title = "England reunifies with the European Union"
-concerns = ["England", "European Union"]
+concerns = [{ name = "England", role = "target" }, { name = "European Union", role = "actor" }]
 types = ["nation.merger"]
 period = [2044-06-16, 2045-08-01]
 floor = "major"
@@ -931,7 +949,7 @@ note = "All 18 of England's regions and its 2 warheads pass to the EU (EU 35 -> 
 
 [[entries]]
 title = "England takes Canada"
-concerns = ["England", "Canada"]
+concerns = [{ name = "England", role = "actor" }, { name = "Canada", role = "target" }]
 types = ["war.arc", "nation.expansion"]
 period = [2041-10-12, 2044-02-01]
 floor = "major"
@@ -940,7 +958,7 @@ note = "Protectorate-held Canada mobilises and holds out about a month, harder t
 
 [[entries]]
 title = "California breaks away from the United States"
-concerns = ["United States of America", "California"]
+concerns = [{ name = "United States of America", role = "target" }, { name = "California", role = "actor" }]
 types = ["nation.breakaway"]
 period = [2044-11-22, 2044-11-22]
 floor = "major"
@@ -949,7 +967,7 @@ note = "A Resistance-backed insurgency, alongside Texas; the US does not recogni
 
 [[entries]]
 title = "Texas breaks away from the United States"
-concerns = ["United States of America", "Republic of Texas"]
+concerns = [{ name = "United States of America", role = "target" }, { name = "Republic of Texas", role = "actor" }]
 types = ["nation.breakaway"]
 period = [2044-11-22, 2044-11-22]
 floor = "major"
@@ -958,7 +976,7 @@ note = "A Resistance-backed insurgency, alongside California; the US does not re
 
 [[entries]]
 title = "Cascadia breaks away from the United States"
-concerns = ["United States of America", "Cascadia"]
+concerns = [{ name = "United States of America", role = "target" }, { name = "Cascadia", role = "actor" }]
 types = ["nation.breakaway"]
 period = [2045-08-01, 2045-08-01]
 floor = "major"
@@ -967,7 +985,7 @@ note = "The United States fractures further, alongside Jefferson and the Dominio
 
 [[entries]]
 title = "Jefferson breaks away from the United States"
-concerns = ["United States of America", "Jefferson Free State"]
+concerns = [{ name = "United States of America", role = "target" }, { name = "Jefferson Free State", role = "actor" }]
 types = ["nation.breakaway"]
 period = [2045-08-01, 2045-08-01]
 floor = "major"
@@ -976,7 +994,7 @@ note = "The United States fractures further, alongside Cascadia and the Dominion
 
 [[entries]]
 title = "The Dominion of America breaks away from the United States"
-concerns = ["United States of America", "Dominion of America"]
+concerns = [{ name = "United States of America", role = "target" }, { name = "Dominion of America", role = "actor" }]
 types = ["nation.breakaway"]
 period = [2045-08-01, 2045-11-01]
 floor = "major"
@@ -986,7 +1004,7 @@ note = "The United States fractures further, alongside Cascadia and Jefferson."
 [[entries]]
 title = "The Resistance retakes the United States"
 concerns = [{ name = "Resistance", role = "actor" }, "United States of America"]
-types = ["faction.takeover", "nation.merger", "nation.release"]
+types = ["faction.takeover"]
 period = [2045-11-01, 2046-10-08]
 floor = "major"
 source = "added"
