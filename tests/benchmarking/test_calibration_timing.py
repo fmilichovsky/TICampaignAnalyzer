@@ -11,68 +11,67 @@ from pathlib import Path
 import pytest
 
 from tests.benchmark_support import synthetic_samples
-from tests.benchmarking.calibration_golden import GOLDEN
 from tinarrative.benchmarking.calibration import replay, server, timing
 from tinarrative.benchmarking.calibration.progress import CampaignStep, ProgressSnapshot
 from tinarrative.benchmarking.calibration.state import default_state, state_from_values, switched_types
 from tinarrative.benchmarking.calibration.table import write_status
 
-GOLDEN_TABLE = replay.load(GOLDEN)
-INDEX, TABLES, DRAFTS = GOLDEN_TABLE.index, GOLDEN_TABLE.rows, GOLDEN_TABLE.drafts
-
 
 @pytest.fixture
-def calibration(tmp_path: Path) -> server.Calibration:
+def calibration(tmp_path: Path, golden_table_dir: Path) -> server.Calibration:
     out = tmp_path / "out"
-    shutil.copytree(GOLDEN, out)
+    shutil.copytree(golden_table_dir, out)
     write_status(out, {"key": "golden", "state": "fresh", "message": "", "written_at": "2026-01-01T00:00:00+00:00"})
     return server.Calibration(out)
 
 
-def test_every_request_the_timing_sends_is_a_state_the_server_reads() -> None:
-    for kind, bodies in timing.requests(GOLDEN_TABLE).items():
+def test_every_request_the_timing_sends_is_a_state_the_server_reads(golden_table: replay.CalibrationTable) -> None:
+    for kind, bodies in timing.requests(golden_table).items():
         assert bodies, kind
         for body in bodies:
-            answered = server.answer(GOLDEN_TABLE, body)
+            answered = server.answer(golden_table, body)
             assert "error" not in answered, (kind, body)
 
 
-def test_the_sweep_spans_the_focus_measures_slider_domain_with_distinct_rise_shares() -> None:
-    bodies = timing.requests(GOLDEN_TABLE)[timing.SWEEP]
-    measure = next(iter(INDEX["measures"]))
+def test_the_sweep_spans_the_focus_measures_slider_domain_with_distinct_rise_shares(
+    golden_table: replay.CalibrationTable,
+) -> None:
+    bodies = timing.requests(golden_table)[timing.SWEEP]
+    measure = next(iter(golden_table.index["measures"]))
     rises = [body["state"]["rises"][measure] for body in bodies]
 
     assert len(set(rises)) == len(rises) > 1
     assert rises == sorted(rises)
 
 
-def test_the_filter_and_the_base_switch_change_what_they_name() -> None:
-    requests = timing.requests(GOLDEN_TABLE)
-    code = default_state(INDEX)
+def test_the_filter_and_the_base_switch_change_what_they_name(golden_table: replay.CalibrationTable) -> None:
+    index = golden_table.index
+    requests = timing.requests(golden_table)
+    code = default_state(index)
 
-    filtered = state_from_values(requests[timing.TYPE_FILTER][0]["state"], INDEX)
-    switched = state_from_values(requests[timing.BASE_SWITCH][0]["state"], INDEX)
+    filtered = state_from_values(requests[timing.TYPE_FILTER][0]["state"], index)
+    switched = state_from_values(requests[timing.BASE_SWITCH][0]["state"], index)
 
     assert filtered.types
-    assert switched_types(code, INDEX) == {}
-    assert switched_types(switched, INDEX)
+    assert switched_types(code, index) == {}
+    assert switched_types(switched, index)
 
 
 def test_the_report_names_each_request_type_with_its_figures_and_the_tables_row_counts(
-    calibration: server.Calibration,
+    calibration: server.Calibration, golden_table: replay.CalibrationTable
 ) -> None:
     report = timing.measure(calibration, repeats=2)
 
     assert json.loads(json.dumps(report)) == report
-    assert report["key"] == INDEX["key"]
-    assert report["campaigns"] == {name: len(rows) for name, rows in TABLES.items()}
+    assert report["key"] == golden_table.index["key"]
+    assert report["campaigns"] == {name: len(rows) for name, rows in golden_table.rows.items()}
     assert report["sweep_answers"] == timing.SWEEP_ANSWERS
     assert set(report["requests"]) == {timing.FULL, timing.SWEEP, timing.TYPE_FILTER, timing.BASE_SWITCH}
     for figures in report["requests"].values():
         assert set(figures) == {"count", "median_ms", "p95_ms", "answer_bytes"}
         assert figures["median_ms"] <= figures["p95_ms"]
         assert figures["answer_bytes"] > 0
-    assert report["requests"][timing.SWEEP]["count"] == 2 * len(timing.requests(GOLDEN_TABLE)[timing.SWEEP])
+    assert report["requests"][timing.SWEEP]["count"] == 2 * len(timing.requests(golden_table)[timing.SWEEP])
     assert report["requests"][timing.FULL]["count"] == 2
 
 
@@ -102,8 +101,8 @@ def _line(event: str, **fields: object) -> str:
     return timing.PROGRESS_PREFIX + json.dumps({"event": event, **fields})
 
 
-def _measured(*, without: str | None = None) -> dict[str, object]:
-    asked = timing.requests(GOLDEN_TABLE)
+def _measured(table: replay.CalibrationTable, *, without: str | None = None) -> dict[str, object]:
+    asked = timing.requests(table)
     return {
         "key": "base-key",
         "campaigns": {"alpha": 7},
@@ -113,9 +112,9 @@ def _measured(*, without: str | None = None) -> dict[str, object]:
 
 
 def test_another_revision_is_measured_through_its_own_interpreter_and_lacks_n_a_answer_types(
-    calibration: server.Calibration, tmp_path: Path
+    calibration: server.Calibration, tmp_path: Path, golden_table: replay.CalibrationTable
 ) -> None:
-    python = _fake_revision(tmp_path, _measured(without=timing.BASE_SWITCH))
+    python = _fake_revision(tmp_path, _measured(golden_table, without=timing.BASE_SWITCH))
 
     report = timing.measure(calibration, repeats=2, base_python=python, base_samples=tmp_path)
 
@@ -143,9 +142,9 @@ def test_an_interpreter_that_fails_is_a_timing_error(calibration: server.Calibra
 
 
 def test_the_markdown_lists_base_and_head_figures_per_request_type_with_n_a_and_row_counts(
-    calibration: server.Calibration, tmp_path: Path
+    calibration: server.Calibration, tmp_path: Path, golden_table: replay.CalibrationTable
 ) -> None:
-    python = _fake_revision(tmp_path, _measured(without=timing.BASE_SWITCH))
+    python = _fake_revision(tmp_path, _measured(golden_table, without=timing.BASE_SWITCH))
     report = timing.measure(calibration, repeats=2, base_python=python, base_samples=tmp_path)
 
     text = timing.markdown(report, report["base"], head_label="head abc", base_label="main def")
@@ -194,10 +193,12 @@ def test_the_markdown_flags_a_size_change_of_one_per_cent() -> None:
 
 
 def test_the_other_revision_extracts_from_the_samples_it_is_given(
-    calibration: server.Calibration, tmp_path: Path
+    calibration: server.Calibration, tmp_path: Path, golden_table: replay.CalibrationTable
 ) -> None:
     seen = tmp_path / "seen"
-    script = _fake_revision(tmp_path, _measured(), before=f"echo \"$3\" > '{seen}'\necho \"$8\" >> '{seen}'")
+    script = _fake_revision(
+        tmp_path, _measured(golden_table), before=f"echo \"$3\" > '{seen}'\necho \"$8\" >> '{seen}'"
+    )
     base_samples = tmp_path / "base-samples"
     base_samples.mkdir()
 
@@ -209,13 +210,13 @@ def test_the_other_revision_extracts_from_the_samples_it_is_given(
 
 
 def test_progress_is_told_in_order_with_each_group_and_round_summed_from_the_timed_requests(
-    calibration: server.Calibration,
+    calibration: server.Calibration, golden_table: replay.CalibrationTable
 ) -> None:
     steps: list[timing.Progress] = []
 
     report = timing.measure(calibration, repeats=2, on_progress=steps.append)
 
-    sizes = {kind: len(bodies) for kind, bodies in timing.requests(GOLDEN_TABLE).items()}
+    sizes = {kind: len(bodies) for kind, bodies in timing.requests(golden_table).items()}
     per_round = sum(sizes.values())
     assert [step.event for step in steps[:3]] == ["start", "warm_up", "round"]
     assert steps[0] == timing.Progress("start", rounds=2, total=per_round)
@@ -235,7 +236,7 @@ def test_progress_is_told_in_order_with_each_group_and_round_summed_from_the_tim
 
 
 def test_the_head_warms_up_every_body_once_before_the_first_round_as_the_base_does(
-    calibration: server.Calibration, monkeypatch: pytest.MonkeyPatch
+    calibration: server.Calibration, monkeypatch: pytest.MonkeyPatch, golden_table: replay.CalibrationTable
 ) -> None:
     sent: list[object] = []
     handle = calibration.handle
@@ -254,7 +255,7 @@ def test_the_head_warms_up_every_body_once_before_the_first_round_as_the_base_do
 
     timing.measure(calibration, repeats=1, on_progress=told)
 
-    assert warmed == [body for bodies in timing.requests(GOLDEN_TABLE).values() for body in bodies]
+    assert warmed == [body for bodies in timing.requests(golden_table).values() for body in bodies]
 
 
 def test_a_report_without_a_listener_is_the_same_shape(calibration: server.Calibration) -> None:
@@ -266,11 +267,11 @@ def test_a_report_without_a_listener_is_the_same_shape(calibration: server.Calib
 
 
 def test_the_other_revision_streams_its_extraction_and_its_timing_as_it_goes(
-    calibration: server.Calibration, tmp_path: Path
+    calibration: server.Calibration, tmp_path: Path, golden_table: replay.CalibrationTable
 ) -> None:
     python = _fake_revision(
         tmp_path,
-        _measured(without=timing.BASE_SWITCH),
+        _measured(golden_table, without=timing.BASE_SWITCH),
         stderr=[
             _line("extraction", campaigns=[["alpha", "sequence", 2, 3]], done_work=1.0, total_work=4.0, elapsed=2.0),
             "a warning the revision printed",
@@ -317,11 +318,11 @@ def test_the_other_revision_streams_its_extraction_and_its_timing_as_it_goes(
 
 
 def test_a_revision_that_dies_mid_stream_names_its_last_line_that_is_not_progress(
-    calibration: server.Calibration, tmp_path: Path
+    calibration: server.Calibration, tmp_path: Path, golden_table: replay.CalibrationTable
 ) -> None:
     python = _fake_revision(
         tmp_path,
-        _measured(),
+        _measured(golden_table),
         stderr=[_line("warm_up"), "RuntimeError: the table broke", _line("start", rounds=1, total=2)],
         status=1,
     )
@@ -333,8 +334,10 @@ def test_a_revision_that_dies_mid_stream_names_its_last_line_that_is_not_progres
     assert [step.event for step in steps if step.side == "base"] == ["warm_up", "start"]
 
 
-def test_a_progress_line_that_cannot_be_read_is_a_timing_error(calibration: server.Calibration, tmp_path: Path) -> None:
-    python = _fake_revision(tmp_path, _measured(), stderr=[timing.PROGRESS_PREFIX + "{not json"])
+def test_a_progress_line_that_cannot_be_read_is_a_timing_error(
+    calibration: server.Calibration, tmp_path: Path, golden_table: replay.CalibrationTable
+) -> None:
+    python = _fake_revision(tmp_path, _measured(golden_table), stderr=[timing.PROGRESS_PREFIX + "{not json"])
 
     with pytest.raises(timing.TimingError, match="progress"):
         timing.measure(calibration, repeats=1, base_python=python, base_samples=tmp_path)

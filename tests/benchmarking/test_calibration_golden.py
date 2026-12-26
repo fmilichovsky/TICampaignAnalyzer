@@ -7,25 +7,19 @@ from pathlib import Path
 
 import pytest
 
-from tests.benchmarking.calibration_golden import GOLDEN, golden_index, golden_tables
-from tests.golden import AssertGolden
-from tinarrative.benchmarking.calibration.replay import SCHEMA_VERSION, load, replay
+from tests.benchmarking.calibration_golden import check_golden_table, golden_tables
+from tests.golden import UPDATE_OPTION
+from tinarrative.benchmarking.calibration.replay import SCHEMA_VERSION, CalibrationTable, load, replay
 from tinarrative.benchmarking.calibration.state import default_state
 from tinarrative.benchmarking.calibration.table import ReplayError, write_campaign, write_index
 
 
-def test_the_golden_calibration_table_is_current(assert_golden: AssertGolden, tmp_path: Path) -> None:
-    write_index(tmp_path, golden_index())
-    for name, document in golden_tables().items():
-        write_campaign(tmp_path, name, document)
-
-    for path in sorted(tmp_path.rglob("*.js")):
-        assert_golden(path.read_text(encoding="utf-8"), GOLDEN / path.relative_to(tmp_path))
+def test_the_golden_calibration_table_is_current(pytestconfig: pytest.Config, tmp_path: Path) -> None:
+    check_golden_table(tmp_path, update=bool(pytestconfig.getoption(UPDATE_OPTION)))
 
 
-def test_the_golden_table_moves_members_and_cut_offs_when_the_state_changes() -> None:
-    table = load(GOLDEN)
-    index, tables = table.index, table.rows
+def test_the_golden_table_moves_members_and_cut_offs_when_the_state_changes(golden_table: CalibrationTable) -> None:
+    index, tables = golden_table.index, golden_table.rows
     code = default_state(index)
     power = code.rises["power"]
 
@@ -40,8 +34,10 @@ def test_the_golden_table_moves_members_and_cut_offs_when_the_state_changes() ->
     assert {event["decided_by"] for event in replay(index, tables, code)["campaigns"]["alpha"]["events"]} > {"land"}
 
 
-def test_a_table_at_the_previous_schema_is_refused_with_the_rebuild_hint(tmp_path: Path) -> None:
-    index = load(GOLDEN).index
+def test_a_table_at_the_previous_schema_is_refused_with_the_rebuild_hint(
+    golden_table: CalibrationTable, tmp_path: Path
+) -> None:
+    index = golden_table.index
     old = {**index, "schema_version": index["schema_version"] - 1}
     write_index(tmp_path, old)
     for name, document in golden_tables().items():

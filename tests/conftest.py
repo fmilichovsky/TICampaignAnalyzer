@@ -6,7 +6,7 @@ import pytest
 
 from tests.golden import UPDATE_OPTION, AssertGolden, check_golden
 
-pytest_plugins = ["tests.samples"]
+pytest_plugins = ["tests.samples", "tests.benchmarking.calibration_golden"]
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
