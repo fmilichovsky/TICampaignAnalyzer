@@ -165,9 +165,9 @@ SCALINGS: Mapping[Scaling, ScalingSpec] = {
         drop=0.0018,
         reason=Reason(
             Principle.A_SHARE_IS_A_GAME_QUANTITY,
-            "it rises where one theatre costs as much as the whole navy of a lesser space power, and its next level "
-            "begins at half of everything humanity has in space, which breaks a leading space power; a lost hab or a "
-            "ship or two stays below both",
+            "it rises where the fight for one theatre costs or stakes as much as the whole navy of a lesser space "
+            "power, and its next level begins at half of everything humanity has in space, which breaks a leading "
+            "space power; a lost hab or a ship or two stays below both",
             revision=1,
         ),
     ),

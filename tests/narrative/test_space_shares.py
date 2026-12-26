@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from tests.analyzers.support import (
@@ -21,7 +23,7 @@ from tinarrative.analyzers.space import CombatAnalyzer, HabAnalyzer
 from tinarrative.analyzers.space.masses import dry_mass, ship_masses
 from tinarrative.config import DEFAULT_SETTINGS
 from tinarrative.kinds import KINDS
-from tinarrative.model.entities import EntityDomain
+from tinarrative.model.entities import EntityDomain, EntityId
 from tinarrative.model.events import SCORE_BANDS, SCORE_MAX, Confidence, DateBasis, Event, EventStatus, Significance
 from tinarrative.model.records import CombatEntry, RecordKind
 from tinarrative.model.snapshot import EntityState, SaveSnapshot
@@ -31,11 +33,13 @@ from tinarrative.narrative.shares import (
     FLEET_SATURATION,
     HAB_FLOOR,
     HAB_SATURATION,
+    SaveShares,
     build_shares,
     contested_amount,
     hab_share,
     space_weight,
 )
+from tinarrative.narrative.significance import IntervalShares, score_event
 
 HAB, SHIP, FLEET, FACTION = (
     EntityDomain.SPACE_OBJECT,
@@ -339,3 +343,54 @@ def test_a_space_loss_of_assets_the_earlier_save_does_not_measure_is_unscaled() 
     event = scored_loss(loss(("99",)))
     assert event.significance_basis is None
     assert event.score == KINDS["faction.space_losses"].base.base
+
+
+def fought(key: str, *masses: object) -> Event:
+    """A ``faction.combat_recorded`` whose sides have these dry masses, in kt; anything else is unknown."""
+    sides = tuple((faction, ()) for faction in (HUMAN, ALIEN)[: len(masses)])
+    priced = tuple(mass * KG if isinstance(mass, int | float) else mass for mass in masses)
+    return replace(
+        loss(),
+        id=f"faction.combat_recorded/{key}",
+        event_type="faction.combat_recorded",
+        attributes=(("side_dry_mass", priced), ("sides", sides)),
+    )
+
+
+def operation_share(*cited: Event, human_kt: float = 2000, fleet: dict[EntityId, float] | None = None) -> float | None:
+    """The share a space operation reads from the events it cites, by the kind's own share."""
+    save = SaveShares(human_ship_mass=human_kt * KG, fleet=fleet or {})
+    operation = replace(loss(), id="faction.space_operation/x", event_type="faction.space_operation")
+    basis = score_event(
+        KINDS["faction.space_operation"],
+        operation,
+        cited,
+        shares=IntervalShares(save, save),
+    ).basis
+    return None if basis is None else basis.share
+
+
+def test_a_stake_is_the_smaller_side_of_the_largest_battle_over_the_human_ships() -> None:
+    assert operation_share(fought("a", 300, 100)) == operation_share(fought("a", 100, 300)) == pytest.approx(0.05)
+    assert operation_share(fought("a", 300, 100), fought("b", 160, 200)) == pytest.approx(0.08)
+
+
+def test_a_stake_is_read_over_the_fleet_floor_while_humanity_has_few_ships() -> None:
+    assert operation_share(fought("a", 50, 50), human_kt=10) == pytest.approx(50 * KG / FLEET_SATURATION)
+
+
+def test_a_stake_needs_a_battle_with_two_sides_of_known_mass() -> None:
+    assert operation_share() is None
+    assert operation_share(loss()) is None
+    assert operation_share(fought("a", 100)) is None
+    assert operation_share(fought("a", 100, Unknown())) is None
+
+
+def test_an_operation_is_sized_by_the_larger_of_its_losses_and_its_stake() -> None:
+    fleet = {ref(SHIP, "71").entity_id: 0.03, ref(SHIP, "72").entity_id: 0.04}
+    lost = loss(ships=("71", "72"))
+
+    assert operation_share(lost, fleet=fleet) == pytest.approx(0.07)
+    assert operation_share(lost, fought("a", 100, 100), fleet=fleet) == pytest.approx(0.07)
+    assert operation_share(lost, fought("a", 200, 200), fleet=fleet) == pytest.approx(0.1)
+    assert operation_share(lost, fought("a", 200, Unknown()), fleet=fleet) == pytest.approx(0.07)

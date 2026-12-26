@@ -257,6 +257,8 @@ class SaveShares:
     """The mission control of every region whose value is known."""
     world_ship_mass: float = 0.0
     """Σ dry mass (kg) of every faction's ships, alien ships weighted up: the world total of a battle."""
+    human_ship_mass: float = 0.0
+    """Σ dry mass (kg) of the human factions' ships: the total a fleet share is read over, before its floor."""
     theatres: Mapping[EntityId, BodySignificance] = field(default_factory=dict)
     """The body significance of each body and Lagrange point whose ``templateName`` the table lists; a theatre it does
     not list is ordinary."""
@@ -339,6 +341,7 @@ def build_shares(snapshot: SaveSnapshot, settings: SignificanceSettings) -> Save
             masses.by_faction.get(entity, 0.0) * (ALIEN_MASS_WEIGHT if kind == "alien" else 1.0)
             for entity, kind in kinds.items()
         ),
+        human_ship_mass=human_mass,
         theatres=theatre_significance(snapshot),
         placed=theatre_places(snapshot),
     )
