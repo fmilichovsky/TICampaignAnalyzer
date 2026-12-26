@@ -8,11 +8,11 @@ from typing import Any
 
 import pytest
 
-from tests.benchmarking.calibration_support import FIRST, SECOND, assert_view_goldens, calibration_document
+from tests.benchmarking.calibration_support import FIRST, SECOND, THIRD, assert_view_goldens, calibration_document
 from tests.benchmarking.test_calibration_must_tell import event, index_of
 from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
-from tinarrative.benchmarking.calibration.must_tell import MustTellInputs, parse_list, shift_months
+from tinarrative.benchmarking.calibration.must_tell import MustTellInputs, parse_list, shift_months, widen
 from tinarrative.benchmarking.calibration.replay import CalibrationTable
 from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS, SMELL_THRESHOLDS
 from tinarrative.benchmarking.calibration.state import StateFlags, default_state, report_state
@@ -439,13 +439,102 @@ def test_the_must_tell_smells_are_skipped_on_a_campaign_without_a_list() -> None
     document = views(told_rows())
 
     assert document["views"]["smells"]["skipped"] == ["c"]
-    assert not smells(document, "fragmentation") and not smells(document, "outranked entry")
+    assert not any(smells(document, name) for name in ("fragmentation", "outranked entry", "broad match"))
 
 
 def test_a_must_tell_smell_follows_the_type_filter_through_its_entry_or_its_events() -> None:
     assert smells(views(told_rows(), types=(SECOND,), text=LIST), "outranked entry")
     assert smells(views(told_rows(), types=(ARC,), text=LIST), "fragmentation")
     assert not smells(views(told_rows(), types=(BUILDUP,), text=LIST), "fragmentation")
+
+
+ITALY = ("nation:6", "Italy", "actor")
+BATTLE = """
+[[entries]]
+title = "Italy wins a battle"
+period = [2030-07-01, 2030-07-01]
+concerns = ["Italy"]
+source = "recalled"
+note = "One battle of a long war."
+"""
+BATTLE_LIST = f"cutoff = 2031-01-01\n{BATTLE}"
+WINDOW = widen(("2030-07-01", "2030-07-01"), SETTINGS)
+BEFORE, AFTER = shift_months(WINDOW[0], -1), shift_months(WINDOW[1], 1)
+"""A month outside the battle's widened period, on each side."""
+
+
+def spanning(identifier: str, event_type: str, level: str, start: str, end: str) -> dict[str, Any]:
+    """A narrative row on Italy in one interval from ``start`` to ``end``."""
+    key = f"{end}T00:00:00"
+    interval = {"key": key, "start": f"{start}T00:00:00", "end": key}
+    return {**event(identifier, event_type, level, 1, ITALY), "interval": key, "intervals": [interval]}
+
+
+def battle_rows(*told: dict[str, Any]) -> list[dict[str, Any]]:
+    """The events telling Italy's battle, and rows on other nations closing the saves the list names."""
+    return [*told, event("save", BUILDUP, "minor", 2, nation(8)), event("closing", BUILDUP, "minor", 4, nation(9))]
+
+
+def test_a_broad_match_is_raised_for_an_entry_only_a_straddling_event_states() -> None:
+    document = views(battle_rows(spanning("war", ARC, "major", BEFORE, AFTER)), text=BATTLE_LIST)
+
+    (found,) = standing(document, "broad match")
+    assert (found["entry"], found["period"], found["window"]) == (
+        "Italy wins a battle",
+        ["2030-07-01", "2030-07-01"],
+        list(WINDOW),
+    )
+    assert [(item["id"], item["span"]) for item in found["events"]] == [("war", [BEFORE, AFTER])]
+    assert found["threshold"] is None
+
+
+@pytest.mark.parametrize(
+    ("start", "end"),
+    [
+        # Overlapping one side only: a long war that states its own ending, or its own start.
+        (BEFORE, "2030-07-01"),
+        ("2030-07-01", AFTER),
+        # Reaching the edge of the widened period, not past it.
+        (WINDOW[0], AFTER),
+        (BEFORE, WINDOW[1]),
+    ],
+)
+def test_a_broad_match_is_not_raised_for_an_event_that_does_not_pass_both_sides(start: str, end: str) -> None:
+    assert not smells(views(battle_rows(spanning("war", ARC, "major", start, end)), text=BATTLE_LIST), "broad match")
+
+
+def battle_and_war(battle_level: str) -> list[dict[str, Any]]:
+    """Italy's battle told by a straddling war and by an event of its own size at ``battle_level``."""
+    return battle_rows(
+        spanning("war", ARC, "major", BEFORE, AFTER),
+        spanning("battle", SECOND, battle_level, "2030-06-01", "2030-07-01"),
+    )
+
+
+def test_a_broad_match_is_cleared_by_a_second_stating_event_inside_the_period() -> None:
+    assert not smells(views(battle_and_war("major"), text=BATTLE_LIST), "broad match")
+
+    document = views(battle_and_war("trivial"), (f"{SECOND}=campaign_defining",), text=BATTLE_LIST)
+    assert [item["status"] for item in smells(document, "broad match")] == ["cleared"]
+
+
+def test_a_broad_match_is_raised_when_a_tried_state_drops_the_event_inside_the_period() -> None:
+    document = views(battle_and_war("major"), (f"{SECOND}=trivial",), text=BATTLE_LIST)
+
+    assert [item["status"] for item in smells(document, "broad match")] == ["raised"]
+
+
+def test_a_broad_match_needs_a_top_level_event() -> None:
+    rows = battle_rows(spanning("war", ARC, "trivial", BEFORE, AFTER))
+
+    assert not smells(views(rows, text=BATTLE_LIST), "broad match")
+
+
+def test_a_broad_match_follows_the_type_filter_through_its_events() -> None:
+    rows = battle_rows(spanning("war", ARC, "major", BEFORE, AFTER))
+
+    assert smells(views(rows, types=(ARC,), text=BATTLE_LIST), "broad match")
+    assert not smells(views(rows, types=(BUILDUP,), text=BATTLE_LIST), "broad match")
 
 
 def rivals(arc_level: str) -> list[dict[str, Any]]:
@@ -541,6 +630,7 @@ def every_smell() -> list[dict[str, Any]]:
     many = max(SETTINGS.pyramid_minimum, SETTINGS.flood_minimum)
     return [
         *told_rows(),
+        spanning("long-war", THIRD, "major", BEFORE, "2031-02-01"),
         *flood_rows(FLOOD_AT, SETTINGS.flood_minimum - FLOOD_AT),
         *scored([37] * SETTINGS.flat_instances),
         *(event(f"late-{n}", ARC, "major", 6, nation(60 + n)) for n in range(many)),
@@ -553,7 +643,7 @@ TRIED = (f"{FIRST}=minor", f"{BUILDUP}=minor")
 
 
 @pytest.mark.parametrize(
-    ("name", "bases", "text"), [("code", (), LIST), ("tried", TRIED, LIST), ("unlisted", (), None)]
+    ("name", "bases", "text"), [("code", (), LIST + BATTLE), ("tried", TRIED, LIST + BATTLE), ("unlisted", (), None)]
 )
 def test_the_smells_view_is_current(
     name: str, bases: tuple[str, ...], text: str | None, assert_golden: AssertGolden

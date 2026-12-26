@@ -509,6 +509,11 @@ def meets(span: tuple[str, str] | None, window: tuple[str, str]) -> bool:
     return span is not None and span[0] <= window[1] and span[1] >= window[0]
 
 
+def straddles(span: tuple[str, str] | None, window: tuple[str, str]) -> bool:
+    """Whether ``span`` starts before ``window`` and ends after it; never for a row without dates."""
+    return span is not None and span[0] < window[0] and span[1] > window[1]
+
+
 def shift_months(day: str, months: int) -> str:
     """``day`` (an ISO date) moved by ``months``, its day of month clamped to the target month."""
     moment = date.fromisoformat(day)

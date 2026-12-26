@@ -152,6 +152,35 @@
         "status": "standing"
       },
       {
+        "smell": "broad match",
+        "entry": "Italy wins a battle",
+        "period": [
+          "2030-07-01",
+          "2030-07-01"
+        ],
+        "window": [
+          "2030-04-01",
+          "2030-10-01"
+        ],
+        "events": [
+          {
+            "id": "long-war",
+            "label": "long-war",
+            "type": "campaign.first_milestone",
+            "level": "major",
+            "score": 62,
+            "at": "2031-02-01",
+            "span": [
+              "2030-03-01",
+              "2031-02-01"
+            ]
+          }
+        ],
+        "threshold": null,
+        "campaign": "c",
+        "status": "standing"
+      },
+      {
         "smell": "flat scores",
         "type": "war.arc",
         "instances": 11,

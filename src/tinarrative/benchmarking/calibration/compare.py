@@ -478,6 +478,7 @@ _SMELL_KEYS: Final[Mapping[str, Callable[[Mapping[str, Any]], tuple[Hashable, ..
     "repeats": lambda item: (item["type"], item["concern"]["id"]),
     "fragmentation": lambda item: (item["entry"],),
     "outranked entry": lambda item: (item["entry"],),
+    "broad match": lambda item: (item["entry"],),
     "flat scores": lambda item: (item["type"],),
     "inverted pyramid": lambda item: (item["period"], item["level"]),
     "undeclared role": lambda item: (item["type"], item["role"]),

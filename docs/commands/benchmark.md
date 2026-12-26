@@ -899,6 +899,7 @@ smell marks.
 | `repeats` | `repeats_count` or more events of one type, at major or above, centering on one concern within `repeats_months`. |
 | `fragmentation` | Two or more top-level events state one must-tell entry: its fragmentation, as the [must-tell view](#the-must-tell-view) counts it. |
 | `outranked entry` | An event of a must-tell entry's crowd (top-level, unlisted, centering on one of its concerns, within its widened period) scores at or above the entry's best candidate. |
+| `broad match` | Every top-level event stating a must-tell entry, as its fragmentation counts them, starts before the entry's widened period and ends after it. An event that overlaps one side only, such as a long war that states its own ending, keeps it from being raised. See [Working a broad match](#working-a-broad-match). |
 | `flat scores` | A kind has at least `flat_instances` instances in a campaign and its 10th to 90th percentile scores span `flat_span` points or less. |
 | `inverted pyramid` | A period holds more events at a level than at the level below, and at least `pyramid_minimum` at the higher level. |
 | `undeclared role` | A role of an event type that several nations, factions or federations hold in some narrative event, and that its kind declared neither split nor shared: the [role rule](#the-role-rule) reads it as split until the kind declares it. |
@@ -912,8 +913,8 @@ narrative event the [deciders view](#the-deciders-view) reaches, judged at each 
 the kind decides nothing clears its smell. Flood and inverted pyramid count minor, major and campaign-defining only:
 trivial is a role, evidence and churn, not a size. An event centers on a
 concern by the [role rule](#the-role-rule); an event's
-date is its own, else its start, else its last save. Fragmentation and outranked entry are pure comparisons with no
-threshold; on a campaign without a must-tell list they are skipped, and the view says so.
+date is its own, else its start, else its last save. Fragmentation, outranked entry and broad match are pure
+comparisons with no threshold; on a campaign without a must-tell list they are skipped, and the view says so.
 
 The view follows `--campaign`, `--type` and `--theme`, so a theme review sees only its seed's smells:
 
@@ -951,6 +952,17 @@ level apart, so its 10th to 90th percentile span is 25 points and the smell is n
 ```sh
 tinarrative benchmark calibrate report --view smells --campaign resist-long --theme "Blocs and unions"
 ```
+
+#### Working a broad match
+
+A long event states any short entry that falls inside it, so the entry reads `stated` although the package may hold
+nothing of its size. The line names the entry, its period and the events with their spans. It cannot be acknowledged
+or silenced. Work it in this order:
+
+1. **Pin the entry** with `where` or a role, if it names a detail those can express.
+2. **If the entry is pinned and the smell stands**, the package has no event of the entry's size: file a structural
+   finding against the kind.
+3. **If the entry really is the long event**, its period is wrong: correct the period.
 
 ### The distribution view
 
