@@ -78,14 +78,15 @@ The package workflow reads the campaign list from `samples.json` and runs one me
 (`fail-fast: false`, so a failing campaign does not cancel the others), so its wall time follows the longest campaign
 rather than the number of campaigns. Each job installs only its side and measures its campaign with the head
 checkout's CLI, samples, matrix and settings. A final job merges each side's per-campaign results with
-`benchmark metrics merge`, runs `diff` and `compare` and uploads both sides' merged outputs as the `package-metrics`
-artifact so any package or request can be diffed locally.
+`benchmark metrics merge`, installs the base beside the head to `plan` the same packages with both, runs `diff` and
+`compare` and uploads both sides' merged outputs and those plans as the `package-metrics` artifact so any package or
+request can be diffed locally.
 
 It keeps two comments on the pull request:
 
 - the [package diff](#the-package-diff), on every run, linking the full diff as an artifact of its own;
 - the size report, only when a package or a chapter plan differs. When a later push makes them identical again, the
-  comment says so. A changed narrator prompt does not count, because it leaves the packages as they are:
+  comment says so. A changed narrator prompt alone does not count, because it leaves the packages as they are:
   **Run workflow** always posts the sizes.
 
 A failed run says so in both, creating only the first. A pull request from a fork has a token that cannot comment, so
@@ -157,6 +158,15 @@ To see how the packages' content differs, not their size, diff the two output di
     --out build/package-diff/diff.md
 ```
 
+To add what only the chapters change, plan the packages with both revisions first and pass the plans to `diff`:
+
+```sh
+.venv/bin/python -m tinarrative.cli benchmark metrics plan build/package-metrics-main build/package-metrics \
+    --base-python ../tinarrative-main/.venv/bin/python --out build/package-plans
+.venv/bin/python -m tinarrative.cli benchmark metrics diff build/package-metrics-main build/package-metrics \
+    --plans build/package-plans --out build/package-diff/diff.md
+```
+
 ## The package diff
 
 [`benchmark metrics diff`](../docs/commands/benchmark.md#benchmark-metrics-diff) writes the
@@ -175,6 +185,11 @@ error when they differ, and only excerpts are ever cut for length.
   recognized by its constituents: most of them are now cited by an event that did not cite them before. Fewer do not
   count, because one change is often cited by the events of several nations.
 - **The parsed packages are compared**, not their text: a text diff of two long packages takes minutes.
+- **Chapters are compared by planning one package with both sides' code.** Comparing each side's own requests would
+  repeat every package edit. The prompt is blanked while planning, because its length alone moves the chapter bounds.
+  Where the code moves them, head plans once more at base's bounds and that plan is compared, because an event carries
+  other fields in a chapter that ends elsewhere. This reaches into the planner's internals; when a revision has
+  rebuilt them, only the chapters with equal bounds are compared, and the report says how many are not.
 - **It is informational.** No content change fails it. Sizes stay in the package metrics, and verdicts, smells and
   package-level crossings in the calibration evidence.
 

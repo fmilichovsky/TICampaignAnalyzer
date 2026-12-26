@@ -163,6 +163,17 @@ jobs:
               done
             done
           done
+      # Both sides' code plans the same packages, so this job needs the base installed too.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.base_sha }}
+          path: .bench/base-src
+      - name: Plan the same packages with both sides
+        run: |
+          python -m venv .bench/venv
+          .bench/venv/bin/python -m pip install --quiet ./.bench/base-src
+          python -m tinarrative.cli benchmark metrics plan .bench/base .bench/head \
+            --base-python .bench/venv/bin/python --out .bench/plans
       # The report links the chart page by its artifact URL, which exists only once the page is uploaded: the first
       # compare writes the page, the second the report with the link.
       - name: Chart
@@ -182,25 +193,26 @@ jobs:
         run: |
           python -m tinarrative.cli benchmark metrics compare .bench/base/metrics.json .bench/head/metrics.json \
             --out .bench/report.md --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-            --charts-url "${{ steps.charts.outputs.artifact-url }}"
+            --charts-url "${{ steps.charts.outputs.artifact-url }}" --plans .bench/plans
       - id: differ
-        name: Check whether the packages differ
+        name: Check whether the packages or their chapters differ
         run: |
           python - <<'PY' >> "$GITHUB_OUTPUT"
           import json
           from pathlib import Path
 
+          from tinarrative.benchmarking.chapter_diff import diff_chapters
           from tinarrative.benchmarking.metrics import packages_differ
 
           base, head = (json.loads(Path(f".bench/{side}/metrics.json").read_text(encoding="utf-8")) for side in ("base", "head"))
-          print("value=" + str(packages_differ(base, head)).lower())
+          print("value=" + str(packages_differ(base, head) or diff_chapters(Path(".bench/plans")).differs).lower())
           PY
       # The report links the full diff by its artifact URL, as it does the charts: the first diff writes the file, the
       # second the report with the link. A failure of the first is left to the second, which fails the same way.
       - id: full-diff
         name: Full package diff
         run: |
-          python -m tinarrative.cli benchmark metrics diff .bench/base .bench/head --out .bench/diff.md || true
+          python -m tinarrative.cli benchmark metrics diff .bench/base .bench/head --plans .bench/plans --out .bench/diff.md || true
           if [ -s .bench/full.diff ]; then echo "written=true" >> "$GITHUB_OUTPUT"; fi
       - id: full-diff-artifact
         if: steps.full-diff.outputs.written == 'true'
@@ -211,7 +223,7 @@ jobs:
           retention-days: 14
       - name: Package diff
         run: >-
-          python -m tinarrative.cli benchmark metrics diff .bench/base .bench/head --out .bench/diff.md
+          python -m tinarrative.cli benchmark metrics diff .bench/base .bench/head --plans .bench/plans --out .bench/diff.md
           --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           --full-diff-url "${{ steps.full-diff-artifact.outputs.artifact-url }}"
       # A diff whose totals do not match fails the job, but is still written: the summary and the artifact show it.
@@ -232,6 +244,7 @@ jobs:
             .bench/report.md
             .bench/base
             .bench/head
+            .bench/plans
           retention-days: 14
 
   post-diff:

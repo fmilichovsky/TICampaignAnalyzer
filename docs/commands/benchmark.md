@@ -162,7 +162,7 @@ tinarrative benchmark metrics merge build/protectorate/metrics.json build/resist
 <!-- generated: synopsis benchmark metrics compare -->
 ```
 tinarrative benchmark metrics compare [--out PATH] [--run-url URL] [--threshold PERCENT]
-                                      [--charts-url URL]
+                                      [--charts-url URL] [--plans DIR]
                                       base head
 ```
 <!-- end generated -->
@@ -185,6 +185,7 @@ tinarrative benchmark metrics compare base/metrics.json head/metrics.json --out 
 | `--run-url URL` | Link the report to this CI run. |
 | `--threshold PERCENT` | Highlight size changes of at least this percentage (default 1.0). |
 | `--charts-url URL` | Link the report to where report.html is published. |
+| `--plans DIR` | Say in the report when only the chapters differ, read from this output directory of benchmark metrics plan. |
 <!-- end generated -->
 
 <!-- generated: exit-codes benchmark metrics compare -->
@@ -195,11 +196,53 @@ tinarrative benchmark metrics compare base/metrics.json head/metrics.json --out 
 | 4 | A metrics file cannot be read or is not a metrics file, or the report cannot be written. |
 <!-- end generated -->
 
+## `benchmark metrics plan`
+
+<!-- generated: synopsis benchmark metrics plan -->
+```
+tinarrative benchmark metrics plan --base-python PYTHON [--python PYTHON] --out PATH [--config PATH]
+                                   [--max-input-tokens N] [--jobs N]
+                                   base head
+```
+<!-- end generated -->
+
+Plans the chapters of the same `major` packages with the code of two revisions, for
+[`diff --plans`](#benchmark-metrics-diff). `BASE` and `HEAD` are two [`measure`](#benchmark-metrics-measure) runs. Both
+revisions plan the base's package; when either cannot, both plan the head's. Nothing is sent.
+
+```sh
+tinarrative benchmark metrics plan build/package-metrics-main build/package-metrics \
+    --base-python ../tinarrative-main/.venv/bin/python --out build/package-plans
+```
+
+<!-- generated: options benchmark metrics plan -->
+| Option | Meaning |
+| --- | --- |
+| `BASE` | The base's output directory of benchmark metrics measure. |
+| `HEAD` | The head's output directory of benchmark metrics measure. |
+| `--base-python PYTHON` | The interpreter whose tinarrative is the base. |
+| `--python PYTHON` | The interpreter whose tinarrative is the head (default: this one). |
+| `--out PATH` | Directory for the plans; replaced. |
+| `--config PATH` | Settings file for the planned runs (default benchmarks/config.toml). |
+| `--max-input-tokens N` | The input tokens a chapter may take (default 500000, which the longest sample fits). |
+| `--jobs N` | Campaigns planned at once (default: the CPU count). |
+<!-- end generated -->
+
+<!-- generated: exit-codes benchmark metrics plan -->
+| Code | When |
+| --- | --- |
+| 0 | The plans were written; a side whose code cannot plan a package is recorded in them. |
+| 2 | Usage error. |
+| 4 | A side is not an output directory of benchmark metrics measure. |
+| 9 | The packages cannot be read or the plans cannot be written. |
+<!-- end generated -->
+
 ## `benchmark metrics diff`
 
 <!-- generated: synopsis benchmark metrics diff -->
 ```
-tinarrative benchmark metrics diff [--out PATH] [--run-url URL] [--full-diff-url URL] base head
+tinarrative benchmark metrics diff [--out PATH] [--run-url URL] [--full-diff-url URL] [--plans DIR]
+                                   base head
 ```
 <!-- end generated -->
 
@@ -248,9 +291,13 @@ pipeline get this report [as a comment](../../benchmarks/README.md#workflow-runs
   sample, or only events left out of the `major` package. A change made only in code, such as in a narrative rule, a
   description or a scaling's shares, is not visible in a kind's declaration and is not listed. Measure with a matrix
   that has the `trivial-all` run to tell the two apart.
+- **Changes only the chapters show**: with `--plans`, what the two revisions' code carries differently in the chapters
+  of one package, which the report names. It has edit patterns and excerpts of its own, one line when the
+  number of chapters or their bounds change, and the events told in another chapter, which are not counted as edited.
+  The system prompt is left out. The section appears only when the chapters differ or could not be compared.
 - **Not compared**: the campaigns or packages only one side has, and any difference in what was measured.
 
-When the packages are identical, one line says so.
+When the packages are identical, one line says so, followed by the chapter section if there is one.
 
 <!-- generated: options benchmark metrics diff -->
 | Option | Meaning |
@@ -260,6 +307,7 @@ When the packages are identical, one line says so.
 | `--out PATH` | Write the report here (default: stdout). |
 | `--run-url URL` | Link the report to this CI run. |
 | `--full-diff-url URL` | Link the report to where full.diff is published. |
+| `--plans DIR` | Add what only the chapters change, read from this output directory of benchmark metrics plan. |
 <!-- end generated -->
 
 <!-- generated: exit-codes benchmark metrics diff -->
@@ -267,7 +315,7 @@ When the packages are identical, one line says so.
 | --- | --- |
 | 0 | The package diff was written, whether or not the packages differ. |
 | 2 | Usage error. |
-| 4 | A side is not an output directory of benchmark metrics measure, or cannot be read. |
+| 4 | A side or --plans is not an output directory of its command, or cannot be read. |
 | 9 | The report or the full diff cannot be written. |
 | 11 | A total does not match its groups, or the pattern rows alone exceed a GitHub comment; the report was still written. |
 <!-- end generated -->

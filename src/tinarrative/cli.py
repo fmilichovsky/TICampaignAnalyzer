@@ -17,8 +17,8 @@ from pathlib import Path
 from typing import Any, TypeAlias, assert_never, cast
 
 from . import __version__
+from .benchmarking import chapter_diff, chapter_plans, package_diff, package_diff_report
 from .benchmarking import metrics as benchmark_metrics
-from .benchmarking import package_diff, package_diff_report
 from .benchmarking import runtime as benchmark_runtime
 from .benchmarking.calibration import admission as calibration_admission
 from .benchmarking.calibration import cache as calibration_cache
@@ -273,10 +273,16 @@ EXIT_CODES: dict[str, ExitCodes] = {
         *_USAGE,
         (EXIT_INPUT_ERROR, "a metrics file cannot be read or is not a metrics file, or the report cannot be written."),
     ),
+    "benchmark metrics plan": (
+        (EXIT_SUCCESS, "the plans were written; a side whose code cannot plan a package is recorded in them."),
+        *_USAGE,
+        (EXIT_INPUT_ERROR, "a side is not an output directory of benchmark metrics measure."),
+        (EXIT_OUTPUT_ERROR, "the packages cannot be read or the plans cannot be written."),
+    ),
     "benchmark metrics diff": (
         (EXIT_SUCCESS, "the package diff was written, whether or not the packages differ."),
         *_USAGE,
-        (EXIT_INPUT_ERROR, "a side is not an output directory of benchmark metrics measure, or cannot be read."),
+        (EXIT_INPUT_ERROR, "a side or --plans is not an output directory of its command, or cannot be read."),
         (EXIT_OUTPUT_ERROR, "the report or the full diff cannot be written."),
         (
             EXIT_TOTALS_MISMATCH,
@@ -861,16 +867,21 @@ def _run_benchmark_metrics(args: argparse.Namespace) -> int:
     if operation == "diff":
         return _diff_packages(args)
 
+    if operation == "plan":
+        return _plan_chapters(args)
+
     if operation == "compare":
         try:
             base = json.loads(cast(Path, args.base).read_text(encoding="utf-8"))
             head = json.loads(cast(Path, args.head).read_text(encoding="utf-8"))
+            plans = cast("Path | None", args.plans)
             report = benchmark_metrics.compare(
                 base,
                 head,
                 threshold=cast(float, args.threshold),
                 run_url=cast("str | None", args.run_url),
                 charts_url=cast("str | None", args.charts_url),
+                chapters_differ=plans is not None and chapter_diff.diff_chapters(plans).differs,
             )
             output = cast("Path | None", args.out)
             if output is None:
@@ -952,13 +963,47 @@ def _merge_metrics(args: argparse.Namespace) -> int:
     return EXIT_SUCCESS
 
 
+def _plan_chapters(args: argparse.Namespace) -> int:
+    """Plan the packages of two measurements with both revisions' code."""
+    command = "tinarrative benchmark metrics plan"
+    base, head = cast(Path, args.base), cast(Path, args.head)
+    for side in (base, head):
+        if not (side / "metrics.json").is_file():
+            print(f"{command}: {side} is not an output directory of benchmark metrics measure", file=sys.stderr)
+            return EXIT_INPUT_ERROR
+    try:
+        planned = chapter_plans.plan_measurements(
+            base,
+            head,
+            base_python=cast(str, args.base_python),
+            head_python=cast("str | None", args.python) or sys.executable,
+            config=cast(Path, args.config),
+            out=cast(Path, args.out),
+            package=package_diff.PACKAGE,
+            budget=cast(int, args.max_input_tokens),
+            jobs=cast("int | None", args.jobs) or os.cpu_count() or 1,
+        )
+    except OSError as error:
+        print(f"{command}: {error}", file=sys.stderr)
+        return EXIT_OUTPUT_ERROR
+    for name, campaign in planned["campaigns"].items():
+        for failure in campaign["failures"]:
+            print(
+                f"{command}: {name}: {failure['side']} cannot plan {failure['package']}'s package: {failure['error']}",
+                file=sys.stderr,
+            )
+    return EXIT_SUCCESS
+
+
 def _diff_packages(args: argparse.Namespace) -> int:
     """Write the package diff of two measurements, and with ``--out`` the full diff beside it."""
     command = "tinarrative benchmark metrics diff"
     try:
         diff = package_diff.diff_measurements(cast(Path, args.base), cast(Path, args.head))
+        plans = cast("Path | None", args.plans)
+        chapters = None if plans is None else chapter_diff.diff_chapters(plans)
     except KeyError as error:
-        print(f"{command}: a metrics file or package lacks {error}", file=sys.stderr)
+        print(f"{command}: a metrics file, package or plan lacks {error}", file=sys.stderr)
         return EXIT_INPUT_ERROR
     except (OSError, AttributeError, TypeError, ValueError) as error:
         print(f"{command}: {error}", file=sys.stderr)
@@ -966,6 +1011,7 @@ def _diff_packages(args: argparse.Namespace) -> int:
     output = cast("Path | None", args.out)
     report = package_diff_report.report(
         diff,
+        chapters,
         run_url=cast("str | None", args.run_url),
         full=output is not None,
         full_url=cast("str | None", args.full_diff_url),
@@ -977,11 +1023,11 @@ def _diff_packages(args: argparse.Namespace) -> int:
             output.parent.mkdir(parents=True, exist_ok=True)
             output.write_text(report, encoding="utf-8", newline="\n")
             full = output.with_name(package_diff_report.FULL_DIFF)
-            full.write_text(package_diff_report.full_diff(diff), encoding="utf-8", newline="\n")
+            full.write_text(package_diff_report.full_diff(diff, chapters), encoding="utf-8", newline="\n")
         except OSError as error:
             print(f"{command}: {error}", file=sys.stderr)
             return EXIT_OUTPUT_ERROR
-    problems = package_diff_report.problems_of(diff, report)
+    problems = package_diff_report.problems_of(diff, report, chapters)
     for problem in problems:
         print(f"{command}: {problem}", file=sys.stderr)
     return EXIT_TOTALS_MISMATCH if problems else EXIT_SUCCESS
@@ -2717,6 +2763,15 @@ def _add_campaigns_parser(subcommands: Subcommands) -> None:
     parser.set_defaults(handler=_run_campaigns)
 
 
+def _add_plans_argument(parser: argparse.ArgumentParser, effect: str) -> None:
+    parser.add_argument(
+        "--plans",
+        type=Path,
+        metavar="DIR",
+        help=f"{effect}, read from this output directory of benchmark metrics plan.",
+    )
+
+
 def _add_benchmark_parser(subcommands: Subcommands) -> None:
     summary = "Maintain the benchmark samples, measure package size and runtime, and calibrate shares."
     parser = subcommands.add_parser("benchmark", help=summary, description=summary)
@@ -2804,7 +2859,42 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
     compare.add_argument(
         "--charts-url", metavar="URL", help=f"Link the report to where {benchmark_metrics.COMPARE_PAGE} is published."
     )
+    _add_plans_argument(compare, "Say in the report when only the chapters differ")
     compare.set_defaults(handler=_run_benchmark_metrics)
+
+    plan = _add_command(
+        metric_commands,
+        "plan",
+        "Plan the chapters of the same packages with the code of two revisions, for diff --plans.",
+        "benchmark metrics plan",
+    )
+    plan.add_argument("base", type=Path, help="The base's output directory of benchmark metrics measure.")
+    plan.add_argument("head", type=Path, help="The head's output directory of benchmark metrics measure.")
+    plan.add_argument(
+        "--base-python", required=True, metavar="PYTHON", help="The interpreter whose tinarrative is the base."
+    )
+    plan.add_argument(
+        "--python", metavar="PYTHON", help="The interpreter whose tinarrative is the head (default: this one)."
+    )
+    plan.add_argument("--out", type=Path, required=True, metavar="PATH", help="Directory for the plans; replaced.")
+    plan.add_argument(
+        "--config",
+        type=Path,
+        default=Path("benchmarks/config.toml"),
+        metavar="PATH",
+        help="Settings file for the planned runs (default %(default)s).",
+    )
+    plan.add_argument(
+        "--max-input-tokens",
+        type=_positive_int,
+        default=chapter_plans.CHAPTER_BUDGET,
+        metavar="N",
+        help="The input tokens a chapter may take (default %(default)s, which the longest sample fits).",
+    )
+    plan.add_argument(
+        "--jobs", type=_positive_int, metavar="N", help="Campaigns planned at once (default: the CPU count)."
+    )
+    plan.set_defaults(handler=_run_benchmark_metrics)
 
     diff = _add_command(
         metric_commands,
@@ -2818,6 +2908,7 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
     diff.add_argument(
         "--full-diff-url", metavar="URL", help=f"Link the report to where {package_diff_report.FULL_DIFF} is published."
     )
+    _add_plans_argument(diff, "Add what only the chapters change")
     diff.set_defaults(handler=_run_benchmark_metrics)
 
     summary = "Measure and report the processing runtime of events."

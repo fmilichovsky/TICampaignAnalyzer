@@ -5,13 +5,13 @@ from __future__ import annotations
 
 import json
 import re
-from collections import Counter, defaultdict
+from collections import defaultdict
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from difflib import SequenceMatcher
 from enum import Enum, StrEnum, auto
 from pathlib import Path
-from typing import Any, Final, NamedTuple
+from typing import Any, Final, NamedTuple, Protocol
 
 from .declared_kinds import DECLARED_KINDS, changed_kinds
 from .package_episodes import Episodes, Kinds, Left, fates, follow, reidentified, with_absorbed
@@ -31,6 +31,8 @@ _DATA_KEY: Final = re.compile(r"-?\d+$|\d{4}-\d\d-\d\d|.*:-?\d+")
 
 PACKAGE_UNIT: Final = "(package)"
 """The unit of the envelope's fields outside any list of entries, such as the settings."""
+CHAPTER_UNIT: Final = "(chapter)"
+"""The unit of a chapter's fields outside any list of entries, in ``chapter_diff``."""
 
 
 WHOLE: Final = "(fields)"
@@ -234,16 +236,24 @@ def spelled(path: Sequence[Step]) -> str:
 def _field(unit: Unit, path: Sequence[Step]) -> str:
     """The path with its entries and data keys left open; an envelope field starts at the package."""
     opened = {StepKind.KEY: ".*", StepKind.ENTRY: "[]"}
-    text = "" if unit.narrative or unit.kind == PACKAGE_UNIT else unit.kind
+    text = "" if unit.narrative or unit.kind in (PACKAGE_UNIT, CHAPTER_UNIT) else unit.kind
     for step in path:
         text += opened.get(step.kind) or f"{'.' if text else ''}{step.text}"
     return text
 
 
-class _Walk:
-    """Walks one campaign's two packages, collecting the units they share and the edits of each."""
+class Found(Protocol):
+    """What a walk adds to."""
 
-    def __init__(self, found: Compared) -> None:
+    campaign: str
+    units: list[Unit]
+    edits: list[Edit]
+
+
+class Walk:
+    """Walks one campaign's two packages, or two chapters, collecting the units they share and the edits of each."""
+
+    def __init__(self, found: Found) -> None:
         self.found = found
 
     def unit(
@@ -289,12 +299,16 @@ class _Walk:
         if orders[0] != orders[1]:
             self.edit(unit, How.REORDERED, path, *orders)
 
+    def narrative_order(self, unit: Unit, before: Mapping[str, Any], after: Mapping[str, Any]) -> None:
+        """An edit of ``unit`` when the narrative events both sides list come in another order."""
+        self.order(unit, (Step("narrative"),), before, after)
+
     def entries(self, unit: Unit, path: Steps, before: Mapping[str, Any], after: Mapping[str, Any], depth: int) -> None:
         """Compare two lists by the identifier of their entries."""
         for key in _either(before, after):
             step = (*path, Step(key, StepKind.ENTRY))
             if depth and isinstance(before.get(key), dict) and isinstance(after.get(key), dict):
-                name = spelled(step) if unit.kind == PACKAGE_UNIT else f"{unit.name}.{spelled(step)}"
+                name = spelled(step) if unit.name == PACKAGE_UNIT else f"{unit.name}.{spelled(step)}"
                 entry = self.unit(_field(unit, step), name, before[key], after[key])
                 self.value(entry, (), before[key], after[key], depth - 1)
             else:
@@ -334,7 +348,7 @@ def compare_packages(
     kinds = kinds or {}
     old_events, new_events = base.get("narrative") or [], head.get("narrative") or []
     found = Compared(campaign, len(old_events), len(new_events), identical=_text(base) == _text(head))
-    walk = _Walk(found)
+    walk = Walk(found)
     old, new = ({event["id"]: event for event in events} for events in (old_events, new_events))
     left, added = (
         [event for name, event in side.items() if name not in other] for side, other in ((old, new), (new, old))
@@ -353,7 +367,7 @@ def compare_packages(
     found.episodes = follow(list(old.values()), list(new.values()), kinds)
     package = walk.unit(PACKAGE_UNIT, PACKAGE_UNIT, None, None)
     # A re-identified event stands where its new dates put it, so only the shared IDs are compared for order.
-    walk.order(package, (Step("narrative"),), old, new)
+    walk.narrative_order(package, old, new)
     envelopes = [{**side, "narrative": None} if "narrative" in side else side for side in (base, head)]
     walk.value(package, (), envelopes[0], envelopes[1], UNIT_DEPTH)
     return found
@@ -381,22 +395,27 @@ def group_edits(edits: Sequence[Edit]) -> tuple[Pattern, ...]:
     return tuple(sorted(patterns, key=lambda pattern: (not pattern.narrative, len(pattern.units), pattern.fields)))
 
 
+def ungrouped(name: str, campaign: str, edits: Sequence[Edit], patterns: Sequence[Pattern]) -> list[str]:
+    """What the ``patterns`` lost of the ``edits`` found in ``campaign``, which ``name`` names."""
+    problems = []
+    grouped = sum(edit.unit.campaign == campaign for pattern in patterns for edit in pattern.edits)
+    if len(edits) != grouped:
+        problems.append(f"{name}: {len(edits):,} edits were found and the patterns hold {grouped:,}")
+    edited = {edit.unit for edit in edits}
+    in_patterns = {unit for pattern in patterns for unit in pattern.units if unit.campaign == campaign}
+    if edited != in_patterns:
+        problems.append(
+            f"{name}: {len(edited):,} events and other parts are edited and the patterns name {len(in_patterns):,}"
+        )
+    return problems
+
+
 def mismatches(diff: PackageDiff) -> list[str]:
     """Every total that does not match its groups; empty when nothing was lost between comparing and grouping."""
     problems = []
-    found = Counter(edit.unit.campaign for campaign in diff.campaigns for edit in campaign.edits)
-    grouped = Counter(edit.unit.campaign for pattern in diff.patterns for edit in pattern.edits)
     for campaign in diff.campaigns:
         name = campaign.campaign
-        if found[name] != grouped[name]:
-            problems.append(f"{name}: {found[name]:,} edits were found and the patterns hold {grouped[name]:,}")
-        edited = {edit.unit for edit in campaign.edits}
-        in_patterns = {unit for pattern in diff.patterns for unit in pattern.units if unit.campaign == name}
-        if edited != in_patterns:
-            problems.append(
-                f"{name}: {len(edited):,} events and envelope entries are edited and the patterns name "
-                f"{len(in_patterns):,}"
-            )
+        problems += ungrouped(name, name, campaign.edits, diff.patterns)
         for side, total, only in (
             ("base", campaign.base_events, campaign.only_base),
             ("head", campaign.head_events, campaign.only_head),

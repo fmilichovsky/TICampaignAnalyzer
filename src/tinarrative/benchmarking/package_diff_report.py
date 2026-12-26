@@ -9,10 +9,12 @@ from html import escape
 from typing import Any, Final
 
 from .calibration.state import LEVELS
+from .chapter_diff import ChapterDiff, ComparedChapters, Failure, Moved, chapter_mismatches
 from .metrics import COMMENT_LIMIT
 from .package_diff import (
     PACKAGE,
     WHOLE,
+    Compared,
     Edit,
     How,
     OneSided,
@@ -184,6 +186,7 @@ def _cut_line(cut: Sequence[str], shortened: int) -> list[str]:
 
 def report(
     diff: PackageDiff,
+    chapters: ChapterDiff | None = None,
     *,
     run_url: str | None = None,
     full: bool = False,
@@ -191,8 +194,8 @@ def report(
 ) -> str:
     """The Markdown comment. Past ``COMMENT_LIMIT`` excerpts are left out, never a pattern row, so a diff with too
     many patterns stays over it. ``full`` says that ``FULL_DIFF`` is written beside it, and ``full_url`` links
-    where it is published."""
-    problems = mismatches(diff)
+    where it is published. ``chapters`` get a section when they have something to show."""
+    problems = _problems(diff, chapters)
     opening = [MARKER, "## Package diff", "", *([f"[View workflow run]({run_url})", ""] if run_url else [])]
     if problems:
         opening += ["**The totals do not match, so this report is incomplete:**", "", *_bullets(problems), ""]
@@ -202,27 +205,37 @@ def report(
     tail = [*_unexercised(diff.unexercised), *_section("Not compared", _bullets(diff.notes))]
     if not diff.campaigns:
         return _joined([*opening, f"No sample campaign has a `{PACKAGE}` package in both {sides}.", "", *tail])
+    numbered = list(enumerate(diff.patterns, start=1))
+    by_chapter = [] if chapters is None else list(enumerate(chapters.patterns, start=len(numbered) + 1))
+    chapter_rows = [] if chapters is None else _chapters(chapters, by_chapter)
+    in_full = [f"Every edit is in {full_name}.", ""] if full or full_url else []
     if diff.identical and not problems:
         same = f"The `{PACKAGE}` packages of {sides} are identical on all {compared} compared."
-        return _joined([*opening, same, "", *tail])
-    numbered = list(enumerate(diff.patterns, start=1))
-    totals = Counter((unit.narrative, unit.kind) for campaign in diff.campaigns for unit in campaign.units)
+        differs = chapters is not None and chapters.differs
+        rows = _joined([*opening, same, "", *(in_full if differs else []), *chapter_rows, *tail])
+        return rows + _excerpts(by_chapter, COMMENT_LIMIT - len(rows))
+    totals = _unit_totals(diff.campaigns)
     body = [
         *_summary(diff, sides, compared),
-        *(["", f"Every edit is in {full_name}."] if full or full_url else []),
         "",
+        *in_full,
         *_campaigns(diff),
     ]
     rest = [
         *_patterns("Edit patterns of the narrative events", "Events", numbered, totals, narrative=True),
         *_patterns("Edit patterns of the envelope", "Entries", numbered, totals, narrative=False),
-        *_one_sided(diff),
+        *_one_sided(diff.campaigns),
+        *chapter_rows,
         *tail,
     ]
     rows = _joined([*opening, *body, *_episodes(diff), *rest])
     if len(rows) > COMMENT_LIMIT:
         rows = _joined([*opening, *body, *_episodes(diff, examples=0), *rest])
-    return rows + _excerpts(numbered, COMMENT_LIMIT - len(rows))
+    return rows + _excerpts([*numbered, *by_chapter], COMMENT_LIMIT - len(rows))
+
+
+def _unit_totals(campaigns: Sequence[Compared | ComparedChapters]) -> Counter[tuple[bool, str]]:
+    return Counter((unit.narrative, unit.kind) for campaign in campaigns for unit in campaign.units)
 
 
 def _joined(lines: Iterable[str]) -> str:
@@ -426,11 +439,11 @@ def _kinds(pattern: Pattern, totals: Counter[tuple[bool, str]]) -> str:
     return f"{len(counts)}: {', '.join(listed)}"
 
 
-def _one_sided(diff: PackageDiff) -> list[str]:
+def _one_sided(campaigns: Sequence[Compared | ComparedChapters], where: str = "") -> list[str]:
     lines = []
     for title, only in (
-        ("base", [event for campaign in diff.campaigns for event in campaign.only_base]),
-        ("head", [event for campaign in diff.campaigns for event in campaign.only_head]),
+        ("base", [event for campaign in campaigns for event in campaign.only_base]),
+        ("head", [event for campaign in campaigns for event in campaign.only_head]),
     ):
         by_kind: dict[str, list[OneSided]] = defaultdict(list)
         for found in only:
@@ -446,8 +459,113 @@ def _one_sided(diff: PackageDiff) -> list[str]:
                 *(f"{head}{more}" for head, more in zip(heads, _FATE_COLUMN if fates_known else ("", ""), strict=True)),
                 *rows,
             ]
-            lines += _section(f"Narrative events only at {title}", table)
+            lines += _section(f"Narrative events only {where}at {title}", table)
     return lines
+
+
+# Chapters
+
+
+def _chapters(diff: ChapterDiff, numbered: Sequence[tuple[int, Pattern]]) -> list[str]:
+    """What only the chapters change; nothing when they carry the same and every campaign could be compared."""
+    failed = [
+        f"{_code(name)}: its chapters could not be compared. {_reasons(diff.failures, name)}"
+        for name in diff.not_compared
+    ]
+    if not diff.differs and not failed:
+        return []
+    totals = _unit_totals(diff.campaigns)
+    return [
+        *_section("Changes only the chapters show", [*_chapter_summary(diff), *_bullets(failed)]),
+        *_patterns("Edit patterns of the events chapters tell", "Events", numbered, totals, narrative=True),
+        *_patterns("Edit patterns of the rest of the chapters", "Entries", numbered, totals, narrative=False),
+        *_moved([moved for campaign in diff.campaigns for moved in campaign.moved]),
+        *_one_sided(diff.campaigns, "told "),
+    ]
+
+
+def _reasons(failures: Sequence[Failure], campaign: str, package: str | None = None) -> str:
+    """Why sides could not plan ``campaign``'s ``package``, or any of its packages."""
+    return "; ".join(
+        f"{failure.side}'s code cannot plan {failure.package}'s package ({_code(failure.error)})"
+        for failure in failures
+        if failure.campaign == campaign and package in (None, failure.package)
+    )
+
+
+def _chapter_summary(diff: ChapterDiff) -> list[str]:
+    if not diff.campaigns:
+        return []
+    edits = [edit for campaign in diff.campaigns for edit in campaign.edits]
+    edited = {edit.unit for edit in edits}
+    events = sum(unit.narrative for unit in edited)
+    matched = sum(campaign.matched_events for campaign in diff.campaigns)
+    on_base = any(campaign.package == "base" for campaign in diff.campaigns)
+    on_head = [campaign.campaign for campaign in diff.campaigns if campaign.package == "head"]
+    planned = "head's" if not on_base else "base's except where noted" if on_head else "base's"
+    lines = [
+        f"Both sides' code planned the same package, {planned}, "
+        f"into chapters of at most {diff.budget:,} input tokens, so only chapter code can make a difference here. The "
+        f"system prompt is left out. **{_count(len(edits), 'edit')}** in "
+        f"**{_count(len(diff.patterns), 'pattern')}**, in {events:,} of the {_count(matched, 'narrative event')} both "
+        f"tell in the same chapter and {_count(len(edited) - events, 'other part')} of the chapters. "
+        f"{sum(len(campaign.moved) for campaign in diff.campaigns):,} narrative events moved to another chapter.",
+        "",
+    ]
+    notes = []
+    if on_base:
+        notes.append(
+            "Head's code read base's package, so a field can also differ because that package lacks what head's code "
+            "expects."
+        )
+    notes += [
+        f"{_code(name)}: both sides planned head's package, because {_reasons(diff.failures, name, 'base')}."
+        for name in on_head
+    ]
+    if bounds := [_bounds(campaign) for campaign in diff.campaigns if not campaign.same_bounds]:
+        notes.append(f"The chapter bounds changed: {', '.join(bounds)}. No edit comes from that.")
+    notes += [
+        f"{_code(campaign.campaign)}: head's code could not be given base's bounds, so {campaign.unpaired[0]:,} of "
+        f"base's chapters and {campaign.unpaired[1]:,} of head's, and {campaign.uncompared:,} narrative events told in "
+        "them, are not compared; nor are the number, part and length of the others."
+        for campaign in diff.campaigns
+        if not campaign.all_paired
+    ]
+    return [*lines, *_bullets(notes)]
+
+
+def _bounds(campaign: ComparedChapters) -> str:
+    base, head = campaign.chapters
+    counts = f"{_count(base, 'chapter')} cut elsewhere" if base == head else f"{base:,} → {head:,} chapters"
+    return f"{_code(campaign.campaign)} {counts}"
+
+
+def _moved(moved: Sequence[Moved]) -> list[str]:
+    """The events told in another chapter, per kind. What one carries follows its chapter, so it is counted here and
+    not as edits."""
+    by_kind: dict[str, list[Moved]] = defaultdict(list)
+    for event in moved:
+        by_kind[event.after["event_type"]].append(event)
+    if not by_kind:
+        return []
+    rows = []
+    for kind, events in sorted(by_kind.items(), key=lambda item: (len(item[1]), item[0])):
+        shortest = min(events, key=lambda found: (len(json_text(found.after)), found.campaign, found.after["id"]))
+        base, head = shortest.chapters
+        differ = sum(json_text(found.before) != json_text(found.after) for found in events)
+        example = f"{_code(shortest.campaign)} {_code(shortest.after['id'])}: chapter {base} → {head}"
+        rows.append(f"| {_code(kind)} | {len(events):,} | {differ:,} | {example} |")
+    return _section(
+        "Narrative events told in another chapter",
+        [
+            "What an event carries depends on the chapter that tells it, so a difference there is counted here and is "
+            "no edit.",
+            "",
+            "| Kind | Events | Carry something else | Example |",
+            "| --- | ---: | ---: | --- |",
+            *rows,
+        ],
+    )
 
 
 def _example(events: Sequence[OneSided]) -> str:
@@ -492,6 +610,8 @@ def _unexercised(kinds: Sequence[Unexercised]) -> list[str]:
 
 def _excerpts(numbered: Sequence[tuple[int, Pattern]], room: int) -> str:
     """One collapsed excerpt per pattern, in the rows' order, as long as they fit in ``room``."""
+    if not numbered:
+        return ""
     opening = "\n### Excerpts\n\nThe smallest event or entry of each pattern, with only the fields it edits.\n"
     blocks = {number: _excerpt_block(number, pattern) for number, pattern in numbered}
     needed = len(opening) + sum(map(len, blocks.values()))
@@ -525,12 +645,22 @@ def _excerpt_block(number: int, pattern: Pattern) -> str:
     return f"\n<details><summary>{title}</summary>\n\n```diff\n{lines}\n```\n\n</details>\n"
 
 
-def full_diff(diff: PackageDiff) -> str:
-    """Every edit with its whole values, by pattern in the report's order, then every event only one side has."""
+def full_diff(diff: PackageDiff, chapters: ChapterDiff | None = None) -> str:
+    """Every edit with its whole values, by pattern in the report's order, then every event only one side has; then
+    the same of the ``chapters``."""
+    lines = [*_full_patterns(diff.patterns, 1), *_full_one_sided(diff.campaigns, "narrative events only")]
+    if chapters is not None:
+        lines += _full_patterns(chapters.patterns, len(diff.patterns) + 1, "chapter ")
+        lines += _full_moved([moved for campaign in chapters.campaigns for moved in campaign.moved])
+        lines += _full_one_sided(chapters.campaigns, "narrative events told only")
+    return "".join(f"{line}\n" for line in lines)
+
+
+def _full_patterns(patterns: Sequence[Pattern], first: int, what: str = "") -> list[str]:
     lines = []
-    for number, pattern in enumerate(diff.patterns, start=1):
+    for number, pattern in enumerate(patterns, start=first):
         fields = ", ".join(f"{name} {how.value}" for name, how in pattern.fields)
-        lines.append(f"@@ pattern {number}: {fields}")
+        lines.append(f"@@ {what}pattern {number}: {fields}")
         unit = None
         for edit in sorted(pattern.edits, key=lambda edit: (edit.unit.campaign, edit.unit.name)):
             if edit.unit != unit:
@@ -539,24 +669,42 @@ def full_diff(diff: PackageDiff) -> str:
                 lines.append(f"  {unit.campaign} {unit.name}{was}")
             path = spelled(edit.path) or WHOLE
             lines += [f"{sign} {path}: {json_text(value)}" for sign, value in edit.sides]
+    return lines
+
+
+def _full_moved(moved: Sequence[Moved]) -> list[str]:
+    lines = ["@@ narrative events told in another chapter"] if moved else []
+    for event in moved:
+        base, head = event.chapters
+        lines.append(f"  {event.campaign} {event.after['id']}: chapter {base} -> {head}")
+        sides = json_text(event.before), json_text(event.after)
+        if sides[0] != sides[1]:
+            lines += [f"- {sides[0]}", f"+ {sides[1]}"]
+    return lines
+
+
+def _full_one_sided(campaigns: Sequence[Compared | ComparedChapters], title: str) -> list[str]:
+    lines = []
     for sign, side in (("-", "base"), ("+", "head")):
         only = [
-            found
-            for campaign in diff.campaigns
-            for found in (campaign.only_base if side == "base" else campaign.only_head)
+            found for campaign in campaigns for found in (campaign.only_base if side == "base" else campaign.only_head)
         ]
         if only:
-            lines.append(f"@@ narrative events only at {side}")
+            lines.append(f"@@ {title} at {side}")
             for found in only:
                 if found.left is not None:
                     lines.append(f"  {found.campaign} {found.event['id']}: {_went(found.left, code=False)}")
                 lines.append(f"{sign} {found.campaign} {json_text(found.event)}")
-    return "".join(f"{line}\n" for line in lines)
+    return lines
 
 
-def problems_of(diff: PackageDiff, text: str) -> list[str]:
+def _problems(diff: PackageDiff, chapters: ChapterDiff | None) -> list[str]:
+    return [*mismatches(diff), *([] if chapters is None else chapter_mismatches(chapters))]
+
+
+def problems_of(diff: PackageDiff, text: str, chapters: ChapterDiff | None = None) -> list[str]:
     """What makes a report untrustworthy or unpostable: totals that do not match, and rows a comment cannot hold."""
-    problems = mismatches(diff)
+    problems = _problems(diff, chapters)
     if len(text) > COMMENT_LIMIT:
         problems.append(f"the pattern rows alone take {len(text):,} characters; a comment holds {COMMENT_LIMIT:,}")
     return problems

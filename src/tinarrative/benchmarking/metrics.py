@@ -35,6 +35,7 @@ OVER_BUDGET = re.compile(r"needs about (\d+) input tokens")
 BUDGET = re.compile(r"max_input_tokens (\d+)")
 MARKER = "<!-- package-metrics -->"
 IDENTICAL = "**The packages of both sides are identical.**"
+CHAPTERS_DIFFER = "**The packages of both sides are identical, but the chapters planned from them differ.**"
 COMPARE_PAGE = "report.html"
 """The cost chart page ``compare`` writes beside its report."""
 COMMENT_LIMIT = 65_536
@@ -135,7 +136,7 @@ def load_matrix(path: Path) -> dict[str, list[dict[str, Any]]]:
     return runs
 
 
-def _run(command: Sequence[str]) -> subprocess.CompletedProcess[str]:
+def run_command(command: Sequence[str]) -> subprocess.CompletedProcess[str]:
     """Run a tinarrative command with no settings file from the environment."""
     environment = {key: value for key, value in os.environ.items() if key != "TINARRATIVE_CONFIG"}
     return subprocess.run(command, capture_output=True, text=True, encoding="utf-8", env=environment, check=False)
@@ -145,15 +146,15 @@ Timed = tuple[subprocess.CompletedProcess[str], float]
 
 
 def _timed_run(command: Sequence[str]) -> Timed:
-    """``_run``, and the seconds the command took."""
+    """``run_command``, and the seconds the command took."""
     started = time.perf_counter()
-    completed = _run(command)
+    completed = run_command(command)
     return completed, time.perf_counter() - started
 
 
 def _events_help(cli: Sequence[str]) -> str:
     """The ``events --help`` of the revision measured, which tells the options it takes."""
-    return _run([*cli, "events", "--help"]).stdout
+    return run_command([*cli, "events", "--help"]).stdout
 
 
 OUTPUT_OPTION = "--output MIN_SIGNIFICANCE"
@@ -227,6 +228,15 @@ def _failure(completed: subprocess.CompletedProcess[str]) -> dict[str, Any]:
         if (budget := BUDGET.search(error)) is not None:
             failure["max_input_tokens"] = int(budget.group(1))
     return failure
+
+
+def run_failure(completed: subprocess.CompletedProcess[str]) -> str:
+    """Why a command failed, in one line: the budget it needed, or the last line it wrote to stderr."""
+    failure = _failure(completed)
+    if "needs_tokens" in failure:
+        return _failed(failure)
+    lines = failure["error"].splitlines()
+    return lines[-1] if lines else _failed(failure)
 
 
 def _tree(groups: Sequence[tuple[str, Sequence[tuple[str, str]]]]) -> list[str]:
@@ -682,9 +692,10 @@ def compare(
     threshold: float = 1.0,
     run_url: str | None = None,
     charts_url: str | None = None,
+    chapters_differ: bool = False,
 ) -> str:
     """The Markdown report of ``head`` against ``base``, at most ``COMMENT_LIMIT`` characters; ``charts_url`` links
-    the cost chart page at its top."""
+    the cost chart page at its top. ``chapters_differ`` says that both sides' code plans one package differently."""
     campaigns = sorted(set(base["campaigns"]) | set(head["campaigns"]))
     per_campaign = len(head["matrix"]["events"]), len(head["matrix"]["narrate"])
     header = [
@@ -695,7 +706,7 @@ def compare(
         f"{per_campaign[1]} `narrate` runs each. Sizes are characters of the compact JSON a request carries; tokens "
         f"are estimated at {head['chars_per_token']} characters per token.",
         "",
-        *([] if packages_differ(base, head) else [IDENTICAL, ""]),
+        *([] if packages_differ(base, head) else [CHAPTERS_DIFFER if chapters_differ else IDENTICAL, ""]),
         *(
             [f"**[Open the charts]({charts_url})** of every campaign's request costs, base against head.", ""]
             if charts_url
