@@ -21,7 +21,8 @@ from tinarrative.benchmarking.calibration.state import StateFlags, decode_state,
 from tinarrative.benchmarking.calibration.table import read_index, write_index, write_status
 
 PAGE = files("tinarrative.benchmarking.calibration").joinpath("page")
-INDEX, TABLES, DRAFTS = load(GOLDEN)
+GOLDEN_TABLE = load(GOLDEN)
+INDEX, TABLES, DRAFTS = GOLDEN_TABLE.index, GOLDEN_TABLE.rows, GOLDEN_TABLE.drafts
 LOWER = "rise=power:0.002"
 
 

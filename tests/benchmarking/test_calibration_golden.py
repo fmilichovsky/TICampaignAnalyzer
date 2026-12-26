@@ -24,7 +24,8 @@ def test_the_golden_calibration_table_is_current(assert_golden: AssertGolden, tm
 
 
 def test_the_golden_table_moves_members_and_cut_offs_when_the_state_changes() -> None:
-    index, tables, _ = load(GOLDEN)
+    table = load(GOLDEN)
+    index, tables = table.index, table.rows
     code = default_state(index)
     power = code.rises["power"]
 
@@ -40,7 +41,7 @@ def test_the_golden_table_moves_members_and_cut_offs_when_the_state_changes() ->
 
 
 def test_a_table_at_the_previous_schema_is_refused_with_the_rebuild_hint(tmp_path: Path) -> None:
-    index, tables, _ = load(GOLDEN)
+    index = load(GOLDEN).index
     old = {**index, "schema_version": index["schema_version"] - 1}
     write_index(tmp_path, old)
     for name, document in golden_tables().items():

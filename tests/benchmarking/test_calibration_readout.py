@@ -28,7 +28,8 @@ from tinarrative.benchmarking.calibration.table import reason_entry
 from tinarrative.model.kinds import UNEXAMINED
 
 READOUT = GOLDEN.parent / "readout"
-INDEX, TABLES, DRAFTS = load(GOLDEN)
+GOLDEN_TABLE = load(GOLDEN)
+INDEX, TABLES, DRAFTS = GOLDEN_TABLE.index, GOLDEN_TABLE.rows, GOLDEN_TABLE.drafts
 CODE = default_state(INDEX)
 POWER = CODE.rises["power"]
 

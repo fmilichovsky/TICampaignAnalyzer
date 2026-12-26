@@ -1236,7 +1236,7 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
     if failed is not None:
         return failed
     try:
-        index, tables, drafts = calibration_replay.load(out)
+        table = calibration_replay.load(out)
         state = calibration_state.report_state(
             cast("str | None", args.state),
             calibration_state.StateFlags(
@@ -1250,7 +1250,7 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
                 novelties=cast("list[str] | None", args.novelty) or [],
                 body_adjustments=cast("list[str] | None", args.body_adjustment) or [],
             ),
-            index,
+            table.index,
         )
         campaigns = state.campaigns
         sources = calibration_views.Sources(
@@ -1276,9 +1276,9 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
                 include_atomic=bool(args.include_atomic),
                 one_line=bool(args.one_line),
             ),
-            index,
-            tables,
-            drafts,
+            table.index,
+            table.rows,
+            table.drafts,
             state,
             sources=sources,
         )
@@ -1290,22 +1290,24 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
             raise calibration_evidence.EvidenceError(
                 "--principle names the evidence block's principle (--format markdown)"
             )
-        state_hash = calibration_state.encode_state(state, index)
+        state_hash = calibration_state.encode_state(state, table.index)
         if markdown:
             block = calibration_evidence.evidence_block(
-                index,
-                tables,
-                drafts,
+                table.index,
+                table.rows,
+                table.drafts,
                 state,
                 state_hash=state_hash,
                 must_tell=load_must_tell(samples, state.campaigns),
-                principles=calibration_evidence.parse_principles(cast("list[str] | None", args.principle) or [], index),
+                principles=calibration_evidence.parse_principles(
+                    cast("list[str] | None", args.principle) or [], table.index
+                ),
                 themes=_all_themes(samples),
             )
         elif views:
             document = calibration_views.document(request, state_hash=state_hash)
         else:
-            result = calibration_replay.replay(index, tables, state, drafts)
+            result = table.replay(state)
     except (ReplayError, CalibrationTableError, ThemesError) as error:
         print(f"{command}: {error}", file=sys.stderr)
         return EXIT_USAGE_ERROR
@@ -1319,10 +1321,14 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
             sys.stdout.write(calibration_views.render_views(document, one_line=args.one_line))
         return EXIT_SUCCESS
     if args.format == "json":
-        document = calibration_readout.render_json(index, tables, result, state_hash=state_hash, drafts=drafts)
+        document = calibration_readout.render_json(
+            table.index, table.rows, result, state_hash=state_hash, drafts=table.drafts
+        )
         sys.stdout.write(json.dumps(document, indent=2) + "\n")
     else:
-        sys.stdout.write(calibration_readout.render_text(index, tables, result, state_hash=state_hash, drafts=drafts))
+        sys.stdout.write(
+            calibration_readout.render_text(table.index, table.rows, result, state_hash=state_hash, drafts=table.drafts)
+        )
     return EXIT_SUCCESS
 
 
@@ -1338,15 +1344,15 @@ def _run_benchmark_calibrate_finalize(args: argparse.Namespace) -> int:
         return failed
     path = samples / campaign / MUST_TELL_FILE
     try:
-        index, tables, drafts = calibration_replay.load(cast(Path, args.out))
+        table = calibration_replay.load(cast(Path, args.out))
         state = calibration_state.build_state(
-            calibration_state.default_state(index), index, calibration_state.Tried(campaigns=(campaign,))
+            calibration_state.default_state(table.index), table.index, calibration_state.Tried(campaigns=(campaign,))
         )
         if not path.is_file():
             raise MustTellError(f"{campaign} has no {MUST_TELL_FILE}")
         inputs = load_must_tell(samples, [campaign])
 
-        read = must_tell_finalize.list_reader(index, tables, drafts, state, inputs, campaign)
+        read = must_tell_finalize.list_reader(table.index, table.rows, table.drafts, state, inputs, campaign)
         finished = must_tell_finalize.finalize(path.read_text(encoding="utf-8"), read)
     except (ReplayError, CalibrationTableError, ThemesError) as error:
         print(f"{command}: {error}", file=sys.stderr)

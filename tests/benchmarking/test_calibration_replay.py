@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -32,13 +33,13 @@ from tests.benchmarking.calibration_support import (
     with_oracle,
 )
 from tests.fixtures import fixture_path
-from tinarrative.benchmarking.calibration.replay import Replay, cutoff_steps, replay
+from tinarrative.benchmarking.calibration.replay import CalibrationTable, Replay, cutoff_steps, load, replay
 from tinarrative.benchmarking.calibration.state import (
     CalibrationStateError,
     default_state,
     with_scalings,
 )
-from tinarrative.benchmarking.calibration.table import ReplayError, extract_campaign
+from tinarrative.benchmarking.calibration.table import ReplayError, extract_campaign, write_campaign, write_index
 from tinarrative.model.events import Significance
 from tinarrative.narrative.novelty import lift_points
 from tinarrative.narrative.scalings import LEVEL_POINTS
@@ -373,6 +374,28 @@ def test_a_draft_row_of_no_declared_draft_is_rejected() -> None:
 
     with pytest.raises(ReplayError, match="no declared draft share"):
         replay(INDEX, {"one": rows}, replace(CODE, campaigns=("one",)), {"one": shadows})
+
+
+@pytest.mark.parametrize("changes", [{}, {"bases": {"held": "major", "moved": "trivial"}}])
+def test_a_tables_replay_is_the_replay_of_its_parts(changes: dict[str, Any]) -> None:
+    rows, shadows = drafted()
+    state = replace(default_state(DRAFT_INDEX), **changes)
+
+    table = CalibrationTable(DRAFT_INDEX, {"one": rows}, {"one": shadows})
+
+    assert table.replay(state) == replay(DRAFT_INDEX, {"one": rows}, state, {"one": shadows})
+
+
+def test_a_table_that_cannot_be_replayed_loads_and_is_refused_at_its_first_replay(tmp_path: Path) -> None:
+    rows = chain()
+    rows[1]["cited"] = ["grow"]
+    write_index(tmp_path, {**INDEX, "campaigns": ["one"]})
+    write_campaign(tmp_path, "one", {"events": rows, "drafts": []})
+
+    table = load(tmp_path)
+
+    with pytest.raises(ReplayError, match="not in an earlier layer"):
+        table.replay(replace(CODE, campaigns=("one",)))
 
 
 # --- Base levels -------------------------------------------------------------------------------------------

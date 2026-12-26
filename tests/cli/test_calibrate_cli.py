@@ -126,7 +126,7 @@ def test_rise_and_drop_shares_accumulate_over_commas_and_repeats(paths: tuple[Pa
 
 def test_a_scaling_flag_splits_a_type_off_and_its_rise_share_follows(paths: tuple[Path, Path]) -> None:
     _, out = paths
-    index, _, _ = load(out)
+    index = load(out).index
     scaled = next(name for name, kind in index["kinds"].items() if kind["scaling"] is not None)
 
     document = report_json(paths, "--scaling", f"{scaled}={scaled}", "--rise", f"{scaled}=0.5")
@@ -138,7 +138,8 @@ def test_a_scaling_flag_splits_a_type_off_and_its_rise_share_follows(paths: tupl
 
 def test_campaign_and_type_flags_reach_the_state(paths: tuple[Path, Path]) -> None:
     samples, out = paths
-    index, tables, _ = load(out)
+    table = load(out)
+    index, tables = table.index, table.rows
     types = sorted({row["type"] for rows in tables.values() for row in rows})[:2]
 
     document = report_json(paths, "--campaign", index["campaigns"][0], "--type", ",".join(types))
@@ -158,7 +159,7 @@ def test_explicit_flags_override_the_state_hash(paths: tuple[Path, Path]) -> Non
 
 def test_base_flags_switch_event_types_and_override_the_state_hash(paths: tuple[Path, Path]) -> None:
     _, out = paths
-    index, _, _ = load(out)
+    index = load(out).index
     first, second = list(index["kinds"])[:2]
     other = {level for level in index["constants"]["level_bands"] if level != index["kinds"][first]["base"]}
     level = sorted(other)[0]

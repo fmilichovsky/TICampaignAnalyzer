@@ -17,7 +17,8 @@ from tinarrative.benchmarking.calibration.progress import CampaignStep, Progress
 from tinarrative.benchmarking.calibration.state import default_state, state_from_values, switched_types
 from tinarrative.benchmarking.calibration.table import write_status
 
-INDEX, TABLES, DRAFTS = replay.load(GOLDEN)
+GOLDEN_TABLE = replay.load(GOLDEN)
+INDEX, TABLES, DRAFTS = GOLDEN_TABLE.index, GOLDEN_TABLE.rows, GOLDEN_TABLE.drafts
 
 
 @pytest.fixture
