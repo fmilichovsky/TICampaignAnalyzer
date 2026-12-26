@@ -449,6 +449,75 @@ def test_a_must_tell_smell_follows_the_type_filter_through_its_entry_or_its_even
     assert not smells(views(told_rows(), types=(BUILDUP,), text=LIST), "fragmentation")
 
 
+def rivals(arc_level: str) -> list[dict[str, Any]]:
+    """Spain's rise a minor expansion beside an arc at ``arc_level`` and a major buildup."""
+    return [
+        event("rise", SECOND, "minor", 2, SPAIN),
+        event("spain-arc", ARC, arc_level, 2, SPAIN),
+        event("spain-build", BUILDUP, "major", 2, SPAIN),
+        event("closing", BUILDUP, "minor", 4, FRANCE),
+    ]
+
+
+def thrice_told(arc_level: str) -> list[dict[str, Any]]:
+    """France's reform stated by two events and by an arc at ``arc_level``."""
+    return [
+        event("reform", FIRST, "major", 2, FRANCE),
+        event("again", SECOND, "major", 2, FRANCE),
+        event("arc-again", ARC, arc_level, 2, FRANCE),
+        event("closing", BUILDUP, "minor", 4, SPAIN),
+    ]
+
+
+# The arc states or outranks the entry at one of the two states: at the code's state only, or tried only.
+ARC_LEAVES = ("major", f"{ARC}=trivial")
+ARC_JOINS = ("trivial", f"{ARC}=campaign_defining")
+
+
+@pytest.mark.parametrize(
+    ("arc_level", "base", "tried"),
+    [(*ARC_LEAVES, ["spain-build"]), (*ARC_JOINS, ["spain-arc", "spain-build"])],
+)
+def test_an_entry_outranked_at_both_states_stands_under_a_filter_that_keeps_it_at_one(
+    arc_level: str, base: str, tried: list[str]
+) -> None:
+    document = views(rivals(arc_level), (base,), types=(ARC,), text=LIST)
+
+    (found,) = smells(document, "outranked entry")
+    assert found["status"] == "standing"
+    assert sorted(item["id"] for item in found["outranked_by"]) == tried
+
+
+@pytest.mark.parametrize(("arc_level", "base", "count"), [(*ARC_LEAVES, 2), (*ARC_JOINS, 3)])
+def test_an_entry_fragmented_at_both_states_stands_under_a_filter_that_keeps_it_at_one(
+    arc_level: str, base: str, count: int
+) -> None:
+    document = views(thrice_told(arc_level), (base,), types=(ARC,), text=LIST)
+
+    (found,) = smells(document, "fragmentation")
+    assert (found["status"], found["count"]) == ("standing", count)
+
+
+@pytest.mark.parametrize(
+    ("name", "bases"),
+    [("outranked entry", (f"{SECOND}=campaign_defining",)), ("fragmentation", (f"{FIRST}=minor",))],
+)
+def test_a_must_tell_smell_truly_cleared_stays_cleared_under_a_filter(name: str, bases: tuple[str, ...]) -> None:
+    document = views(told_rows(), bases, types=(ARC,), text=LIST)
+
+    assert [item["status"] for item in smells(document, name)] == ["cleared"]
+
+
+@pytest.mark.parametrize(
+    ("rows", "name"),
+    [([rivals("trivial")[n] for n in (0, 1, 3)], "outranked entry"), (thrice_told("trivial")[1:], "fragmentation")],
+)
+def test_a_must_tell_smell_truly_raised_stays_raised_under_a_filter(rows: list[dict[str, Any]], name: str) -> None:
+    document = views(rows, (f"{ARC}=campaign_defining",), types=(ARC,), text=LIST)
+
+    assert [item["status"] for item in smells(document, name)] == ["raised"]
+
+
 # --- The view -------------------------------------------------------------------------------------------------------
 
 

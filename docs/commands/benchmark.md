@@ -920,7 +920,10 @@ The view follows `--campaign`, `--type` and `--theme`, so a theme review sees on
 - flood counts the whole level but is raised only for a type the filter keeps;
 - inverted pyramid counts only the types the filter keeps;
 - repeats, flat scores and undeclared role are raised only for those types;
-- a must-tell smell is raised when the entry is narrowed to a type the filter keeps, or an event it names is of one.
+- a must-tell smell prints when the filter keeps it at either state: the entry is narrowed to a type the filter
+  keeps, or an event the smell names there is of one. The filter only chooses which of these smells print: the status
+  comes from whether the smell is raised at each state, so one raised at both is `standing`, with its numbers at the
+  tried state.
 
 `--period` sets the periods as for the period view; the view reads every period, and `--in-period` does not apply. A
 smell in a low-resolution period says so. At a tried state each smell prints with its numbers there, marked
