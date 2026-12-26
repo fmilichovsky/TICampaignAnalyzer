@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 from datetime import datetime
+from importlib import resources
 from typing import Any
 
 from tests.narrative.support import declared_attributes
@@ -11,7 +12,9 @@ from tinarrative.kinds.control import TAKEOVER, TAKEOVER_WAVE
 from tinarrative.model.entities import EntityDomain, EntityId, EntityRef, IdentityConfidence
 from tinarrative.model.events import Confidence, DateBasis, Event, EventStatus, Role, Significance
 from tinarrative.model.values import to_jsonable
+from tinarrative.narrator.request import PROMPT_FILE
 from tinarrative.rendering.trimming import (
+    CREATED_KEYS,
     GDP_BN,
     member_digest,
     recalled_digest,
@@ -35,6 +38,12 @@ def _saves(nation: dict[str, Any], faction: dict[str, Any]) -> list[dict[str, An
 
 def _body(ref: str, habs: int) -> dict[str, Any]:
     return {"body": {"ref": ref, "name": ref}, "habs": habs}
+
+
+def test_the_narrator_prompt_names_every_key_trimming_creates() -> None:
+    prompt = resources.files("tinarrative.narrator").joinpath(PROMPT_FILE).read_text(encoding="utf-8")
+
+    assert [key for key in CREATED_KEYS if f"`{key}`" not in prompt] == []
 
 
 def test_situation_reports_trim_bookkeeping_and_allies() -> None:

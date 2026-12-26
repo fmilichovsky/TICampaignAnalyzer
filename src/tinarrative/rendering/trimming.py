@@ -30,8 +30,14 @@ DETAIL = ("population", "statistics", "strength", "armies", "navies", "boost", "
 drift changes most of them between saves, so they cannot be dropped as unchanged."""
 GDP_BN = "GDP_bn"
 """The narrator package's key for ``GDP`` in billions."""
+OTHER_BODIES = "other_bodies"
+"""The narrator package's key for how many bodies ``habs_by_body`` leaves out, a faction holding one hab on each."""
+MEMBER_OF = "member_of"
+"""A member digest's key for the ID of the group it is told inside."""
+CREATED_KEYS = (GDP_BN, OTHER_BODIES, MEMBER_OF)
+"""Every key trimming creates rather than keeps. The narrator prompt explains each by name."""
 MEMBER_DIGEST_KEYS = ("id", "event_type", "significance", "start", "start_basis", "end", "roles", "intervals")
-"""What a member digest keeps, besides ``member_of``. It is told in its chapter, so it names who it concerns and
+"""What a member digest keeps, besides ``MEMBER_OF``. It is told in its chapter, so it names who it concerns and
 says how its start is known."""
 RECALLED_DIGEST_KEYS = ("id", "event_type", "significance", "start", "end", "roles")
 """What a recalled digest keeps. It is only referred back to, so its ``roles`` name each entity by ``ref`` alone, the
@@ -113,7 +119,7 @@ def trim_chapter(
 
 def member_digest(entry: Mapping[str, Any], member_of: str) -> dict[str, Any]:
     """The digest of the narrative event ``entry``, told inside the group ``member_of``."""
-    return {**{key: entry[key] for key in MEMBER_DIGEST_KEYS}, "member_of": member_of}
+    return {**{key: entry[key] for key in MEMBER_DIGEST_KEYS}, MEMBER_OF: member_of}
 
 
 def recalled_digest(entry: Mapping[str, Any]) -> dict[str, Any]:
@@ -172,7 +178,7 @@ def trim_situations(saves: list[dict[str, Any]], *, top_economies: int, cast: Se
             for key, value in faction.items():
                 trimmed[key] = shared if key == "habs_by_body" else value
                 if key == "habs_by_body":
-                    trimmed["other_bodies"] = len(bodies) - len(shared)
+                    trimmed[OTHER_BODIES] = len(bodies) - len(shared)
             factions.append(trimmed)
         report["factions"] = factions
 
