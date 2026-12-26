@@ -31,6 +31,8 @@ Infer the repo from `git remote -v`; `gh` does this automatically when run insid
   trackers with `gh api 'repos/{owner}/{repo}/issues?type=Tracker&state=open'`. A tracker carries no state label,
   and discovery leaves it out, as it does an open `wayfinder:map`. What they collect is routed elsewhere: the
   **Skill friction** run comments go to `/friction-triage`, and a map's children go to `/wayfinder`.
+- **`needs-design` issues are not candidates.** Discovery leaves them out and never suggests one as next work; see
+  [Design issues](#design-issues).
 - **Calibration members follow the registry.** Issues labelled `calibration` are
   [registry](../../scripts/calibration_registry.md) members. In discovery they form a bucket of their own, read from
   `python scripts/calibration_registry.py --json` and ordered as the [`calibration`](../../.agents/skills/calibration/SKILL.md)
@@ -44,6 +46,19 @@ Infer the repo from `git remote -v`; `gh` does this automatically when run insid
 
   An unlabelled issue that turns out to be about significance gets the `calibration` label. The workflow then
   repairs its body or marks it.
+
+## Design issues
+
+A `needs-design` issue is wanted, but waits for a design session. [triage-labels.md](triage-labels.md#needs-triage-or-needs-design)
+says what separates it from `needs-triage`.
+
+- **Applying it is a maintainer's decision**, made in triage or when asking for the issue to be filed. It replaces
+  `needs-triage`. An agent that files an issue on its own uses `needs-triage`, and may suggest `needs-design` in the body.
+- **Only a maintainer starts the session**, by naming the issue. An agent never picks one up by itself.
+- **The session decides how the issue leaves the state:**
+  - settled: `ready-for-agent` or `ready-for-human`, or split into sub-issues that carry those labels;
+  - dropped: closed as `wontfix`;
+  - unfinished: it keeps `needs-design`, with a comment on what was settled.
 
 ## Pull requests as a triage surface
 
