@@ -474,41 +474,38 @@ ARC_LEAVES = ("major", f"{ARC}=trivial")
 ARC_JOINS = ("trivial", f"{ARC}=campaign_defining")
 
 
-@pytest.mark.parametrize(("arc_level", "base"), [ARC_LEAVES, ARC_JOINS])
+@pytest.mark.parametrize(
+    ("arc_level", "base", "tried"),
+    [(*ARC_LEAVES, ["spain-build"]), (*ARC_JOINS, ["spain-arc", "spain-build"])],
+)
 def test_an_entry_outranked_at_both_states_stands_under_a_filter_that_keeps_it_at_one(
-    arc_level: str, base: str
+    arc_level: str, base: str, tried: list[str]
 ) -> None:
     document = views(rivals(arc_level), (base,), types=(ARC,), text=LIST)
 
     (found,) = smells(document, "outranked entry")
     assert found["status"] == "standing"
-    tried = ["spain-build"] if base == ARC_LEAVES[1] else ["spain-arc", "spain-build"]
     assert sorted(item["id"] for item in found["outranked_by"]) == tried
 
 
-@pytest.mark.parametrize(("arc_level", "base"), [ARC_LEAVES, ARC_JOINS])
+@pytest.mark.parametrize(("arc_level", "base", "count"), [(*ARC_LEAVES, 2), (*ARC_JOINS, 3)])
 def test_an_entry_fragmented_at_both_states_stands_under_a_filter_that_keeps_it_at_one(
-    arc_level: str, base: str
+    arc_level: str, base: str, count: int
 ) -> None:
     document = views(thrice_told(arc_level), (base,), types=(ARC,), text=LIST)
 
     (found,) = smells(document, "fragmentation")
-    assert (found["status"], found["count"]) == ("standing", 2 if base == ARC_LEAVES[1] else 3)
+    assert (found["status"], found["count"]) == ("standing", count)
 
 
 @pytest.mark.parametrize(
-    ("name", "bases", "status"),
-    [
-        ("outranked entry", (f"{SECOND}=campaign_defining",), "cleared"),
-        ("fragmentation", (f"{FIRST}=minor",), "cleared"),
-    ],
+    ("name", "bases"),
+    [("outranked entry", (f"{SECOND}=campaign_defining",)), ("fragmentation", (f"{FIRST}=minor",))],
 )
-def test_a_must_tell_smell_truly_cleared_stays_cleared_under_a_filter(
-    name: str, bases: tuple[str, ...], status: str
-) -> None:
+def test_a_must_tell_smell_truly_cleared_stays_cleared_under_a_filter(name: str, bases: tuple[str, ...]) -> None:
     document = views(told_rows(), bases, types=(ARC,), text=LIST)
 
-    assert [item["status"] for item in smells(document, name)] == [status]
+    assert [item["status"] for item in smells(document, name)] == ["cleared"]
 
 
 @pytest.mark.parametrize(

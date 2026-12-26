@@ -127,11 +127,10 @@ def _smells(
     )
     must_tell = tuple(_must_tell(reading, types))
     every = (*filtered, *(found for found, _ in must_tell))
+    printable = (*filtered, *(found for found, passes_filter in must_tell if passes_filter))
     return _Smells(
         raised={(item["smell"], *key): {**item, "campaign": name} for key, item in every},
-        kept=frozenset(
-            (item["smell"], *key) for key, item in (*filtered, *(found for found, kept in must_tell if kept))
-        ),
+        kept=frozenset((item["smell"], *key) for key, item in printable),
     )
 
 
