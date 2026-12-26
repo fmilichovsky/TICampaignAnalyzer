@@ -140,8 +140,8 @@ Take the rows one by one:
    see what decided each level. Where the row turns on a first (an entry names one, or a kind's early instances
    deserve more than its later ones) or the kind declares a novelty, read `--view novelty --type <type>` too: it gives
    each campaign's count of occurrences and the level each lifted one reached. A broad-match smell questions the entry
-   before any level: work it by [its three steps](../../../docs/commands/benchmark.md#working-a-broad-match) instead
-   of steps 2 to 6 here. A concern is a name the entity held (`United States of America`, not `USA`); look it up with
+   before any level: work [its three steps](../../../docs/commands/benchmark.md#working-a-broad-match) first, then go on
+   here only with what the entry reads once they are done. A concern is a name the entity held (`United States of America`, not `USA`); look it up with
    `--view names --name <name> --campaign <campaign>`.
 2. **Name the judge**: for each event, what decided its level, from its `decided by`: its own share, a context rule,
    or a cited event. When another item in review is working that deciding kind, the row is theirs: comment your

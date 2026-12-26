@@ -115,9 +115,8 @@ tinarrative benchmark calibrate report --view must-tell --campaign <campaign> --
 An outranked entry's deciding kind is the type of its highest-scoring outranking event at a higher level: that event's
 level is what to question. Any other entry takes its best candidate's deciding kind, read from that candidate's events
 as above. An entry a broad-match smell names is first worked by [the three
-steps](../../../docs/commands/benchmark.md#working-a-broad-match): its `stated` verdict may come from an event far
-longer than the episode, and what the steps find decides where the row goes. A concern is a name the entity held; look
-it up with `--view names --name <name> --campaign <campaign>`. Two outcomes take no deciding kind:
+steps](../../../docs/commands/benchmark.md#working-a-broad-match); what they find decides where the row goes. A concern
+is a name the entity held; look it up with `--view names --name <name> --campaign <campaign>`. Two outcomes take no deciding kind:
 
 - **Absent content**: no event in the package states the entry: no candidate, and nothing in its crowd states it.
 - **Data limit**: the episode falls before the first save, or inside a gap between saves too long for them to show

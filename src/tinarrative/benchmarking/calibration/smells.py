@@ -10,7 +10,7 @@ from dataclasses import asdict, dataclass
 from typing import Any, Final
 
 from tinarrative.benchmarking.calibration.concerns import centers_on, undeclared_roles
-from tinarrative.benchmarking.calibration.must_tell import event_date, row_span, shift_months
+from tinarrative.benchmarking.calibration.must_tell import event_date, row_span, shift_months, straddles
 from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS, SMELL_THRESHOLDS, ReportSettings
 from tinarrative.benchmarking.calibration.state import LEVELS
 from tinarrative.benchmarking.calibration.stats import percentiles
@@ -274,19 +274,14 @@ def _must_tell(
                 "threshold": None,
             }
             yield ((order,), fragmented), kept(stating)
-        opens, closes = entry["window"]
-        straddling = [
-            {**_listed(item), "span": list(span)}
-            for item in stating
-            if (span := spans[item["id"]]) is not None and span[0] < opens and span[1] > closes
-        ]
-        if stating and len(straddling) == len(stating):
+        window = (entry["window"][0], entry["window"][1])
+        if stating and all(straddles(spans[item["id"]], window) for item in stating):
             broad = {
                 "smell": "broad match",
                 "entry": entry["title"],
                 "period": entry["period"],
                 "window": entry["window"],
-                "events": straddling,
+                "events": [{**_listed(item), "span": list(spans[item["id"]] or ())} for item in stating],
                 "threshold": None,
             }
             yield ((order,), broad), kept(stating)
