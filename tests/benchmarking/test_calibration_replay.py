@@ -35,9 +35,7 @@ from tests.fixtures import fixture_path
 from tinarrative.benchmarking.calibration.replay import Replay, cutoff_steps, replay
 from tinarrative.benchmarking.calibration.state import (
     CalibrationStateError,
-    decode_state,
     default_state,
-    encode_state,
     with_scalings,
 )
 from tinarrative.benchmarking.calibration.table import ReplayError, extract_campaign
@@ -264,7 +262,7 @@ def test_the_nearest_events_at_a_cut_off_are_narrative_rows_unless_atomic_ones_a
     assert any(item["type"] == "atomic.thing" for item in every["below"])
 
 
-# --- State codec ----------------------------------------------------------------------------------------
+# --- Tried states -----------------------------------------------------------------------------------------
 
 
 def test_a_split_off_scaling_scores_its_type_apart() -> None:
@@ -460,12 +458,9 @@ def test_a_switch_applies_whatever_the_type_filter_selects() -> None:
 def test_a_switch_to_the_codes_level_is_no_switch() -> None:
     rows = based_rows()
     index = based_index(rows)
-    code = default_state(index)
-    back = replace(code, type_bases={"atomic.land": index["kinds"]["atomic.land"]["base"]})
+    back = {"atomic.land": index["kinds"]["atomic.land"]["base"]}
 
-    assert encode_state(back, index) == ""
-    assert decode_state(f"base=atomic.land:{back.type_bases['atomic.land']}", index) == code
-    assert run_based(rows, type_bases=back.type_bases) == run_based(rows)
+    assert run_based(rows, type_bases=back) == run_based(rows)
     assert run_based(rows)["state"]["type_bases"] == {}
 
 
