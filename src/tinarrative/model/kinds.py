@@ -68,8 +68,6 @@ class ShareOf(StrEnum):
     """A narrative-event share: the power share of every nation that was a member."""
     REGIONS = "regions"
     """A narrative-event share: the population share of the regions the event lists."""
-    INDEPENDENT_NATION = "independent_nation"
-    """A narrative-event share: the power share of the nation that became independent."""
     HAB = "hab"
     """The hab share of the habs the event is about: its ``habs`` attribute, else its first hab."""
     FLEET = "fleet"

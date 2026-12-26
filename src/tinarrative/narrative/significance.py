@@ -376,11 +376,6 @@ def _listed_regions(event: Event, cited: Sequence[Event] = ()) -> tuple[EntityRe
     return _listed_refs(event.attribute("regions"))
 
 
-def _independent_nation(event: Event, cited: Sequence[Event] = ()) -> tuple[EntityRef, ...]:
-    """A released nation is the beneficiary (the releasing nation acts); a breakaway nation acts."""
-    return _role_nations(event, Role.BENEFICIARY)[:1] or _role_nations(event, Role.ACTOR)[:1]
-
-
 def _cited_habs(event: Event, cited: Sequence[Event] = ()) -> tuple[EntityRef, ...]:
     """The habs of the cited first-presence events."""
     return tuple(ref for item in cited for ref in _listed_refs(item.attribute("habs")))
@@ -417,7 +412,6 @@ SHARE_IMPLEMENTATIONS: Mapping[ShareOf, ShareReading] = {
     ShareOf.CONTESTED_POWER: ShareReading(Measure.POWER, _war_sides, ShareVariant.CONTESTED),
     ShareOf.MEMBERS: ShareReading(Measure.POWER, _federation_members),
     ShareOf.REGIONS: ShareReading(Measure.POPULATION, _listed_regions),
-    ShareOf.INDEPENDENT_NATION: ShareReading(Measure.POWER, _independent_nation),
     ShareOf.COLONY: ShareReading(Measure.HAB, _cited_habs),
     ShareOf.NEW_SHIPS: ShareReading(Measure.FLEET, _cited_ships),
     ShareOf.SPACE_CAMPAIGN: ShareReading(Measure.SPACE_LOSS, _cited_losses),
