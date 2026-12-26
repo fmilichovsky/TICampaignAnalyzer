@@ -708,8 +708,8 @@ def _names(value: str, what: str, *, allow_empty: bool) -> list[str]:
 
 # --- The page's values ------------------------------------------------------------------------------------
 
-_OBJECTS: Final = ("rises", "drops", "scalings", "bases", "type_bases", "novelties", "body_adjustments")
-_NAME_LISTS: Final = ("campaigns", "types", "rules_off")
+_OBJECT_KEYS: Final = ("rises", "drops", "scalings", "bases", "type_bases", "novelties", "body_adjustments")
+_NAME_LIST_KEYS: Final = ("campaigns", "types", "rules_off")
 
 
 def state_from_values(values: object, index: Mapping[str, Any]) -> CalibrationState:
@@ -729,17 +729,17 @@ def _parse_values(values: object) -> Tried:
         raise CalibrationStateError("the state is not an object")
     if "references" in values:
         raise CalibrationStateError(REFERENCE_RETIRED)
-    known = (*_OBJECTS, *_NAME_LISTS, "atomic", "focus")
+    known = (*_OBJECT_KEYS, *_NAME_LIST_KEYS, "atomic", "focus")
     unknown = sorted(set(values) - set(known))
     if unknown:
         raise CalibrationStateError(f"unknown state key(s): {', '.join(unknown)}")
     fields: dict[str, Any] = {}
-    for key in _OBJECTS:
+    for key in _OBJECT_KEYS:
         if key in values:
             if not isinstance(values[key], dict):
                 raise CalibrationStateError(f"the state's {key} is not an object")
             fields[key] = values[key]
-    for key in _NAME_LISTS:
+    for key in _NAME_LIST_KEYS:
         if key in values:
             names = values[key]
             if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
@@ -748,12 +748,13 @@ def _parse_values(values: object) -> Tried:
             fields[key] = names
     if not all(isinstance(name, str) for name in fields.get("scalings", {}).values()):
         raise CalibrationStateError("the state's scalings do not name scalings")
-    for what in ("rise", "drop"):
-        for name, number in fields.get(f"{what}s", {}).items():
+    for key, what in (("rises", "rise"), ("drops", "drop")):
+        if key not in fields:
+            continue
+        for name, number in fields[key].items():
             if isinstance(number, bool) or not isinstance(number, int | float):
                 raise CalibrationStateError(f"the {what} share of {name} must be a positive number, not {number!r}")
-        if f"{what}s" in fields:
-            fields[f"{what}s"] = {name: float(number) for name, number in fields[f"{what}s"].items()}
+        fields[key] = {name: float(number) for name, number in fields[key].items()}
     if "atomic" in values:
         if not isinstance(values["atomic"], bool):
             raise CalibrationStateError(f"the state's atomic is true or false, not {values['atomic']!r}")

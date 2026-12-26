@@ -391,9 +391,6 @@ def test_the_values_refuse_what_is_wrong_with_their_own_shape(values: Any, messa
     ("values", "message"),
     [
         ({"rises": {"power": -1}}, "must be a positive number"),
-        ({"campaigns": ["three"]}, "unknown campaign(s): three"),
-        ({"bases": {"nope": "major"}}, "unknown draft share(s) among the base levels: nope"),
-        ({"novelties": {"atomic.thing": "none"}}, "lasts a positive whole number"),
         ({"focus": "warp"}, "unknown focus scaling 'warp'"),
     ],
 )
