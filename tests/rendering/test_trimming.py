@@ -7,6 +7,8 @@ from datetime import datetime
 from importlib import resources
 from typing import Any
 
+import pytest
+
 from tests.narrative.support import declared_attributes
 from tinarrative.kinds.control import TAKEOVER, TAKEOVER_WAVE
 from tinarrative.model.entities import EntityDomain, EntityId, EntityRef, IdentityConfidence
@@ -254,7 +256,8 @@ def test_a_member_digest_keeps_its_headline_and_names_its_wave() -> None:
     digest = member_digest(member.to_dict(), wave_id)
 
     assert set(digest) == {
-        "id", "event_type", "significance", "start", "start_basis", "end", "roles", "intervals", "member_of"
+        "id", "event_type", "significance", "start", "start_basis", "end", "end_basis", "roles", "intervals",
+        "member_of",
     }  # fmt: skip
     assert digest["member_of"] == wave_id
 
@@ -315,6 +318,44 @@ def test_the_narrator_package_drops_what_a_narrative_event_states_twice() -> Non
     first, second = event["attributes"]["metric_shifts"]
     assert first == {"statistic": "GDP"}
     assert second == {"statistic": "GDP", "date": "2030-01-15"}
+
+
+def test_the_narrator_package_states_a_date_basis_only_when_it_is_record() -> None:
+    shift = {"statistic": "GDP", "date": "2030-01-15", "date_basis": "interval"}
+    recorded = {**shift, "date_basis": "record"}
+    event = {
+        **_duplicating_event(),
+        "start_basis": "record",
+        "attributes": {"metric_shifts": [shift, recorded]},
+        "standings": {"j": {"end_basis": "interval", "attributes": {"metric_shifts": [dict(shift)]}}},
+    }
+
+    trimmed = _package_of([event])["narrative"][0]
+
+    assert trimmed["start_basis"] == "record"
+    assert "end_basis" not in trimmed
+    assert [entry.get("date_basis") for entry in trimmed["attributes"]["metric_shifts"]] == [None, "record"]
+    assert trimmed["standings"]["j"] == {"attributes": {"metric_shifts": [{"statistic": "GDP", "date": "2030-01-15"}]}}
+
+
+@pytest.mark.parametrize(("entry_basis", "event_basis"), [("interval", "record"), ("record", "interval")])
+def test_a_metric_shift_keeps_its_date_beside_a_basis_that_differs_from_its_developments(
+    entry_basis: str, event_basis: str
+) -> None:
+    shift = {"statistic": "GDP", "date": "2030-02-01", "date_basis": entry_basis}
+    event = {
+        **_duplicating_event(),
+        "date_basis": event_basis,
+        "end_basis": event_basis,
+        "attributes": {"metric_shifts": [shift]},
+    }
+
+    trimmed = _package_of([event])["narrative"][0]
+
+    assert trimmed["attributes"]["metric_shifts"][0]["date"] == "2030-02-01"
+    assert trimmed["attributes"]["metric_shifts"][0].get("date_basis") == (
+        "record" if entry_basis == "record" else None
+    )
 
 
 def test_a_narrative_event_keeps_a_date_that_differs_from_its_end() -> None:
@@ -611,6 +652,7 @@ def test_a_recalled_digest_names_who_it_concerns_by_id_alone() -> None:
         "event_type": "t",
         "significance": "major",
         "start": "2030-01-01",
+        "start_basis": "record",
         "end": "2030-02-01",
         "roles": [{"role": "target", "entity": {"ref": "nation:1"}}],
     }

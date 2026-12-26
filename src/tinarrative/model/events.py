@@ -119,10 +119,11 @@ class SignificanceBasis:
 
 
 class DateBasis(StrEnum):
-    """What ``Event.date`` is derived from."""
+    """What a date of an event is derived from."""
 
     INTERVAL = "interval"
-    """The date of the snapshot that first shows the new state; the transition happened after ``not_before``."""
+    """A snapshot's date, which only bounds the change. ``date`` and ``end`` are that of the snapshot first showing the
+    new state, so the change happened by then; ``start`` is that of the snapshot before, so it happened after."""
     RECORD = "record"
     """The date carried by a save-carried record entry cited among the sources."""
 

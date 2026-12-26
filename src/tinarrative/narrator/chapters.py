@@ -681,7 +681,11 @@ class _Planner:
         those of its standing at the chapter's closing save."""
         if self._stands(event, chapter):
             standing = self._standing(event, chapter)
-            event = {**event, **{key: None if standing is None else standing[1].get(key) for key in ("end", "roles")}}
+            values: Mapping[str, Any] = {} if standing is None else standing[1]
+            event = {key: value for key, value in event.items() if key != "end_basis"}
+            event |= {"end": values.get("end"), "roles": values.get("roles")}
+            if "end_basis" in values:
+                event["end_basis"] = values["end_basis"]
         return recalled_digest(event)
 
     def _end(self, event: Mapping[str, Any]) -> int | None:
