@@ -465,12 +465,13 @@ def test_a_measurement_keeps_the_interval_costs_and_the_parts_of_each_planned_ch
 
 
 def _stub_python(tmp_path: Path, usage: str) -> tuple[Path, Path]:
-    """A fake interpreter whose ``--help`` prints ``usage`` and whose every other run is logged and fails."""
+    """A fake interpreter whose ``--help`` prints ``usage`` and whose every other run fails, logged when it is a command
+    of the CLI."""
     calls = tmp_path / "calls.txt"
     python = tmp_path / "python"
     python.write_text(
         f'#!/bin/sh\ncase "$*" in *--help*) echo "usage: ... {usage} ..."; exit 0;; esac\n'
-        f'echo "$*" >> "{calls}"\necho "stub failure" >&2\nexit 1\n',
+        f'[ "$1" = -c ] || echo "$*" >> "{calls}"\necho "stub failure" >&2\nexit 1\n',
         encoding="utf-8",
     )
     python.chmod(python.stat().st_mode | stat.S_IEXEC)

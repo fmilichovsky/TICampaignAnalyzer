@@ -21,6 +21,7 @@ from typing import Any, TextIO, cast
 from ..narrator.chapters import COST_PARTS, cost_parts
 from ..rendering import cost_chart
 from ..rendering.listing import EVENTS_CONSTITUENTS, EVENTS_MIN_SIGNIFICANCE
+from .declared_kinds import DECLARED_KINDS, read_declared_kinds
 from .manifest import MANIFEST, decompress_samples, sample_files, sha256_file
 
 TOOL_VERSION = 1
@@ -430,7 +431,8 @@ def measure(
     on_campaign_complete: Callable[[Sequence[str]], None] | None = None,
     campaigns: Sequence[str] | None = None,
 ) -> dict[str, Any]:
-    """Run the matrix against the sample campaigns and return the metrics; packages and plans go under ``out``.
+    """Run the matrix against the sample campaigns and return the metrics; packages, plans and the measured
+    revision's kind declarations go under ``out``.
 
     ``campaigns`` limits the measurement to the named ones (every campaign by default); an unknown name raises
     ``ValueError``.
@@ -441,6 +443,7 @@ def measure(
     matrix = load_matrix(matrix_path)
     for kept in ("packages", "narrate"):
         shutil.rmtree(out / kept, ignore_errors=True)
+    (out / DECLARED_KINDS).unlink(missing_ok=True)
     found = select_campaigns(sample_files(samples), campaigns)
     cli = [python, "-m", "tinarrative.cli"]
     usage = _events_help(cli)
@@ -489,6 +492,12 @@ def measure(
                 print("\n".join(lines), file=log, flush=True)
             else:
                 on_campaign_complete(lines)
+    kinds = read_declared_kinds(python)
+    if kinds is None:
+        print(f"package_metrics: no {DECLARED_KINDS}, this revision's kinds cannot be read", file=log, flush=True)
+    else:
+        text = json.dumps(kinds, ensure_ascii=False, indent=2) + "\n"
+        (out / DECLARED_KINDS).write_text(text, encoding="utf-8", newline="\n")
     print(f"package_metrics: done in {time.perf_counter() - started:.1f}s", file=log, flush=True)
     return {
         "tool_version": TOOL_VERSION,

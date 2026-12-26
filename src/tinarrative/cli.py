@@ -18,6 +18,7 @@ from typing import Any, TypeAlias, assert_never, cast
 
 from . import __version__
 from .benchmarking import metrics as benchmark_metrics
+from .benchmarking import package_diff, package_diff_report
 from .benchmarking import runtime as benchmark_runtime
 from .benchmarking.calibration import admission as calibration_admission
 from .benchmarking.calibration import cache as calibration_cache
@@ -145,6 +146,9 @@ EXIT_OUTPUT_ERROR = 9
 EXIT_PROVIDER_ERROR = 10
 """``--send``: a request failed, hit the output limit or was refused. ``narrate`` stops at the first failed chapter
 and keeps the earlier ones; ``councilors`` skips the failed articles and reports at the end."""
+EXIT_TOTALS_MISMATCH = 11
+"""``benchmark metrics diff``: a total does not match its groups, or a comment cannot hold every row; the report is
+still written."""
 
 ExitCodes = tuple[tuple[int, str], ...]
 _USAGE: ExitCodes = ((EXIT_USAGE_ERROR, "usage error."),)
@@ -268,6 +272,17 @@ EXIT_CODES: dict[str, ExitCodes] = {
         (EXIT_SUCCESS, "the report, and with --out the cost chart page beside it, were written."),
         *_USAGE,
         (EXIT_INPUT_ERROR, "a metrics file cannot be read or is not a metrics file, or the report cannot be written."),
+    ),
+    "benchmark metrics diff": (
+        (EXIT_SUCCESS, "the package diff was written, whether or not the packages differ."),
+        *_USAGE,
+        (EXIT_INPUT_ERROR, "a side is not an output directory of benchmark metrics measure, or cannot be read."),
+        (EXIT_OUTPUT_ERROR, "the report or the full diff cannot be written."),
+        (
+            EXIT_TOTALS_MISMATCH,
+            "a total does not match its groups, or the pattern rows alone exceed a GitHub comment; the report was "
+            "still written.",
+        ),
     ),
     "benchmark runtime measure": (
         (EXIT_SUCCESS, "the runtime JSON was written; failed runs are recorded in it."),
@@ -843,6 +858,9 @@ def _run_benchmark_metrics(args: argparse.Namespace) -> int:
     if operation == "merge":
         return _merge_metrics(args)
 
+    if operation == "diff":
+        return _diff_packages(args)
+
     if operation == "compare":
         try:
             base = json.loads(cast(Path, args.base).read_text(encoding="utf-8"))
@@ -932,6 +950,36 @@ def _merge_metrics(args: argparse.Namespace) -> int:
         print(f"tinarrative benchmark metrics merge: {error}", file=sys.stderr)
         return EXIT_OUTPUT_ERROR
     return EXIT_SUCCESS
+
+
+def _diff_packages(args: argparse.Namespace) -> int:
+    """Write the package diff of two measurements, and with ``--out`` the full diff beside it."""
+    command = "tinarrative benchmark metrics diff"
+    try:
+        diff = package_diff.diff_measurements(cast(Path, args.base), cast(Path, args.head))
+    except KeyError as error:
+        print(f"{command}: a metrics file or package lacks {error}", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+    except (OSError, AttributeError, TypeError, ValueError) as error:
+        print(f"{command}: {error}", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+    output = cast("Path | None", args.out)
+    report = package_diff_report.report(diff, run_url=cast("str | None", args.run_url), full=output is not None)
+    if output is None:
+        sys.stdout.write(report)
+    else:
+        try:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(report, encoding="utf-8", newline="\n")
+            full = output.with_name(package_diff_report.FULL_DIFF)
+            full.write_text(package_diff_report.full_diff(diff), encoding="utf-8", newline="\n")
+        except OSError as error:
+            print(f"{command}: {error}", file=sys.stderr)
+            return EXIT_OUTPUT_ERROR
+    problems = package_diff_report.problems_of(diff, report)
+    for problem in problems:
+        print(f"{command}: {problem}", file=sys.stderr)
+    return EXIT_TOTALS_MISMATCH if problems else EXIT_SUCCESS
 
 
 def _calibration_samples_error(command: str, samples: Path) -> int | None:
@@ -2752,6 +2800,17 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
         "--charts-url", metavar="URL", help=f"Link the report to where {benchmark_metrics.COMPARE_PAGE} is published."
     )
     compare.set_defaults(handler=_run_benchmark_metrics)
+
+    diff = _add_command(
+        metric_commands,
+        "diff",
+        "Write how the content of the major packages differs between two measurements, in Markdown.",
+        "benchmark metrics diff",
+    )
+    diff.add_argument("base", type=Path, help="The base's output directory of benchmark metrics measure.")
+    diff.add_argument("head", type=Path, help="The head's output directory of benchmark metrics measure.")
+    _add_report_arguments(diff)
+    diff.set_defaults(handler=_run_benchmark_metrics)
 
     summary = "Measure and report the processing runtime of events."
     runtime = commands.add_parser("runtime", help=summary, description=summary)

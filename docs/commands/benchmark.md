@@ -88,7 +88,8 @@ tinarrative benchmark metrics measure [--python PYTHON] [--samples PATH] [--matr
 ```
 <!-- end generated -->
 
-Runs every matrix entry against every sample campaign and writes the packages and `metrics.json`. `make
+Runs every matrix entry against every sample campaign and writes the packages, `metrics.json` and `kinds.json`, what the
+measured revision declares about its event kinds. `make
 package-metrics` runs it for the working tree.
 
 ```sh
@@ -192,6 +193,58 @@ tinarrative benchmark metrics compare base/metrics.json head/metrics.json --out 
 | 0 | The report, and with --out the cost chart page beside it, were written. |
 | 2 | Usage error. |
 | 4 | A metrics file cannot be read or is not a metrics file, or the report cannot be written. |
+<!-- end generated -->
+
+## `benchmark metrics diff`
+
+<!-- generated: synopsis benchmark metrics diff -->
+```
+tinarrative benchmark metrics diff [--out PATH] [--run-url URL] base head
+```
+<!-- end generated -->
+
+Shows how the content of the `major` packages differs between two [`measure`](#benchmark-metrics-measure) runs, such
+as a base and a head, in Markdown that fits in a GitHub comment. `compare` shows how their sizes differ.
+
+```sh
+tinarrative benchmark metrics diff build/package-metrics-main build/package-metrics --out build/package-diff/diff.md
+```
+
+With `--out`, every edit with its whole values, and every narrative event only one side has, goes to `full.diff`
+beside the report.
+
+- **Edit patterns**: the fields edited in exactly the same narrative events, or the same entries of the rest of the
+  package, make one row, the rarest first. A row gives the value when it is the same everywhere (`"campaign_defining"`
+  → `"major"`; a long value is shortened), the number of edits and events, and the kinds; a kind where only some events follow the pattern is in
+  bold, as `2 of 82`. In a field, `[]` stands for any list entry and `*` for any ID or date.
+- **Excerpts**: the smallest event of each pattern, with only its edited fields, in at most 12 lines. The last line
+  says what was cut. When the comment gets too long, excerpts are left out, never rows.
+- **Narrative events only at base** or **only at head**: a count per kind and one example.
+- **Kinds not exercised by the samples**: the kinds head adds or declares differently that have no event in any
+  sample, or only events left out of the `major` package. A change made only in code, such as in a narrative rule, a
+  description or a scaling's shares, is not visible in a kind's declaration and is not listed. Measure with a matrix
+  that has the `trivial-all` run to tell the two apart.
+- **Not compared**: the campaigns or packages only one side has, and any difference in what was measured.
+
+When the packages are identical, one line says so.
+
+<!-- generated: options benchmark metrics diff -->
+| Option | Meaning |
+| --- | --- |
+| `BASE` | The base's output directory of benchmark metrics measure. |
+| `HEAD` | The head's output directory of benchmark metrics measure. |
+| `--out PATH` | Write the report here (default: stdout). |
+| `--run-url URL` | Link the report to this CI run. |
+<!-- end generated -->
+
+<!-- generated: exit-codes benchmark metrics diff -->
+| Code | When |
+| --- | --- |
+| 0 | The package diff was written, whether or not the packages differ. |
+| 2 | Usage error. |
+| 4 | A side is not an output directory of benchmark metrics measure, or cannot be read. |
+| 9 | The report or the full diff cannot be written. |
+| 11 | A total does not match its groups, or the pattern rows alone exceed a GitHub comment; the report was still written. |
 <!-- end generated -->
 
 ## `benchmark runtime measure`
