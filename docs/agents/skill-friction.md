@@ -15,10 +15,10 @@ A closed list; the script refuses anything else.
 | --- | --- | --- |
 | tooling | `command-failed` | A command errored. |
 | tooling | `command-misled` | Its output contradicts its command page or another view. |
-| tooling | `command-missing` | You wrote a script or a pipeline over package files, or read raw files, because no view gives the answer or an existing view's output was not enough. |
+| tooling | `command-missing` | You wrote a script or a pipeline over package files, or read raw files, because no view gives the answer or an existing view's output was not enough, and [another run would need it too](#work-of-your-own). |
 | instructions | `instruction-unclear` | Two readings; you chose one. |
 | instructions | `instruction-conflict` | Two documents disagree. |
-| instructions | `instruction-silent` | The case is not covered. |
+| instructions | `instruction-silent` | The case is not covered, and [another run would meet it too](#work-of-your-own). |
 | package defect | `event-wrong` | An event states something its evidence contradicts. |
 | package defect | `event-incomplete` | An event lacks what is needed to tell it, from one field to everything. |
 | package defect | `event-missing` | The evidence is in the package and no event states it. |
@@ -27,6 +27,23 @@ A **package defect** is one a hard rule could forbid. Its `expected` line is tha
 or "an event always…". When you cannot write the rule, it is not friction: it is a calibration request or a
 structural finding. This holds whether or not your run was judging that event. A defect inside your run's own scope
 is noted as friction and named in your run's output as a caveat on its verdict.
+
+## Work of your own
+
+A script, a hand count or a judgement that answers a question about your run's own subject (its seed, event kind,
+must-tell entry or campaign) is part of the run. Do it, and say in your output how you got the result.
+
+It becomes friction when the skill would send a run on another subject to the same question. To tell, name the skill's
+step that asks the question, in words that leave your subject out. Note it when you can; otherwise it is work of your
+own.
+
+- **Friction**: "how are this kind's shares spread?" Judging any scaled kind asks it, so a view that leaves some
+  shares out slows every such run.
+- **Work of your own**: "how much population, GDP and land does a cession move?" Only choosing the measure of
+  cessions asks it. Widening the wish to "a view gives what any event moved" does not make a step ask it.
+
+The test is for `command-missing` and `instruction-silent` only. Every other trigger names something that is wrong
+whoever meets it, so note it always.
 
 ## Noting
 
