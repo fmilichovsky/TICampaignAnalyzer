@@ -1,4 +1,4 @@
-"""The evidence block of the calibration report: the Markdown a value proposal carries, generated but for its
+"""The evidence block of the calibration report: the Markdown a value proposal is written from, generated but for its
 reason, which the agent writes under the principle it names. What each section holds is on the command page
 (``benchmark calibrate report``, The evidence block)."""
 

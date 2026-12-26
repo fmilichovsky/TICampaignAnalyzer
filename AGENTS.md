@@ -55,6 +55,8 @@ the checkout's `.venv` when missing or stale, so a new worktree needs no setup s
 - Never write a bare issue or PR number to the dev. In chat, link it with a few words of its subject, e.g.
   `[#<n> <subject>](https://github.com/fmilichovsky/TICampaignAnalyzer/issues/<n>)`. On GitHub, `#<n>` links
   itself.
+- Write every PR description from [the template](.github/pull_request_template.md), to the standard in
+  [CONTRIBUTING.md](CONTRIBUTING.md#pull-requests): `gh pr create --body` and `--body-file` skip the template.
 - The `calibration` label is reserved on issues. To report that something scores oddly, or to file any other
   calibration issue, run `python scripts/calibration_registry.py file`
   ([Filing a member](scripts/calibration_registry.md#filing-a-member)); never `gh issue create --label calibration`.
