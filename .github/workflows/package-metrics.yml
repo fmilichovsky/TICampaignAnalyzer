@@ -1,8 +1,8 @@
 name: Package metrics
 
 # Measures the narrator packages and plans of both sides once and reports how their content (the package diff) and their
-# sizes differ. Runs on every pull request that touches the pipeline, and from Run workflow. `/benchmarks` does not start
-# it: that run would cancel the automatic one. Informational: no change to the packages fails the check.
+# sizes differ. Runs on every pull request that touches the pipeline, and from Run workflow; `/benchmarks` does not start
+# it. Informational: no change to the packages fails the check.
 # See benchmarks/README.md.
 
 on:
