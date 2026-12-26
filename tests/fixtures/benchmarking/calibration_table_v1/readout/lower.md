@@ -14,6 +14,7 @@
 | faction (changed) | faction | 0.0000001 | default | 2.540399157198461 / default |
 | nuclear | nuclear | 0.1778279410038923 | default | 0.1778279410038923 / default |
 | space_program | space_program | 0.1778279410038923 | default | 0.1778279410038923 / default |
+| region_weight | region_weight | 0.1778279410038923 | default | 0.1778279410038923 / default |
 
 Every event type is on its code scaling.
 
@@ -91,6 +92,7 @@ Scalings: power rise 0.11220184543019635 (code 0.1778279410038923), faction rise
 | faction | thin | 0 | 0 | 0 |
 | nuclear | thin | 0 | 0 | 0 |
 | space_program | thin | 0 | 0 | 0 |
+| region_weight | thin | 0 | 0 | 0 |
 
 ## What moves
 
@@ -268,6 +270,10 @@ No cut-off.
 No cut-off.
 
 ### space_program
+
+No cut-off.
+
+### region_weight
 
 No cut-off.
 

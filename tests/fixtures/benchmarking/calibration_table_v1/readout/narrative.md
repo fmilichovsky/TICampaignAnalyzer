@@ -14,6 +14,7 @@
 | faction | faction | 2.540399157198461 | default | 2.540399157198461 / default |
 | nuclear | nuclear | 0.1778279410038923 | default | 0.1778279410038923 / default |
 | space_program | space_program | 0.1778279410038923 | default | 0.1778279410038923 / default |
+| region_weight | region_weight | 0.1778279410038923 | default | 0.1778279410038923 / default |
 
 Every event type is on its code scaling.
 
@@ -76,6 +77,7 @@ Scalings: every scaling at the code's. Kinds: every type on its code scaling. Ba
 | faction | thin | 0 | 0 | 0 |
 | nuclear | thin | 0 | 0 | 0 |
 | space_program | thin | 0 | 0 | 0 |
+| region_weight | thin | 0 | 0 | 0 |
 
 ## What moves
 
@@ -199,6 +201,10 @@ No cut-off.
 No cut-off.
 
 ### space_program
+
+No cut-off.
+
+### region_weight
 
 No cut-off.
 

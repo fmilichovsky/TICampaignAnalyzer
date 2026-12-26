@@ -125,6 +125,7 @@ SCALINGS: Mapping[Scaling, ScalingSpec] = {
     Scaling.FACTION: _starting(1 / 7, Measure.FACTION),  # an even split among the seven human factions
     Scaling.NUCLEAR: _starting(0.01, Measure.NUCLEAR),
     Scaling.SPACE_PROGRAM: _starting(0.01, Measure.SPACE_PROGRAM),
+    Scaling.REGION_WEIGHT: _starting(0.01, Measure.REGION_WEIGHT),
     Scaling.FACTION_TAKEOVER: ScalingSpec(
         Measure.POWER,
         rise=0.0127,

@@ -14,7 +14,8 @@
       "space_loss": 0.1778279410038923,
       "faction": 2.540399157198461,
       "nuclear": 0.1778279410038923,
-      "space_program": 0.1778279410038923
+      "space_program": 0.1778279410038923,
+      "region_weight": 0.1778279410038923
     },
     "drops": {},
     "scalings": {},
