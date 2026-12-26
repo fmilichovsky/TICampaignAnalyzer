@@ -170,7 +170,7 @@ def test_a_change_of_bounds_is_one_line_and_no_edit(plan: Plan) -> None:
 
     (campaign,) = diff.campaigns
     assert campaign.chapters[0] < campaign.chapters[1] == len(DATES) - 1
-    assert campaign.aligned
+    assert campaign.all_paired
     assert diff.differs
     assert diff.patterns == ()
     assert campaign.moved == []
@@ -187,7 +187,7 @@ def test_without_a_plan_at_base_bounds_only_equal_chapters_are_compared(plan: Pl
     diff = _checked(plans)
 
     (campaign,) = diff.campaigns
-    assert not campaign.aligned
+    assert not campaign.all_paired
     assert campaign.uncompared
     assert diff.patterns == ()
     assert "could not be given base's bounds" in _report(plans)[0]
@@ -253,6 +253,44 @@ def test_a_package_neither_order_can_plan_is_said_with_the_reason(plan: Plan) ->
     assert "head's code cannot plan head's package (`KeyError: 'new_key'`)" in text
 
 
+def test_chapters_in_a_shape_that_cannot_be_read_are_said_not_compared(plan: Plan) -> None:
+    plans = plan(
+        "original = chapters.trim_chapter\n"
+        "chapters.trim_chapter = lambda *a, **k: {**original(*a, **k), 'intervals': [{'date': 'x'}]}"
+    )
+
+    assert _checked(plans).campaigns == ()
+    assert "its requests cannot be read: KeyError: 'key'" in _report(plans)[0]
+
+
+def test_equal_chapters_of_plans_cut_differently_elsewhere_have_no_edit(plan: Plan) -> None:
+    pair_first = "chapters._Planner._fits = lambda self, first, last: first == last or (first, last) in {}"
+    plans = plan(pair_first.format("((0, 1),)"), base_change=pair_first.format("((0, 1), (2, 3))"))
+    for request in (plans / "camp" / ALIGNED / "requests").iterdir():
+        request.unlink()
+
+    diff = _checked(plans)
+
+    (campaign,) = diff.campaigns
+    assert campaign.chapters == (2, 3)
+    assert campaign.unpaired == (1, 2)
+    assert campaign.matched_events
+    assert diff.patterns == ()
+
+
+def test_the_excerpt_is_of_the_smallest_chapter(plan: Plan) -> None:
+    change = """
+original = chapters.trim_chapter
+def trim(package, **selected):
+    return {**original(package, **selected), "added": 1}
+chapters.trim_chapter = trim
+"""
+    diff = _checked(plan(change + ONE_INTERVAL_EACH, base_change=ONE_INTERVAL_EACH))
+
+    (pattern,) = diff.patterns
+    assert len({unit.size for unit in pattern.units}) > 1
+
+
 def test_the_size_report_says_that_only_the_chapters_differ(plan: Plan, capsys: pytest.CaptureFixture[str]) -> None:
     plans = plan(DROP_DIGEST_END)
     sides = [str(plans.parent / side / "metrics.json") for side in ("base", "head")]
@@ -266,6 +304,7 @@ def test_a_chapter_total_that_does_not_match_gives_the_error_exit_code(
     plan: Plan, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     plans = plan(DROP_DIGEST_END)
+    # No input makes the grouping lose an edit, so the loss is put in.
     monkeypatch.setattr(chapter_diff, "group_edits", lambda edits: group_edits(edits)[1:])
     sides = [str(plans.parent / side) for side in ("base", "head")]
 

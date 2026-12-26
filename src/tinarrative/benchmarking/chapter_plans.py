@@ -62,7 +62,9 @@ def _plan_campaign(
     """Plan base's package with both sides' code, or head's when either side cannot."""
     failures: list[dict[str, str]] = []
     for planned, package in packages.items():
-        errors = {side: _narrate(pythons[side], package, options, out / side) for side in SIDES}
+        errors = {
+            side: _narrate(pythons[side], package, options, out / side) or _unreadable(out / side) for side in SIDES
+        }
         failed = [
             {"package": planned, "side": side, "error": error} for side, error in errors.items() if error is not None
         ]
@@ -94,6 +96,21 @@ def read_requests(directory: Path) -> list[dict[str, Any]]:
     """The requests of one plan, in chapter order."""
     paths = sorted((directory / "requests").glob("*.json"))
     return [json.loads(path.read_text(encoding="utf-8")) for path in paths]
+
+
+def _unreadable(directory: Path) -> str | None:
+    """Why the requests of a plan that was written cannot be compared, as when a revision changed their shape."""
+    from .metrics import request_package
+
+    try:
+        requests = read_requests(directory)
+        bounds_of(requests)
+        for request in requests:
+            for event in request_package(request["messages"][0]["content"])[1]["narrative"]:
+                event["id"], event["event_type"]
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError) as error:
+        return f"its requests cannot be read: {type(error).__name__}: {error}"
+    return None
 
 
 def bounds_of(requests: Sequence[Mapping[str, Any]]) -> list[list[str]]:

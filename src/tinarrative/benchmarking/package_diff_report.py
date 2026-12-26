@@ -214,7 +214,7 @@ def report(
         differs = chapters is not None and chapters.differs
         rows = _joined([*opening, same, "", *(in_full if differs else []), *chapter_rows, *tail])
         return rows + _excerpts(by_chapter, COMMENT_LIMIT - len(rows))
-    totals = Counter((unit.narrative, unit.kind) for campaign in diff.campaigns for unit in campaign.units)
+    totals = _unit_totals(diff.campaigns)
     body = [
         *_summary(diff, sides, compared),
         "",
@@ -232,6 +232,10 @@ def report(
     if len(rows) > COMMENT_LIMIT:
         rows = _joined([*opening, *body, *_episodes(diff, examples=0), *rest])
     return rows + _excerpts([*numbered, *by_chapter], COMMENT_LIMIT - len(rows))
+
+
+def _unit_totals(campaigns: Sequence[Compared | ComparedChapters]) -> Counter[tuple[bool, str]]:
+    return Counter((unit.narrative, unit.kind) for campaign in campaigns for unit in campaign.units)
 
 
 def _joined(lines: Iterable[str]) -> str:
@@ -470,7 +474,7 @@ def _chapters(diff: ChapterDiff, numbered: Sequence[tuple[int, Pattern]]) -> lis
     ]
     if not diff.differs and not failed:
         return []
-    totals = Counter((unit.narrative, unit.kind) for campaign in diff.campaigns for unit in campaign.units)
+    totals = _unit_totals(diff.campaigns)
     return [
         *_section("Changes only the chapters show", [*_chapter_summary(diff), *_bullets(failed)]),
         *_patterns("Edit patterns of the events chapters tell", "Events", numbered, totals, narrative=True),
@@ -496,9 +500,11 @@ def _chapter_summary(diff: ChapterDiff) -> list[str]:
     edited = {edit.unit for edit in edits}
     events = sum(unit.narrative for unit in edited)
     matched = sum(campaign.matched_events for campaign in diff.campaigns)
+    on_base = any(campaign.package == "base" for campaign in diff.campaigns)
     on_head = [campaign.campaign for campaign in diff.campaigns if campaign.package == "head"]
+    planned = "head's" if not on_base else "base's except where noted" if on_head else "base's"
     lines = [
-        f"Both sides' code planned the same package, {'base' if len(on_head) < len(diff.campaigns) else 'head'}'s, "
+        f"Both sides' code planned the same package, {planned}, "
         f"into chapters of at most {diff.budget:,} input tokens, so only chapter code can make a difference here. The "
         f"system prompt is left out. **{_count(len(edits), 'edit')}** in "
         f"**{_count(len(diff.patterns), 'pattern')}**, in {events:,} of the {_count(matched, 'narrative event')} both "
@@ -507,7 +513,7 @@ def _chapter_summary(diff: ChapterDiff) -> list[str]:
         "",
     ]
     notes = []
-    if len(on_head) < len(diff.campaigns):
+    if on_base:
         notes.append(
             "Head's code read base's package, so a field can also differ because that package lacks what head's code "
             "expects."
@@ -521,9 +527,9 @@ def _chapter_summary(diff: ChapterDiff) -> list[str]:
     notes += [
         f"{_code(campaign.campaign)}: head's code could not be given base's bounds, so {campaign.unpaired[0]:,} of "
         f"base's chapters and {campaign.unpaired[1]:,} of head's, and {campaign.uncompared:,} narrative events told in "
-        "them, are not compared."
+        "them, are not compared; nor are the number, part and length of the others."
         for campaign in diff.campaigns
-        if not campaign.aligned
+        if not campaign.all_paired
     ]
     return [*lines, *_bullets(notes)]
 

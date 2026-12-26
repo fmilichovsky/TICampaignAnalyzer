@@ -16,6 +16,7 @@ from .package_diff import CHAPTER_UNIT, UNIT_DEPTH, Edit, OneSided, Pattern, Uni
 
 _REQUEST: Final = "request"
 """The member of a compared chapter that holds the request around its package."""
+_PLACE_OPTIONS: Final = ("chapter", "part", "length")
 _OPTION: Final = re.compile(r"[a-z_]+: ")
 """How a line of the request block that sets a request key starts."""
 
@@ -41,7 +42,7 @@ class ComparedChapters:
     chapters: tuple[int, int]
     """How many chapters each side cuts."""
     same_bounds: bool
-    aligned: bool = True
+    all_paired: bool = True
     """Whether the compared chapters all have the same bounds on both sides."""
     unpaired: tuple[int, int] = (0, 0)
     """The chapters of each side without one of the same bounds, whose content is not compared."""
@@ -124,6 +125,14 @@ def _chapters(requests: Sequence[Mapping[str, Any]]) -> list[_Chapter]:
     return chapters
 
 
+def _without_place(carried: Mapping[str, Any]) -> dict[str, Any]:
+    """A chapter without its number, part and length, which follow from how the other chapters are cut."""
+    request = carried[_REQUEST]
+    options = {key: value for key, value in request["options"].items() if key not in _PLACE_OPTIONS}
+    rest = {key: value for key, value in carried.items() if key != "chapter"}
+    return {**rest, _REQUEST: {**request, "options": options}}
+
+
 def compare_chapters(
     campaign: str,
     package: str,
@@ -146,15 +155,18 @@ def compare_chapters(
         package,
         chapters=(len(bounds[0]), len(bounds[1])),
         same_bounds=same,
-        aligned=len(pairs) == len(old) == len(new),
+        all_paired=len(pairs) == len(old) == len(new),
         unpaired=(len(old) - len(pairs), len(new) - len(pairs)),
         told=(sum(len(chapter.told) for chapter in old), sum(len(chapter.told) for chapter in new)),
     )
     walk = Walk(found)
     _compare_told(found, walk, old, new)
     for before, after in pairs:
-        unit = walk.unit(CHAPTER_UNIT, f"chapters[{before.number}]", None, None)
-        walk.value(unit, (), before.carried, after.carried, UNIT_DEPTH)
+        old_carried, new_carried = (
+            side.carried if found.all_paired else _without_place(side.carried) for side in (before, after)
+        )
+        unit = walk.unit(CHAPTER_UNIT, f"chapters[{before.number}]", old_carried, new_carried)
+        walk.value(unit, (), old_carried, new_carried, UNIT_DEPTH)
         walk.narrative_order(unit, *({event["id"]: event for event in side.told} for side in (before, after)))
     return found
 
