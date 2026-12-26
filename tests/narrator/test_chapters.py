@@ -393,6 +393,7 @@ def test_continuity_carries_active_developments_and_recalls_the_rest() -> None:
         "event_type": "faction.takeover",
         "significance": "campaign_defining",
         "start": QUARTERS[0],
+        "start_basis": "record",
         "end": QUARTERS[1],
         "roles": [{"role": "actor", "entity": {"ref": RESISTANCE["ref"]}}],
     }
@@ -450,6 +451,22 @@ def test_a_development_continues_only_in_the_chapters_where_it_has_a_part() -> N
     assert list(_continuing(plan, 3)) == ["arc"]
     assert [event["id"] for event in _embedded(plan, 1)["continuity"]["earlier"]][:3] == ["idle", "arc", "running"]
     assert (plan.chapters[2].continuing, plan.chapters[3].continuing) == (2, 1)
+
+
+@pytest.mark.parametrize("basis", [None, "record"])
+def test_a_recalled_running_development_takes_the_end_basis_of_its_standing(basis: str | None) -> None:
+    package = _standing_arcs()
+    arc = next(event for event in package["narrative"] if event["id"] == "arc")
+    arc["end_basis"] = "record"  # the whole development's, which the standing's replaces
+    for standing in arc["standings"].values():
+        del standing["end_basis"]
+        if basis is not None:
+            standing["end_basis"] = basis
+
+    plan = _plan(package, _budget(30_000))
+
+    recalled = {event["id"]: event for event in _embedded(plan, 1)["continuity"]["earlier"]}["arc"]
+    assert recalled.get("end_basis") == basis
 
 
 def test_without_standings_a_development_continues_only_in_the_chapter_where_it_ends() -> None:
@@ -730,7 +747,9 @@ def test_a_minimum_interval_cost_sorts_what_is_told_by_how_it_meets_the_span() -
     assert parts["told_here_began_before"] == 0
     # Both have their last constituent here, so both keep their attributes, open or not.
     assert parts["told_earlier"] == _compact([view("open", attributes=True), view("before", attributes=True)]) - 2
-    digest = {key: events["defining"][key] for key in ("id", "event_type", "significance", "start", "end")}
+    digest = {
+        key: events["defining"][key] for key in ("id", "event_type", "significance", "start", "start_basis", "end")
+    }
     digest["roles"] = [{"role": "actor", "entity": {"ref": RESISTANCE["ref"]}}]
     assert parts["recalled_digest"] == _compact([digest]) - 2
     assert parts["situation_reports"] > 0

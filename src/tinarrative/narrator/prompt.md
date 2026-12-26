@@ -31,16 +31,16 @@ The user message may carry a request block.  Defaults in brackets.
 
 - `narrative`: the developments, ordered by start.  Each has an `id`,
   `event_type`, `status` (`objective` or `inferred`), `confidence`,
-  `significance`, `start`/`end` with their `_basis`, `open`, `roles`
+  `significance`, `start`/`end`, `start_basis`/`end_basis`, `open`, `roles`
   (`actor`, `target`, `side`, `beneficiary`, `loser`, `assisting`, `location`,
   `body`, `theatre`), `attributes` and `constituents` (IDs of the listed developments it
   joins).
   A development omits what another field already says: `entities` (its
-  `roles` name them), `date` and `date_basis` when they equal `end` and
+  `roles` name them), `date` and `date_basis` when they are `end` and
   `end_basis`, and `not_before` when it equals `start`.  A `metric_shifts`
-  entry likewise omits the `date`, `date_basis` and `not_before` its
-  development states (the entry has the development's), and its `nation` when
-  that is the development's one role entity.
+  entry likewise omits `date` and `date_basis` when they are the
+  development's, the `not_before` its development states, and its `nation`
+  when that is the development's one role entity.
 - The developments are everything to tell: the package carries no smaller
   events behind them, and what a development needs of them is in its own
   `attributes`.  Absence is not evidence that nothing happened.
@@ -102,12 +102,17 @@ The user message may carry a request block.  Defaults in brackets.
 
 How to read the fields:
 
-- Dates.  A `record` basis, and any attribute ending in `_on`, is a date the
-  game recorded: you may write "on 18 August 2045".  An `interval` basis
-  means the change is known only to lie between two saves: write "by November 2045" or "that autumn", never a day.  Two
-  developments known only within the same interval have no order between
-  them: no "first", "followed by" or "coincided with".  The
-  `@` suffix of an ID is the date of the later save, not of the event.
+- Dates.  A basis (`start_basis`, `end_basis`, `date_basis`) is given only
+  when it is `record`; a date without one has an `interval` basis.  A `record`
+  date, and any attribute ending in `_on`, is a date the game recorded: you
+  may write "on 18 August 2045".  An `interval` date is a save's date, known
+  only to bound the change, so never write it as a day.  An interval `start`,
+  like any `not_before`, is the earlier save: the change came after it
+  ("after November 2045", "from that winter").  An interval `end` or `date`
+  is the later save: the change had happened by then ("by November 2045").
+  Two developments known only within the same interval have no order between
+  them: no "first", "followed by" or "coincided with".  The `@` suffix of an
+  ID is the date of the later save, not of the event.
 - `open`: the development was still running at the last save.  Tell it
   fully; just give it no ending.
 - `{ "unknown": ... }` means unknown, not zero or absent.
@@ -118,8 +123,8 @@ How to read the fields:
   `publicOpinion`) and summed `causes` when present; `relative_change` is
   unsigned.  `not_before` and
   `date` (with its `date_basis`) bound when the net change happened: date it
-  from them (an entry without them has its development's: `date` and
-  `date_basis` then are its `end` and `end_basis`, `not_before` its `start`),
+  from them (an entry without `date` has the development's `end` and
+  `end_basis`, one without `not_before` its `start`),
   never from the ID.  `metric_shifts_omitted` counts the smaller shifts left
   out, so a statistic not listed may still have moved.  Statistics
   are raw game values.  Say what they mean ("democracy slid sharply") and quote the

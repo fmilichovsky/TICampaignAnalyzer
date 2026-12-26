@@ -56,6 +56,12 @@ How long an episode can go quiet before it is over. When an actor's next event o
 it starts a new episode instead of continuing the last one. The gap is measured between gap dates.
 _Avoid_: window (that is a fixed span counted from an episode's start)
 
+**Date basis**:
+How a date in campaign history is known. A _record_ date is one the game wrote down. An _interval_ date is a save's
+date that only bounds the change: an interval start is the earlier save's, so the change came after it, and an
+interval end is the later save's, so the change had happened by then.
+_Avoid_: date precision, date source
+
 **Gap date**:
 The date an event stands at when judging an episode gap or a band hold. For an event dated by its save interval,
 the midpoint of that interval; for a record-dated event, its record date. A narrative member spans its constituents'

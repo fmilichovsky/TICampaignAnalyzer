@@ -36,12 +36,24 @@ MEMBER_OF = "member_of"
 """A member digest's key for the ID of the group it is told inside."""
 CREATED_KEYS = (GDP_BN, OTHER_BODIES, MEMBER_OF)
 """Every key trimming creates rather than keeps. The narrator prompt explains each by name."""
-MEMBER_DIGEST_KEYS = ("id", "event_type", "significance", "start", "start_basis", "end", "roles", "intervals")
+MEMBER_DIGEST_KEYS = (
+    "id",
+    "event_type",
+    "significance",
+    "start",
+    "start_basis",
+    "end",
+    "end_basis",
+    "roles",
+    "intervals",
+)
 """What a member digest keeps, besides ``MEMBER_OF``. It is told in its chapter, so it names who it concerns and
-says how its start is known."""
-RECALLED_DIGEST_KEYS = ("id", "event_type", "significance", "start", "end", "roles")
+says how its start and end are known."""
+RECALLED_DIGEST_KEYS = ("id", "event_type", "significance", "start", "start_basis", "end", "end_basis", "roles")
 """What a recalled digest keeps. It is only referred back to, so its ``roles`` name each entity by ``ref`` alone, the
 glossary giving the name."""
+BASIS_KEYS = ("start_basis", "end_basis", "date_basis")
+"""The date basis keys. The narrator package states one only when it is ``record``; a missing one means ``interval``."""
 ATOMIC_KEYS = ("events", "inferred")
 """The interval keys of a package's atomic events, which no chapter carries (ADR-0035)."""
 UNCARRIED_KEYS = ("constituents",)
@@ -77,6 +89,7 @@ def trim_package(document: dict[str, Any], *, top_economies: int) -> dict[str, A
         event.pop("contributions", None)
     _drop_shift_event_ids(document["narrative"])
     _drop_duplicates(document["narrative"])
+    _drop_interval_bases(document["narrative"])
     _trim_constituents(document["narrative"], {event["id"] for event in events})
     _trim_nations(document["saves"], referenced(events))
     cast = referenced([event.get("roles") for event in document["narrative"]])
@@ -124,7 +137,7 @@ def member_digest(entry: Mapping[str, Any], member_of: str) -> dict[str, Any]:
 
 def recalled_digest(entry: Mapping[str, Any]) -> dict[str, Any]:
     """The digest of the narrative event ``entry``, recalled from an earlier chapter."""
-    digest = {key: entry.get(key) for key in RECALLED_DIGEST_KEYS}
+    digest = {key: entry.get(key) for key in RECALLED_DIGEST_KEYS if key in entry or key not in BASIS_KEYS}
     if digest["roles"]:
         digest["roles"] = [{**role, "entity": {"ref": role["entity"]["ref"]}} for role in digest["roles"]]
     return digest
@@ -248,24 +261,42 @@ def _drop_shift_event_ids(narrative: list[dict[str, Any]]) -> None:
 
 def _drop_duplicates(narrative: list[dict[str, Any]]) -> None:
     """Drop from each narrative event what it states twice: ``entities`` (its roles name them), ``date`` and
-    ``date_basis`` when they equal ``end`` and ``end_basis``, ``not_before`` when it equals ``start``; and from its
-    ``metric_shifts`` entries the ``date``, ``date_basis`` and ``not_before`` the event states, and the ``nation``
-    when it is the event's one role entity. The full report keeps them all."""
+    ``date_basis`` when they are ``end`` and ``end_basis``, ``not_before`` when it equals ``start``; and from its
+    ``metric_shifts`` entries the ``date`` and ``date_basis`` when both are the event's, the ``not_before`` the event
+    states, and the ``nation`` when it is the event's one role entity. A date and its basis go or stay together, so
+    that a missing basis beside a date still means ``interval``. The full report keeps them all."""
     for event in narrative:
         shifts = (event.get("attributes") or {}).get("metric_shifts") or ()
         roles = event.get("roles")
         sole = roles[0]["entity"].get("ref") if isinstance(roles, list) and len(roles) == 1 else None
         for entry in shifts:
-            for key in ("date", "date_basis", "not_before"):
-                if key in event and key in entry and entry[key] == event[key]:
-                    del entry[key]
+            _drop_date(entry, event, "date", "date_basis")
+            if "not_before" in entry and entry["not_before"] == event.get("not_before"):
+                del entry["not_before"]
             nation = entry.get("nation")
             if sole is not None and isinstance(nation, dict) and nation.get("ref") == sole:
                 del entry["nation"]
         event.pop("entities", None)
-        for key, twin in (("date", "end"), ("date_basis", "end_basis"), ("not_before", "start")):
-            if key in event and twin in event and event[key] == event[twin]:
-                del event[key]
+        _drop_date(event, event, "end", "end_basis")
+        if "not_before" in event and "start" in event and event["not_before"] == event["start"]:
+            del event["not_before"]
+
+
+def _drop_date(node: dict[str, Any], event: Mapping[str, Any], date: str, basis: str) -> None:
+    """Drop ``date`` and ``date_basis`` from ``node`` when they are the event's ``date`` and ``basis`` members."""
+    if "date" in node and date in event and (node["date"], node.get("date_basis")) == (event[date], event.get(basis)):
+        del node["date"]
+        node.pop("date_basis", None)
+
+
+def _drop_interval_bases(narrative: list[dict[str, Any]]) -> None:
+    """Drop every ``interval`` date basis from each narrative event, its standings and their ``metric_shifts``."""
+    for event in narrative:
+        for summary in (event, *(event.get("standings") or {}).values()):
+            for node in (summary, *((summary.get("attributes") or {}).get("metric_shifts") or ())):
+                for key in BASIS_KEYS:
+                    if node.get(key) == "interval":
+                        del node[key]
 
 
 def _trim_nations(saves: list[dict[str, Any]], refs: set[str]) -> None:
