@@ -131,7 +131,7 @@ class Principle(Enum):
         "smells-are-triggers",
         "Smells are triggers",
         1,
-        "a0774848b2ac4417",
+        "eee562462f41259d",
     )
 
     A_REASON_OF_ITS_OWN = (

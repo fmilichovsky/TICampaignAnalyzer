@@ -959,9 +959,7 @@ A long event states any short entry that falls inside it, so the entry reads `st
 nothing of its size. The line names the entry, its period and the events with their spans. It cannot be acknowledged
 or silenced. Work it in this order:
 
-1. **Pin the entry** with `where` or a role, if it names a detail those can express. (TODO: an entry takes no `where`
-   until [#1107](https://github.com/fmilichovsky/TICampaignAnalyzer/issues/1107) lands; until then only a role pins
-   it.)
+1. **Pin the entry** with `where` or a role, if it names a detail those can express.
 2. **If the entry is pinned and the smell stands**, the package has no event of the entry's size: file a structural
    finding against the kind.
 3. **If the entry really is the long event**, its period is wrong: correct the period.

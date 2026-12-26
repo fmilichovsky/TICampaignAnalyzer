@@ -171,8 +171,10 @@ raises the case to the dev instead of picking.
   - **Repeats**: the same type on the same concerns at major or above within a short span.
   - **Fragmentation**: several top-level events state one must-tell entry.
   - **Outranked entry**: a must-tell entry sits level with or below unlisted events on the same concerns.
+  - **Broad match**: only events that start before a must-tell entry's period and end after it state the entry.
   - **Flat scores**: a kind's instances all score alike, so the level cannot order them.
   - **Inverted pyramid**: a period holds more events at a level than at the level below.
+  - **Undeclared role**: several parties hold a role in one event, and its kind does not say whether they share it.
 
   The thresholds that raise a smell are settings of the calibration report and not principles.\
   _Avoid_: a smell as the reason of a proposal, clearing smells as a goal, or a cleared smell as proof that a
