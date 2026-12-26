@@ -14,7 +14,7 @@ import pytest
 
 from tests.benchmark_support import synthetic_samples
 from tinarrative import cli
-from tinarrative.benchmarking import package_diff
+from tinarrative.benchmarking import package_diff, package_diff_report
 from tinarrative.benchmarking.declared_kinds import DECLARED_KINDS
 from tinarrative.benchmarking.metrics import COMMENT_LIMIT, measure
 from tinarrative.benchmarking.package_diff import (
@@ -33,6 +33,7 @@ from tinarrative.benchmarking.package_diff_report import (
     VALUE_CHARS,
     excerpt,
     full_diff,
+    problems_of,
     report,
 )
 
@@ -286,6 +287,29 @@ def test_the_fields_still_left_are_named_without_values() -> None:
     assert all(any(name in line for line in lines) for name in names)
 
 
+def test_a_standing_with_other_values_is_no_repeat() -> None:
+    before = {"x": 1, "standings": {save: {"x": 100 + n} for n, save in enumerate(_standings(8))}}
+    after = {"x": 2, "standings": {save: {"x": 500 + n} for n, save in enumerate(_standings(8))}}
+
+    lines = _excerpt(before, after)
+
+    assert "+ standings[2030-01-01T00:00:00].x: 500" in lines
+    assert not any("repeated" in line for line in lines)
+    assert len(lines) <= EXCERPT_LINES
+
+
+def test_a_nested_list_shows_its_first_changed_entry_too() -> None:
+    before, after = (
+        {"outer": [{"ref": "nation:1", "inner": [{"ref": f"region:{n}", "x": value} for n in range(20)]}]}
+        for value in (1, 2)
+    )
+
+    lines = _excerpt(before, after)
+
+    assert len(lines) == 3
+    assert "19 more changed entries of outer[nation:1].inner" in lines[-1]
+
+
 def test_a_long_value_is_shortened_and_the_last_line_says_so() -> None:
     lines = _excerpt({"x": 1}, {"x": "y" * VALUE_CHARS * 2})
 
@@ -312,7 +336,17 @@ def test_an_over_long_comment_cuts_excerpts_and_keeps_every_pattern_row(tmp_path
     assert len(_rows(text)) == len(diff.patterns) == 300
     assert "<details>" in text
     assert "did not fit in a comment" in text
-    assert len(_rows(report(diff, limit=0))) == 300
+
+
+def test_rows_that_just_fit_a_comment_are_no_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    diff = _diff(tmp_path, _many_patterns)
+    rows = report(diff).index("\n### Excerpts")
+
+    for spare in range(0, 400, 7):
+        monkeypatch.setattr(package_diff_report, "COMMENT_LIMIT", rows + spare)
+        text = report(diff)
+        assert len(text) <= rows + spare
+        assert problems_of(diff, text) == []
 
 
 def test_rows_a_comment_cannot_hold_give_the_error_exit_code(

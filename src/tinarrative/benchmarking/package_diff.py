@@ -31,6 +31,10 @@ PACKAGE_UNIT: Final = "(package)"
 """The unit of the envelope's fields outside any list of entries, such as the settings."""
 
 
+WHOLE: Final = "(fields)"
+"""Names a unit itself where a field is named: only the order of its fields is edited there."""
+
+
 class How(StrEnum):
     ADDED = "added"
     REMOVED = "removed"
@@ -84,6 +88,13 @@ class Edit:
     """The steps from the unit to the field; empty for the unit itself, whose fields were reordered."""
     before: Any
     after: Any
+
+    @property
+    def sides(self) -> list[tuple[str, Any]]:
+        """The values the edit has, each behind the sign of its side in a diff."""
+        before = [] if self.how is How.ADDED else [("-", self.before)]
+        after = [] if self.how is How.REMOVED else [("+", self.after)]
+        return [*before, *after]
 
 
 @dataclass(frozen=True)
@@ -227,7 +238,7 @@ class _Walk:
         return unit
 
     def edit(self, unit: Unit, how: How, path: Steps, before: Any, after: Any) -> None:
-        field = _field(unit, path) or "(fields)"
+        field = _field(unit, path) or WHOLE
         self.found.edits.append(Edit(unit, field, how, path, before, after))
 
     def value(self, unit: Unit, path: Steps, before: Any, after: Any, depth: int) -> None:

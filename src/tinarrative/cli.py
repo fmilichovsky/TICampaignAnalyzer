@@ -964,9 +964,7 @@ def _diff_packages(args: argparse.Namespace) -> int:
         print(f"{command}: {error}", file=sys.stderr)
         return EXIT_INPUT_ERROR
     output = cast("Path | None", args.out)
-    report = package_diff_report.report(
-        diff, problems=package_diff.mismatches(diff), run_url=cast("str | None", args.run_url), full=output is not None
-    )
+    report = package_diff_report.report(diff, run_url=cast("str | None", args.run_url), full=output is not None)
     if output is None:
         sys.stdout.write(report)
     else:

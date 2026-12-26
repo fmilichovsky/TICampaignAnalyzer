@@ -215,7 +215,7 @@ beside the report.
 
 - **Edit patterns**: the fields edited in exactly the same narrative events, or the same entries of the rest of the
   package, make one row, the rarest first. A row gives the value when it is the same everywhere (`"campaign_defining"`
-  → `"major"`), the number of edits and events, and the kinds; a kind where only some events follow the pattern is in
+  → `"major"`; a long value is shortened), the number of edits and events, and the kinds; a kind where only some events follow the pattern is in
   bold, as `2 of 82`. In a field, `[]` stands for any list entry and `*` for any ID or date.
 - **Excerpts**: the smallest event of each pattern, with only its edited fields, in at most 12 lines. The last line
   says what was cut. When the comment gets too long, excerpts are left out, never rows.

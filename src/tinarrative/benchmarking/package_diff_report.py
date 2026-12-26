@@ -11,6 +11,7 @@ from typing import Any, Final
 from .metrics import COMMENT_LIMIT
 from .package_diff import (
     PACKAGE,
+    WHOLE,
     Edit,
     How,
     OneSided,
@@ -18,6 +19,7 @@ from .package_diff import (
     Pattern,
     Step,
     StepKind,
+    Steps,
     Unexercised,
     Unit,
     mismatches,
@@ -31,7 +33,7 @@ EXCERPT_LINES: Final = 12
 VALUE_CHARS: Final = 160
 """Longer values are shortened in an excerpt."""
 UNIFORM_CHARS: Final = 60
-"""Longer values are not shown as a pattern's uniform change."""
+"""Longer values are shortened in a pattern row, where they are shown when every edit has the same."""
 _CUT_NOTE_ROOM: Final = 120
 """The characters kept for the line that counts the excerpts left out."""
 
@@ -61,60 +63,72 @@ def _shortened(value: Any) -> tuple[str, bool]:
 
 def _edit_lines(edit: Edit) -> tuple[list[str], int]:
     """An edit as diff lines, and how many of its values were shortened."""
-    path = spelled(edit.path) or "(fields)"
+    path = spelled(edit.path) or WHOLE
     if edit.how is How.REORDERED:
         return [f"  {path}: reordered"], 0
-    sides = [("-", edit.before)] if edit.how is not How.ADDED else []
-    sides += [("+", edit.after)] if edit.how is not How.REMOVED else []
-    values = [(sign, *_shortened(value)) for sign, value in sides]
+    values = [(sign, *_shortened(value)) for sign, value in edit.sides]
     return [f"{sign} {path}: {text}" for sign, text, _ in values], sum(cut for *_, cut in values)
 
 
-def _standing(edit: Edit) -> tuple[str | None, str]:
-    """The standing an edit is in, ``None`` for the event itself, and the field within it."""
-    match edit.path:
-        case (Step(text="standings"), Step(text=save, kind=StepKind.KEY), _, *_):
-            return save, edit.field.removeprefix("standings.*.")
-    return None, edit.field
-
-
 def _without_repeats(edits: Sequence[Edit]) -> tuple[list[Edit], list[str]]:
-    """The edits without those of a standing that repeat an edit of the event itself or of an earlier standing."""
-    seen: dict[tuple[str, How], str | None] = {}
+    """The edits without those of a standing that repeat an edit of the event itself or of an earlier standing: the
+    same place edited from the same value to the same value."""
+    seen = set()
     kept = []
-    repeated: list[str | None] = []
-    for edit in sorted(edits, key=lambda edit: _standing(edit)[0] is not None):
-        save, name = _standing(edit)
-        if save is not None and seen.setdefault((name, edit.how), save) != save:
-            repeated.append(save)
+    repeated = []
+    for edit in sorted(edits, key=lambda edit: _standing(edit) is not None):
+        standing = _standing(edit)
+        within = edit.path if standing is None else edit.path[2:]
+        content = within, edit.how, json_text([edit.before, edit.after])
+        if standing is not None and content in seen:
+            repeated.append(standing)
         else:
-            seen.setdefault((name, edit.how), save)
+            seen.add(content)
             kept.append(edit)
     if not repeated:
         return kept, []
     return kept, [f"{_count(len(repeated), 'edit')} repeated in {_count(len(set(repeated)), 'standing')}"]
 
 
+def _standing(edit: Edit) -> str | None:
+    """The save of the standing an edit is in, ``None`` for the event itself."""
+    match edit.path:
+        case (Step(text="standings"), Step(text=save, kind=StepKind.KEY), *_):
+            return save
+    return None
+
+
 def _first_entries(edits: Sequence[Edit]) -> tuple[list[Edit], list[str]]:
-    """The edits of the first changed entry only, for each list that holds several changed entries."""
-    changed: dict[str, list[str]] = {}
-    kept = []
-    for edit in edits:
-        position = next((index for index, step in enumerate(edit.path) if step.kind is StepKind.ENTRY), None)
-        if position is None:
-            kept.append(edit)
-            continue
-        entry = edit.path[position].text
-        entries = changed.setdefault(spelled(edit.path[:position]), [])
-        if entry not in entries:
-            entries.append(entry)
-        if entry == entries[0]:
-            kept.append(edit)
-    return kept, [
-        f"{_count(len(entries) - 1, 'more changed entry', 'more changed entries')} of {name}"
-        for name, entries in changed.items()
-        if len(entries) > 1
-    ]
+    """The edits of the first changed entry only, for each list that holds several changed entries, outer lists
+    first."""
+    kept = list(edits)
+    notes = []
+    level = 0
+    while any(len(_entry_positions(edit)) > level for edit in kept):
+        changed: dict[Steps, list[Step]] = {}
+        remaining = []
+        for edit in kept:
+            positions = _entry_positions(edit)
+            if len(positions) > level:
+                entry = edit.path[positions[level]]
+                entries = changed.setdefault(edit.path[: positions[level]], [])
+                if entry not in entries:
+                    entries.append(entry)
+                if entry != entries[0]:
+                    continue
+            remaining.append(edit)
+        kept = remaining
+        notes += [
+            f"{_count(len(entries) - 1, 'more changed entry', 'more changed entries')} of {spelled(path)}"
+            for path, entries in changed.items()
+            if len(entries) > 1
+        ]
+        level += 1
+    return kept, notes
+
+
+def _entry_positions(edit: Edit) -> list[int]:
+    return [index for index, step in enumerate(edit.path) if step.kind is StepKind.ENTRY]
 
 
 def excerpt(edits: Sequence[Edit]) -> list[str]:
@@ -163,25 +177,23 @@ def _cut_line(cut: Sequence[str], shortened: int) -> list[str]:
 def report(
     diff: PackageDiff,
     *,
-    problems: Sequence[str] = (),
     run_url: str | None = None,
     full: bool = False,
-    limit: int = COMMENT_LIMIT,
 ) -> str:
-    """The Markdown comment. Past ``limit`` characters excerpts are left out, never a pattern row, so a diff with too
-    many patterns stays over it. ``problems`` are the totals that do not match, and ``full`` says that ``FULL_DIFF``
-    is written beside it."""
-    head = [MARKER, "## Package diff", "", *([f"[View workflow run]({run_url})", ""] if run_url else [])]
+    """The Markdown comment. Past ``COMMENT_LIMIT`` excerpts are left out, never a pattern row, so a diff with too
+    many patterns stays over it. ``full`` says that ``FULL_DIFF`` is written beside it."""
+    problems = mismatches(diff)
+    opening = [MARKER, "## Package diff", "", *([f"[View workflow run]({run_url})", ""] if run_url else [])]
     if problems:
-        head += ["**The totals do not match, so this report is incomplete:**", "", *_bullets(problems), ""]
+        opening += ["**The totals do not match, so this report is incomplete:**", "", *_bullets(problems), ""]
     compared = _count(len(diff.campaigns), "sample campaign")
     sides = f"base {_code(diff.base_label)} and head {_code(diff.head_label)}"
     tail = [*_unexercised(diff.unexercised), *_section("Not compared", _bullets(diff.notes))]
     if not diff.campaigns:
-        return _joined([*head, f"No sample campaign has a `{PACKAGE}` package in both {sides}.", "", *tail])
+        return _joined([*opening, f"No sample campaign has a `{PACKAGE}` package in both {sides}.", "", *tail])
     if diff.identical and not problems:
         same = f"The `{PACKAGE}` packages of {sides} are identical on all {compared} compared."
-        return _joined([*head, same, "", *tail])
+        return _joined([*opening, same, "", *tail])
     numbered = list(enumerate(diff.patterns, start=1))
     totals = Counter((unit.narrative, unit.kind) for campaign in diff.campaigns for unit in campaign.units)
     body = [
@@ -194,8 +206,8 @@ def report(
         *_one_sided(diff),
         *tail,
     ]
-    rows = _joined([*head, *body])
-    return rows + _excerpts(numbered, limit - len(rows))
+    rows = _joined([*opening, *body])
+    return rows + _excerpts(numbered, COMMENT_LIMIT - len(rows))
 
 
 def _joined(lines: Iterable[str]) -> str:
@@ -276,18 +288,18 @@ def _patterns(
 
 def _fields(pattern: Pattern) -> list[str]:
     """Each field with how it is edited, and the values when every edit has the same."""
-    values: dict[tuple[str, How], set[tuple[str, str]]] = defaultdict(set)
+    values: dict[tuple[str, How], set[tuple[str, ...]]] = defaultdict(set)
     for edit in pattern.edits:
-        values[edit.field, edit.how].add((json_text(edit.before), json_text(edit.after)))
+        values[edit.field, edit.how].add(tuple(json_text(value) for _, value in edit.sides))
     described = []
     for name, how in pattern.fields:
         text = f"{_code(name)} {how.value}"
         found = values[name, how]
         if len(found) == 1 and how is not How.REORDERED:
-            before, after = next(iter(found))
-            shown = {How.ADDED: [after], How.REMOVED: [before], How.CHANGED: [before, after]}[how]
-            if all(len(value) <= UNIFORM_CHARS for value in shown):
-                text += f": {' → '.join(map(_code, shown))}"
+            shown = [
+                value if len(value) <= UNIFORM_CHARS else f"{value[:UNIFORM_CHARS]}…" for value in next(iter(found))
+            ]
+            text += f": {' → '.join(map(_code, shown))}"
         described.append(text)
     return described
 
@@ -349,15 +361,14 @@ def _excerpts(numbered: Sequence[tuple[int, Pattern]], room: int) -> str:
             else:
                 left_out.append(number)
                 del blocks[number]
-    if not blocks:
-        opening = "\n### Excerpts\n"
     note = (
         f"\n{_count(len(left_out), 'excerpt')} of {len(numbered):,} did not fit in a comment, "
         f"the first for pattern {left_out[0]}.\n"
         if left_out
         else ""
     )
-    return opening + "".join(blocks.values()) + note
+    text = (opening if blocks else "\n### Excerpts\n") + "".join(blocks.values()) + note
+    return text if blocks or len(text) <= room + len(opening) + _CUT_NOTE_ROOM else ""
 
 
 def _excerpt_block(number: int, pattern: Pattern) -> str:
@@ -381,11 +392,8 @@ def full_diff(diff: PackageDiff) -> str:
             if edit.unit != unit:
                 unit = edit.unit
                 lines.append(f"  {unit.campaign} {unit.name}")
-            path = spelled(edit.path) or "(fields)"
-            if edit.how is not How.ADDED:
-                lines.append(f"- {path}: {json_text(edit.before)}")
-            if edit.how is not How.REMOVED:
-                lines.append(f"+ {path}: {json_text(edit.after)}")
+            path = spelled(edit.path) or WHOLE
+            lines += [f"{sign} {path}: {json_text(value)}" for sign, value in edit.sides]
     for sign, side in (("-", "base"), ("+", "head")):
         only = [
             found
