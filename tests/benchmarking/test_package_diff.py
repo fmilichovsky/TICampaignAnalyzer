@@ -309,6 +309,27 @@ def test_merged_episodes_each_count_and_the_one_left_over_was_absorbed(tmp_path:
     assert "absorbed by `c.realignment/nation:1@2030-01-01T00:00:00` (major)" in report(diff)
 
 
+def test_an_episode_absorbed_by_one_whose_dates_stay_was_merged(tmp_path: Path) -> None:
+    kept = _realignment("2030", "2036", constituents=["a"])
+    absorbed = _realignment("2032", "2033", constituents=["b"])
+    before = [kept, absorbed]
+    after = [{**kept, "constituents": ["a", "b"]}]
+
+    diff = _episodes_diff(tmp_path, before, after, full=[], base_full=before)
+
+    assert _outcomes(diff) == [Outcome.SAME, Outcome.MERGED]
+    assert mismatches(diff) == []
+
+
+def test_one_merge_is_one_example_with_its_parts_in_date_order(tmp_path: Path) -> None:
+    first, second = _realignment("2030", "2032"), _realignment("2033", "2036", score=0.9)
+
+    text = report(_episodes_diff(tmp_path, [first, second], [_realignment("2030", "2036")], full=[]))
+
+    shown = [line.split()[-3] for line in re.findall(r"^.*20\d\d-01 to .*$", text, re.MULTILINE)]
+    assert shown == ["2030-01", "2033-01", "2030-01"]
+
+
 def test_moved_dates_re_identify_the_event_and_its_edits_count(tmp_path: Path) -> None:
     diff = _episodes_diff(tmp_path, [_realignment("2030", "2036", x=1)], [_realignment("2031", "2036", x=2)], full=[])
 
@@ -386,9 +407,9 @@ def test_every_event_that_left_says_where_it_went(tmp_path: Path) -> None:
     assert went[1] is not None
     assert went[1].to == union
     text = report(diff)
-    assert "1 fell below the level, 1 absorbed by another event, 1 no longer exists" in text
+    assert "1 below the level, 1 absorbed by another event, 1 no longer exists" in text
     lines = full_diff(diff)
-    assert f"{lower['id']}: fell below the level (minor)" in lines
+    assert f"{lower['id']}: below the level (minor)" in lines
     assert f"{absorbed['id']}: absorbed by {union['id']} (major)" in lines
     assert f"{gone['id']}: no longer exists" in lines
 
@@ -433,6 +454,7 @@ def test_episode_examples_give_way_to_the_pattern_rows(tmp_path: Path, monkeypat
 
     assert "same episode, different dates" in text
     assert "→  2031-01" not in text
+    assert "examples did not fit in a comment" in text
     assert problems_of(diff, text) == []
 
 

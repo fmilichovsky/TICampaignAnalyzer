@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from enum import Enum, StrEnum
 from typing import Any
@@ -52,7 +52,8 @@ class Episodes:
 
 
 class Fate(StrEnum):
-    BELOW = "fell below the level"
+    BELOW = "below the level"
+    """It fell there, or was there already and is no longer listed as a member of an event in the package."""
     ABSORBED = "absorbed by another event"
     GONE = "no longer exists"
 
@@ -67,7 +68,8 @@ class Left:
 
 
 def _row(event: Event, kinds: Kinds) -> dict[str, Any]:
-    """``event`` as ``match_events`` reads one."""
+    """``event`` under the names ``match_events`` reads: ``concerns`` is what it centers on, and ``window`` what the
+    other event's span must meet."""
     roles: dict[str, list[str]] = defaultdict(list)
     for held in event.get("roles") or []:
         roles[held["role"]].append(held["entity"]["ref"])
@@ -190,6 +192,22 @@ def fates(
             if constituent not in cited_before[event["id"]]:
                 citing[constituent].append(event)
     return {event["id"]: _fate(by_id[event["id"]], listed, citing) for event in left}
+
+
+def with_absorbed(episodes: Episodes, went: Mapping[str, Left], package: Iterable[str]) -> Episodes:
+    """``episodes`` where one that seemed gone, but was absorbed by an event of its own type in the ``package``, was
+    merged. Only the fates tell: an absorbing event that keeps its dates looks as if nothing joined it."""
+    listed = set(package)
+
+    def settled(episode: Episode) -> Episode:
+        left = went.get(episode.event["id"])
+        if episode.outcome is not Outcome.GONE or left is None or left.fate is not Fate.ABSORBED or left.to is None:
+            return episode
+        if left.to["event_type"] != episode.event["event_type"] or left.to["id"] not in listed:
+            return episode
+        return replace(episode, outcome=Outcome.MERGED, after=(left.to,))
+
+    return replace(episodes, of_base=tuple(map(settled, episodes.of_base)))
 
 
 def _fate(episode: Episode, listed: set[str], citing: Mapping[str, Sequence[Event]]) -> Left:

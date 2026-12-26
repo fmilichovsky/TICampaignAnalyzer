@@ -221,15 +221,14 @@ beside the report.
   base's events; `new` counts the head's events that continue none of them.
 
   ```text
-  nation.expansion: 19 → 20 episodes
-     13  same dates
-      3  split into several
-      1  same episode, different dates
-      2  gone
+  nation.expansion: 10 → 11 episodes
+      7  same dates
+      2  split into several
+      1  gone
 
-    China  2037-05 to 2044-02, 56 regions
-        →  2037-05 to 2039-09, 32 regions
-        →  2040-02 to 2044-02, 24 regions
+    Atlantis  2030-01 to 2036-01, 12 regions
+           →  2030-01 to 2032-01, 8 regions
+           →  2033-01 to 2036-01, 4 regions
   ```
 
 - **Edit patterns**: the fields edited in exactly the same narrative events, or the same entries of the rest of the
@@ -240,8 +239,9 @@ beside the report.
 - **Excerpts**: the smallest event of each pattern, with only its edited fields, in at most 12 lines. The last line
   says what was cut. When the comment gets too long, the examples of the episodes and then excerpts are left out, never rows.
 - **Narrative events only at base** or **only at head**: a count per kind and one example. For the events only at
-  base, the report says how many fell below the `major` level, were absorbed by another event, or no longer exist;
-  `full.diff` says it for each event. This needs the `trivial-all` run at head, and at base too to recognize an event
+  base, the report says how many are below the `major` level, were absorbed by another event, or no longer exist;
+  `full.diff` says it for each event. An event below the level may have been there at base too, listed only as a
+  member of another event. This needs the `trivial-all` run at head, and at base too to recognize an event
   absorbed by one of another kind.
 - **Kinds not exercised by the samples**: the kinds head adds or declares differently that have no event in any
   sample, or only events left out of the `major` package. A change made only in code, such as in a narrative rule, a

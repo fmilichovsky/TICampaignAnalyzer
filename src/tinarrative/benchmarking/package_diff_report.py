@@ -304,6 +304,8 @@ def _episodes(diff: PackageDiff, *, examples: int = EXAMPLES) -> list[str]:
         for episode, left in _telling(episodes)[:examples]:
             lines += ["", *_example_episode(episode, left, diff.kinds)]
         lines += ["```", ""]
+    if lines and not examples:
+        lines += ["The examples did not fit in a comment.", ""]
     return _section("Episodes that split, merged, moved or left", lines[:-1])
 
 
@@ -313,13 +315,17 @@ def _telling(episodes: Sequence[tuple[Episode, Left | None]]) -> list[tuple[Epis
     for order, outcome in enumerate((Outcome.SPLIT, Outcome.MERGED, Outcome.MOVED, Outcome.GONE)):
         found = [item for item in episodes if item[0].outcome is outcome]
         found.sort(key=lambda item: prominence(item[0].event), reverse=True)
+        if outcome is Outcome.MERGED:  # every part of a merge is an episode, and one of them shows it whole
+            found = list({id(item[0].after[0]): item for item in reversed(found)}.values())
+            found.reverse()
         ranked += [(place, order, item) for place, item in enumerate(found)]
     return [item for *_, item in sorted(ranked, key=lambda entry: entry[:2])]
 
 
 def _example_episode(episode: Episode, left: Left | None, kinds: Kinds) -> list[str]:
     name = ", ".join(center(episode.event, kinds)) or episode.event["id"]
-    before = [_told(event) for event in (episode.event, *episode.merged_with)]
+    parts = sorted((episode.event, *episode.merged_with), key=lambda event: (str(event.get("start")), event["id"]))
+    before = [_told(event) for event in parts]
     after = [_told(event) for event in episode.after]
     if not after:
         after = [_went(left, code=False) if left is not None else "gone"]
@@ -426,14 +432,17 @@ def _one_sided(diff: PackageDiff) -> list[str]:
         by_kind: dict[str, list[OneSided]] = defaultdict(list)
         for found in only:
             by_kind[found.event["event_type"]].append(found)
-        went = title == "base" and any(found.left is not None for found in only)
+        fates_known = title == "base" and any(found.left is not None for found in only)
         rows = [
-            f"| {_code(kind)} | {len(events):,} | {_example(events)} |{f' {_fates(events)} |' if went else ''}"
+            f"| {_code(kind)} | {len(events):,} | {_example(events)} |{f' {_fates(events)} |' if fates_known else ''}"
             for kind, events in sorted(by_kind.items(), key=lambda item: (len(item[1]), item[0]))
         ]
         if rows:
             heads = "| Kind | Events | Example |", "| --- | ---: | --- |"
-            table = [*(f"{head}{more}" for head, more in zip(heads, _FATES if went else ("", ""), strict=True)), *rows]
+            table = [
+                *(f"{head}{more}" for head, more in zip(heads, _FATE_COLUMN if fates_known else ("", ""), strict=True)),
+                *rows,
+            ]
             lines += _section(f"Narrative events only at {title}", table)
     return lines
 
@@ -445,7 +454,7 @@ def _example(events: Sequence[OneSided]) -> str:
     return f"{_code(shortest.campaign)} {_code(shortest.event['id'])}{f' ({level})' if level else ''}{went}"
 
 
-_FATES: Final = (" What happened to them |", " --- |")
+_FATE_COLUMN: Final = (" What happened to them |", " --- |")
 
 
 def _fates(events: Sequence[OneSided]) -> str:

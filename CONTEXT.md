@@ -619,9 +619,15 @@ _Avoid_: size chart, budget chart, report (the report is the comparison's Markdo
 
 **Package diff**:
 How the narrator package of the sample campaigns differs between two revisions: its edits, grouped by edit pattern,
-and the narrative events only one side has. It shows how the content changes, not how much its size does.
+what became of each kind's episodes, and the narrative events only one side has. It shows how the content changes,
+not how much its size does.
 _Avoid_: digest (a digest is a narrative event), package metrics (those are sizes), calibration evidence (that is what
 crosses the package level and the must-tell verdicts)
+
+**Re-identified event**:
+One narrative event under two IDs in a package diff, because its ID holds a date that moved. Both have the same type,
+center on the same entities and overlap in time.
+_Avoid_: renamed event, matched event (that includes the events that keep their ID)
 
 **Edit**:
 One field that a package diff finds added, removed or changed in something both revisions have, such as a narrative

@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Final, NamedTuple
 
 from .declared_kinds import DECLARED_KINDS, changed_kinds
-from .package_episodes import Episodes, Kinds, Left, fates, follow, reidentified
+from .package_episodes import Episodes, Kinds, Left, fates, follow, reidentified, with_absorbed
 
 PACKAGE: Final = "major"
 """The ``events`` run compared: the package ``narrate`` builds by default."""
@@ -480,7 +480,10 @@ def diff_measurements(base: Path, head: Path) -> PackageDiff:
             notes.append(f"`{name}` is not compared: {' and '.join(lacking)}.")
         else:
             compared = compare_packages(name, packages[0], packages[1], kinds)
-            if compared.only_base and not _say_where_they_went(compared, packages, paths, kinds):
+            full = [path.with_name(f"{FULL_PACKAGE}.json") for path in paths]
+            if compared.only_base and full[1].is_file():
+                compared = _with_fates(compared, packages, full, kinds)
+            elif compared.only_base:
                 notes.append(
                     f"Where the events that left `{name}` went is unknown: head lacks its `{FULL_PACKAGE}` package."
                 )
@@ -503,21 +506,21 @@ def _declared(sides: Sequence[Path]) -> list[dict[str, Any] | None]:
     return [_read(path) if path.is_file() else None for path in paths]
 
 
-def _say_where_they_went(
-    compared: Compared, packages: Sequence[Mapping[str, Any]], paths: Sequence[Path], kinds: Kinds
-) -> bool:
-    """Set where each event that left the package went, from the full package beside head's; false without one. The
-    base's own full package, if any, only adds what the events that left were built from."""
-    base_path, head_path = (path.with_name(f"{FULL_PACKAGE}.json") for path in paths)
-    if not head_path.is_file():
-        return False
-    base = _read(base_path) if base_path.is_file() else packages[0]
+def _with_fates(
+    compared: Compared, packages: Sequence[Mapping[str, Any]], full: Sequence[Path], kinds: Kinds
+) -> Compared:
+    """``compared`` with where each event that left the package went, read from head's ``full`` package. The base's,
+    if any, only adds what the events that left were built from."""
+    base = _read(full[0]) if full[0].is_file() else packages[0]
     listed = [event["id"] for event in packages[1]["narrative"]]
     left = [found.event for found in compared.only_base]
     known = {event["id"]: event for package in (packages[0], base) for event in package["narrative"]}
-    went = fates(left, list(known.values()), _read(head_path)["narrative"], listed, kinds)
-    compared.only_base = [replace(found, left=went[found.event["id"]]) for found in compared.only_base]
-    return True
+    went = fates(left, list(known.values()), _read(full[1])["narrative"], listed, kinds)
+    return replace(
+        compared,
+        only_base=[replace(found, left=went[found.event["id"]]) for found in compared.only_base],
+        episodes=with_absorbed(compared.episodes, went, listed),
+    )
 
 
 def _unexercised(
