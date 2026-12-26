@@ -13,7 +13,7 @@ from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.declaration import Declaration, Given, Printing, Shared, Traits
 from tinarrative.benchmarking.calibration.readout import restated_text
 from tinarrative.benchmarking.calibration.replay import (
-    ReplayState,
+    CalibrationState,
     code_scaling,
     restated_reason,
     scaling_order,
@@ -73,7 +73,7 @@ def distribution_view(
     index: Mapping[str, Any],
     tables: Tables,
     drafts: Tables | None,
-    state: ReplayState,
+    state: CalibrationState,
     *,
     non_standard: Mapping[str, Sequence[str]],
     include_non_standard: bool = False,

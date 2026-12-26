@@ -22,8 +22,8 @@ from tinarrative.benchmarking.calibration.declaration import Declaration, Given,
 from tinarrative.benchmarking.calibration.must_tell import CampaignNames, event_date
 from tinarrative.benchmarking.calibration.readout import reason_text
 from tinarrative.benchmarking.calibration.replay import (
+    CalibrationState,
     Replay,
-    ReplayState,
     replayed_reason,
     type_scaling,
 )
@@ -50,7 +50,7 @@ class _Named(NamedTuple):
 
 
 def _decided(
-    index: Mapping[str, Any], state: ReplayState, row: Mapping[str, Any], by: str, named: _Named, period: str
+    index: Mapping[str, Any], state: CalibrationState, row: Mapping[str, Any], by: str, named: _Named, period: str
 ) -> dict[str, Any]:
     """What set the row's level: a cited event, a context rule that names trivial, its own share (with its scaling
     and shares) or, with nothing to scale, its base level."""
@@ -71,7 +71,7 @@ def _decided(
 def events_view(
     index: Mapping[str, Any],
     tables: Tables,
-    state: ReplayState,
+    state: CalibrationState,
     result: Replay,
     baseline: Replay,
     counted: Mapping[str, tuple[Counted, CampaignPeriods]],

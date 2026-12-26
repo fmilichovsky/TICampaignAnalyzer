@@ -22,7 +22,7 @@ from tinarrative.benchmarking.calibration.coverage import Tables
 from tinarrative.benchmarking.calibration.crowding import Placement
 from tinarrative.benchmarking.calibration.must_tell import MustTellInputs, MustTellReading, must_tell_reading
 from tinarrative.benchmarking.calibration.periods import SpanSettings
-from tinarrative.benchmarking.calibration.replay import Replay, ReplayState, default_state, replay
+from tinarrative.benchmarking.calibration.replay import CalibrationState, Replay, default_state, replay
 from tinarrative.benchmarking.calibration.themes import Theme, ThemeFile
 
 NationSaves = Mapping[str, Sequence[Mapping[str, Any]]]
@@ -138,7 +138,7 @@ class Shared:
         index: Mapping[str, Any],
         tables: Tables,
         drafts: Tables | None,
-        state: ReplayState,
+        state: CalibrationState,
         *,
         period: str | None,
         settings: SpanSettings | None,
@@ -155,12 +155,12 @@ class Shared:
         self.sources = sources
 
     @cached_property
-    def tried(self) -> ReplayState:
+    def tried(self) -> CalibrationState:
         """The replayed state over every type, its focus dropped."""
         return replace(self.state, types=(), focus=None)
 
     @cached_property
-    def code(self) -> ReplayState:
+    def code(self) -> CalibrationState:
         """The code's state on the same campaigns, listing atomic rows as the tried state does."""
         return replace(default_state(self.index), campaigns=self.state.campaigns, atomic=self.state.atomic)
 

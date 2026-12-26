@@ -19,8 +19,8 @@ from tinarrative.benchmarking.calibration.readout import (
     snippet,
 )
 from tinarrative.benchmarking.calibration.replay import (
-    ReplayState,
-    ReplayStateError,
+    CalibrationState,
+    CalibrationStateError,
     default_state,
     encode_state,
     load,
@@ -37,7 +37,7 @@ CODE = default_state(INDEX)
 POWER = CODE.rises["power"]
 
 ATOMIC = replace(CODE, atomic=True)
-STATES: dict[str, ReplayState] = {
+STATES: dict[str, CalibrationState] = {
     "code": ATOMIC,
     "lower": replace(ATOMIC, rises={**CODE.rises, "power": POWER * 10**-0.2, "faction": 1e-7}),
     "free": replace(ATOMIC, campaigns=("beta",), types=("atomic.thing",)),
@@ -288,7 +288,7 @@ def test_flags_override_the_state_and_accumulate() -> None:
     ],
 )
 def test_invalid_flags_fail_with_a_clear_error(flags: dict[str, Any], message: str) -> None:
-    with pytest.raises(ReplayStateError, match=re.escape(message)):
+    with pytest.raises(CalibrationStateError, match=re.escape(message)):
         override_state(CODE, INDEX, **flags)
 
 

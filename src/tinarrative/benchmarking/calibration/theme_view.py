@@ -14,7 +14,7 @@ from tinarrative.benchmarking.calibration.declaration import Declaration, Given,
 from tinarrative.benchmarking.calibration.events_view import reason_of
 from tinarrative.benchmarking.calibration.must_tell import entry_text
 from tinarrative.benchmarking.calibration.period_view import period_view
-from tinarrative.benchmarking.calibration.replay import ReplayState, type_scaling
+from tinarrative.benchmarking.calibration.replay import CalibrationState, type_scaling
 from tinarrative.benchmarking.calibration.themes import Theme
 
 NOTE: Final = (
@@ -27,7 +27,7 @@ _LEVEL_NAMES: Final = {"campaign_defining": "defining"}
 def theme_view(
     index: Mapping[str, Any],
     tables: Tables,
-    state: ReplayState,
+    state: CalibrationState,
     themes: Sequence[Theme],
     *,
     campaigns: Sequence[str],
@@ -62,7 +62,7 @@ def theme_view(
 
 def _type(
     index: Mapping[str, Any],
-    state: ReplayState,
+    state: CalibrationState,
     event_type: str,
     covered: Mapping[str, Mapping[str, Any]],
     tables: Tables,
