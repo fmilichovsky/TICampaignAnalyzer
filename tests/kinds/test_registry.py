@@ -58,7 +58,8 @@ def test_every_geopolitics_nation_nuclear_and_scaled_space_kind_declares_its_sha
         event_type for rule in geopolitical_rules(GeopoliticsSettings()) for event_type in rule.emitted_types
     }
     assert all(KINDS[event_type].base is not None for event_type in geopolitical)
-    unscaled = {"faction.consolidation"}  # no government changes, whatever the nation's size
+    # A consolidation changes no government, whatever the nation's size; the other two retell an independence.
+    unscaled = {"faction.consolidation", "nation.release", "nation.breakaway"}
     assert all(KINDS[event_type].share is not None for event_type in geopolitical - unscaled)
     assert all(KINDS[event_type].share is None for event_type in unscaled)
     measured = {event_type for event_type, kind in KINDS.items() if kind.narrative and kind.share is not None}

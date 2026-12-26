@@ -432,7 +432,9 @@ INDEPENDENCE = EventKind(
     share=ShareOf.TERRITORY,
     scaling=Scaling.POPULATION,
     base=Significance.MAJOR,
-    reason=UNEXAMINED,
+    reason=Reason(
+        Principle.THE_ORDINARY_INSTANCE, "a people gaining a state of its own, a new name on the map", revision=1
+    ),
 )
 UNIFICATION = EventKind(
     "nation.unification",
@@ -635,16 +637,17 @@ MERGER = EventKind(
 _INDEPENDENCE = frozenset({"parents", "releasing_nation", "executive_faction", "metric_shifts"})
 _FOUNDING = frozenset({"claims"})
 """The regions a nation was formed claiming: its claims changes while it held no regions, up to its independence."""
-# Trivial: the independence or claims change they cite sets their level.
 RELEASE = EventKind(
     "nation.release",
     _release,
     required=_INDEPENDENCE,
     optional=_FOUNDING,
     base=Significance.TRIVIAL,
-    reason=UNEXAMINED,
-    share=ShareOf.INDEPENDENT_NATION,
-    scaling=Scaling.POWER,
+    reason=Reason(
+        Principle.ONE_JUDGE_PER_FACT,
+        "it retells the independence it cites, with the releasing nation and the founding claims",
+        revision=1,
+    ),
     narrative=True,
 )
 BREAKAWAY = EventKind(
@@ -653,9 +656,11 @@ BREAKAWAY = EventKind(
     required=_INDEPENDENCE,
     optional=_FOUNDING,
     base=Significance.TRIVIAL,
-    reason=UNEXAMINED,
-    share=ShareOf.INDEPENDENT_NATION,
-    scaling=Scaling.POWER,
+    reason=Reason(
+        Principle.ONE_JUDGE_PER_FACT,
+        "it retells the independence it cites, with the parents left behind and the founding claims",
+        revision=1,
+    ),
     split_roles=frozenset({Role.TARGET}),
     narrative=True,
 )

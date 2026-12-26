@@ -8,7 +8,6 @@ from dataclasses import replace
 import pytest
 
 from tests.narrative.support import (
-    MICRO_SCALE,
     aggregated,
     atomic,
     faction,
@@ -2082,26 +2081,13 @@ def test_a_breakaway_is_open_while_the_window_from_its_midpoint_reaches_the_last
     assert breakaway.open is is_open
 
 
-def test_a_release_is_scaled_by_the_new_nations_power_share_read_after_it_appeared() -> None:
-    def release(weight: float) -> Event:
-        situations = [powers(K0, (NORTH, 500.0)), powers(K1, (NORTH, 400.0), (EAST, weight)), powers(K2)]
-        return only(built([independence(K1, True)], situations), "nation.release")
+@pytest.mark.parametrize(("released", "event_type"), [(True, "nation.release"), (False, "nation.breakaway")])
+def test_a_release_or_breakaway_takes_the_score_of_the_independence_it_cites(released: bool, event_type: str) -> None:
+    cited = independence(K1, released)
 
-    large, micro = release(100.0), release(0.1)
+    wrapper = only(built([cited], plain(K0, K1, K2)), event_type)
 
-    assert large.significance_basis is not None and micro.significance_basis is not None
-    assert large.significance_basis.entities == (EAST,) and large.significance_basis.share == pytest.approx(0.1)
-    assert large.significance_basis.scale > 0 and micro.significance_basis.scale == MICRO_SCALE
-    assert large.score == micro.score == Significance.MAJOR.base  # the independence it cites sets the floor
-
-
-def test_a_breakaway_is_scaled_by_the_power_share_of_the_nation_that_broke_away() -> None:
-    situations = [powers(K0, (NORTH, 500.0)), powers(K1, (NORTH, 400.0), (EAST, 100.0)), powers(K2)]
-
-    breakaway = only(built([independence(K1, False)], situations), "nation.breakaway")
-
-    assert breakaway.significance_basis is not None
-    assert (breakaway.significance_basis.entities, breakaway.significance_basis.share) == ((EAST,), pytest.approx(0.1))
+    assert wrapper.score == cited.score
 
 
 # --- nation.claims_declared --------------------------------------------------------------------------------------
