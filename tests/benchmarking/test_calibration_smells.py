@@ -14,6 +14,7 @@ from tests.benchmarking.test_calibration_must_tell import event, index_of
 from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
 from tinarrative.benchmarking.calibration.must_tell import MustTellInputs, parse_list, shift_months
+from tinarrative.benchmarking.calibration.replay import CalibrationTable
 from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS, SMELL_THRESHOLDS
 from tinarrative.benchmarking.calibration.state import StateFlags, default_state, report_state
 from tinarrative.benchmarking.calibration.themes import Theme
@@ -54,7 +55,7 @@ def views(
     tables = {"c": rows}
     state = report_state(None, StateFlags(type_bases=list(bases), types=list(types)), index)
     if themes:
-        state = themed_state(state, themes, tables)
+        state = themed_state(state, themes, CalibrationTable(index, tables))
     lists = MustTellInputs(lists={"c": None if text is None else parse_list(text, "c")})
     kwargs.setdefault("period", "year")
     return calibration_document(index, tables, None, state, views=("smells",), must_tell=lists, **kwargs)

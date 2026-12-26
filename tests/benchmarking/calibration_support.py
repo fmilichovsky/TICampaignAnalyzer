@@ -17,7 +17,7 @@ from tinarrative.benchmarking.calibration.declaration import NationSaves, Source
 from tinarrative.benchmarking.calibration.drafts import ROW_PREFIX, DraftShare, draft_row_id
 from tinarrative.benchmarking.calibration.must_tell import MustTellInputs
 from tinarrative.benchmarking.calibration.periods import SpanSettings
-from tinarrative.benchmarking.calibration.replay import replay
+from tinarrative.benchmarking.calibration.replay import CalibrationTable, replay
 from tinarrative.benchmarking.calibration.state import CalibrationState, default_state
 from tinarrative.benchmarking.calibration.table import (
     KindEntry,
@@ -597,4 +597,5 @@ def calibration_request(
         tiers=[tier.replace(" ", "-") for tier in tiers],
         **flags,
     )
-    return parse_request(given, index, tables, drafts, state, sources=sources, settings=settings)
+    table = CalibrationTable(index, tables, drafts or {})
+    return parse_request(given, table, state, sources=sources, settings=settings)

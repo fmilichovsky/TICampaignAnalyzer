@@ -9,7 +9,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from tinarrative.benchmarking.calibration.declaration import Declaration, Printing, Shared, Traits, no_options
-from tinarrative.benchmarking.calibration.replay import Replay
+from tinarrative.benchmarking.calibration.replay import CalibrationTable, Replay
 from tinarrative.benchmarking.calibration.state import (
     LEVELS,
     TIER_NAMES,
@@ -18,26 +18,23 @@ from tinarrative.benchmarking.calibration.state import (
     adjustments_of,
     switched_adjustments,
 )
-from tinarrative.benchmarking.calibration.table import Index, Tables
 
 
-def place_view(
-    index: Index, tables: Tables, state: CalibrationState, result: Replay, baseline: Replay
-) -> dict[str, Any]:
+def place_view(table: CalibrationTable, state: CalibrationState, result: Replay, baseline: Replay) -> dict[str, Any]:
     """Per event type with a place reading and a body adjustment, declared by its kind or tried in ``state``, sorted
     by type: the adjustment at ``state`` (``None`` for one tried away) and as its kind declares, and per campaign the
     count of its rows no theatre places, and per tier its rows hold, in tier order, their count, the levels the
     adjustment moves them by and their levels at ``state`` and at the code's. A type ``moves_every_event`` when every
     placed row of it, in every campaign, sits at a tier the adjustment names. A type filter of ``state`` narrows the
     types."""
-    kinds = index["kinds"]
+    kinds = table.index["kinds"]
     declared = {
         event_type: kind["body_adjustment"]
         for event_type, kind in kinds.items()
         if kind.get("body_adjustment") is not None
     }
-    tried = switched_adjustments(state, index)
-    at_state = adjustments_of(state, index)
+    tried = switched_adjustments(state, table.index)
+    at_state = adjustments_of(state, table.index)
     wanted = frozenset(state.types)
     types: dict[str, Any] = {}
     for event_type in sorted({*declared, *tried}):
@@ -45,7 +42,7 @@ def place_view(
             continue
         found = at_state.get(event_type)
         campaigns = {
-            name: _campaign(tables[name], event_type, found, result, baseline, name) for name in state.campaigns
+            name: _campaign(table.rows[name], event_type, found, result, baseline, name) for name in state.campaigns
         }
         placed = [tier for campaign in campaigns.values() for tier in campaign["tiers"]]
         types[event_type] = {
@@ -165,7 +162,7 @@ def place_changes(old: Mapping[str, Any], new: Mapping[str, Any]) -> Sequence[st
 
 
 def _build(shared: Shared, options: None) -> dict[str, Any]:
-    return place_view(shared.index, shared.tables, shared.state, shared.result, shared.baseline)
+    return place_view(shared.table, shared.state, shared.result, shared.baseline)
 
 
 def _render(view: Mapping[str, Any], printing: Printing) -> list[str]:

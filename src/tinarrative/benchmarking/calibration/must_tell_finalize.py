@@ -13,6 +13,7 @@ import tomlkit
 from tomlkit.items import AoT, Array, Table
 
 from tinarrative.benchmarking.calibration.must_tell import MUST_TELL_FILE, MustTellError, MustTellInputs, parse_list
+from tinarrative.benchmarking.calibration.replay import CalibrationTable
 from tinarrative.benchmarking.calibration.state import CalibrationState
 from tinarrative.benchmarking.calibration.table import Index, Tables
 from tinarrative.benchmarking.calibration.views import Request, Sources, document
@@ -42,7 +43,8 @@ def list_reader(
 
     def read(text: str) -> Mapping[str, Any]:
         listed = replace(inputs, lists={campaign: parse_list(text, campaign)})
-        request = Request(index, tables, drafts, state, ("must-tell",), sources=Sources(must_tell=lambda: listed))
+        table = CalibrationTable(index, tables, drafts or {})
+        request = Request(table, state, ("must-tell",), sources=Sources(must_tell=lambda: listed))
         found: Mapping[str, Any] = document(request)["views"]["must-tell"]["campaigns"][campaign]
         return found
 

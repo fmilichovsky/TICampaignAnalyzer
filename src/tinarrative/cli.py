@@ -1276,9 +1276,7 @@ def _run_benchmark_calibrate(args: argparse.Namespace) -> int:
                 include_atomic=bool(args.include_atomic),
                 one_line=bool(args.one_line),
             ),
-            table.index,
-            table.rows,
-            table.drafts,
+            table,
             state,
             sources=sources,
         )

@@ -12,8 +12,7 @@ from typing import Any, Final
 
 from tinarrative.benchmarking.calibration.counting import Cell, cell_text, row_tiers
 from tinarrative.benchmarking.calibration.declaration import Declaration, Printing, Shared, Traits, no_options
-from tinarrative.benchmarking.calibration.replay import CampaignResult, Replay
-from tinarrative.benchmarking.calibration.table import Index, Tables
+from tinarrative.benchmarking.calibration.replay import CalibrationTable, CampaignResult, Replay
 
 _STATES: Final = ("replay", "code")
 """The two states a view counts at, in ``Cell`` order."""
@@ -45,8 +44,7 @@ def _state_cell(counts: Counter[str]) -> Cell:
 
 
 def deciders_view(
-    index: Index,
-    tables: Tables,
+    table: CalibrationTable,
     campaigns: Sequence[str],
     result: Replay,
     baseline: Replay,
@@ -58,11 +56,11 @@ def deciders_view(
     found: dict[str, dict[str, _Decides]] = {}
     for state, replayed in zip(_STATES, (result, baseline), strict=True):
         for name in campaigns:
-            rows = tables[name]
+            rows = table.rows[name]
             campaign = replayed["campaigns"][name]
             type_of = {row["id"]: row["type"] for row in rows}
             decided = {event["id"]: event["decided_by"] for event in campaign["events"]}
-            for row in _deciding_rows(rows, row_tiers(index, rows, campaign)):
+            for row in _deciding_rows(rows, row_tiers(table, name, campaign)):
                 by = decided[row["id"]]
                 own = found.setdefault(row["type"], {}).setdefault(name, _Decides())
                 if by == row["id"]:
@@ -130,11 +128,7 @@ def render_deciders(types: Mapping[str, Any]) -> list[str]:
 
 
 def _build(shared: Shared, options: None) -> dict[str, Any]:
-    return {
-        "types": deciders_view(
-            shared.index, shared.tables, shared.state.campaigns, shared.result, shared.baseline, shared.types
-        )
-    }
+    return {"types": deciders_view(shared.table, shared.state.campaigns, shared.result, shared.baseline, shared.types)}
 
 
 def _render(view: Mapping[str, Any], printing: Printing) -> list[str]:

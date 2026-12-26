@@ -12,6 +12,7 @@ from tests.benchmarking.calibration_support import FIRST, GROUP, MEMBER, SECOND,
 from tests.benchmarking.test_calibration_must_tell import JAPAN, LIST, index_of, inputs, table
 from tests.fixtures import FIXTURES_ROOT
 from tests.golden import AssertGolden
+from tinarrative.benchmarking.calibration.replay import CalibrationTable
 from tinarrative.benchmarking.calibration.state import StateFlags, default_state, report_state
 from tinarrative.benchmarking.calibration.themes import Theme, ThemeFile, ThemesError, select_themes
 from tinarrative.benchmarking.calibration.views import ViewError, render_views, themed_state
@@ -60,12 +61,12 @@ def test_the_filter_is_the_themes_types_present_in_the_rows_narrowed_by_the_type
     index = index_of(rows)
     state = default_state(index)
 
-    both = themed_state(state, (BLOCS, WARS), {"c": rows})
+    both = themed_state(state, (BLOCS, WARS), CalibrationTable(index, {"c": rows}))
     assert both.types == tuple(sorted({FIRST, SECOND, MEMBER, THIRD}))
     # A type of the theme no row has is no filter entry: the replay would refuse it.
     assert "nation.nothing" not in both.types
 
-    narrowed = themed_state(replace(state, types=(FIRST, GROUP)), (BLOCS,), {"c": rows})
+    narrowed = themed_state(replace(state, types=(FIRST, GROUP)), (BLOCS,), CalibrationTable(index, {"c": rows}))
     assert narrowed.types == (FIRST,)
 
 
@@ -75,9 +76,9 @@ def test_a_filter_no_row_meets_is_an_error_not_every_type() -> None:
     state = default_state(index)
 
     with pytest.raises(ViewError, match="no event.*Blocs"):
-        themed_state(state, (Theme("Blocs", "x", ("nation.nothing",)),), {"c": rows})
+        themed_state(state, (Theme("Blocs", "x", ("nation.nothing",)),), CalibrationTable(index, {"c": rows}))
     with pytest.raises(ViewError, match="share no event type"):
-        themed_state(replace(state, types=(THIRD,)), (BLOCS,), {"c": rows})
+        themed_state(replace(state, types=(THIRD,)), (BLOCS,), CalibrationTable(index, {"c": rows}))
 
 
 # --- The view -----------------------------------------------------------------------------------------------------
