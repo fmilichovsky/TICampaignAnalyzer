@@ -1,4 +1,4 @@
-"""Fleets, habs, ships and space-combat events, and the campaigns, colonisation waves and fleet buildups told from
+"""Fleets, habs, ships and space-combat events, and the operations, colonisation waves and fleet buildups told from
 them."""
 
 from __future__ import annotations

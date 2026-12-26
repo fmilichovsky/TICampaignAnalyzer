@@ -242,13 +242,13 @@ def _operations(losses: Sequence[Event], days: int, stream: EventStream) -> tupl
     return tuple(_Operation(run, tuple(placed.get(run[0].id, ()))) for run in runs)
 
 
-def _known_by(losses: Iterable[Event], interval: str | None) -> list[Event]:
-    """The ``losses`` up to ``interval``, all of them for ``None``."""
-    return [event for event in losses if interval is None or _interval_key(event) <= interval_sort_key(interval)]
+def _known_by(losses: Iterable[Event], interval: str) -> list[Event]:
+    """The ``losses`` up to ``interval``."""
+    return [event for event in losses if _interval_key(event) <= interval_sort_key(interval)]
 
 
 def _sweep(
-    operation: _Operation, pair: Sequence[_Operation], interval: str | None, days: int, stream: EventStream
+    operation: _Operation, pair: Sequence[_Operation], interval: str, days: int, stream: EventStream
 ) -> tuple[FrozenMap, ...]:
     """Where the ships of ``operation`` fought in the ``pair``'s other operations, as known by ``interval``: the
     theatre and start date of each that started no later than it and lies within ``days`` of it (ADR-0039). A placeless
@@ -348,7 +348,8 @@ class SpaceOperationRule:
         bodies = unique_refs(ref for ref in located if ref is not None)
         theatre = operation.theatre
         days = self.settings.operation_gap_days
-        sweep = _sweep(operation, pair, as_of.interval, days, stream)
+        # Judged at the last save cited, not the sequence's: a later fight of its ships is past what it tells.
+        sweep = _sweep(operation, pair, intervals_of(cited)[-1], days, stream)
         return Summary(
             roles=(
                 *((Role.SIDE, side) for side in sides),

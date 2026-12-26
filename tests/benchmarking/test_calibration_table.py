@@ -12,7 +12,7 @@ import pytest
 from tests.benchmark_support import synthetic_samples
 from tests.benchmarking.calibration_support import SEQUENCE, check_rows, saves
 from tests.narrative.support import atomic, faction, nation, situation, unification
-from tests.narrative.test_body_significance import EARTH, JUPITER, campaign
+from tests.narrative.test_body_significance import EARTH, JUPITER, operation
 from tinarrative.benchmarking.calibration import table
 from tinarrative.benchmarking.calibration.progress import ProgressSnapshot
 from tinarrative.benchmarking.calibration.table import (
@@ -393,7 +393,7 @@ def test_a_row_of_a_kind_with_a_place_reading_records_its_most_significant_theat
     # The fixture saves hold no space operation, so the row's tier is read through the step that fills it in.
     tiers = {JUPITER: BodySignificance.FRONTIER, EARTH: BodySignificance.NOTABLE}
     interval = IntervalShares(SaveShares(theatres=tiers), SaveShares(theatres=tiers))
-    placed = replace(campaign(EARTH, JUPITER), intervals=("i",))
+    placed = replace(operation(EARTH, JUPITER), intervals=("i",))
     unplaced = replace(placed, event_type="nation.renamed")
 
     assert table._theatre_tier(placed, True, {"i": interval}) == BodySignificance.FRONTIER.value

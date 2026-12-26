@@ -389,6 +389,17 @@ def test_operations_of_the_same_ships_starting_at_one_save_name_each_other() -> 
     assert [[link["theatre"] for link in sweeps(item)] for item in operations] == [[MARS], [EARTH]]
 
 
+def test_a_sweep_rests_on_nothing_after_the_operations_own_last_save() -> None:
+    earth = losses(K1, theatre=EARTH, hunters=(CORSAIR,))
+    mars = losses(K1, theatre=MARS, hunters=(RAIDER,))
+    moved_on = losses(K2, theatre=MARS, hunters=(CORSAIR,))
+
+    operations = of_type(built([earth, mars, moved_on]), "faction.space_operation")
+
+    [ended] = [item for item in operations if item.attribute("theatre") == EARTH]
+    assert sweeps(ended) == []
+
+
 def test_a_sweep_names_no_placeless_operation() -> None:
     earth, mars = (losses(K1, theatre=place, hunters=(CORSAIR,)) for place in (EARTH, MARS))
     tied = losses(K2, theatre=None, hunters=(CORSAIR, RAIDER))
