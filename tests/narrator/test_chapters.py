@@ -14,7 +14,6 @@ from typing import Any
 import pytest
 
 from tinarrative.config import NarratorSettings
-from tinarrative.narrative.glossary import build_glossary
 from tinarrative.narrator.chapters import (
     COST_PARTS,
     STANDING_KEYS,
@@ -31,6 +30,7 @@ from tinarrative.narrator.chapters import (
     validate,
 )
 from tinarrative.narrator.request import system_prompt
+from tinarrative.rendering.glossary import build_glossary
 
 QUARTERS = ["2032-01-01T00:00:00", "2032-04-01T00:00:00", "2032-07-01T00:00:00", "2032-10-01T00:00:00"]
 QUARTERS.append("2033-01-01T00:00:00")
