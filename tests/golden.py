@@ -15,5 +15,5 @@ def check_golden(actual: str, path: Path, *, update: bool) -> None:
         if not path.is_file() or path.read_text(encoding="utf-8") != actual:
             path.write_text(actual, encoding="utf-8", newline="")
         return
-    assert path.is_file(), f"missing golden {path}; run pytest {UPDATE_OPTION}"
-    assert actual == path.read_text(encoding="utf-8"), f"{path} differs; run pytest {UPDATE_OPTION} and review the diff"
+    assert path.is_file(), f"missing golden {path}; run make update-goldens"
+    assert actual == path.read_text(encoding="utf-8"), f"{path} differs; run make update-goldens and review the diff"

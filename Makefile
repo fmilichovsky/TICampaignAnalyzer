@@ -12,8 +12,9 @@ PYTHON ?= $(VENV_PYTHON)
 # Run this tree's source whatever environment's editable install points elsewhere.
 export PYTHONPATH := $(CURDIR)/src$(if $(PYTHONPATH),:$(PYTHONPATH))
 SAMPLE_CAMPAIGNS ?=
+TESTS ?=
 
-.PHONY: install env format lint typecheck test check docs samples samples-fast calibrate-open package-metrics runtime-metrics
+.PHONY: install env format lint typecheck test update-goldens check docs samples samples-fast calibrate-open package-metrics runtime-metrics
 
 # Override PYTHON when a particular interpreter is needed (Python 3.11 or newer).
 
@@ -53,6 +54,10 @@ typecheck: $(ENV_DEP)
 
 test: $(ENV_DEP)
 	$(PYTHON) -m pytest
+
+# Rewrite the goldens from the current output: all of them, or those of the test paths in TESTS.
+update-goldens: $(ENV_DEP)
+	$(PYTHON) -m pytest --update-goldens $(TESTS)
 
 check: format lint typecheck test
 

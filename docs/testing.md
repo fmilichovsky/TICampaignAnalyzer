@@ -24,7 +24,7 @@ skipped.
 
 The golden table in `tests/fixtures/benchmarking/calibration_table_v1/` feeds the replay, readout and calibration
 server tests. It is built from the hand-built rows in `tests/benchmarking/calibration_golden.py`; after changing
-them, rewrite it with `pytest --update-goldens tests/benchmarking/test_calibration_golden.py`. The calibration page's
+them, rewrite it with `make update-goldens TESTS=tests/benchmarking/test_calibration_golden.py`. The calibration page's
 `app.js` has no automated tests; the server's request handler is tested as a function
 (`tests/benchmarking/test_calibration_server.py`).
 
@@ -68,7 +68,8 @@ Some tests compare against files that are generated, not written by hand. When a
 regenerate it, review the diff line by line, and commit it with the change.
 
 - **Goldens** (`*.expected.*` under `tests/fixtures/`) hold a command's exact output on a fixture. Regenerate them
-  all with `python -m pytest --update-goldens`, then review the diff. A golden without a test fails the suite.
+  all with `make update-goldens`, or those of some test files with
+  `make update-goldens TESTS=<paths>`, then review the diff. A golden without a test fails the suite.
 - **The fixture manifest** records each fixture's hash. After editing a fixture, update its entry and run
   `python scripts/verify_fixture_manifest.py tests/fixtures/io/terra_invicta_json_v1/fixture_manifest.json`.
 - **The unknowns registry** (`docs/game-data-notes/unknowns/registry.json`) is written by `tinarrative unknowns`.

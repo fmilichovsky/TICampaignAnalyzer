@@ -2,7 +2,7 @@
 server tests.
 
 ``test_the_golden_calibration_table_is_current`` keeps the committed files equal to ``golden_tables()``; rewrite
-them with ``pytest --update-goldens``.
+them with ``make update-goldens``.
 """
 
 from __future__ import annotations
