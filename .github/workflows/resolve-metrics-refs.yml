@@ -19,7 +19,7 @@ on:
         description: Ref name for the head revision
         value: ${{ jobs.resolve.outputs.head_ref }}
       pr_number:
-        description: Matching pull request number, if one exists
+        description: Number of the pull request to comment on; empty when none matches or the run's token cannot comment
         value: ${{ jobs.resolve.outputs.pr_number }}
 
 jobs:
@@ -56,7 +56,9 @@ jobs:
               headSha = pull.head.sha;
               headRef = pull.head.ref;
               headCheckoutRef = `refs/pull/${number}/head`;
-              prNumber = String(number);
+              // A fork's pull_request token cannot comment; its report goes to the job summary only.
+              const fork = pull.head.repo?.full_name !== `${owner}/${repo}`;
+              prNumber = eventName === 'pull_request' && fork ? '' : String(number);
             } else {
               const defaultBranch = context.payload.repository.default_branch;
               const { data: branch } = await github.rest.repos.getBranch({ owner, repo, branch: defaultBranch });

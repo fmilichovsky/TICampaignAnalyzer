@@ -199,7 +199,7 @@ tinarrative benchmark metrics compare base/metrics.json head/metrics.json --out 
 
 <!-- generated: synopsis benchmark metrics diff -->
 ```
-tinarrative benchmark metrics diff [--out PATH] [--run-url URL] base head
+tinarrative benchmark metrics diff [--out PATH] [--run-url URL] [--full-diff-url URL] base head
 ```
 <!-- end generated -->
 
@@ -211,7 +211,8 @@ tinarrative benchmark metrics diff build/package-metrics-main build/package-metr
 ```
 
 With `--out`, every edit with its whole values, and every narrative event only one side has, goes to `full.diff`
-beside the report.
+beside the report. `--full-diff-url` links that file from the report, where CI publishes it. Pull requests that touch the
+pipeline get this report [as a comment](../../benchmarks/README.md#workflow-runs).
 
 - **Edit patterns**: the fields edited in exactly the same narrative events, or the same entries of the rest of the
   package, make one row, the rarest first. A row gives the value when it is the same everywhere (`"campaign_defining"`
@@ -235,6 +236,7 @@ When the packages are identical, one line says so.
 | `HEAD` | The head's output directory of benchmark metrics measure. |
 | `--out PATH` | Write the report here (default: stdout). |
 | `--run-url URL` | Link the report to this CI run. |
+| `--full-diff-url URL` | Link the report to where full.diff is published. |
 <!-- end generated -->
 
 <!-- generated: exit-codes benchmark metrics diff -->
@@ -441,7 +443,7 @@ revision's interpreter: that interpreter extracts its own table from `--base-sam
 its own server handler, and the JSON gains a `base` report beside the head's figures. A request type the other
 revision cannot answer has `null` figures and shows as `n/a`. `--report` writes the base-versus-head Markdown report (the changes of each request first, the base and head figures
 in a collapsed table below)
-that the `calibration-metrics` workflow posts ([benchmarks](../../benchmarks/README.md#on-demand-runs)).
+that the `calibration-metrics` workflow posts ([benchmarks](../../benchmarks/README.md#workflow-runs)).
 
 ```sh
 # Time the server against the samples and print the JSON.
@@ -490,7 +492,7 @@ tinarrative benchmark calibrate compare [--out PATH] [--run-url URL] [--base-lab
 ```
 <!-- end generated -->
 
-Writes the Markdown comment the [`calibration-evidence`](../../benchmarks/README.md#on-demand-runs) workflow posts on a
+Writes the Markdown comment the [`calibration-evidence`](../../benchmarks/README.md#workflow-runs) workflow posts on a
 calibration pull request: the effect of head against base, each side's report printed with its own code at its own
 code's state by `benchmark calibrate report --view narrative,must-tell,smells,distribution,novelty,place --format json`. It reads
 the view outputs, never the tables. A base file that is missing, unreadable or lacks one of those views (a base that

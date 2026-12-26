@@ -1,7 +1,8 @@
 # Benchmarks
 
 Two things are measured on real campaigns: the size of what `events --narrative --format json` and `narrate` hand to
-an LLM (package size, below), and how long `events` takes ([runtime](#runtime)). Run either measurement on demand.
+an LLM (package size, below), and how long `events` takes ([runtime](#runtime)). Pull requests that touch the pipeline
+get the first by themselves; both run [on demand](#workflow-runs).
 
 ```text
 benchmarks/
@@ -58,13 +59,16 @@ the estimates with each other, not with a provider's bill.
 `measure --campaign NAME` measures only the named campaigns, and `merge` combines per-campaign `metrics.json` files into
 the one that `compare` reads; see the [command page](../docs/commands/benchmark.md#benchmark-metrics-merge).
 
-## On-demand runs
+## Workflow runs
 
-[`.github/workflows/package-metrics.yml`](../.github/workflows/package-metrics.yml),
-[`.github/workflows/runtime-metrics.yml`](../.github/workflows/runtime-metrics.yml) and
-[`.github/workflows/calibration-metrics.yml`](../.github/workflows/calibration-metrics.yml) run from Actions using **Run workflow**,
-or when any user comments exactly `/benchmarks` on a pull request. Manual runs compare the selected branch with the
-default branch; comment-triggered runs compare that pull request's base and head. Measurements are informational and never fail because of a change.
+| Workflow | On a pull request | On demand |
+| --- | --- | --- |
+| [`package-metrics.yml`](../.github/workflows/package-metrics.yml) | when it touches `src/tinarrative/` outside `benchmarking/`, and on each push | **Run workflow** |
+| [`runtime-metrics.yml`](../.github/workflows/runtime-metrics.yml), [`calibration-metrics.yml`](../.github/workflows/calibration-metrics.yml) | never by themselves | a comment that is exactly `/benchmarks`, by any user, or **Run workflow** |
+
+**Run workflow** compares the selected branch with the default branch; the other triggers compare the pull request's
+base and head. A new push cancels the package run of an older one. `/benchmarks` does not start the package workflow,
+because that run would cancel the automatic one. Measurements are informational and never fail because of a change.
 
 In these workflows and in calibration evidence below, the base commit is the merge base of the base branch and the
 head: where the head's branch left it, or last merged it. With a newer base commit, changes that only the base branch
@@ -74,10 +78,20 @@ The package workflow reads the campaign list from `samples.json` and runs one me
 (`fail-fast: false`, so a failing campaign does not cancel the others), so its wall time follows the longest campaign
 rather than the number of campaigns. Each job installs only its side and measures its campaign with the head
 checkout's CLI, samples, matrix and settings. A final job merges each side's per-campaign results with
-`benchmark metrics merge`, runs `compare` and uploads both sides' merged outputs as the `package-metrics` artifact so
-any package or request can be diffed locally.
+`benchmark metrics merge`, runs `diff` and `compare` and uploads both sides' merged outputs as the `package-metrics`
+artifact so any package or request can be diffed locally.
 
-The report:
+It keeps two comments on the pull request:
+
+- the [package diff](#the-package-diff), on every run, linking the full diff as an artifact of its own;
+- the size report, only when a package or a chapter plan differs. When a later push makes them identical again, the
+  comment says so. A changed narrator prompt does not count, because it leaves the packages as they are:
+  **Run workflow** always posts the sizes.
+
+A failed run says so in both, creating only the first. A pull request from a fork has a token that cannot comment, so
+there both reports are only in the job summary, where every run writes them.
+
+The size report:
 
 - **Highlights**: the runs whose estimate changed by at least 1%, or that have a member whose change is at least 1% of
   the package, largest first. Each row names the members that changed most. A member's change is shown on the most
@@ -111,7 +125,7 @@ and links the run, and each campaign gets:
 - below it, the base's and the head's planned chapters of the `default` run side by side on one y-scale.
 
 What a side lacks is named under "Missing: …", never drawn as zeros. GitHub Pages previews were rejected: they need
-`contents: write` and a `pull_request` trigger, which sit badly with the `/benchmarks` `issue_comment` trigger.
+`contents: write`, which a job that runs a pull request's code should not have.
 
 The artifact link redirects to a short-lived signed URL on GitHub's blob storage, which serves the page inline as
 `text/html` with no Content-Security-Policy. A probe page checked in November 2026 showed that the page's inline

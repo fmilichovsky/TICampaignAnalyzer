@@ -964,7 +964,12 @@ def _diff_packages(args: argparse.Namespace) -> int:
         print(f"{command}: {error}", file=sys.stderr)
         return EXIT_INPUT_ERROR
     output = cast("Path | None", args.out)
-    report = package_diff_report.report(diff, run_url=cast("str | None", args.run_url), full=output is not None)
+    report = package_diff_report.report(
+        diff,
+        run_url=cast("str | None", args.run_url),
+        full=output is not None,
+        full_url=cast("str | None", args.full_diff_url),
+    )
     if output is None:
         sys.stdout.write(report)
     else:
@@ -2810,6 +2815,9 @@ def _add_benchmark_parser(subcommands: Subcommands) -> None:
     diff.add_argument("base", type=Path, help="The base's output directory of benchmark metrics measure.")
     diff.add_argument("head", type=Path, help="The head's output directory of benchmark metrics measure.")
     _add_report_arguments(diff)
+    diff.add_argument(
+        "--full-diff-url", metavar="URL", help=f"Link the report to where {package_diff_report.FULL_DIFF} is published."
+    )
     diff.set_defaults(handler=_run_benchmark_metrics)
 
     summary = "Measure and report the processing runtime of events."

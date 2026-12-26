@@ -179,14 +179,17 @@ def report(
     *,
     run_url: str | None = None,
     full: bool = False,
+    full_url: str | None = None,
 ) -> str:
     """The Markdown comment. Past ``COMMENT_LIMIT`` excerpts are left out, never a pattern row, so a diff with too
-    many patterns stays over it. ``full`` says that ``FULL_DIFF`` is written beside it."""
+    many patterns stays over it. ``full`` says that ``FULL_DIFF`` is written beside it, and ``full_url`` links
+    where it is published."""
     problems = mismatches(diff)
     opening = [MARKER, "## Package diff", "", *([f"[View workflow run]({run_url})", ""] if run_url else [])]
     if problems:
         opening += ["**The totals do not match, so this report is incomplete:**", "", *_bullets(problems), ""]
     compared = _count(len(diff.campaigns), "sample campaign")
+    full_name = f"[`{FULL_DIFF}`]({full_url})" if full_url else f"`{FULL_DIFF}`"
     sides = f"base {_code(diff.base_label)} and head {_code(diff.head_label)}"
     tail = [*_unexercised(diff.unexercised), *_section("Not compared", _bullets(diff.notes))]
     if not diff.campaigns:
@@ -198,7 +201,7 @@ def report(
     totals = Counter((unit.narrative, unit.kind) for campaign in diff.campaigns for unit in campaign.units)
     body = [
         *_summary(diff, sides, compared),
-        *(["", f"Every edit is in `{FULL_DIFF}`."] if full else []),
+        *(["", f"Every edit is in {full_name}."] if full or full_url else []),
         "",
         *_campaigns(diff),
         *_patterns("Edit patterns of the narrative events", "Events", numbered, totals, narrative=True),

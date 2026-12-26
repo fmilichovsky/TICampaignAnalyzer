@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
@@ -33,6 +34,7 @@ STDERR_TAIL = 1_000
 OVER_BUDGET = re.compile(r"needs about (\d+) input tokens")
 BUDGET = re.compile(r"max_input_tokens (\d+)")
 MARKER = "<!-- package-metrics -->"
+IDENTICAL = "**The packages of both sides are identical.**"
 COMPARE_PAGE = "report.html"
 """The cost chart page ``compare`` writes beside its report."""
 COMMENT_LIMIT = 65_536
@@ -247,6 +249,7 @@ def measure_package(text: str, chars_per_token: float) -> dict[str, Any]:
     chars = compact(package)
     return {
         "bytes": len(text.encode("utf-8")),
+        "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
         "chars": chars,
         "est_tokens": math.ceil(chars / chars_per_token),
         "counts": package_counts(package),
@@ -647,6 +650,31 @@ def _members_table(before: Mapping[str, int], after: Mapping[str, int], total: i
     return lines
 
 
+def _prompt_versions(metrics: Mapping[str, Any]) -> set[str]:
+    return {result["prompt_version"] for _, kind, _, result in _runs(metrics) if kind == "narrate" and _ok(result)}
+
+
+def _prompt_changed(base: Mapping[str, Any], head: Mapping[str, Any]) -> bool:
+    before, after = _prompt_versions(base), _prompt_versions(head)
+    return bool(before and after and before != after)
+
+
+def packages_differ(base: Mapping[str, Any], head: Mapping[str, Any]) -> bool:
+    """Whether any run's package, or its chapter plan, differs. The plans are not compared when the narrator prompt
+    changed, because its length alone changes every plan's figures."""
+    kinds = ("events",) if _prompt_changed(base, head) else ("events", "narrate")
+
+    def results(metrics: Mapping[str, Any]) -> dict[tuple[str, str, str], Any]:
+        # A failure's error text can hold a temporary path, so a failed run is compared by its summary.
+        return {
+            (campaign, kind, run_id): result if _ok(result) else _failed(result)
+            for campaign, kind, run_id, result in _runs(metrics)
+            if kind in kinds
+        }
+
+    return results(base) != results(head)
+
+
 def compare(
     base: Mapping[str, Any],
     head: Mapping[str, Any],
@@ -667,6 +695,7 @@ def compare(
         f"{per_campaign[1]} `narrate` runs each. Sizes are characters of the compact JSON a request carries; tokens "
         f"are estimated at {head['chars_per_token']} characters per token.",
         "",
+        *([] if packages_differ(base, head) else [IDENTICAL, ""]),
         *(
             [f"**[Open the charts]({charts_url})** of every campaign's request costs, base against head.", ""]
             if charts_url
@@ -676,11 +705,7 @@ def compare(
     notes = []
     if base["matrix_sha256"] != head["matrix_sha256"] or base["samples_sha256"] != head["samples_sha256"]:
         notes.append("The two sides were measured with different matrices or samples; the numbers are not comparable.")
-    versions = {
-        side: {result["prompt_version"] for _, kind, _, result in _runs(metrics) if kind == "narrate" and _ok(result)}
-        for side, metrics in (("base", base), ("head", head))
-    }
-    if versions["base"] and versions["head"] and versions["base"] != versions["head"]:
+    if _prompt_changed(base, head):
         notes.append("The narrator prompt changed, so every request's system text changed with it.")
     for campaign, kind, run_id, result in _runs(head):
         before = base["campaigns"].get(campaign, {}).get(kind, {}).get(run_id)
