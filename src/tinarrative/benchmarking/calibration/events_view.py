@@ -48,16 +48,30 @@ class _Named(NamedTuple):
 def _decided(
     index: Index, state: CalibrationState, row: Mapping[str, Any], by: str, named: _Named, period: str
 ) -> dict[str, Any]:
-    """What set the row's level: a cited event, a context rule that names trivial, its own share (with its scaling
-    and shares) or, with nothing to scale, its base level."""
+    """What set the row's level: a cited event, a context rule that names trivial, its own share (as ``_share``
+    gives it) or, with nothing to scale, its base level."""
     if by != row["id"]:
         return {"kind": "cited", **named.ref(by, period)}
     if row["rule"] is not None and (decided_outright(True, int(row["base"])) or not row["shares"]):
         return {"kind": "rule", "rule": row["rule"]}
     if not row["shares"]:
         return {"kind": "base"}
-    scaling = type_scaling(index, state, row["type"])
-    found: dict[str, Any] = {"kind": "share", "scaling": scaling, "shares": row["shares"]}
+    return {"kind": "share", **_share(index, state, row["type"], row["shares"])}
+
+
+def _own_share(index: Index, state: CalibrationState, row: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The row's share whatever decided its level, ``None`` where none can be read. A context rule that names trivial
+    leaves no share on the row, only the one its kind would read."""
+    shares = row["shares"] or row["kind_shares"]
+    return _share(index, state, row["type"], shares) if shares else None
+
+
+def _share(
+    index: Index, state: CalibrationState, event_type: str, shares: Sequence[Mapping[str, Any]]
+) -> dict[str, Any]:
+    """``shares`` with the scaling the type reads at ``state`` and that scaling's rise and drop shares."""
+    scaling = type_scaling(index, state, event_type)
+    found: dict[str, Any] = {"scaling": scaling, "shares": shares}
     if scaling is not None and scaling in state.rises:
         found["rise"] = state.rises[scaling]
         found["drop"] = state.drops.get(scaling)
@@ -123,6 +137,7 @@ def events_view(
                     "tier": tier,
                     "score": event["score"],
                     "decided_by": _decided(table.index, tried, row, event["decided_by"], named, item.period),
+                    "own_share": _own_share(table.index, tried, row),
                     "members": {"kept": kept, "lost": lost},
                     "cited": len(row["cited"]),
                 }

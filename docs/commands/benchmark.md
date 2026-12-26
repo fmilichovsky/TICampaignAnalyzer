@@ -725,6 +725,10 @@ not count it), score, how many events it cites, and a summary of its members. Ev
 | `cited event` | A cited event's score, named. A tie between the event's own share and a cited event's score is reported here, since lowering the own share alone would move nothing. |
 | `its base level` | Nothing to scale: the base level stands. |
 
+With `--format json`, each event also carries `own_share`, whatever decided its level: `shares` (each measure with
+its share), the `scaling` its type reads at the replayed state, and that scaling's `rise` and `drop` shares. It is
+`null` for an event with no share to read.
+
 An event or constituent outside the period it is printed under carries `@date`, its own date: a group's members often
 fall in an earlier period than the group. Events are named by their labels, never bare ids; `--format json` carries
 both. The reasons of the listed types are printed first: the calibration principle each type's base level applies and
