@@ -390,7 +390,7 @@ def test_the_extraction_keeps_each_saves_nation_values_in_the_tables_order(tmp_p
 
 
 def test_a_row_of_a_kind_with_a_place_reading_records_its_most_significant_theatre_tier() -> None:
-    # The fixture saves hold no space campaign, so the row's tier is read through the step that fills it in.
+    # The fixture saves hold no space operation, so the row's tier is read through the step that fills it in.
     tiers = {JUPITER: BodySignificance.FRONTIER, EARTH: BodySignificance.NOTABLE}
     interval = IntervalShares(SaveShares(theatres=tiers), SaveShares(theatres=tiers))
     placed = replace(campaign(EARTH, JUPITER), intervals=("i",))

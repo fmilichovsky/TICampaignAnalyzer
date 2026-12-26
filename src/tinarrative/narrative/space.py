@@ -1,14 +1,14 @@
-"""The space narrative rules: campaigns, colonisation, milestones, fleet buildups.
+"""The space narrative rules: operations, colonisation, milestones, fleet buildups.
 
-No rule names a motive: a campaign is the pair's own recorded losses, held together by theatre or by ships, and the
-combats only it could claim (ADR-0034).
+No rule names a motive: a space operation is the pair's own recorded losses in one theatre, and the combats only it
+could claim (ADR-0039).
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import partial
 from itertools import combinations
 
@@ -43,6 +43,7 @@ from .rulekit import (
     anchored,
     anchored_open,
     by_type,
+    chained,
     chained_open,
     earliest,
     event_order,
@@ -61,7 +62,7 @@ from .rulekit import (
 from .situation import SituationReport
 from .stream import EventStream
 
-SPACE_CAMPAIGN = space_kinds.SPACE_CAMPAIGN.event_type
+SPACE_OPERATION = space_kinds.SPACE_OPERATION.event_type
 COLONISATION_WAVE = space_kinds.COLONISATION_WAVE.event_type
 FIRST_MILESTONE = campaign_kinds.FIRST_MILESTONE.event_type
 FLEET_BUILDUP = space_kinds.FLEET_BUILDUP.event_type
@@ -108,44 +109,41 @@ def _ledger(stream: Sequence[Event], label: str, faction: EntityId, low: str | N
 
 @dataclass
 class _Forming:
-    """A campaign being grouped: its losses so far, their latest gap date and what later losses can link to."""
+    """A placeless operation being grouped: its losses so far, their latest gap date and the ships that fought them."""
 
-    members: list[Event]
-    start: datetime | None
-    end: datetime | None
-    theatres: set[EntityId] = field(default_factory=set)
+    members: list[Event] = field(default_factory=list)
+    end: datetime | None = None
     ships: set[EntityId] = field(default_factory=set)
 
-    def links(self, theatre: EntityId | None, ships: set[EntityId]) -> bool:
-        return (theatre is not None and theatre in self.theatres) or bool(ships & self.ships)
-
-    def take(self, event: Event, low: datetime | None, high: datetime | None) -> None:
-        self.members.append(event)
-        self.widen(low, high)
-        theatre = _theatre_id(event)
-        if theatre is not None:
-            self.theatres.add(theatre)
-        self.ships |= _ship_ids(event)
-
-    def absorb(self, other: _Forming) -> None:
-        self.members.extend(other.members)
-        self.widen(other.start, other.end)
-        self.theatres |= other.theatres
-        self.ships |= other.ships
-
-    def widen(self, low: datetime | None, high: datetime | None) -> None:
-        """Stretch the gap dates to take in ``low`` and ``high``; an unknown one changes nothing."""
-        self.start = min((moment for moment in (self.start, low) if moment is not None), default=None)
-        self.end = max((moment for moment in (self.end, high) if moment is not None), default=None)
+    def take(self, members: Sequence[Event], end: datetime | None, ships: set[EntityId]) -> None:
+        self.members.extend(members)
+        self.end = max((moment for moment in (self.end, end) if moment is not None), default=None)
+        self.ships |= ships
 
 
-def _theatres_in_order_of_first_loss(losses: Sequence[Event]) -> tuple[EntityRef, ...]:
-    """The theatres of ``losses``, in the order the losses are."""
-    seen: dict[EntityId, EntityRef] = {}
-    for theatre in (ref_attribute(event, "theatre") for event in losses):
-        if theatre is not None:
-            seen.setdefault(theatre.entity_id, theatre)
-    return tuple(seen.values())
+@dataclass(frozen=True)
+class _Operation:
+    """One pair's operation: the losses that span it, in one theatre or in none, and those ``placed`` in it, which
+    count and never move its span (ADR-0039)."""
+
+    run: Run
+    placed: tuple[Event, ...] = ()
+
+    @property
+    def theatre(self) -> EntityRef | None:
+        return ref_attribute(self.run[0], "theatre")
+
+    @property
+    def losses(self) -> tuple[Event, ...]:
+        return (*self.run, *self.placed)
+
+    def starts_no_later_than(self, other: _Operation) -> bool:
+        """Whether it started at an earlier save than ``other`` or at the same one."""
+        return _interval_key(self.run[0]) <= _interval_key(other.run[0])
+
+
+def _interval_key(event: Event) -> tuple[str, int]:
+    return interval_sort_key(interval_of(event.id))
 
 
 def _theatre_id(event: Event) -> EntityId | None:
@@ -158,38 +156,114 @@ def _ship_ids(event: Event) -> set[EntityId]:
     return {ref.entity_id for name in ("destroyer_ships", "victim_ships") for ref in refs_attribute(event, name)}
 
 
-def _linked_campaigns(losses: Sequence[Event], days: int, stream: EventStream) -> tuple[Run, ...]:
-    """One pair's losses grouped into campaigns (ADR-0034).
+def _ships_of(losses: Iterable[Event]) -> set[EntityId]:
+    return {ship for event in losses for ship in _ship_ids(event)}
 
-    A loss with a theatre or ships extends every campaign whose latest gap date is within ``days`` of its own and
-    that shares a theatre or a ship with any member so far; the campaigns it extends become one. Otherwise it starts
-    a campaign. A loss with neither then joins the one campaign whose span it falls within ``days`` of, if there is
-    exactly one, and starts none."""
+
+def _gap_bounds(losses: Iterable[Event], stream: EventStream) -> tuple[datetime | None, datetime | None]:
+    """The earliest and latest gap date of ``losses``."""
+    moments = [moment for event in losses for moment in gap_span(event, stream) if moment is not None]
+    return min(moments, default=None), max(moments, default=None)
+
+
+def _distance(event: Event, run: Sequence[Event], days: int, stream: EventStream) -> timedelta | None:
+    """How far ``event``'s gap date lies outside the span of ``run``'s, zero inside it; ``None`` beyond ``days``."""
+    low, high = gap_span(event, stream)
+    start, end = _gap_bounds(run, stream)
+    if low is None or high is None or start is None or end is None:
+        return None
+    distance = max(low - end, start - high, timedelta(0))
+    return distance if distance <= timedelta(days=days) else None
+
+
+def _nearest(
+    event: Event, runs: Sequence[tuple[Sequence[Event], set[EntityId]]], days: int, stream: EventStream
+) -> int | None:
+    """The index of the one run strictly nearest to ``event`` in time that a ship of its losses fought in; ``None``
+    without one or on a tie."""
+    ships = _ship_ids(event)
+    found = sorted(
+        (distance, index)
+        for index, (run, fought) in enumerate(runs)
+        if ships & fought and (distance := _distance(event, run, days, stream)) is not None
+    )
+    if not found or (len(found) > 1 and found[0][0] == found[1][0]):
+        return None
+    return found[0][1]
+
+
+def _by_ships(losses: Sequence[Event], days: int, stream: EventStream) -> list[list[Event]]:
+    """Losses without a theatre grouped into placeless operations: each extends every group whose latest gap date is
+    within ``days`` of its own and that shares a ship with it, and the groups it extends become one."""
     forming: list[_Forming] = []
-    bare: list[Event] = []
-    for event in sorted(losses, key=event_order):
-        theatre, ships = _theatre_id(event), _ship_ids(event)
-        if theatre is None and not ships:
-            bare.append(event)
-            continue
+    for event in losses:
         low, high = gap_span(event, stream)
-        matches = [item for item in forming if within_gap(item.end, low, days) and item.links(theatre, ships)]
+        ships = _ship_ids(event)
+        matches = [item for item in forming if within_gap(item.end, low, days) and ships & item.ships]
         if not matches:
-            matches = [_Forming([], None, None)]
+            matches = [_Forming()]
             forming.append(matches[0])
         for other in matches[1:]:
-            matches[0].absorb(other)
+            matches[0].take(other.members, other.end, other.ships)
             forming.remove(other)
-        matches[0].take(event, low, high)
+        matches[0].take([event], high, ships)
+    return [sorted(item.members, key=event_order) for item in forming]
+
+
+def _operations(losses: Sequence[Event], days: int, stream: EventStream) -> tuple[_Operation, ...]:
+    """One pair's losses grouped into operations (ADR-0039).
+
+    Losses with a theatre chain within it. One without is placed in the operation its ships fought in, else it forms
+    placeless operations with others like it. A loss with neither theatre nor ships is placed in the one operation it
+    falls within ``days`` of, and is left out when there is not exactly one."""
+    ordered = sorted(losses, key=event_order)
+    by_theatre: dict[EntityId, list[Event]] = {}
+    for event in ordered:
+        if (theatre := _theatre_id(event)) is not None:
+            by_theatre.setdefault(theatre, []).append(event)
+    located = [run.members for events in by_theatre.values() for run in chained(events, days, stream)]
+    fought = [(members, _ships_of(members)) for members in located]
+    placed: dict[str, list[Event]] = {members[0].id: [] for members in located}
+    unclaimed, bare = [], []
+    for event in ordered:
+        if _theatre_id(event) is not None:
+            continue
+        if not _ship_ids(event):
+            bare.append(event)
+        elif (index := _nearest(event, fought, days, stream)) is not None:
+            placed[located[index][0].id].append(event)
+        else:
+            unclaimed.append(event)
+    runs = numbered(sorted([*located, *_by_ships(unclaimed, days, stream)], key=lambda run: event_order(run[0])))
     for event in bare:
-        low, high = gap_span(event, stream)
-        candidates = [
-            item for item in forming if within_gap(item.end, low, days) and within_gap(high, item.start, days)
-        ]
-        if len(candidates) == 1:
-            candidates[0].members.append(event)
-    runs = [sorted(item.members, key=event_order) for item in forming]
-    return numbered(sorted(runs, key=lambda run: event_order(run[0])))
+        near = [run for run in runs if _distance(event, run, days, stream) is not None]
+        if len(near) == 1:
+            placed.setdefault(near[0][0].id, []).append(event)
+    return tuple(_Operation(run, tuple(placed.get(run[0].id, ()))) for run in runs)
+
+
+def _known_by(losses: Iterable[Event], interval: str | None) -> list[Event]:
+    """The ``losses`` up to ``interval``, all of them for ``None``."""
+    return [event for event in losses if interval is None or _interval_key(event) <= interval_sort_key(interval)]
+
+
+def _sweep(
+    operation: _Operation, pair: Sequence[_Operation], interval: str | None, days: int, stream: EventStream
+) -> tuple[FrozenMap, ...]:
+    """Where the ships of ``operation`` fought in the ``pair``'s other operations, as known by ``interval``: the
+    theatre and start date of each that started no later than it and lies within ``days`` of it (ADR-0039). A placeless
+    one names no place and is left out."""
+    ships = _ships_of(_known_by(operation.losses, interval))
+    start = _gap_bounds(operation.run, stream)[0]
+    links = []
+    for other in pair:
+        theatre = other.theatre
+        if theatre is None or other is operation or not other.starts_no_later_than(operation):
+            continue
+        end = _gap_bounds(_known_by(other.run, interval), stream)[1]
+        if within_gap(end, start, days) and ships & _ships_of(_known_by(other.losses, interval)):
+            links.append(FrozenMap((("theatre", theatre), ("start", earliest(other.run[0])))))
+    return tuple(links)
 
 
 def _covers(run: Sequence[Event], combat: Event) -> bool:
@@ -200,18 +274,18 @@ def _covers(run: Sequence[Event], combat: Event) -> bool:
 
 
 @dataclass(frozen=True)
-class SpaceCampaignRule:
-    """``faction.space_campaign``: two factions' space losses of either direction, held together by theatre or by
-    ships, and the recorded combats only it could claim (ADR-0023, ADR-0034).
+class SpaceOperationRule:
+    """``faction.space_operation``: two factions' space losses of either direction in one theatre, those their ships
+    place in it, and the recorded combats only it could claim (ADR-0023, ADR-0039).
 
-    Only losses start or extend a campaign. A combat belongs to a campaign of a pair of its sides when exactly that
-    one campaign of the pair covers the combat's interval; it never moves the campaign's span. Counts are summed from
-    the events it cites, each told once.
+    Only losses the save places start or extend an operation, or losses no theatre holds a placeless one. A combat
+    belongs to an operation of a pair of its sides when exactly that one operation of the pair covers the combat's
+    interval; it never moves the operation's span. Counts are summed from the events it cites, each told once.
     """
 
     settings: SpaceSettings
-    name: str = SPACE_CAMPAIGN
-    emitted_types: frozenset[str] = frozenset({SPACE_CAMPAIGN})
+    name: str = SPACE_OPERATION
+    emitted_types: frozenset[str] = frozenset({SPACE_OPERATION})
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
 
@@ -223,75 +297,79 @@ class SpaceCampaignRule:
             if victim is not None and destroyer is not None:
                 refs.update({victim.entity_id: victim, destroyer.entity_id: destroyer})
                 pairs.setdefault(_pair(destroyer.entity_id, victim.entity_id), []).append(losses)
-        runs = {
-            pair: _linked_campaigns(events, self.settings.campaign_gap_days, stream) for pair, events in pairs.items()
+        operations = {
+            pair: _operations(events, self.settings.operation_gap_days, stream) for pair, events in pairs.items()
         }
-        attached: dict[tuple[EntityId, EntityId], list[list[Event]]] = {pair: [[] for _ in runs[pair]] for pair in runs}
+        attached: dict[tuple[EntityId, EntityId], list[list[Event]]] = {
+            pair: [[] for _ in found] for pair, found in operations.items()
+        }
         for combat in by_type(stream, COMBAT_RECORDED):
             for pair in combinations(sorted(_side_ids(combat), key=lambda item: item.sort_key), 2):
-                covering = [index for index, run in enumerate(runs.get(pair, ())) if _covers(run, combat)]
+                covering = [index for index, item in enumerate(operations.get(pair, ())) if _covers(item.run, combat)]
                 if len(covering) == 1:
                     attached[pair][covering[0]].append(combat)
         built = []
-        for pair in sorted(runs, key=lambda item: (item[0].sort_key, item[1].sort_key)):
-            for run, combats in zip(runs[pair], attached[pair], strict=True):
-                built.append(self._campaign(stream, build, pair, run, combats, refs))
+        for pair in sorted(operations, key=lambda item: (item[0].sort_key, item[1].sort_key)):
+            sides = (refs[pair[0]], refs[pair[1]])
+            for operation, combats in zip(operations[pair], attached[pair], strict=True):
+                event = build.summarized(
+                    space_kinds.SPACE_OPERATION,
+                    partial(self._summary, stream, sides, operation, operations[pair]),
+                    id_parts=[*pair, *operation.run.discriminator],
+                    id_interval=interval_of(operation.run[0].id),
+                    constituents=[*sorted(operation.losses, key=event_order), *sorted(combats, key=event_order)],
+                    undating=operation.placed,
+                    join=Join.HEURISTIC,
+                )
+                # The builder bounds an event by every constituent; a placed loss moves no date of its operation.
+                built.append(replace(event, not_before=operation.run[0].not_before))
         return built
 
-    def _campaign(
+    def _summary(
         self,
         stream: EventStream,
-        build: NarrativeBuilder,
-        pair: tuple[EntityId, EntityId],
-        run: Run,
-        combats: Sequence[Event],
-        refs: dict[EntityId, EntityRef],
-    ) -> Event:
-        return build.summarized(
-            space_kinds.SPACE_CAMPAIGN,
-            partial(self._summary, stream, (refs[pair[0]], refs[pair[1]])),
-            id_parts=[*pair, *run.discriminator],
-            constituents=[*run, *sorted(combats, key=event_order)],
-            join=Join.HEURISTIC,
-        )
-
-    def _summary(self, stream: EventStream, sides: tuple[EntityRef, EntityRef], as_of: AsOf) -> Summary:
-        run = as_of.constituents
-        pair = tuple(side.entity_id for side in sides)
-        losses = sorted((event for event in run if event.event_type == SPACE_LOSSES), key=event_order)
-        combats = [event for event in run if event.event_type == COMBAT_RECORDED]
-        lost = [[event for event in losses if _victim_id(event) == entity_id] for entity_id in pair]
+        sides: tuple[EntityRef, EntityRef],
+        operation: _Operation,
+        pair: Sequence[_Operation],
+        as_of: AsOf,
+    ) -> Summary:
+        cited = as_of.constituents
+        losses = sorted((event for event in cited if event.event_type == SPACE_LOSSES), key=event_order)
+        combats = [event for event in cited if event.event_type == COMBAT_RECORDED]
+        placed = {event.id for event in operation.placed}
+        spanning = [event for event in losses if event.id not in placed]
+        lost = [[event for event in losses if _victim_id(event) == side.entity_id] for side in sides]
         tied = {ref.entity_id for event in losses for ref in refs_attribute(event, "habs")}
-        keys = set(intervals_of(run))
         located = [
             ref_attribute(hab, "body")
-            for hab in stream.in_intervals(keys, HAB_DESTROYED)
+            for hab in stream.in_intervals(set(intervals_of(cited)), HAB_DESTROYED)
             if hab.attribute("ambiguous") is False and hab.entities and hab.entities[0].entity_id in tied
         ]
         bodies = unique_refs(ref for ref in located if ref is not None)
-        theatres = _theatres_in_order_of_first_loss(losses)
-        start = earliest(losses[0]) if losses else None
-        end = max((date for date in map(latest, losses) if date), default=None)
+        theatre = operation.theatre
+        days = self.settings.operation_gap_days
+        sweep = _sweep(operation, pair, as_of.interval, days, stream)
         return Summary(
             roles=(
                 *((Role.SIDE, side) for side in sides),
                 *((Role.BODY, body) for body in bodies),
-                *((Role.THEATRE, theatre) for theatre in theatres),
+                *(((Role.THEATRE, theatre),) if theatre is not None else ()),
             ),
             attributes=(
                 ("sides", sides),
-                ("alien", tuple(_alien(run, side) for side in sides)),
+                ("alien", tuple(_alien(cited, side) for side in sides)),
                 ("ships_lost", tuple(_total(events, "ships_lost") for events in lost)),
                 ("habs_lost", tuple(_total(events, "habs_lost") for events in lost)),
                 ("combat_count", len(combats)),
                 ("combats", _combats_told(stream, sides, losses, combats)),
-                ("combats_won", tuple(sum(_winner(event) == entity_id for event in combats) for entity_id in pair)),
-                ("theatres", theatres),
+                ("combats_won", tuple(sum(_winner(event) == side.entity_id for event in combats) for side in sides)),
+                *((("theatre", theatre),) if theatre is not None else ()),
                 ("bodies", bodies),
-                ("span_from", start),
-                ("span_to", end),
+                ("span_from", earliest(spanning[0])),
+                ("span_to", max((date for date in map(latest, spanning) if date), default=None)),
+                *((("sweep", sweep),) if sweep else ()),
             ),
-            open=chained_open(losses, self.settings.campaign_gap_days, stream, as_of.situations),
+            open=chained_open(spanning, days, stream, as_of.situations),
         )
 
 
@@ -626,9 +704,9 @@ class TechnologyMilestoneRule:
 
 def space_rules(
     settings: SpaceSettings,
-) -> tuple[SpaceCampaignRule, ColonisationWaveRule, FirstMilestoneRule, FleetBuildupRule, TechnologyMilestoneRule]:
+) -> tuple[SpaceOperationRule, ColonisationWaveRule, FirstMilestoneRule, FleetBuildupRule, TechnologyMilestoneRule]:
     return (
-        SpaceCampaignRule(settings),
+        SpaceOperationRule(settings),
         ColonisationWaveRule(settings),
         FirstMilestoneRule(settings),
         FleetBuildupRule(settings),

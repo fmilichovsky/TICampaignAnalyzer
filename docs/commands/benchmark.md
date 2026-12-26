@@ -1153,7 +1153,7 @@ by its kind or tried:
 With no declared and no tried body adjustment the view says so.
 
 ```sh
-tinarrative benchmark calibrate report --view place --type faction.space_campaign
+tinarrative benchmark calibrate report --view place --type faction.space_operation
 ```
 
 ### The role rule

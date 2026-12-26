@@ -6,7 +6,7 @@ import pytest
 
 from tests.narrative.support import declared_attributes
 from tinarrative.kinds import KINDS
-from tinarrative.kinds.space import SPACE_CAMPAIGN
+from tinarrative.kinds.space import SPACE_OPERATION
 from tinarrative.model.body_significance import BODY_SIGNIFICANCE, BodySignificance
 from tinarrative.model.contributions import Contribution, Source
 from tinarrative.model.entities import EntityDomain, EntityId, EntityRef, IdentityConfidence
@@ -30,7 +30,7 @@ JUPITER, EARTH, ROCK, UNTABLED = (EntityId(EntityDomain.SPACE_BODY, key) for key
 GANYMEDE = EntityId(EntityDomain.SPACE_BODY, "60")
 TIERS = {JUPITER: BodySignificance.FRONTIER, EARTH: BodySignificance.NOTABLE, ROCK: BodySignificance.ORDINARY}
 ADJUSTMENT = BodyAdjustment(((BodySignificance.FRONTIER, 1), (BodySignificance.ORDINARY, -1)), UNEXAMINED)
-"""A synthetic adjustment, so no test reads the space campaign's calibrated one; the ordinary instance is notable."""
+"""A synthetic adjustment, so no test reads the space operation's calibrated one; the ordinary instance is notable."""
 
 
 def test_the_giant_planets_are_frontier_and_the_inner_planets_notable() -> None:
@@ -43,7 +43,7 @@ def test_the_giant_planets_are_frontier_and_the_inner_planets_notable() -> None:
 
 def kind(adjustment: BodyAdjustment | None = ADJUSTMENT, base: Significance = Significance.MAJOR) -> EventKind:
     return replace(
-        KINDS[SPACE_CAMPAIGN.event_type],
+        KINDS[SPACE_OPERATION.event_type],
         base=base,
         share=None,
         scaling=None,
@@ -52,11 +52,11 @@ def kind(adjustment: BodyAdjustment | None = ADJUSTMENT, base: Significance = Si
     )
 
 
-def campaign(*theatres: EntityId, event_id: str = "faction.space_campaign/x") -> Event:
+def campaign(*theatres: EntityId, event_id: str = "faction.space_operation/x") -> Event:
     refs = tuple(EntityRef(theatre, IdentityConfidence.IN_SAVE_ID, name=str(theatre)) for theatre in theatres)
     return Event(
         id=event_id,
-        event_type=SPACE_CAMPAIGN.event_type,
+        event_type=SPACE_OPERATION.event_type,
         status=EventStatus.INFERRED,
         confidence=Confidence.MEDIUM,
         date=Unknown(),
@@ -64,7 +64,7 @@ def campaign(*theatres: EntityId, event_id: str = "faction.space_campaign/x") ->
         not_before=Unknown(),
         sources=(),
         entities=refs,
-        attributes=declared_attributes(SPACE_CAMPAIGN.event_type, ()),
+        attributes=declared_attributes(SPACE_OPERATION.event_type, ()),
         roles=tuple((Role.THEATRE, ref) for ref in refs),
     )
 

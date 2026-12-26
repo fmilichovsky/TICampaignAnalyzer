@@ -159,7 +159,7 @@ SCALINGS: Mapping[Scaling, ScalingSpec] = {
             revision=1,
         ),
     ),
-    Scaling.FACTION_SPACE_CAMPAIGN: ScalingSpec(
+    Scaling.FACTION_SPACE_OPERATION: ScalingSpec(
         Measure.SPACE_LOSS,
         rise=0.03,
         reason=Reason(

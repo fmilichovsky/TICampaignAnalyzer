@@ -184,14 +184,14 @@ event_types = [
 name = "Conflict in space"
 description = """
 Fighting beyond Earth: fleet battles, habs assaulted, bombarded, captured and destroyed, the losses each faction
-takes, the campaigns those fights add up to, and the fleets and defences built for them. Hit-and-run raids between
+takes, the operations those fights add up to, and the fleets and defences built for them. Hit-and-run raids between
 rival factions on each other's habs in Earth orbit, and the hold on Earth orbit they decide.
 """
 event_types = [
   "faction.combat_recorded",
   "faction.fleet_buildup",
   "faction.hab_destruction_recorded",
-  "faction.space_campaign",
+  "faction.space_operation",
   "faction.space_losses",
   "fleet.in_combat_changed",
   "hab.destroyed",

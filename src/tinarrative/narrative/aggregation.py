@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import time
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
@@ -297,7 +297,7 @@ class NarrativeBuilder:
         A rule that overrides ``confidence``, ``open`` or ``starts_on`` documents why. ``corroborating`` events date
         only a start and never lower confidence: they precede the effect they corroborate. A kind's attributes are
         checked by its constructor. ``undating`` constituents are content, not timing: they are cited but never
-        decide the start.
+        decide the start or the end, and the event has no standing before a constituent that does.
 
         ``standing`` is the rule's own summary, the one that gave ``roles``, ``attributes`` and ``open``: with it, the
         event carries its standing at each of its intervals but the last (ADR-0025). A standing applies no minimum and
@@ -317,7 +317,7 @@ class NarrativeBuilder:
         start = min(starts, key=lambda dated: dated.key) if starts else None
         if starts_on is not None:
             start = _Dated(starts_on, DateBasis.RECORD)
-        end = _last_end(constituents)
+        end = _last_end(event for event in constituents if event.id not in skip)
         bounds = [event.not_before for event in cited if isinstance(event.not_before, str)]
         role_list = tuple(roles)
         event = Event(
@@ -341,7 +341,9 @@ class NarrativeBuilder:
             open=self._open(anchor) if open is None else open,
             intervals=intervals,
             roles=role_list,
-            standings=() if standing is None else self._standings(kind, constituents, supporting, intervals, standing),
+            standings=()
+            if standing is None
+            else self._standings(kind, constituents, supporting, intervals, standing, skip),
         )
         scored = score_event(
             kind, event, cited, shares=self._shares.get(intervals[0]), last=self._shares.get(intervals[-1])
@@ -359,6 +361,7 @@ class NarrativeBuilder:
         corroborating: Sequence[Event] = (),
         starts_on: str | None = None,
         id_interval: str | None = None,
+        undating: Sequence[Event] = (),
     ) -> Event:
         """``event`` with the roles, attributes and ``open`` that ``summarize`` gives the whole event, and the
         standings it gives each earlier interval."""
@@ -375,6 +378,7 @@ class NarrativeBuilder:
             corroborating=corroborating,
             id_interval=id_interval,
             standing=summarize,
+            undating=undating,
         )
 
     def _standings(
@@ -384,16 +388,19 @@ class NarrativeBuilder:
         corroborating: Sequence[Event],
         intervals: Sequence[str],
         summarize: Summarize,
+        undating: Set[str],
     ) -> tuple[Standing, ...]:
-        """One per interval but the last that closes on a save and by which a constituent had begun."""
+        """One per interval but the last that closes on a save and by which a constituent that dates the event had
+        begun; ``undating`` are the IDs of those that do not."""
         standings = []
         for key in intervals[:-1]:
             closing = self._closing.get(key)
             prefix = _up_to(constituents, key)
-            if closing is None or not prefix:
+            dating = [event for event in prefix if event.id not in undating]
+            if closing is None or not dating:
                 continue
             told = summarize(AsOf(prefix, _up_to(corroborating, key), self._situations[: closing + 1], key))
-            end = _last_end(prefix)
+            end = _last_end(dating)
             standings.append(
                 Standing(
                     interval=key,

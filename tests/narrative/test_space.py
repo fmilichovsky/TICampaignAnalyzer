@@ -138,10 +138,10 @@ def of_type(events: Sequence[Event], event_type: str) -> list[Event]:
     return [item for item in events if item.event_type == event_type]
 
 
-# --- faction.space_campaign --------------------------------------------------------------------------------------
+# --- faction.space_operation --------------------------------------------------------------------------------------
 
 
-def test_losses_and_combats_of_one_pair_form_a_campaign_with_summed_counts() -> None:
+def test_losses_and_combats_of_one_pair_form_an_operation_with_summed_counts() -> None:
     hab = ref(EntityDomain.SPACE_OBJECT, "9")
     destroyed = make("hab.destroyed/hab:9", K2, [hab, ALIENS, LUNA, UNION], [("body", LUNA), ("ambiguous", False)])
     forward = losses(K1, ships_lost=2)
@@ -150,25 +150,25 @@ def test_losses_and_combats_of_one_pair_form_a_campaign_with_summed_counts() -> 
     fought = combat(K1, 1, UNION, ALIENS, winner=UNION)
     stream = [forward, backward, fought, destroyed]
 
-    [campaign] = of_type(built(stream), "faction.space_campaign")
+    [operation] = of_type(built(stream), "faction.space_operation")
 
-    assert campaign.attribute("sides") == (UNION, ALIENS)
-    assert campaign.attribute("ships_lost") == (0, 2)
-    assert campaign.attribute("habs_lost") == (1, 0)
-    assert campaign.attribute("combat_count") == 1
-    assert campaign.attribute("combats_won") == (1, 0)
-    assert campaign.attribute("alien") == (False, True)
-    assert [(role, ref_.entity_id.key) for role, ref_ in campaign.roles] == [
+    assert operation.attribute("sides") == (UNION, ALIENS)
+    assert operation.attribute("ships_lost") == (0, 2)
+    assert operation.attribute("habs_lost") == (1, 0)
+    assert operation.attribute("combat_count") == 1
+    assert operation.attribute("combats_won") == (1, 0)
+    assert operation.attribute("alien") == (False, True)
+    assert [(role, ref_.entity_id.key) for role, ref_ in operation.roles] == [
         (Role.SIDE, "15"),
         (Role.SIDE, "16"),
         (Role.BODY, "1"),
         (Role.THEATRE, "5"),
     ]
-    assert set(campaign.constituents) == {forward.id, backward.id, fought.id}
-    assert "the aliens" in describe_event(campaign)
+    assert set(operation.constituents) == {forward.id, backward.id, fought.id}
+    assert "the aliens" in describe_event(operation)
 
 
-def test_a_campaign_lists_its_combats_with_the_named_losses_of_each_in_date_order() -> None:
+def test_an_operation_lists_its_combats_with_the_named_losses_of_each_in_date_order() -> None:
     hab, ship = ref(EntityDomain.SPACE_OBJECT, "9"), ref(EntityDomain.SHIP, "3")
     destruction = make(
         "faction.hab_destruction_recorded/hab:9",
@@ -199,9 +199,9 @@ def test_a_campaign_lists_its_combats_with_the_named_losses_of_each_in_date_orde
         attributes=tuple((n, (ship,) if n == "ships" else (hab,) if n == "habs" else v) for n, v in taken.attributes),
     )
 
-    [campaign] = of_type(built([taken, destruction, other, fought]), "faction.space_campaign")
+    [operation] = of_type(built([taken, destruction, other, fought]), "faction.space_operation")
 
-    entries = [dict(entry.items) for entry in campaign.attribute("combats")]  # type: ignore[union-attr]
+    entries = [dict(entry.items) for entry in operation.attribute("combats")]  # type: ignore[union-attr]
     named = [[dict(loss.items) for loss in entry["losses"]] for entry in entries]  # type: ignore[union-attr]
     assert [(entry.get("recorded_on"), entry.get("body"), entry.get("winner")) for entry in entries] == [
         ("2032-02-01", LUNA, UNION),
@@ -214,40 +214,40 @@ def test_a_campaign_lists_its_combats_with_the_named_losses_of_each_in_date_orde
     assert named[1] == [{"type": "hab", "name": None, "owner": ALIENS, "destroyer": UNION, "theatre": EARTH}]
 
 
-def test_both_directions_of_a_pair_are_one_campaign() -> None:
+def test_both_directions_of_a_pair_are_one_operation() -> None:
     stream = [losses(K1, UNION, ALIENS), losses(K1, ALIENS, UNION), losses(K1, ACADEMY, ALIENS)]
 
-    campaigns = of_type(built(stream), "faction.space_campaign")
+    operations = of_type(built(stream), "faction.space_operation")
 
-    assert [campaign.attribute("sides") for campaign in campaigns] == [(UNION, ALIENS), (ALIENS, ACADEMY)]
+    assert [operation.attribute("sides") for operation in operations] == [(UNION, ALIENS), (ALIENS, ACADEMY)]
 
 
-def test_a_pair_that_only_fought_lossless_combats_has_no_campaign() -> None:
-    assert of_type(built([combat(K1, 1, UNION, ALIENS)]), "faction.space_campaign") == []
+def test_a_pair_that_only_fought_lossless_combats_has_no_operation() -> None:
+    assert of_type(built([combat(K1, 1, UNION, ALIENS)]), "faction.space_operation") == []
 
 
 def test_a_combat_logged_twice_by_index_is_two_combats_and_one_side_alone_is_none() -> None:
     stream = [losses(K1), combat(K1, 1, UNION, ALIENS), combat(K1, 2, UNION, ALIENS), combat(K1, 3, UNION)]
 
-    [campaign] = of_type(built(stream), "faction.space_campaign")
+    [operation] = of_type(built(stream), "faction.space_operation")
 
-    assert campaign.attribute("combat_count") == 2
+    assert operation.attribute("combat_count") == 2
 
 
-def test_a_gap_beyond_the_campaign_window_splits_the_campaign() -> None:
-    campaigns = of_type(built([losses(K1), losses(K4)]), "faction.space_campaign")
+def test_a_gap_beyond_the_operation_window_splits_the_operation() -> None:
+    operations = of_type(built([losses(K1), losses(K4)]), "faction.space_operation")
 
-    assert len(campaigns) == 2
+    assert len(operations) == 2
 
 
 @pytest.mark.parametrize(("days", "is_open"), [(140, True), (120, False)])
-def test_a_campaign_is_open_while_the_gap_from_its_latest_midpoint_reaches_the_last_save(
+def test_an_operation_is_open_while_the_gap_from_its_latest_midpoint_reaches_the_last_save(
     days: int, is_open: bool
 ) -> None:
     # K1's losses stand at its interval's midpoint, 136.5 days before the last save at K2, though K1 is 91 before.
-    [campaign] = of_type(built([losses(K1)], plain(K0, K1, K2), campaign_gap_days=days), "faction.space_campaign")
+    [operation] = of_type(built([losses(K1)], plain(K0, K1, K2), operation_gap_days=days), "faction.space_operation")
 
-    assert campaign.open is is_open
+    assert operation.open is is_open
 
 
 def test_other_pairs_and_raw_destructions_are_not_attached() -> None:
@@ -259,67 +259,189 @@ def test_other_pairs_and_raw_destructions_are_not_attached() -> None:
     )
     raw = make("fleet.disappeared/fleet:50", K1, [FLEET, ALIENS], [("side", "before")])
 
-    [campaign] = of_type(built([losses(K1), other, raw]), "faction.space_campaign")
+    [operation] = of_type(built([losses(K1), other, raw]), "faction.space_operation")
 
-    assert campaign.constituents == (losses(K1).id,)
+    assert operation.constituents == (losses(K1).id,)
 
 
-def test_no_campaign_without_losses_or_combats() -> None:
+def test_no_operation_without_losses_or_combats() -> None:
     habs = make(
         "hab.destroyed/hab:9", K1, [ref(EntityDomain.SPACE_OBJECT, "9"), ALIENS, LUNA, UNION], [("ambiguous", False)]
     )
 
-    assert of_type(built([habs]), "faction.space_campaign") == []
+    assert of_type(built([habs]), "faction.space_operation") == []
 
 
-def campaigns_of(
+def operations_of(
     stream: Sequence[Event], situations: Sequence[SituationReport] | None = None, **settings: int
 ) -> list[set[str]]:
-    """Each campaign's cited event IDs, in campaign order."""
-    return [set(item.constituents) for item in of_type(built(stream, situations, **settings), "faction.space_campaign")]
+    """Each operation's cited event IDs, in operation order."""
+    return [
+        set(item.constituents) for item in of_type(built(stream, situations, **settings), "faction.space_operation")
+    ]
 
 
 WITH_K2B = plain(K0, K1, K2, K2B)
 
 
-def test_losses_of_one_pair_in_two_theatres_with_no_shared_ship_are_two_campaigns() -> None:
+def test_losses_of_one_pair_in_two_theatres_with_no_shared_ship_are_two_operations() -> None:
     earth = losses(K1, theatre=EARTH, hunters=(CORSAIR,))
     mars = losses(K1, theatre=MARS, hunters=(RAIDER,))
 
-    assert campaigns_of([earth, mars]) == [{earth.id}, {mars.id}]
+    assert operations_of([earth, mars]) == [{earth.id}, {mars.id}]
 
 
-def test_a_ship_carries_a_campaign_into_a_new_theatre_and_the_first_theatre_still_extends_it() -> None:
+def test_a_shared_ship_never_joins_two_theatres_into_one_operation() -> None:
     earth = losses(K1, theatre=EARTH, hunters=(CORSAIR,))
     mars = losses(K2, theatre=MARS, survivors=(CORSAIR,))
     later_earth = losses(K2B, ALIENS, UNION, theatre=EARTH)
     later_mars = losses(K2B, theatre=MARS, hunters=(RAIDER,))
 
-    [campaign] = of_type(built([earth, mars, later_earth, later_mars], WITH_K2B), "faction.space_campaign")
+    first, second = of_type(built([earth, mars, later_earth, later_mars], WITH_K2B), "faction.space_operation")
 
-    assert set(campaign.constituents) == {earth.id, mars.id, later_earth.id, later_mars.id}
-    assert campaign.attribute("theatres") == (EARTH, MARS)
-    assert {ref_ for role, ref_ in campaign.roles if role is Role.THEATRE} == {EARTH, MARS}
-    assert "Earth" in describe_event(campaign) and "Mars" in describe_event(campaign)
+    assert set(first.constituents) == {earth.id, later_earth.id}
+    assert set(second.constituents) == {mars.id, later_mars.id}
+    assert [item.attribute("theatre") for item in (first, second)] == [EARTH, MARS]
+    assert [[ref_ for role, ref_ in item.roles if role is Role.THEATRE] for item in (first, second)] == [
+        [EARTH],
+        [MARS],
+    ]
+    assert "Earth" in describe_event(first) and "Mars" not in describe_event(first)
 
 
-def test_losses_in_one_theatre_further_apart_than_the_gap_are_two_campaigns() -> None:
+def test_a_loss_without_a_theatre_joins_the_nearest_operation_its_ships_fought_in() -> None:
+    earth = losses(K1, theatre=EARTH, hunters=(CORSAIR,))
+    mars = losses(K2, theatre=MARS, survivors=(CORSAIR,))
+    unplaced = losses(K2B, theatre=None, hunters=(CORSAIR,), ships_lost=3)
+
+    first, second = of_type(built([earth, mars, unplaced], WITH_K2B), "faction.space_operation")
+
+    assert set(first.constituents) == {earth.id}
+    assert set(second.constituents) == {mars.id, unplaced.id}
+    assert second.attribute("ships_lost") == (0, 4)
+    assert second.attribute("theatre") == MARS
+
+
+def test_a_loss_without_a_theatre_equally_near_two_operations_joins_neither() -> None:
+    earth = losses(K1, theatre=EARTH, hunters=(CORSAIR,))
+    mars = losses(K1, theatre=MARS, hunters=(CORSAIR,))
+    unplaced = losses(K2, theatre=None, hunters=(CORSAIR,))
+
+    assert operations_of([earth, mars, unplaced]) == [{earth.id}, {mars.id}, {unplaced.id}]
+
+
+def test_a_placed_loss_is_no_link_for_another_loss_without_a_theatre() -> None:
+    earth = losses(K1, theatre=EARTH, hunters=(CORSAIR,))
+    placed = losses(K2, theatre=None, hunters=(CORSAIR, RAIDER))
+    stranger = losses(K2B, theatre=None, hunters=(RAIDER,))
+
+    assert operations_of([earth, placed, stranger], WITH_K2B) == [{earth.id, placed.id}, {stranger.id}]
+
+
+@pytest.mark.parametrize("placed_key", [K1, K2B])
+def test_a_placed_loss_never_moves_the_span_of_its_operation(placed_key: str) -> None:
+    earth = losses(K2, theatre=EARTH, hunters=(CORSAIR,))
+    placed = losses(placed_key, theatre=None, hunters=(CORSAIR,))
+    beside = combat(placed_key, 1, UNION, ALIENS)
+
+    [operation] = of_type(built([earth, placed, beside], WITH_K2B), "faction.space_operation")
+
+    assert set(operation.constituents) == {earth.id, placed.id}
+    assert operation.attribute("ships_lost") == (0, 2)
+    assert (operation.attribute("span_from"), operation.attribute("span_to")) == (K1, K2)
+    assert (operation.start, operation.end, operation.not_before) == (K1, K2, K1)
+    assert operation.id.endswith(f"@{K2}")
+    assert all(standing.interval != K1 for standing in operation.standings)
+
+
+def test_a_placed_loss_does_not_keep_its_operation_open() -> None:
+    earth = losses(K1, theatre=EARTH, hunters=(CORSAIR,))
+    placed = losses(K2, theatre=None, hunters=(CORSAIR,))
+
+    # The last save is 137 days after the operation's own loss and 46 after the placed one.
+    [operation] = of_type(built([earth, placed], plain(K0, K1, K2), operation_gap_days=120), "faction.space_operation")
+
+    assert placed.id in operation.constituents
+    assert operation.open is False
+
+
+def sweeps(operation: Event) -> list[dict[str, object]]:
+    links = operation.attribute("sweep")
+    return [dict(link.items) for link in links] if isinstance(links, tuple) else []  # type: ignore[union-attr]
+
+
+def test_an_operation_names_the_operations_its_ships_fought_in_before_and_none_after() -> None:
+    earth = losses(K1, theatre=EARTH, hunters=(CORSAIR,))
+    mars = losses(K2, theatre=MARS, survivors=(CORSAIR,))
+    ceres = losses(K2, theatre=CERES, hunters=(RAIDER,))
+
+    operations = of_type(built([earth, mars, ceres]), "faction.space_operation")
+    links = {str(item.attribute("theatre").entity_id.key): sweeps(item) for item in operations}  # type: ignore[union-attr]
+
+    assert links == {"5": [], "2": [{"theatre": EARTH, "start": K0}], "3": []}
+
+
+def test_operations_of_the_same_ships_starting_at_one_save_name_each_other() -> None:
+    stream = [losses(K1, theatre=place, hunters=(CORSAIR,)) for place in (EARTH, MARS)]
+
+    operations = of_type(built(stream), "faction.space_operation")
+
+    assert [[link["theatre"] for link in sweeps(item)] for item in operations] == [[MARS], [EARTH]]
+
+
+def test_a_sweep_names_no_placeless_operation() -> None:
+    earth, mars = (losses(K1, theatre=place, hunters=(CORSAIR,)) for place in (EARTH, MARS))
+    tied = losses(K2, theatre=None, hunters=(CORSAIR, RAIDER))
+    later = losses(K2B, theatre=CERES, hunters=(RAIDER,))
+
+    operations = of_type(built([earth, mars, tied, later], WITH_K2B), "faction.space_operation")
+
+    assert [set(item.constituents) for item in operations] == [{earth.id}, {mars.id}, {tied.id}, {later.id}]
+    assert [link["theatre"] for link in sweeps(operations[2])] == [MARS, EARTH]
+    assert sweeps(operations[3]) == []
+
+
+def test_a_sweep_reaches_no_operation_beyond_the_gap_or_of_another_pair() -> None:
+    before = losses(K1, theatre=EARTH, hunters=(CORSAIR,))
+    after = losses(K3, theatre=MARS, hunters=(CORSAIR,))
+    other = losses(K3, UNION, ACADEMY, theatre=EARTH, hunters=(CORSAIR,))
+
+    operations = of_type(built([before, after, other]), "faction.space_operation")
+
+    assert len(operations) == 3
+    assert all(sweeps(item) == [] for item in operations)
+
+
+def test_a_standing_names_only_the_sweep_known_by_its_save() -> None:
+    earth = losses(K1, theatre=EARTH, hunters=(CORSAIR,))
+    mars = losses(K1, theatre=MARS, hunters=(RAIDER,))
+    joined = losses(K2, theatre=MARS, hunters=(CORSAIR,))
+
+    operations = of_type(built([earth, mars, joined]), "faction.space_operation")
+
+    [operation] = [item for item in operations if item.attribute("theatre") == MARS]
+    [standing] = operation.standings
+    assert "sweep" not in dict(standing.attributes)
+    assert sweeps(operation) == [{"theatre": EARTH, "start": K0}]
+
+
+def test_losses_in_one_theatre_further_apart_than_the_gap_are_two_operations() -> None:
     first, second = losses(K1, theatre=EARTH, hunters=(CORSAIR,)), losses(K3, theatre=EARTH, hunters=(CORSAIR,))
 
-    assert campaigns_of([first, second]) == [{first.id}, {second.id}]
+    assert operations_of([first, second]) == [{first.id}, {second.id}]
 
 
-def test_a_third_faction_never_joins_a_campaign() -> None:
+def test_a_third_faction_never_joins_an_operation() -> None:
     union = losses(K1, theatre=EARTH)
     academy = losses(K1, ACADEMY, ALIENS, theatre=EARTH)
 
-    campaigns = of_type(built([union, academy]), "faction.space_campaign")
+    operations = of_type(built([union, academy]), "faction.space_operation")
 
-    assert [campaign.attribute("sides") for campaign in campaigns] == [(UNION, ALIENS), (ALIENS, ACADEMY)]
+    assert [operation.attribute("sides") for operation in operations] == [(UNION, ALIENS), (ALIENS, ACADEMY)]
 
 
 @pytest.mark.parametrize("split", [False, True])
-def test_a_combat_of_three_factions_attaches_to_each_pairs_only_campaign_covering_it(split: bool) -> None:
+def test_a_combat_of_three_factions_attaches_to_each_pairs_only_operation_covering_it(split: bool) -> None:
     def pair(destroyer: EntityRef, victim: EntityRef) -> list[Event]:
         found = [losses(K1, destroyer, victim, theatre=EARTH)]
         return [*found, losses(K1, destroyer, victim, theatre=MARS)] if split else found
@@ -327,51 +449,51 @@ def test_a_combat_of_three_factions_attaches_to_each_pairs_only_campaign_coverin
     fought = combat(K1, 1, UNION, ALIENS, ACADEMY)
     stream = [*pair(UNION, ALIENS), *pair(UNION, ACADEMY), *pair(ALIENS, ACADEMY), fought]
 
-    campaigns = of_type(built(stream), "faction.space_campaign")
+    operations = of_type(built(stream), "faction.space_operation")
 
-    assert len(campaigns) == (6 if split else 3)
-    assert [campaign.attribute("combat_count") for campaign in campaigns] == ([0] * 6 if split else [1, 1, 1])
-    assert all((fought.id in campaign.constituents) is not split for campaign in campaigns)
+    assert len(operations) == (6 if split else 3)
+    assert [operation.attribute("combat_count") for operation in operations] == ([0] * 6 if split else [1, 1, 1])
+    assert all((fought.id in operation.constituents) is not split for operation in operations)
 
 
-def test_a_combat_never_extends_or_bridges_a_campaign() -> None:
+def test_a_combat_never_extends_or_bridges_an_operation() -> None:
     first, second = losses(K1, theatre=EARTH), losses(K3, theatre=EARTH)
     between = combat(K2, 1, UNION, ALIENS)
 
-    campaigns = of_type(built([first, second, between], campaign_gap_days=450), "faction.space_campaign")
+    operations = of_type(built([first, second, between], operation_gap_days=450), "faction.space_operation")
 
-    assert [set(campaign.constituents) for campaign in campaigns] == [{first.id}, {second.id}]
-    assert campaigns[0].attribute("span_to") == K1
+    assert [set(operation.constituents) for operation in operations] == [{first.id}, {second.id}]
+    assert operations[0].attribute("span_to") == K1
 
 
-def test_a_combat_inside_a_campaign_counts_but_leaves_its_span() -> None:
+def test_a_combat_inside_an_operation_counts_but_leaves_its_span() -> None:
     first, second = losses(K1, theatre=EARTH), losses(K2B, theatre=EARTH)
     inside = combat(K2, 1, UNION, ALIENS, winner=ALIENS)
 
-    [campaign] = of_type(built([first, second, inside], WITH_K2B), "faction.space_campaign")
+    [operation] = of_type(built([first, second, inside], WITH_K2B), "faction.space_operation")
 
-    assert inside.id in campaign.constituents
-    assert campaign.attribute("combats_won") == (0, 1)
-    assert (campaign.attribute("span_from"), campaign.attribute("span_to")) == (K0, K2B)
+    assert inside.id in operation.constituents
+    assert operation.attribute("combats_won") == (0, 1)
+    assert (operation.attribute("span_from"), operation.attribute("span_to")) == (K0, K2B)
 
 
-def test_losses_without_theatre_or_ships_join_the_pairs_only_campaign_in_the_window_and_start_none() -> None:
+def test_losses_without_theatre_or_ships_join_the_pairs_only_operation_in_the_window_and_start_none() -> None:
     placed, bare = losses(K1, theatre=EARTH), losses(K2, ALIENS, UNION, theatre=None)
     elsewhere = losses(K1, theatre=MARS)
 
-    assert campaigns_of([placed, bare]) == [{placed.id, bare.id}]
-    assert campaigns_of([placed, elsewhere, bare]) == [{placed.id}, {elsewhere.id}]
-    assert campaigns_of([bare]) == []
-    assert campaigns_of([placed, losses(K4, ALIENS, UNION, theatre=None)]) == [{placed.id}]
+    assert operations_of([placed, bare]) == [{placed.id, bare.id}]
+    assert operations_of([placed, elsewhere, bare]) == [{placed.id}, {elsewhere.id}]
+    assert operations_of([bare]) == []
+    assert operations_of([placed, losses(K4, ALIENS, UNION, theatre=None)]) == [{placed.id}]
 
 
-def test_an_interceptor_whose_losses_have_no_theatre_links_only_through_its_ships() -> None:
+def test_losses_without_a_theatre_no_operation_claims_form_placeless_operations_by_ships() -> None:
     sortie = losses(K1, theatre=None, hunters=(FORTRESS,))
     elsewhere = losses(K2, theatre=EARTH, hunters=(CORSAIR,))
     stranger = losses(K2, theatre=None, hunters=(RAIDER,))
     again = losses(K2B, theatre=None, hunters=(FORTRESS,), ships_lost=2)
 
-    assert campaigns_of([sortie, elsewhere, stranger, again], WITH_K2B) == [
+    assert operations_of([sortie, elsewhere, stranger, again], WITH_K2B) == [
         {sortie.id, again.id},
         {stranger.id},
         {elsewhere.id},
@@ -384,9 +506,9 @@ def test_each_loss_and_combat_entry_names_its_theatre_when_known() -> None:
     earth = replace(placed, attributes=tuple((n, (lost,) if n == "ships" else v) for n, v in placed.attributes))
     fought = combat(K1, 1, UNION, ALIENS)
 
-    [campaign] = of_type(built([earth, fought]), "faction.space_campaign")
+    [operation] = of_type(built([earth, fought]), "faction.space_operation")
 
-    [entry] = [dict(item.items) for item in campaign.attribute("combats")]  # type: ignore[union-attr]
+    [entry] = [dict(item.items) for item in operation.attribute("combats")]  # type: ignore[union-attr]
     assert entry["theatre"] == EARTH
     assert [dict(loss.items)["theatre"] for loss in entry["losses"]] == [EARTH]  # type: ignore[union-attr]
 
