@@ -42,7 +42,7 @@ RULE_TYPES = (HAB_ESTABLISHED, FIRST_HAB_ON_BODY, HAB_DESTROYED, SPACE_LOSSES)
 __all__ = ["FIRST_HAB_ON_BODY", "HAB_DESTROYED", "HAB_ESTABLISHED", "RULE_TYPES", "SPACE_LOSSES", "space_events"]
 
 CORE_DATES = ("corePriorCompletionDate", "coreCompletionDate")
-"""Candidate completion dates; the prior one is the first core's when an upgrade began in the same interval."""
+"""Candidate completion dates for the current core and the one it replaced."""
 
 HAB_DESTROYED_NOTIFICATION = NOTIFICATION_PREFIX + "LogHabDestroyed"
 KILLS_FIELD = "Kills"
@@ -149,9 +149,13 @@ def _completion_date(context: SpaceContext, hab_id: EntityId) -> str | None:
     low, high = context.build.not_before, context.build.observed
     if state is None or not isinstance(high, str):
         return None
+    start = state.get("coreStartBuildDate")
     dates = []
     for name in CORE_DATES:
         value = state.get(name)
+        # An upgrade begun before the prior date replaced a projection.
+        if name == "corePriorCompletionDate" and isinstance(start, str) and isinstance(value, str) and start < value:
+            continue
         if name == "coreCompletionDate" and state.get("coreConstructionCompleted") is not True:
             continue
         if isinstance(value, str) and value <= high and (not isinstance(low, str) or value > low):

@@ -72,7 +72,7 @@ def built(completion: str, *, upgrade: str | None = None, prior: str | None = No
     return {
         "anyCoreCompleted": True,
         "coreConstructionCompleted": upgrade is None,
-        "coreStartBuildDate": "2031-03-20T00:00:00",
+        "coreStartBuildDate": "2031-04-20T00:00:00" if upgrade or prior else "2031-03-20T00:00:00",
         "coreCompletionDate": completion if upgrade is None else upgrade,
         "corePriorCompletionDate": completion if upgrade is not None else prior,
     }
@@ -529,6 +529,14 @@ def test_a_completed_core_establishes_the_hab_on_its_completion_date() -> None:
     [
         (built(IN_INTERVAL, upgrade=AFTER_INTERVAL), IN_INTERVAL),  # upgrade under way: the replaced core's date
         (built(LATER_IN_INTERVAL, prior=IN_INTERVAL), IN_INTERVAL),  # upgrade finished: the earlier date
+        (
+            {**built(LATER_IN_INTERVAL, prior=IN_INTERVAL), "coreStartBuildDate": "2031-04-01T00:00:00"},
+            LATER_IN_INTERVAL,
+        ),
+        (
+            {**built(IN_INTERVAL, upgrade=AFTER_INTERVAL), "coreStartBuildDate": "2031-04-01T00:00:00"},
+            "2031-06-01T00:00:00",
+        ),
         (built(BEFORE_INTERVAL), "2031-06-01T00:00:00"),  # outside the interval: interval-dated
     ],
 )

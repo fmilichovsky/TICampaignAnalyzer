@@ -547,8 +547,12 @@ trade, transfers, `Effect.*`, org trades, rewards and hashed labels are counted 
     flip's interval in 38 and 12 cases.
   - *Same-interval upgrades.* All 7 exceptions had been upgraded within that interval (an outpost to a
     settlement core, or the alien equivalents). The module keeps its ID, and `priorModuleCompletionDate` (a
-    componentized date; `null` on a never-upgraded core) holds the first core's completion, equal to the
-    earlier save's projected date each time.
+    componentized date, `null` on a never-upgraded core) matched the earlier save's projected date each time.
+    Across Protectorate saves 00087–00119 and Resist saves 00021–00083, 27 hab observations fell between
+    that prior date and `completionDate` with `startBuildDate` before the prior date. In 24, `anyCoreCompleted`
+    was false. The other 3 were true for reasons unknown. The first-base milestone charges for KUI - Dahlgren
+    Base on Chernobog and CAL 1 on Callisto came one day after the current core's `completionDate`, 31 days
+    after the prior date.
   - *Projections.* Projected dates moved in 1 of 79 pairs in which a core stayed unfinished (an alien
     station's, by three months). 2 Resist habs vanished before their core completed.
   - *Module dates.* They are .NET strings (`2029-03-17T22:42:25.6840000`), with `0001-01-01T00:00:00` meaning
