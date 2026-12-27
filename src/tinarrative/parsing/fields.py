@@ -436,7 +436,7 @@ HAB_CORE_FIELDS = (
 """Copied from the hab's core module, the ``TIHabModuleState`` in slot 0 of its first sector (``parsing/cores.py``).
 
 ``coreStartBuildDate`` and ``coreCompletionDate`` are projected until the core is built; ``corePriorCompletionDate``
-is the completion of the core an upgrade replaced. Dates are ISO-8601 text or ``None``.
+is the replaced core's completion date, which can still be a projection. Dates are ISO-8601 text or ``None``.
 """
 
 FLEET_DESTINATION_FIELD = "destination"
