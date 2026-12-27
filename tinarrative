@@ -5,4 +5,5 @@ root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd) || exit
 (unset PYTHON MAKEFLAGS; make -s -C "$root" env >&2) || exit
 python=$root/.venv/bin/python
 [ -x "$python" ] || python=$root/.venv/Scripts/python.exe  # Windows (Git Bash)
+export PYTHONUTF8=1 PYTHONPATH="$root/src"
 exec "$python" -m tinarrative "$@"

@@ -45,9 +45,8 @@ def test_text_listing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: p
     )
     assert "3. fixture-resistance\n" in captured.out
     assert "   unclassified (2 human players); never grouped with another save\n" in captured.out
-    assert "1 skipped (inside a given directory, not a usable save):\n- saves/broken.json: MalformedSaveError" in (
-        captured.out
-    )
+    broken = Path("saves") / "broken.json"
+    assert f"1 skipped (inside a given directory, not a usable save):\n- {broken}: MalformedSaveError" in captured.out
 
 
 def test_json_listing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
@@ -58,7 +57,7 @@ def test_json_listing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: p
     report = json.loads(capsys.readouterr().out)
 
     assert (report["inputs"], report["duplicates"]) == (8, 1)
-    assert [skipped["source"] for skipped in report["skipped"]] == ["saves/broken.json"]
+    assert [skipped["source"] for skipped in report["skipped"]] == [str(Path("saves") / "broken.json")]
     assert report["campaigns"][1] == {
         "index": 2,
         "key": "protectorate-20261014-152624",
@@ -70,7 +69,11 @@ def test_json_listing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: p
         "saves": 3,
         "first_date": "2032-01-01T00:00:00",
         "last_date": "2032-07-01T00:00:00",
-        "sources": ["saves/p_politics_before.json", "saves/p_copy.json", "saves/p_politics_reverted.json"],
+        "sources": [
+            str(Path("saves") / "p_politics_before.json"),
+            str(Path("saves") / "p_copy.json"),
+            str(Path("saves") / "p_politics_reverted.json"),
+        ],
     }
     assert report["campaigns"][2]["unclassified"] is True
 

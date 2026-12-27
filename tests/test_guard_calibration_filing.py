@@ -21,10 +21,21 @@ ROOT = Path(__file__).resolve().parents[1]
         f"gh issue create --title T --label={LABEL}",
         f"cd repo && gh issue create --title T --label {LABEL}",
         f"/opt/homebrew/bin/gh issue create --repo o/n --title T --label {LABEL}",
+        rf'& "C:\Program Files\GitHub CLI\gh.exe" issue create --title T --label {LABEL}',
         f"gh issue create --title T --label {LABEL} --body \"$(cat <<'EOF'\nSome text.\nEOF\n)\"",
         f"gh api repos/o/n/issues -f title=T -f 'labels[]={LABEL}'",
     ],
-    ids=["long flags", "short flags", "comma list", "equals", "after cd", "full path", "heredoc body", "gh api"],
+    ids=[
+        "long flags",
+        "short flags",
+        "comma list",
+        "equals",
+        "after cd",
+        "full path",
+        "Windows",
+        "heredoc body",
+        "gh api",
+    ],
 )
 def test_creating_a_labelled_issue_with_raw_gh_is_refused(command: str) -> None:
     assert creates_calibration_issue(command)

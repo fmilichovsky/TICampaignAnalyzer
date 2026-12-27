@@ -5,12 +5,11 @@ from __future__ import annotations
 import json
 import shutil
 import sys
-from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
 
-from tests.benchmark_support import synthetic_samples
+from tests.benchmark_support import synthetic_samples, timing_python
 from tinarrative.benchmarking.calibration import replay, server, timing
 from tinarrative.benchmarking.calibration.progress import CampaignStep, ProgressSnapshot
 from tinarrative.benchmarking.calibration.state import default_state, state_from_values, switched_types
@@ -80,23 +79,6 @@ def test_a_server_that_cannot_answer_is_an_error(tmp_path: Path) -> None:
         timing.measure(server.Calibration(tmp_path), repeats=1)
 
 
-def _fake_revision(
-    tmp_path: Path, document: dict[str, object], *, stderr: Sequence[str] = (), before: str = "", status: int = 0
-) -> str:
-    """An interpreter that writes ``stderr`` lines, then ``document`` as its result (the script's third argument), as
-    the other revision's script would; ``before`` runs first and ``status`` is its exit code."""
-    output = tmp_path / "measured.json"
-    output.write_text(json.dumps(document), encoding="utf-8")
-    lines = tmp_path / "stderr.txt"
-    lines.write_text("".join(f"{line}\n" for line in stderr), encoding="utf-8")
-    script = tmp_path / "fake-python"
-    script.write_text(
-        f"#!/bin/sh\n{before}\ncat '{lines}' >&2\ncp '{output}' \"$5\"\nexit {status}\n", encoding="utf-8"
-    )
-    script.chmod(0o755)
-    return str(script)
-
-
 def _line(event: str, **fields: object) -> str:
     return timing.PROGRESS_PREFIX + json.dumps({"event": event, **fields})
 
@@ -114,7 +96,7 @@ def _measured(table: replay.CalibrationTable, *, without: str | None = None) -> 
 def test_another_revision_is_measured_through_its_own_interpreter_and_lacks_n_a_answer_types(
     calibration: server.Calibration, tmp_path: Path, golden_table: replay.CalibrationTable
 ) -> None:
-    python = _fake_revision(tmp_path, _measured(golden_table, without=timing.BASE_SWITCH))
+    python = timing_python(tmp_path, _measured(golden_table, without=timing.BASE_SWITCH))
 
     report = timing.measure(calibration, repeats=2, base_python=python, base_samples=tmp_path)
 
@@ -133,9 +115,7 @@ def test_another_revision_is_measured_through_its_own_interpreter_and_lacks_n_a_
 
 
 def test_an_interpreter_that_fails_is_a_timing_error(calibration: server.Calibration, tmp_path: Path) -> None:
-    script = tmp_path / "broken-python"
-    script.write_text("#!/bin/sh\necho 'ImportError: no cache' >&2\nexit 1\n", encoding="utf-8")
-    script.chmod(0o755)
+    script = timing_python(tmp_path, {}, stderr=["ImportError: no cache"], status=1)
 
     with pytest.raises(timing.TimingError, match="ImportError"):
         timing.measure(calibration, repeats=1, base_python=str(script), base_samples=tmp_path)
@@ -144,7 +124,7 @@ def test_an_interpreter_that_fails_is_a_timing_error(calibration: server.Calibra
 def test_the_markdown_lists_base_and_head_figures_per_request_type_with_n_a_and_row_counts(
     calibration: server.Calibration, tmp_path: Path, golden_table: replay.CalibrationTable
 ) -> None:
-    python = _fake_revision(tmp_path, _measured(golden_table, without=timing.BASE_SWITCH))
+    python = timing_python(tmp_path, _measured(golden_table, without=timing.BASE_SWITCH))
     report = timing.measure(calibration, repeats=2, base_python=python, base_samples=tmp_path)
 
     text = timing.markdown(report, report["base"], head_label="head abc", base_label="main def")
@@ -196,9 +176,7 @@ def test_the_other_revision_extracts_from_the_samples_it_is_given(
     calibration: server.Calibration, tmp_path: Path, golden_table: replay.CalibrationTable
 ) -> None:
     seen = tmp_path / "seen"
-    script = _fake_revision(
-        tmp_path, _measured(golden_table), before=f"echo \"$3\" > '{seen}'\necho \"$8\" >> '{seen}'"
-    )
+    script = timing_python(tmp_path, _measured(golden_table))
     base_samples = tmp_path / "base-samples"
     base_samples.mkdir()
 
@@ -269,7 +247,7 @@ def test_a_report_without_a_listener_is_the_same_shape(calibration: server.Calib
 def test_the_other_revision_streams_its_extraction_and_its_timing_as_it_goes(
     calibration: server.Calibration, tmp_path: Path, golden_table: replay.CalibrationTable
 ) -> None:
-    python = _fake_revision(
+    python = timing_python(
         tmp_path,
         _measured(golden_table, without=timing.BASE_SWITCH),
         stderr=[
@@ -320,7 +298,7 @@ def test_the_other_revision_streams_its_extraction_and_its_timing_as_it_goes(
 def test_a_revision_that_dies_mid_stream_names_its_last_line_that_is_not_progress(
     calibration: server.Calibration, tmp_path: Path, golden_table: replay.CalibrationTable
 ) -> None:
-    python = _fake_revision(
+    python = timing_python(
         tmp_path,
         _measured(golden_table),
         stderr=[_line("warm_up"), "RuntimeError: the table broke", _line("start", rounds=1, total=2)],
@@ -337,7 +315,7 @@ def test_a_revision_that_dies_mid_stream_names_its_last_line_that_is_not_progres
 def test_a_progress_line_that_cannot_be_read_is_a_timing_error(
     calibration: server.Calibration, tmp_path: Path, golden_table: replay.CalibrationTable
 ) -> None:
-    python = _fake_revision(tmp_path, _measured(golden_table), stderr=[timing.PROGRESS_PREFIX + "{not json"])
+    python = timing_python(tmp_path, _measured(golden_table), stderr=[timing.PROGRESS_PREFIX + "{not json"])
 
     with pytest.raises(timing.TimingError, match="progress"):
         timing.measure(calibration, repeats=1, base_python=python, base_samples=tmp_path)

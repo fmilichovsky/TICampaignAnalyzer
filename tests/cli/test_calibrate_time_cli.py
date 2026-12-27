@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from tests.benchmark_support import synthetic_samples
+from tests.benchmark_support import synthetic_samples, timing_python
 from tinarrative import cli
 from tinarrative.benchmarking.calibration import cache, progress, timing
 
@@ -113,14 +113,7 @@ def _fake_python(tmp_path: Path) -> str:
         "seconds": {kind: None if kind == timing.BASE_SWITCH else [0.2, 0.4] for kind in kinds},
         "sizes": {kind: None if kind == timing.BASE_SWITCH else [10, 30] for kind in kinds},
     }
-    data = tmp_path / "base.json"
-    data.write_text(json.dumps(document), encoding="utf-8")
-    lines = tmp_path / "base-progress.txt"
-    lines.write_text("".join(f"{line}\n" for line in BASE_PROGRESS), encoding="utf-8")
-    script = tmp_path / "fake-python"
-    script.write_text(f"#!/bin/sh\ncat '{lines}' >&2\ncp '{data}' \"$5\"\n", encoding="utf-8")
-    script.chmod(0o755)
-    return str(script)
+    return timing_python(tmp_path, document, BASE_PROGRESS)
 
 
 def test_another_revision_adds_a_base_report_with_n_a_and_a_markdown_table(

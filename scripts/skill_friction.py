@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -164,10 +165,14 @@ def validate(note: Note) -> None:
 def git_commit() -> str:
     """The checked-out commit, short, with ``-dirty`` when the working tree differs from it."""
     head = subprocess.run(
-        ["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=False
+        ["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, encoding="utf-8", check=False
     ).stdout.strip()
     status = subprocess.run(
-        ["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT, capture_output=True, text=True, check=False
+        ["git", "status", "--porcelain", "--untracked-files=no"],
+        cwd=ROOT,
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
     ).stdout.strip()
     return f"{head or 'unknown'}{'-dirty' if status else ''}"
 
@@ -191,7 +196,7 @@ def render_comment(notes: Sequence[Note]) -> str:
 def gh_runner(arguments: Sequence[str]) -> str:
     """Run ``gh`` and return its standard output; raises ``RuntimeError`` with its error output on failure."""
     try:
-        completed = subprocess.run(["gh", *arguments], capture_output=True, text=True, check=False)
+        completed = subprocess.run(["gh", *arguments], capture_output=True, encoding="utf-8", check=False)
     except FileNotFoundError as error:
         raise RuntimeError("gh is not installed or not on PATH") from error
     if completed.returncode != 0:
@@ -556,7 +561,10 @@ def file_command(arguments: argparse.Namespace, run: Runner) -> int:
 
 
 def run_process(command: Sequence[str], cwd: Path) -> tuple[int, str]:
-    completed = subprocess.run(command, cwd=cwd, capture_output=True, text=True, check=False)
+    environment = dict(os.environ, PYTHONPATH=str(cwd / "src"), PYTHONUTF8="1")
+    environment.pop("PYTHON", None)
+    environment.pop("MAKEFLAGS", None)
+    completed = subprocess.run(command, cwd=cwd, capture_output=True, encoding="utf-8", env=environment, check=False)
     return completed.returncode, completed.stdout + completed.stderr
 
 
@@ -589,8 +597,7 @@ def reproduce_command(arguments: argparse.Namespace, execute: Executor) -> int:
     if status != 0:
         print(f"skill_friction: .venv setup failed: {output.strip()}", file=sys.stderr)
         return EXIT_INVALID
-    python = ROOT / ".venv" / "bin" / "python"
-    interpreter = str(python) if python.exists() else sys.executable
+    interpreter = str(ROOT / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python"))
     runs = [[*_without_campaign(tinarrative), "--campaign", campaign] for campaign in arguments.campaign] or [
         tinarrative
     ]
@@ -601,9 +608,7 @@ def reproduce_command(arguments: argparse.Namespace, execute: Executor) -> int:
         return EXIT_INVALID
     try:
         for command in runs:
-            status, output = execute(
-                ["env", "PYTHONPATH=src", interpreter, "-m", "tinarrative.cli", *command], worktree
-            )
+            status, output = execute([interpreter, "-m", "tinarrative.cli", *command], worktree)
             print(f"== tinarrative {' '.join(command)} @ {commit}: exit {status}")
             print(output.rstrip())
     finally:

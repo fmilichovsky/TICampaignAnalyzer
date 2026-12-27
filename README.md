@@ -43,15 +43,25 @@ Options, saves, campaigns and exit codes shared by the commands are in the [comm
 
 ## Development
 
-Requires Python 3.11 or newer.
+Install Git, Python 3.11 or newer with venv and pip, and GNU Make. On Windows, use a native GNU Make
+(for example, `scoop install make`) and check that `make --version` finds it in PowerShell or Command Prompt.
+If several copies are installed, `where.exe make` shows their order on PATH.
 
 ```sh
 make install     # creates .venv if missing, then installs the pinned development tools
 make check
 ```
 
-In a checkout, run the CLI as `./tinarrative` (on Windows, from Git Bash). It creates or updates `.venv` first when
-needed, so no activation is needed.
+Run `.\tinarrative.cmd --help` in PowerShell or Command Prompt, or `./tinarrative --help` on Unix or in Git Bash.
+Each checkout and linked worktree maintains its own `.venv`. The launcher and Make targets set it up on first use
+and refresh it when `pyproject.toml` changes. No activation is needed.
+
+Windows setup uses `py` when available and otherwise `python`. To select an interpreter for a new environment,
+run `make install BOOTSTRAP_PYTHON=python` or supply the executable path, quoting the whole assignment if it
+contains spaces. Use `make check PYTHON=python` to run with an already provisioned interpreter.
+
+Git for Windows can check out the Claude skill links as text files. For Claude skill discovery, enable Windows
+symlink creation and clone with `git clone -c core.symlinks=true`. The canonical skills live in `.agents/skills/`.
 
 ## Testing
 

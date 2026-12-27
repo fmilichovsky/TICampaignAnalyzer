@@ -52,9 +52,15 @@ def test_unknown_memory_caps_the_workers(monkeypatch: pytest.MonkeyPatch) -> Non
 
 
 # Private seam: the probe reads the host's memory, which default_jobs is tested around by patching it out.
-@pytest.mark.skipif(os.name != "posix", reason="the probe reads sysconf")
-def test_physical_memory_is_read_and_unknown_without_sysconf(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_physical_memory_is_read_and_unknown_without_the_platform_probe(monkeypatch: pytest.MonkeyPatch) -> None:
     memory = workers._physical_memory()
     assert memory is not None and memory > 0
-    monkeypatch.delattr(os, "sysconf")  # as on Windows without its own branch
+    if os.name == "nt":
+
+        def unavailable() -> int:
+            raise OSError("GlobalMemoryStatusEx failed")
+
+        monkeypatch.setattr(workers, "_windows_memory", unavailable)
+    else:
+        monkeypatch.delattr(os, "sysconf")
     assert workers._physical_memory() is None

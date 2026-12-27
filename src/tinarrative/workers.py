@@ -144,6 +144,8 @@ if sys.platform == "win32":
 
 def memory_line() -> None:
     """The timing line with this process's peak resident bytes; none on Windows, which lacks ``resource``."""
+    if sys.platform == "win32":
+        return
     try:
         import resource
     except ImportError:

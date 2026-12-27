@@ -313,7 +313,7 @@ def measure_revision(
     ``on_extraction`` each step of its extraction as it reports them. Raises ``TimingError`` when it cannot be run,
     does not extract, or reports a step that cannot be read.
     """
-    if os.sep in python:
+    if os.path.dirname(python):
         python = os.path.abspath(python)  # not resolved: a virtual environment's interpreter is a symlink
     with tempfile.TemporaryDirectory(prefix="calibration-base-") as scratch:
         result = Path(scratch) / "measured.json"
