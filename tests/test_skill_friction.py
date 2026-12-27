@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -387,6 +388,8 @@ def test_reproduce_runs_once_per_campaign_in_a_worktree_it_removes(capsys: pytes
 
     assert calls[0] == ["make", "-s", "env"]
     assert calls[1][:4] == ["git", "worktree", "add", "--detach"] and calls[1][-1] == "abc1234"
+    executable = "Scripts/python.exe" if os.name == "nt" else "bin/python"
+    assert Path(calls[2][0]) == Path(__file__).resolve().parents[1] / ".venv" / executable
     runs = [call[call.index("tinarrative.cli") + 1 :] for call in calls if "tinarrative.cli" in call]
     assert [run[-2:] for run in runs] == [["--campaign", "a"], ["--campaign", "b"]]
     assert all("resist-long" not in run for run in runs)

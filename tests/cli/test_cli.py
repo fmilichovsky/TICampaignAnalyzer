@@ -1,7 +1,6 @@
 """Coverage for the CLI skeleton that has no more specific fixture of its own."""
 
 import json
-import os
 import re
 import tempfile
 import unittest
@@ -9,7 +8,8 @@ from collections.abc import Sequence
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
-from unittest import mock
+
+import pytest
 
 import tinarrative
 from tests.fixtures import fixture_path
@@ -119,8 +119,8 @@ class ParseCommandTests(unittest.TestCase):
 
     def test_record_unknowns_needs_a_registry_and_writes_one(self) -> None:
         save = fixture_path("io", "terra_invicta_json_v1", "political_control.json")
-        with mock.patch.dict(os.environ):
-            os.environ.pop(REGISTRY_ENV_VAR, None)
+        with pytest.MonkeyPatch.context() as environment:
+            environment.delenv(REGISTRY_ENV_VAR, raising=False)
             code, out, err = run_cli(["save", "parse", str(save), "--record-unknowns"])
             self.assertEqual(code, EXIT_USAGE_ERROR)
             self.assertIn("unknown structures: 2", out)
@@ -131,7 +131,7 @@ class ParseCommandTests(unittest.TestCase):
                 self.assertEqual((code, err), (EXIT_SUCCESS, ""))
                 self.assertEqual(out.splitlines()[-1], f"registry: {registry}: 2 added, 0 updated, 0 pruned, 2 total")
                 self.assertTrue(registry.exists())
-                os.environ[REGISTRY_ENV_VAR] = str(registry)
+                environment.setenv(REGISTRY_ENV_VAR, str(registry))
                 code, out, err = run_cli(["save", "parse", str(save), "--record-unknowns"])
                 self.assertEqual((code, err), (EXIT_SUCCESS, ""))
                 self.assertIn("2 updated", out.splitlines()[-1])
@@ -185,10 +185,9 @@ class LogLevelTests(unittest.TestCase):
 
     def setUp(self) -> None:
         self.save = fixture_path(*REPRESENTATIVE)
-        patcher = mock.patch.dict(os.environ)
-        patcher.start()
-        self.addCleanup(patcher.stop)
-        os.environ.pop(ENV_VAR, None)
+        self.environment = pytest.MonkeyPatch()
+        self.addCleanup(self.environment.undo)
+        self.environment.delenv(ENV_VAR, raising=False)
 
     def test_default_run_writes_nothing_to_stderr(self) -> None:
         save = str(self.save)
@@ -249,14 +248,14 @@ class LogLevelTests(unittest.TestCase):
         self.assertIn("Traceback", err)  # only at debug level, after the structured line
 
     def test_environment_variable_enables_logging_and_the_flag_wins(self) -> None:
-        os.environ[ENV_VAR] = "debug"
+        self.environment.setenv(ENV_VAR, "debug")
         _, _, err = run_cli(["save", "parse", str(self.save)])
         self.assertIn("DEBUG tinarrative.parsing.raw_save", err)
         _, _, err = run_cli(["--log-level", "error", "save", "parse", str(self.save)])
         self.assertEqual(err, "")
 
     def test_invalid_environment_value_is_a_usage_error(self) -> None:
-        os.environ[ENV_VAR] = "loud"
+        self.environment.setenv(ENV_VAR, "loud")
         with redirect_stderr(StringIO()) as err, self.assertRaises(SystemExit) as result:
             main(["save", "parse", str(self.save)])
         self.assertEqual(result.exception.code, EXIT_USAGE_ERROR)

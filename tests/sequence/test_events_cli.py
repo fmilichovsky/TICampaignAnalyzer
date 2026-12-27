@@ -323,20 +323,20 @@ def test_a_directory_is_expanded_and_its_invalid_files_are_skipped(
     captured = capsys.readouterr()
     assert re.fullmatch(r"tinarrative events: parsing and processing took \d+\.\d+s\n", captured.err)
     assert "3 saves given, 2 skipped; ordered by serialized game time." in captured.out
-    assert "\n- `saves/malformed_truncated.json`: MalformedSaveError: " in captured.out
-    assert "\n- `saves/representative_campaign.json`: UnknownChronologyError: " in captured.out
+    assert f"\n- `{Path('saves') / 'malformed_truncated.json'}`: MalformedSaveError: " in captured.out
+    assert f"\n- `{Path('saves') / 'representative_campaign.json'}`: UnknownChronologyError: " in captured.out
     assert captured.out.count("\n### ") == 2
 
     assert main(["events", "--format", "json", "saves"]) == EXIT_SUCCESS
     report = json.loads(capsys.readouterr().out)
     assert report["inputs"] == 3
     assert [(skipped["source"], skipped["error_class"]) for skipped in report["skipped"]] == [
-        ("saves/malformed_truncated.json", "MalformedSaveError"),
-        ("saves/representative_campaign.json", "UnknownChronologyError"),
+        (str(Path("saves") / "malformed_truncated.json"), "MalformedSaveError"),
+        (str(Path("saves") / "representative_campaign.json"), "UnknownChronologyError"),
     ]
     assert [interval["after"] for interval in report["intervals"]] == [
-        "saves/politics_after.json",
-        "saves/politics_reverted.json",
+        str(Path("saves") / "politics_after.json"),
+        str(Path("saves") / "politics_reverted.json"),
     ]
 
 

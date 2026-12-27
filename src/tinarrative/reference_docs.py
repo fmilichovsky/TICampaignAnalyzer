@@ -107,6 +107,8 @@ def options(command: str, parser: argparse.ArgumentParser) -> str:
     for action in _documented(parser):
         _check_help(command, action)
         meaning = formatter._expand_help(action)
+        if isinstance(action.default, Path):
+            meaning = meaning.replace(str(action.default), action.default.as_posix())
         rows.append(f"| {_cell(_option(action))} | {_cell(meaning)} |")
     return "\n".join(rows)
 

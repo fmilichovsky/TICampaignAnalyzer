@@ -38,5 +38,11 @@ def test_repo_skills_have_canonical_copies_and_claude_symlinks() -> None:
         assert match is not None and match.group(1) == name
 
         link = ROOT / ".claude" / "skills" / name
-        assert link.is_symlink()
-        assert link.readlink() == Path("..") / ".." / ".agents" / "skills" / name
+        expected = Path("..") / ".." / ".agents" / "skills" / name
+        if link.is_symlink():
+            assert link.readlink() == expected
+        else:
+            # Git checks out symlink blobs as plain files when core.symlinks is false.
+            entry = subprocess.check_output(["git", "ls-files", "--stage", "--", str(link)], cwd=ROOT)
+            assert entry.startswith(b"120000 ")
+            assert link.read_text(encoding="utf-8") == expected.as_posix()

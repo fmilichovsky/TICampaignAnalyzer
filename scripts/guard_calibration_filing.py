@@ -11,7 +11,7 @@ import re
 import shlex
 import sys
 from collections.abc import Iterable, Mapping, Sequence
-from pathlib import PurePath
+from pathlib import PureWindowsPath
 from typing import Any
 
 LABEL = "calibration"
@@ -63,7 +63,7 @@ def _labels(words: Sequence[str]) -> Iterable[str]:
 def creates_calibration_issue(command: str) -> bool:
     """Whether a shell line runs `gh issue create` with the label, or creates such an issue through `gh api`."""
     for words in _simple_commands(command):
-        tools = [index for index, word in enumerate(words) if PurePath(word).name == "gh"]
+        tools = [index for index, word in enumerate(words) if PureWindowsPath(word).name.lower() in ("gh", "gh.exe")]
         if not tools:
             continue
         arguments = words[tools[0] + 1 :]

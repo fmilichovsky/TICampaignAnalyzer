@@ -8,14 +8,13 @@ import lzma
 import math
 import re
 import shutil
-import stat
 import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from tests.benchmark_support import SAVES, synthetic_samples
+from tests.benchmark_support import SAVES, stub_python, synthetic_samples
 from tinarrative import cli
 from tinarrative.benchmarking import metrics as benchmark_metrics
 from tinarrative.benchmarking.manifest import decompress_samples, update_samples, verify_samples
@@ -512,17 +511,23 @@ def _stub_python(tmp_path: Path, usage: str) -> tuple[Path, Path]:
     """A fake interpreter whose ``--help`` prints ``usage`` and whose every other run fails, logged when it is a command
     of the CLI."""
     calls = tmp_path / "calls.txt"
-    python = tmp_path / "python"
-    python.write_text(
-        f'#!/bin/sh\ncase "$*" in *--help*) echo "usage: ... {usage} ..."; exit 0;; esac\n'
-        f'[ "$1" = -c ] || echo "$*" >> "{calls}"\necho "stub failure" >&2\nexit 1\n',
-        encoding="utf-8",
+    python = stub_python(
+        tmp_path / "revision",
+        f"""
+if "--help" in args:
+    print({usage!r})
+    status = 0
+else:
+    if args[0] != "-c":
+        with Path({str(calls)!r}).open("a", encoding="utf-8") as log:
+            print(*args, file=log)
+    print("stub failure", file=sys.stderr)
+    status = 1
+""",
     )
-    python.chmod(python.stat().st_mode | stat.S_IEXEC)
     return python, calls
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="the fake interpreter is a POSIX shell script")
 @pytest.mark.parametrize(("usage", "serial"), [("[--jobs N]", True), ("[--campaign SELECTOR]", False)])
 def test_events_runs_get_one_job_only_where_the_revision_takes_it(tmp_path: Path, usage: str, serial: bool) -> None:
     samples = synthetic_samples(tmp_path)
@@ -558,7 +563,6 @@ GROUPABLE = (
 )
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="the fake interpreter is a POSIX shell script")
 def test_a_revision_without_events_output_is_measured_per_entry_with_one_job(tmp_path: Path) -> None:
     samples = synthetic_samples(tmp_path)
     matrix = tmp_path / "matrix.toml"
@@ -584,7 +588,6 @@ def test_a_revision_without_events_output_is_measured_per_entry_with_one_job(tmp
     assert all("--jobs 1" in run and "--output" not in run for run in runs)
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="the fake interpreter is a POSIX shell script")
 def test_entries_sharing_their_analysis_run_as_one_process_and_fail_together(tmp_path: Path) -> None:
     samples = _two_campaign_samples(tmp_path)
     matrix = tmp_path / "matrix.toml"

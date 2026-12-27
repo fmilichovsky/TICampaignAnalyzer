@@ -493,7 +493,7 @@ def build_status(
 def gh_runner(arguments: Sequence[str]) -> str:
     """Run ``gh`` and return its standard output; raises ``RuntimeError`` with its error output on failure."""
     try:
-        completed = subprocess.run(["gh", *arguments], capture_output=True, text=True, check=False)
+        completed = subprocess.run(["gh", *arguments], capture_output=True, encoding="utf-8", check=False)
     except FileNotFoundError as error:
         raise RuntimeError("gh is not installed or not on PATH") from error
     if completed.returncode != 0:

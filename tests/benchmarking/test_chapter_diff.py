@@ -8,7 +8,6 @@ from __future__ import annotations
 import copy
 import json
 import re
-import stat
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -16,6 +15,7 @@ from typing import Any
 
 import pytest
 
+from tests.benchmark_support import revision_python
 from tinarrative import cli
 from tinarrative.benchmarking import chapter_diff
 from tinarrative.benchmarking.chapter_diff import ChapterDiff, chapter_mismatches, diff_chapters
@@ -23,8 +23,6 @@ from tinarrative.benchmarking.chapter_plans import ALIGNED
 from tinarrative.benchmarking.declared_kinds import DECLARED_KINDS
 from tinarrative.benchmarking.metrics import CHAPTERS_DIFFER
 from tinarrative.benchmarking.package_diff import PACKAGE, How, group_edits
-
-pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="the interpreters are POSIX shell scripts")
 
 Package = dict[str, Any]
 DATES = [f"203{year}-01-01T00:00:00" for year in range(5)]
@@ -99,14 +97,8 @@ def _measured(root: Path, package: Package) -> Path:
 
 def _python(root: Path, change: str) -> Path:
     """An interpreter whose tinarrative has ``change`` applied to its chapter code."""
-    patches = root / "patches"
-    patches.mkdir(parents=True)
     source = f"from tinarrative.narrator import chapters, request\n{change}\n"
-    (patches / "sitecustomize.py").write_text(source, encoding="utf-8")
-    python = root / "python"
-    python.write_text(f'#!/bin/sh\nPYTHONPATH="{patches}:$PYTHONPATH" exec "{sys.executable}" "$@"\n', encoding="utf-8")
-    python.chmod(python.stat().st_mode | stat.S_IEXEC)
-    return python
+    return revision_python(root, source)
 
 
 Plan = Callable[..., Path]

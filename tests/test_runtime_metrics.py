@@ -3,15 +3,13 @@
 from __future__ import annotations
 
 import json
-import os
-import stat
 import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from tests.benchmark_support import SAVES, synthetic_samples
+from tests.benchmark_support import SAVES, stub_python, synthetic_samples
 from tests.fixtures import fixture_path
 from tinarrative import cli
 from tinarrative.benchmarking import runtime as benchmark_runtime
@@ -46,17 +44,19 @@ def _config(root: Path) -> Path:
 
 def _fake_python(root: Path, name: str, calls: Path, stderr: str, exit_code: int = 0) -> str:
     """An interpreter stand-in that records its name, argv and timing variable, then prints ``stderr``."""
-    script = root / name
-    (root / f"{name}.stderr").write_text(stderr, encoding="utf-8")
-    script.write_text(
-        f"#!/bin/sh\n"
-        f'echo "{name} $TINARRATIVE_TIMING ${{TINARRATIVE_LOG_LEVEL:-unset}} $*" >> "{calls}"\n'
-        f'cat "{root / f"{name}.stderr"}" >&2\n'
-        f"exit {exit_code}\n",
-        encoding="utf-8",
+    return str(
+        stub_python(
+            root / name,
+            f"""
+with Path({str(calls)!r}).open("a", encoding="utf-8") as log:
+    import json
+    call = [{name!r}, os.getenv("TINARRATIVE_TIMING"), os.getenv("TINARRATIVE_LOG_LEVEL", "unset"), *args]
+    print(json.dumps(call), file=log)
+sys.stderr.write({stderr!r})
+status = {exit_code}
+""",
+        )
     )
-    script.chmod(script.stat().st_mode | stat.S_IEXEC)
-    return str(script)
 
 
 def _run(seconds: float, stages: dict[str, float] | None, **extra: Any) -> dict[str, Any]:
@@ -122,7 +122,6 @@ def test_a_revision_without_timing_lines_has_no_timings() -> None:
     assert parse_timings("tinarrative events: parsing and processing took 4.0s\n") is None
 
 
-@pytest.mark.skipif(not hasattr(os, "wait4"), reason="the fake interpreter is a POSIX shell script")
 def test_sides_alternate_and_each_keeps_its_fastest_run(tmp_path: Path) -> None:
     calls = tmp_path / "calls.log"
     sides = [
@@ -141,9 +140,10 @@ def test_sides_alternate_and_each_keeps_its_fastest_run(tmp_path: Path) -> None:
         log=None,
     )
 
-    order = [line.split()[0] for line in calls.read_text(encoding="utf-8").splitlines()]
+    recorded = [json.loads(line) for line in calls.read_text(encoding="utf-8").splitlines()]
+    order = [call[0] for call in recorded]
     assert order == ["base", "head", "head", "base", "base", "head"]
-    first = calls.read_text(encoding="utf-8").splitlines()[0].split()
+    first = recorded[0]
     assert first[1:3] == ["1", "unset"]
     assert first[3:6] == ["-m", "tinarrative.cli", "events"]
     assert first[-4:] == ["--campaign", "latest", "--config", str(tmp_path / "config.toml")]
@@ -155,7 +155,6 @@ def test_sides_alternate_and_each_keeps_its_fastest_run(tmp_path: Path) -> None:
     assert runtime["args"] == ["--narrative", "--format", "json", "--campaign", "latest"]
 
 
-@pytest.mark.skipif(not hasattr(os, "wait4"), reason="the fake interpreter is a POSIX shell script")
 def test_a_failing_run_records_its_exit_and_error(tmp_path: Path) -> None:
     calls = tmp_path / "calls.log"
     side = Side("head", _fake_python(tmp_path, "head", calls, "tinarrative events: broken\n", exit_code=5), "x")
