@@ -32,7 +32,7 @@ ENV_DEP := $(if $(filter file,$(origin PYTHON)),$(ENV_STAMP))
 env: $(ENV_DEP)
 
 $(ENV_STAMP): pyproject.toml
-	@$(MAKE) --no-print-directory install
+	@"$(MAKE)" --no-print-directory install
 
 install:
 	@test -n "$(BOOTSTRAP_PYTHON)" || { echo "No Python 3.11+ found on PATH; install one or run: make install BOOTSTRAP_PYTHON=/path/to/python" >&2; exit 1; }
