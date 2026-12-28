@@ -138,7 +138,9 @@ Done when every listed event is a draft's step, cited by a candidate, or counted
 
 ### 6. The checkpoint
 
-Show the dev one table, then ask:
+Use the approval table in [Asking questions](../../../docs/agents/asking-questions.md). Give each proposal a
+stable ID and a reason. Ask for batch approval of the clear rows. End with separate questions for ambiguous
+cases, quoting the relevant passages. Defer proposals that depend on a disputed split or cut-off until it settles.
 
 1. **Drafts**: #, title, concerns, period, floor, passage, flags. The flags: `unsure split`, `no candidate`,
    `far from recalled` (the period over a year from the recalled dates), `unresolved name`, `undated`, and `floor`

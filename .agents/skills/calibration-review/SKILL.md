@@ -10,6 +10,8 @@ Judge, for one **seed**, whether the narrator packages of every reviewable sampl
 direction asks, and turn each **smell** into a value proposal, a scoring proposal, a structural finding, or a reason
 to leave it alone. A review decides that an event kind needs a change; `kind-calibration` works the change out. The
 dev starts every review. Beyond taking the seed, nothing is filed before the triage checkpoint.
+Use [Asking questions](../../../docs/agents/asking-questions.md) throughout. For a held seed or overlapping
+change, present the conflict as a single selection and wait for the dev before proceeding.
 
 Read first, every run, in this order: [the editorial direction](../../../docs/editorial-direction.md) (what each
 level means to a reader), then [the calibration principles](../../../docs/calibration-principles.md) (how a level
@@ -185,8 +187,10 @@ names the item it was commented on.
 
 ### 6. The triage checkpoint
 
-Once, before anything is filed. One table: smell, deciding kind, class, proposed change, the must-tell verdicts it
-would change, and any of the three **live questions** it raises:
+Once, before filing outcomes. Show one table of smells, deciding kinds, classes, proposed changes and the
+must-tell verdicts they would change. Reference question IDs on affected rows. End with a questionnaire,
+using grilling for dependent follow-ups.
+Give the dated events and consequences in chat even when the record has them. The only **live questions** are:
 
 1. a thin theme: playstyle, or a fault?
 2. a crowd event matching no entry: a blind spot of the list (`pending`), or noise to push down?

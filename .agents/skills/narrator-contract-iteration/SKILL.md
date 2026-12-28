@@ -46,7 +46,9 @@ summary; do not expose paths.
 
 If the selection would be surprising--for example, an unclassified group is
 the only long sequence, or two candidates serve visibly different evaluation
-purposes--ask the user to choose.  Otherwise use the deterministic rule above.
+purposes--use one selection under [Asking questions](../../../docs/agents/asking-questions.md).
+Compare what each candidate tests in the private context and wait for the
+user's choice. Otherwise use the deterministic rule above.
 
 Create a private run directory and preserve these three named artifacts there:
 
@@ -107,8 +109,9 @@ failure.
 Show the user the narrative verbatim in the private working context, alongside
 a compact audit summary: pass/fail counts by severity, unresolved findings,
 and the narrator's producer notes.  Do not bury the narrative beneath the raw
-package or audit trace.  Ask for feedback on content selection and voice after
-they can read it.
+package or audit trace. End with a focused questionnaire on content selection
+and voice. Anchor each in a passage and explain the effect of a change.
+Leave unanswered preferences open and keep the handoff private.
 
 ### 5. Triage feedback before changing anything
 

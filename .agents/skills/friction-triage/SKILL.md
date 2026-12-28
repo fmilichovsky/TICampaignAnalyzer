@@ -34,7 +34,8 @@ Post the claim before reading anything; it prints the claim's id, which every la
 python scripts/skill_friction.py triage claim
 ```
 
-Exit code 3 means another claim holds the range: stop and tell the dev, who decides.
+Exit code 3 means another claim holds the range. Stop and use a single selection under
+[Asking questions](../../../docs/agents/asking-questions.md). Identify the conflict and wait for the dev to decide.
 
 - **Take it over**: `triage supersede <stale id> --claim <id>`; your scope then starts after the latest `result`.
 - **Wait**: `triage withdraw --claim <id>`, and end the run.
@@ -95,7 +96,8 @@ Done when every cluster names the open issue or earlier result it matches, or no
 
 ### 6. The checkpoint
 
-Show the dev one table, then ask in chat:
+Use the guide's approval table. Keep cluster IDs stable across edits, explain each outcome and end with one
+batch approval request in chat. Hold any unanswered rows and wait for the checkpoint to finish before filing.
 
 | # | Cluster | Class | Count | Evidence | Proposed outcome |
 | --- | --- | --- | --- | --- | --- |
