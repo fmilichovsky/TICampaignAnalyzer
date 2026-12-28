@@ -76,6 +76,7 @@ def test_every_geopolitics_nation_nuclear_and_scaled_space_kind_declares_its_sha
     }
     nuclear = {"nation.nuclear_armament", "nation.nuclear_buildup", "nation.nuclear_disarmament"}
     assert measured == (geopolitical - unscaled) | nation | nuclear | {
+        "nation.diplomatic_reversal",
         "faction.colonisation_wave",
         "faction.fleet_buildup",
         "faction.space_operation",

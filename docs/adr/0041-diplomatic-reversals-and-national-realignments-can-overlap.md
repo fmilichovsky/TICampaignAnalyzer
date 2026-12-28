@@ -54,6 +54,11 @@ diminishing returns toward a ceiling. Changing the ceiling leaves the starting p
 mid-campaign, so give no credit for presumed history before it. Time spent neutral adds no years to the
 old relationship.
 
+For `nation.diplomatic_reversal`, the geometric mean of the partners' world power shares in the completing
+interval gives the starting weight. Multiply by `1 + d / (d + 1825)`, where `d` counts days from the first
+save showing the tie through the last save still showing it. Five years earns half the available bonus.
+The multiplier approaches two. Unknown power on either side leaves the share unknown.
+
 A national realignment depends on the nation's own prominence, the combined power of its distinct partners
 and their number. Give partner power slightly more influence than breadth, with diminishing returns for
 additional partners. A reversal carries its own significance, so its presence earns no further bonus in

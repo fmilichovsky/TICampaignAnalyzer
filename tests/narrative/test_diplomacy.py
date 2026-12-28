@@ -1,6 +1,8 @@
-"""The diplomatic realignment rule over synthetic alliance and rivalry changes, takeovers and situation reports."""
+"""Bilateral reversals and national realignments over synthetic diplomatic changes and situation reports."""
 
 from __future__ import annotations
+
+from dataclasses import replace
 
 import pytest
 
@@ -9,9 +11,12 @@ from tests.narrative.support import (
     aggregated,
     atomic,
     faction,
+    federation_row,
     nation,
     nation_row,
     powered,
+    powers,
+    ref,
     situation,
     with_rest,
 )
@@ -19,12 +24,12 @@ from tinarrative.config import GeopoliticsSettings, NarrativeSettings
 from tinarrative.kinds import attributes, describe_event
 from tinarrative.kinds.control import NATION_CONTROL_CHANGED
 from tinarrative.kinds.nations import RELATION_CHANGED
-from tinarrative.model.entities import EntityRef
+from tinarrative.model.entities import EntityDomain, EntityRef
 from tinarrative.model.events import Confidence, Event, EventStatus, Role, Significance, SignificanceBasis
 from tinarrative.model.kinds import Measure
 from tinarrative.model.values import FrozenMap
 from tinarrative.narrative import narrative_rules
-from tinarrative.narrative.diplomacy import REALIGNMENT
+from tinarrative.narrative.diplomacy import REALIGNMENT, REVERSAL
 from tinarrative.narrative.situation import SituationReport
 
 K0 = "2032-01-01T00:00:00"
@@ -278,3 +283,109 @@ def test_a_realignment_dates_each_relation_change_by_its_closing_save() -> None:
         (K2, WEST, "allies", "removed"),
         (K2, EAST, "rivals", "added"),
     ]
+
+
+def reversals(stream: list[Event], situations: list[SituationReport] | None = None, **settings: int) -> list[Event]:
+    narrative = NarrativeSettings(geopolitics=GeopoliticsSettings(**settings))
+    events = aggregated(stream, reports() if situations is None else situations, narrative_rules(narrative))
+    return [event for event in events if event.event_type == REVERSAL]
+
+
+def test_one_observation_can_reverse_either_way_and_each_completion_has_its_own_identity() -> None:
+    stream = [
+        relation(K1, NORTH, SOUTH, "rivals", "removed"),
+        relation(K1, SOUTH, NORTH),
+        relation(K2, NORTH, SOUTH, "allies", "removed"),
+        relation(K2, NORTH, SOUTH, "rivals"),
+    ]
+    first, second = reversals(stream[::-1], reversal_gap_days=0)
+    assert first.id != second.id
+    assert [item.attribute("after") for item in (first, second)] == ["allies", "rivals"]
+    assert set(first.constituents) == {event.id for event in stream[:2]}
+    assert set(second.constituents) == {event.id for event in stream[2:]}
+    assert first.attribute("observed_days") == second.attribute("observed_days") == 0
+    assert reversals(stream[:1]) == []
+
+
+def test_restoring_the_tie_restarts_its_observed_history_and_cancels_the_old_loss() -> None:
+    stream = [
+        relation(K1, NORTH, SOUTH, "rivals", "removed"),
+        relation(K2, NORTH, SOUTH, "rivals"),
+        relation(K3, NORTH, SOUTH, "rivals", "removed"),
+        relation(K4, NORTH, SOUTH),
+    ]
+    assert reversals(stream[:2] + stream[-1:]) == []
+    [item] = reversals(stream)
+    assert set(item.constituents) == {event.id for event in stream[2:]}
+    assert item.attribute("observed_days") == 0
+    assert (item.start, item.end, item.standings) == (K3, K4, ())
+
+
+def test_the_gap_runs_between_midpoints_and_preserves_a_one_sided_step_as_background() -> None:
+    loss = replace(
+        relation(K1, NORTH, SOUTH, "rivals", "removed"),
+        entities=(SOUTH, NORTH),
+        attributes=attributes(
+            RELATION_CHANGED, relation="rivals", transition="removed", reciprocal=False, listed_by=SOUTH
+        ),
+        confidence=Confidence.MEDIUM,
+    )
+    gain = relation(K2, NORTH, SOUTH)
+    # Adjacent intervals, each 91 days. Their provable quiet is zero.
+    assert reversals([loss, gain], reversal_gap_days=90) == []
+    [item] = reversals([loss, gain], reversal_gap_days=91)
+    assert item.confidence is Confidence.MEDIUM
+    steps = item.attribute("relation_changes")
+    assert isinstance(steps, tuple)
+    old, new = (dict(step.items) for step in steps if isinstance(step, FrozenMap))
+    assert (old["not_before"], old["date"], old["listed_by"]) == (K0, K1, SOUTH)
+    assert (new["not_before"], new["date"], new["reciprocal"]) == (K1, K2, True)
+
+
+@pytest.mark.parametrize(("closing", "expected"), [("2035-12-31", 1), ("2036-01-01", 0)])
+def test_default_neutrality_includes_exactly_730_days(closing: str, expected: int) -> None:
+    # The midpoint gap of contiguous intervals is half their total span.
+    loss = relation(K1, NORTH, SOUTH, "allies", "removed")
+    gain = replace(relation(K2, NORTH, SOUTH, "rivals"), date=closing, id=f"gain@{closing}")
+    assert len(reversals([loss, gain], [situation(k) for k in (K0, K1, closing)])) == expected
+
+
+def test_pair_power_counts_only_the_observed_spell_with_diminishing_returns() -> None:
+    def share(start: str) -> float:
+        history = [powers(key, (NORTH, 10), (SOUTH, 40)) for key in dict.fromkeys((start, K0, K1, K2))]
+        loss = relation(K1, NORTH, SOUTH, "rivals", "removed")
+        [item] = reversals([loss, relation(K2, NORTH, SOUTH)], history)
+        assert item.significance_basis is not None
+        return item.significance_basis.share
+
+    fresh, older, oldest = (share(start) for start in (K0, "2027-01-01", "2022-01-01"))
+    assert fresh == pytest.approx(0.02)
+    assert fresh < older < oldest < 2 * fresh
+    assert oldest - older < older - fresh
+
+
+def test_missing_power_keeps_the_reversal_without_assigning_a_pair_share() -> None:
+    stream = [relation(K1, NORTH, SOUTH, "rivals", "removed"), relation(K1, NORTH, SOUTH)]
+    [item] = reversals(stream, power_reports(200))
+    assert item.significance_basis is None
+
+
+def test_only_new_co_membership_explains_an_alliance_and_the_loss_still_counts_nationally() -> None:
+    union = ref(EntityDomain.FEDERATION, "60", "Union")
+    history = [
+        situation(key, federations=[federation_row(union, members)])
+        for key, members in [(K0, [NORTH, EAST]), (K1, [NORTH, EAST, SOUTH])]
+    ]
+    stream = [
+        relation(K1, NORTH, SOUTH, "rivals", "removed"),
+        relation(K1, NORTH, SOUTH),
+        relation(K1, NORTH, EAST),
+        relation(K1, NORTH, WEST),
+    ]
+    [item] = reversals(stream, history)
+    context = item.attribute("accession")
+    assert isinstance(context, FrozenMap)
+    assert dict(context.items) == {"federation": union, "joined": (SOUTH,), "date": K1}
+    [national] = built(stream, history)
+    assert set(national.constituents) == {stream[i].id for i in (0, 2, 3)}
+    assert set(built(stream)[0].constituents) == {event.id for event in stream}

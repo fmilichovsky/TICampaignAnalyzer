@@ -531,6 +531,14 @@ def _emissions_neutral(event: Event) -> str:
     )
 
 
+def _diplomatic_reversal(event: Event) -> str:
+    first, second = event.entities
+    return (
+        f"{first.label()} and {second.label()} went from "
+        f"{attribute_text(event, 'before')} to {attribute_text(event, 'after')}"
+    )
+
+
 def _diplomatic_realignment(event: Event) -> str:
     def listed(key: str) -> int:
         value = event.attribute(key)
@@ -770,6 +778,21 @@ EMISSIONS_NEUTRAL = EventKind(
     scaling=Scaling.POWER,
     narrative=True,
 )
+DIPLOMATIC_REVERSAL = EventKind(
+    "nation.diplomatic_reversal",
+    _diplomatic_reversal,
+    required=frozenset({"before", "after", "relation_changes", "observed_days"}),
+    optional=frozenset({"accession"}),
+    base=Significance.MINOR,
+    reason=Reason(
+        Principle.THE_ORDINARY_INSTANCE,
+        "two regional powers switching sides gives colour to the diplomacy of their region",
+        revision=1,
+    ),
+    share=ShareOf.PAIR_POWER,
+    scaling=Scaling.DIPLOMATIC_REVERSAL,
+    narrative=True,
+)
 DIPLOMATIC_REALIGNMENT = EventKind(
     "nation.diplomatic_realignment",
     _diplomatic_realignment,
@@ -920,6 +943,7 @@ KINDS = (
     ECONOMIC_TRAJECTORY,
     POLLUTION_DECLINE,
     EMISSIONS_NEUTRAL,
+    DIPLOMATIC_REVERSAL,
     DIPLOMATIC_REALIGNMENT,
     NUCLEAR_ARMAMENT,
     NUCLEAR_BUILDUP,
