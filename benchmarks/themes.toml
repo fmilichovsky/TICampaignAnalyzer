@@ -79,6 +79,7 @@ event_types = [
   "nation.annexation",
   "nation.appeared",
   "nation.diplomatic_realignment",
+  "nation.diplomatic_reversal",
   "nation.disappeared",
   "nation.federation_changed",
   "nation.merger",

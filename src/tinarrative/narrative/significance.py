@@ -277,6 +277,8 @@ class ShareVariant(StrEnum):
     LOST_OR_STAKED = "lost_or_staked"
     """The share of the entities, or the stake of the largest combat the event cites where that is larger
     (``_lost_or_staked``)."""
+    PAIR = "pair"
+    """The two partners' power at completion, weighted by the history of the tie they reversed."""
     CONTESTED = "contested"
     """What the event's two sides contest (``_contested_power``), not the sum of their shares."""
     NET_MOVE = "net_move"
@@ -372,6 +374,22 @@ def _sides(event: Event) -> tuple[tuple[EntityRef, ...], ...]:
     return tuple(_listed_refs(event.attribute(side)) for side in WAR_SIDES)
 
 
+def _pair(event: Event, cited: Sequence[Event] = ()) -> tuple[EntityRef, ...]:
+    return _role_nations(event, Role.SIDE)
+
+
+def _pair_power(event: Event, refs: Sequence[EntityRef], shares: IntervalShares) -> float | None:
+    """At completion, weight both partners equally. Five observed years earn half the maximum doubling."""
+    if len(refs) != 2:
+        return None
+    first, second = (shares.share(Measure.POWER, (ref.entity_id,)) for ref in refs)
+    if first is None or second is None:
+        return None
+    days = event.attribute("observed_days")
+    duration = days if isinstance(days, (int, float)) else 0
+    return math.sqrt(first * second) * (1 + duration / (duration + 5 * 365))
+
+
 def _war_sides(event: Event, cited: Sequence[Event] = ()) -> tuple[EntityRef, ...]:
     return tuple(ref for side in _sides(event) for ref in side)
 
@@ -435,6 +453,7 @@ SHARE_IMPLEMENTATIONS: Mapping[ShareOf, ShareReading] = {
     ShareOf.COMBAT: ShareReading(Measure.BATTLE, lambda event, cited: (), ShareVariant.BATTLE),
     ShareOf.ACTOR: ShareReading(Measure.POWER, _actor),
     ShareOf.TARGETS: ShareReading(Measure.POWER, _targets),
+    ShareOf.PAIR_POWER: ShareReading(Measure.POWER, _pair, ShareVariant.PAIR),
     ShareOf.CONTESTED_POWER: ShareReading(Measure.POWER, _war_sides, ShareVariant.CONTESTED),
     ShareOf.MEMBERS: ShareReading(Measure.POWER, _federation_members),
     ShareOf.REGIONS: ShareReading(Measure.POPULATION, _listed_regions),
@@ -518,6 +537,8 @@ def _basis(
             share = _nuclear_share(event, shares, last)
         elif reading.variant is ShareVariant.OWN_GROWTH:
             share = _space_program_share(event, last)
+        elif reading.variant is ShareVariant.PAIR:
+            share = _pair_power(event, refs, last)
         elif reading.variant is ShareVariant.CONTESTED:
             share = _contested_power(event, reading.measure, shares)
         else:
@@ -716,8 +737,8 @@ def score_event(
     rule that names trivial decides outright: trivial is a role, so nothing moves it.
 
     ``shares`` are the saves' shares of the event's first interval, without them there is no size or place; ``last``
-    those of its last interval (by default the first's), read by the nuclear share and the place. ``lookup`` is the
-    snapshots' lookup, for the rules that need it. ``reading``, ``scaling`` and ``base`` override the kind's own
+    those of its last interval (by default the first's), read by nuclear arcs, diplomatic reversals and place.
+    ``lookup`` supplies snapshots to context rules. ``reading``, ``scaling`` and ``base`` override the kind's own
     share, scaling and base level; the context rule still decides first, ``base`` applying only where it defers. A
     ``reading`` without a ``scaling`` takes the measure's starting scaling. ``floored`` is false where the cited
     events only locate the share's entities and their scores must not lift the event: an atomic event's evidence.

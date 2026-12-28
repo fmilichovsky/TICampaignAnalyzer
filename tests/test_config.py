@@ -27,10 +27,11 @@ def test_grouped_settings_and_profile(tmp_path: Path) -> None:
     settings = load_settings(
         write(
             tmp_path,
-            '[events]\nepisode_gap_days=500\ntop_nations=25\nrecalled_narrative_events=12\n[llm]\nmodel="cloud"\n[llm.profiles.local]\nmodel="local"\n[councilors]\nmin_tenure_days=200\narticle_words=420\n',
+            '[events]\nepisode_gap_days=500\nreversal_gap_days=55\ntop_nations=25\nrecalled_narrative_events=12\n[llm]\nmodel="cloud"\n[llm.profiles.local]\nmodel="local"\n[councilors]\nmin_tenure_days=200\narticle_words=420\n',
         )
     )
     assert settings.narrative.geopolitics.expansion_gap_days == 500
+    assert settings.narrative.geopolitics.reversal_gap_days == 55
     assert settings.narrative.space.operation_gap_days == 500
     assert settings.narrator.recalled_narrative_events == 12
     assert settings.narrator.with_profile("local").model == "local"

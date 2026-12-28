@@ -31,7 +31,7 @@ PROFILE_KEYS = (
 )
 """The ``narrator`` keys a profile may set; every other key is shared by all profiles."""
 SETTING_KEYS: Mapping[str, tuple[str, ...]] = {
-    "events": ("episode_gap_days", "top_nations", "recalled_narrative_events", "w_space"),
+    "events": ("episode_gap_days", "reversal_gap_days", "top_nations", "recalled_narrative_events", "w_space"),
     "llm": PROFILE_KEYS,
     "councilors": ("rivals_per_faction", "min_tenure_days", "article_words"),
     "processing": ("jobs",),
@@ -81,6 +81,8 @@ class GeopoliticsSettings:
     """Gains of one nation chain into one expansion while each follows the previous one this soon."""
     release_window_days: int = _int(180, 0)
     """A released or breakaway nation's own events this soon after its independence are attached."""
+    reversal_gap_days: int = _int(730, 0)
+    """Maximum neutrality between ending an alliance or rivalry and starting the opposite tie, in gap dates."""
     realignment_window_days: int = _int(270, 0)
     """Alliance and rivalry changes of one nation chain into one diplomatic realignment while each follows the
     previous one this soon."""
@@ -301,6 +303,9 @@ def load_settings(path: Path | None) -> Settings:
     if events:
         defaults = DEFAULT_SETTINGS.to_dict()["events"]
         gap = events.get("episode_gap_days", defaults["episode_gap_days"])
+        reversal = events.get("reversal_gap_days", defaults["reversal_gap_days"])
+        if isinstance(reversal, bool) or not isinstance(reversal, int) or reversal < 0:
+            raise ConfigError("'events.reversal_gap_days' must be an integer at least 0")
         top = events.get("top_nations", defaults["top_nations"])
         recalled = events.get("recalled_narrative_events", defaults["recalled_narrative_events"])
         if isinstance(gap, bool) or not isinstance(gap, int) or gap < 0:
@@ -313,7 +318,7 @@ def load_settings(path: Path | None) -> Settings:
             raise ConfigError("'events.w_space' must be a number from 0 to 1")
         normalized["narrative"] = {
             "significance": {"w_space": weight},
-            "geopolitics": {"expansion_gap_days": gap, "realignment_window_days": gap},
+            "geopolitics": {"expansion_gap_days": gap, "realignment_window_days": gap, "reversal_gap_days": reversal},
             "space": {"operation_gap_days": gap},
             "nation_metrics": {
                 "space_assets_window_days": gap,
@@ -414,6 +419,7 @@ def _to_dict(settings: Any) -> dict[str, Any]:
         result: dict[str, Any] = {
             "events": {
                 "episode_gap_days": gap,
+                "reversal_gap_days": settings.narrative.geopolitics.reversal_gap_days,
                 "top_nations": settings.narrative.nation_metrics.ranking_top_n,
                 "recalled_narrative_events": narrator.recalled_narrative_events,
                 "w_space": settings.narrative.significance.w_space,

@@ -4,6 +4,9 @@
 # How long an episode can go quiet before it is over: a later event starts a new episode. An event known only by
 # its save interval counts from the interval's middle. Larger gaps make longer episodes; smaller gaps split them sooner.
 episode_gap_days = 270
+# Allow this many days of neutrality between rivalry and alliance in either direction, measured between interval
+# midpoints for save-dated changes. Raise it to recognise slower reversals independently of the episode gap.
+reversal_gap_days = 730
 # Larger lists show more nations in rankings and economy summaries (1-20).
 top_nations = 10
 # Maximum earlier narrative events recalled by each chapter.

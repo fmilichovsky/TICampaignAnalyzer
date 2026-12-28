@@ -126,6 +126,16 @@ SCALINGS: Mapping[Scaling, ScalingSpec] = {
     Scaling.NUCLEAR: _starting(0.01, Measure.NUCLEAR),
     Scaling.SPACE_PROGRAM: _starting(0.01, Measure.SPACE_PROGRAM),
     Scaling.REGION_WEIGHT: _starting(0.01, Measure.REGION_WEIGHT),
+    Scaling.DIPLOMATIC_REVERSAL: ScalingSpec(
+        Measure.POWER,
+        rise=0.03,
+        reason=Reason(
+            Principle.A_SHARE_IS_A_GAME_QUANTITY,
+            "a fresh reversal rises when the partners each weigh as much as a great power such as Japan, or one "
+            "superpower balances a regional partner, with less power needed for a long-standing tie",
+            revision=1,
+        ),
+    ),
     Scaling.NATION_CESSION: ScalingSpec(
         Measure.REGION_WEIGHT,
         rise=0.005,

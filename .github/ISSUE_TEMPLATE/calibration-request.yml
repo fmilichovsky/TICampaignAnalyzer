@@ -129,6 +129,7 @@ body:
         - nation.control_points_changed
         - nation.demobilization
         - nation.diplomatic_realignment
+        - nation.diplomatic_reversal
         - nation.disappeared
         - nation.economic_trajectory
         - nation.education_shift

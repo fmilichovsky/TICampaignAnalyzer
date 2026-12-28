@@ -185,6 +185,15 @@ How to read the fields:
   the package knows of no war behind it.  `defensive` means the launcher
   struck territory its own side held throughout: a strike to slow an
   invader, not an attack.  The day of the strike is not known.
+- A `nation.diplomatic_reversal` tells how the two `side` nations went
+  from rivals to allies or allies to rivals. Tell it when the new tie
+  appears. Use the first of its two `relation_changes` as background.
+  Respect each step's date bounds. Two changes in one observation need
+  not have happened on the same day. A one-sided listing (`listed_by`)
+  does not say who initiated the change. Never infer a treaty or a war.
+  When `accession` names a federation and the nations that joined it,
+  explain the new alliance in that context. Tell all such reversals
+  together with the accession if the federation account is present.
 - A `nation.diplomatic_realignment` is a nation gaining or losing several
   partner nations as allies or rivals within a period: `allies_gained`,
   `allies_lost`, `rivals_gained` and `rivals_lost` name them, and
