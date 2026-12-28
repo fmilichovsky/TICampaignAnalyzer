@@ -154,10 +154,12 @@ Done when every row sits in exactly one request, comment, finding, item in revie
 
 ### 6. The checkpoint
 
-Once, before anything is filed. One table in rank order: rank, kinds, rows (smells compressed to a count per
-campaign, entries at stake by title), and where it goes (new request, comment on #N, finding, left to #N). Beside it,
-the [three live questions](../calibration-review/SKILL.md#6-the-triage-checkpoint) of a review's checkpoint; only
-these are asked, every other cell is your call.
+Once, before filing outcomes. Use an [approval table](../../../docs/agents/asking-questions.md) in rank order.
+Show each set's rank, kinds, rows (smells counted per campaign, entries at stake by title)
+and destination (new request, comment on #N, finding, left to #N).
+End with a separate questionnaire limited to the review's
+[three live questions](../calibration-review/SKILL.md#6-the-triage-checkpoint). Every other cell is your call.
+The table lets the dev revise sets without requiring a vote on each one.
 
 The dev judges a set by the events it touches, so write it **legibly**: each entry at stake by its title with the
 event that tells it and, for an outranked entry, the events above it, each event by its label and level. A score,

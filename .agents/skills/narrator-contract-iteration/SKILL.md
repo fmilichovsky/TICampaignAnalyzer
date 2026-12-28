@@ -46,7 +46,8 @@ summary; do not expose paths.
 
 If the selection would be surprising--for example, an unclassified group is
 the only long sequence, or two candidates serve visibly different evaluation
-purposes--ask the user to choose.  Otherwise use the deterministic rule above.
+purposes--use a [single selection](../../../docs/agents/asking-questions.md)
+to compare what each candidate tests in private. Otherwise use the deterministic rule above.
 
 Create a private run directory and preserve these three named artifacts there:
 
@@ -107,8 +108,9 @@ failure.
 Show the user the narrative verbatim in the private working context, alongside
 a compact audit summary: pass/fail counts by severity, unresolved findings,
 and the narrator's producer notes.  Do not bury the narrative beneath the raw
-package or audit trace.  Ask for feedback on content selection and voice after
-they can read it.
+package or audit trace. In the private handoff use a
+[questionnaire](../../../docs/agents/asking-questions.md) on content selection
+and voice, anchoring each question in a passage.
 
 ### 5. Triage feedback before changing anything
 

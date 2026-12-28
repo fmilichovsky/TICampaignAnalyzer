@@ -67,6 +67,8 @@ the checkout's `.venv` when missing or stale, so a new worktree needs no setup s
 ## Agent skills
 
 Repo skills live in `.agents/skills/`; `.claude/skills/` contains symlinks to those canonical copies.
+All skills, including new ones, follow [Asking questions](docs/agents/asking-questions.md) for every maintainer
+decision. Specify who decides, how to ask and what can proceed without an answer.
 
 - [`calibration`](.agents/skills/calibration/SKILL.md): the entry point to calibration work; routes to the skill and
   seed that fit, or reads the registry for what needs doing most.

@@ -43,7 +43,8 @@ On-ramps onto that path:
 | an oddity in a narration | file a calibration request |
 | narrator prompt or package-contract work | not calibration: `narrator-contract-iteration` |
 
-When nothing fits, explain the flow above in terms of what the dev has, and ask.
+Route clear seeds directly. When the route is unclear, use a
+[single selection](../../../docs/agents/asking-questions.md) to distinguish the plausible routes.
 
 ## The open-ended ask
 
@@ -53,8 +54,8 @@ Read the registry's status once:
 python scripts/calibration_registry.py --json
 ```
 
-Show the dev the state and one recommended next step, then wait for the dev's pick. Its sections name the step, in
-this order:
+Show the registry state and offer a [single selection](../../../docs/agents/asking-questions.md) for the next
+step. Recommend in registry order:
 
 - **Needs attention → stale review** or **Resumable**: recommend resuming it, with its link; a second review of the
   same item never starts beside it.
