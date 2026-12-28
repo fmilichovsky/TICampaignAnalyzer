@@ -51,6 +51,16 @@ A higher-level event that groups related atomic events into one episode a reader
 takeover or a war's arc.
 _Avoid_: aggregate, summary event, development
 
+**Diplomatic reversal**:
+A narrative event in which two rival nations become allies or two allied nations become rivals, either in
+one observed interval or after a limited period of neutrality. The new relationship completes the reversal.
+Neither nation needs to change its ties with anyone else.
+
+**Diplomatic realignment**:
+A narrative event in which a burst of diplomatic changes leaves one nation differently aligned with
+several distinct partners. The burst can continue while changes remain concentrated. A change of executive
+can help explain the timing, but a long-standing government can also realign.
+
 **Episode gap**:
 How long an episode can go quiet before it is over. When an actor's next event of that kind comes later than this,
 it starts a new episode instead of continuing the last one. The gap is measured between gap dates.
