@@ -10,8 +10,7 @@ Judge, for one **seed**, whether the narrator packages of every reviewable sampl
 direction asks, and turn each **smell** into a value proposal, a scoring proposal, a structural finding, or a reason
 to leave it alone. A review decides that an event kind needs a change; `kind-calibration` works the change out. The
 dev starts every review. Beyond taking the seed, nothing is filed before the triage checkpoint.
-Use [Asking questions](../../../docs/agents/asking-questions.md) throughout. For a held seed or overlapping
-change, present the conflict as a single selection and wait for the dev before proceeding.
+For a held seed or conflicting change, use a [single selection](../../../docs/agents/asking-questions.md).
 
 Read first, every run, in this order: [the editorial direction](../../../docs/editorial-direction.md) (what each
 level means to a reader), then [the calibration principles](../../../docs/calibration-principles.md) (how a level
@@ -188,15 +187,14 @@ names the item it was commented on.
 ### 6. The triage checkpoint
 
 Once, before filing outcomes. Show one table of smells, deciding kinds, classes, proposed changes and the
-must-tell verdicts they would change. Reference question IDs on affected rows. End with a questionnaire,
-using grilling for dependent follow-ups.
-Give the dated events and consequences in chat even when the record has them. The only **live questions** are:
+must-tell verdicts they would change. Reference question IDs on affected rows. Use a
+[questionnaire](../../../docs/agents/asking-questions.md) for these three kinds of **live question**:
 
 1. a thin theme: playstyle, or a fault?
 2. a crowd event matching no entry: a blind spot of the list (`pending`), or noise to push down?
 3. an episode stated by many events: acceptable as told, or a structural finding?
 
-Only these three are asked; every other cell is your call under this skill. A procedural question you want to ask
+Every other cell is your call under this skill. A procedural question you want to ask
 here is a gap in the skill: note it as friction (`instruction-silent`) and decide.
 
 - **No live question**: show the table, in chat or in the record, and go on to step 7 without waiting.

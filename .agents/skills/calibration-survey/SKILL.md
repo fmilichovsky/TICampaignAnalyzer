@@ -154,9 +154,9 @@ Done when every row sits in exactly one request, comment, finding, item in revie
 
 ### 6. The checkpoint
 
-Once, before filing outcomes. Use the approval table in [Asking questions](../../../docs/agents/asking-questions.md).
-Show a stable set ID separate from rank, kinds, rows (smells counted per campaign, entries at stake by title),
-and where each set goes and why (new request, comment on #N, finding, left to #N). Sort by rank.
+Once, before filing outcomes. Use an [approval table](../../../docs/agents/asking-questions.md) in rank order.
+Show each set's rank, kinds, rows (smells counted per campaign, entries at stake by title)
+and destination (new request, comment on #N, finding, left to #N).
 End with a separate questionnaire limited to the review's
 [three live questions](../calibration-review/SKILL.md#6-the-triage-checkpoint). Every other cell is your call.
 The table lets the dev revise sets without requiring a vote on each one.

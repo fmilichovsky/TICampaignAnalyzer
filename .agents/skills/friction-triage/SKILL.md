@@ -34,8 +34,8 @@ Post the claim before reading anything; it prints the claim's id, which every la
 python scripts/skill_friction.py triage claim
 ```
 
-Exit code 3 means another claim holds the range. Stop and use a single selection under
-[Asking questions](../../../docs/agents/asking-questions.md). Identify the conflict and wait for the dev to decide.
+Exit code 3 means another claim holds the range. Stop and offer the dev a
+[single selection](../../../docs/agents/asking-questions.md) for the conflicting claim.
 
 - **Take it over**: `triage supersede <stale id> --claim <id>`; your scope then starts after the latest `result`.
 - **Wait**: `triage withdraw --claim <id>`, and end the run.
@@ -96,8 +96,7 @@ Done when every cluster names the open issue or earlier result it matches, or no
 
 ### 6. The checkpoint
 
-Use the guide's approval table. Keep cluster IDs stable across edits, explain each outcome and end with one
-batch approval request in chat. Hold any unanswered rows and wait for the checkpoint to finish before filing.
+In chat, present one [approval table](../../../docs/agents/asking-questions.md) with a row per cluster.
 
 | # | Cluster | Class | Count | Evidence | Proposed outcome |
 | --- | --- | --- | --- | --- | --- |
@@ -110,8 +109,8 @@ batch approval request in chat. Hold any unanswered rows and wait for the checkp
   [work-of-your-own test](../../../docs/agents/skill-friction.md#work-of-your-own) is proposed dropped as such, however
   many entries it has.
 
-The dev changes outcomes, merges or splits clusters. Apply the answer and show the rows that changed; the loop ends
-when the dev answers without changing anything.
+The dev may change outcomes, merge or split clusters. File only when the dev has approved every cluster
+and the last reply makes no changes.
 
 ### 7. File
 

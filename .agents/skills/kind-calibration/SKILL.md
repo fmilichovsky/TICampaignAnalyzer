@@ -89,9 +89,9 @@ Does a measure the kind reads, or could read, test step 1's sentence?
   Go to step 3.
 - **No, or it reads the wrong quantity**: a scoring question. First write the **quantity sentence**: the share
   held before, held after or moved, and of which world total, exactly. No number is tried before that sentence is
-  settled. When you cannot settle it, put the question in the proposal. In conversation use grilling under
-  [Asking questions](../../../docs/agents/asking-questions.md). Show events the measures would judge differently
-  and defer dependent choices until the dev answers. Continue independent draft work. Then size the change:
+  settled. When you cannot settle it, put the question in the proposal. In conversation use
+  [interactive grilling](../../../docs/agents/asking-questions.md) with events the measures would judge
+  differently. Continue independent draft work. Then size the change:
   - **Straightforward**: a share of one quantity on the kind's own entities, with no context rule involved. Add a
     **draft share** ([Adding a draft](../../../docs/commands/benchmark.md#adding-a-draft)): a new `Measure` and its
     share function if needed, a `DraftShare` with custom `ShareReading` selectors where a reading must skip
