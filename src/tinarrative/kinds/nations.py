@@ -791,6 +791,7 @@ DIPLOMATIC_REVERSAL = EventKind(
     ),
     share=ShareOf.PAIR_POWER,
     scaling=Scaling.DIPLOMATIC_REVERSAL,
+    shared_roles=frozenset({Role.SIDE}),
     narrative=True,
 )
 DIPLOMATIC_REALIGNMENT = EventKind(
