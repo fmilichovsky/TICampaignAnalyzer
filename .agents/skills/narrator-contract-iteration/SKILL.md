@@ -130,6 +130,8 @@ For a pipeline diagnosis, use the audit package and the narrative package first,
 then inspect the minimum relevant normalized/event code.  Never infer missing
 events from what the narrator "should know."  Preserve the
 evidence/inference separation (`docs/adr/0003-pipeline-stages-keep-the-evidence-below-them.md`).
+If a deterministic discrepancy still hinges on a game mechanic, investigate it separately with
+[game-mechanics](../game-mechanics/SKILL.md). Keep the audit and narrator inputs unchanged.
 
 ### 6. Resolve proportionately and close the loop
 

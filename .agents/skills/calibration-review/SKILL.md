@@ -161,6 +161,10 @@ Take the rows one by one:
      under a dozen war arcs) is the case of
      [Narrative events: arcs wider than one war or merger](https://github.com/fmilichovsky/TICampaignAnalyzer/issues/573).
    - **Left alone**: it fits the direction.
+
+   If a structural finding turns on an uncertain mechanic, hand that question to
+   [game-mechanics](../game-mechanics/SKILL.md). Keep the finding and its editorial judgement in this review.
+
 5. **Write the reason** about the class before trying any state. A `--base` try that tests the class (does lowering
    the evidence move any reading?) is yours, and so is a `--novelty <type>=<occurrences>` try that tests whether
    lifting the firsts settles the entry; the values are `kind-calibration`'s. A class a context rule decides is

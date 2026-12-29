@@ -58,6 +58,9 @@ the shares of step 3.
 
 ### 1. The instances and what separates them
 
+If a measure depends on what a game quantity actually counts and the notes leave it open, use
+[game-mechanics](../game-mechanics/SKILL.md) for that question. Judge its distribution on the sample campaigns.
+
 ```sh
 tinarrative benchmark calibrate report --view tiers --type <type>
 tinarrative benchmark calibrate report --view events --type <type> --tier all --one-line
