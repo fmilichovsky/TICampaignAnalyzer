@@ -78,6 +78,8 @@ decision. Specify who decides, how to ask and what can proceed without an answer
   from one known seed (a theme or a calibration item), ending in proposals and findings.
 - [`kind-calibration`](.agents/skills/kind-calibration/SKILL.md): calibrating one event kind's measure, base level,
   shares or reason, including a new kind in its feature PR.
+- [`game-mechanics`](.agents/skills/game-mechanics/SKILL.md): when a field, event or reconstruction rule depends
+  on an uncertain game mechanic. Start with saves. TerraInvictaMCP is optional and stays unloaded by default.
 - [`recollection-dissection`](.agents/skills/recollection-dissection/SKILL.md): turning a dev's prose recollection
   of a sample campaign into its must-tell list.
 

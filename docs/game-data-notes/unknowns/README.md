@@ -78,6 +78,9 @@ one block.
 
 ## Triage outcomes
 
+If the field's meaning or lifetime is unclear, use [game-mechanics](../../../.agents/skills/game-mechanics/SKILL.md)
+to test competing explanations. Leave it open while save evidence is missing.
+
 An entry leaves the registry only when the code tables learn the structure and a scan is
 re-run. Never delete entries by hand.
 
