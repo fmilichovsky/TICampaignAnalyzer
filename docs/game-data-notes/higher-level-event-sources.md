@@ -715,6 +715,46 @@ trade, transfers, `Effect.*`, org trades, rewards and hashed labels are counted 
     minimum rule. The 365-day window is a *hypothesis* sized like the other chained rules; consecutive saves
     always chain, so a run splits only across more than a year without a change.
 
+  - *National bursts* (observed 2026-12-29 on the full benchmark campaigns, ADR-0041). Of the citable
+    alliance and rivalry changes, new federation co-membership explained 71 of 1,111 in Protectorate
+    and 72 of 2,155 in Resist Long. The converse was rare. Of 393 and 437 pairs leaving common
+    membership, only 12 and 15 also had a citable alliance loss. Departure alone does not establish
+    that a loss was automatic. Merger-owned changes were already excluded.
+
+    Each cell gives the new national event count, then the numbers of old 270-day chains that survive
+    as one burst, split into several, or disappear. Match by nation and at least one shared eligible
+    change. The baselines were 157 and 247 chains. Days are measured as in ADR-0033.
+
+    | Days | Partners | Protectorate | Resist Long |
+    | ---: | ---: | ---: | ---: |
+    | 30 | 3 | 211 (74/40/43) | 423 (124/71/52) |
+    | 30 | 4 | 126 (56/20/81) | 281 (82/60/105) |
+    | 30 | 5 | 86 (32/17/108) | 191 (77/38/132) |
+    | 60 | 3 | 213 (75/40/42) | 418 (124/72/51) |
+    | 60 | 4 | 127 (56/21/80) | 285 (83/60/104) |
+    | 60 | 5 | 85 (32/17/108) | 198 (74/42/131) |
+    | 90 | 3 | 214 (79/43/35) | 399 (125/73/49) |
+    | 90 | 4 | 131 (62/21/74) | 280 (84/61/102) |
+    | 90 | 5 | 90 (38/17/102) | 201 (77/41/129) |
+    | 180 | 3 | 201 (89/43/25) | 291 (164/55/28) |
+    | 180 | 4 | 134 (70/25/62) | 215 (103/49/95) |
+    | 180 | 5 | 96 (55/17/85) | 172 (91/36/120) |
+
+    At 90 days Brazil's losses of Japan and South Korea as allies and new rivalries with the Alien
+    Administration and Colombia stay together (Protectorate, 26 June and 16 September 2037). Shorter
+    spans lose both halves. Albania's three partners over 14 December 2033 to 16 June 2035 drop out.
+    In Resist Long, 180 days reunites China's August 2030 to May 2033 activity in one account.
+    At 90 days the EU's February, May and December 2027 shifts separate into groups of three, four
+    and three. Requiring four loses both flanking groups and five loses all three.
+
+    On 16 December 2027 the US and Russia each changed ties with four partners, including each other.
+    Their alliance on 16 August 2029 falls in separate six- and eight-partner national accounts.
+    On 1 May 2041 the Eurasian Union changed ties with seven partners including the EU. Its former
+    23-partner chain splits into five groups of 11, 4, 5, 4 and 7. The EU's 19 included Kazakhstan's
+    accession alliance on 3 October 2041. Of the remaining 18, groups of four (26 October 2038) and
+    ten (16 October 2040) qualify. Only Georgia and the Eurasian Union changed ties with the EU on
+    1 May 2041. Both reversals have bilateral evidence even without a qualifying EU burst.
+
 - **Narrative rules (space)** (observed 2026-10-20 for the template names, from the latest older save;
   the other counts are the space observations of 2026-10-18 above; evidence for the space narrative
   rules and the defaults of `config.SpaceSettings`).

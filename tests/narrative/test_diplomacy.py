@@ -181,7 +181,7 @@ def test_the_same_partner_counts_once_and_an_ally_turned_rival_is_reversed() -> 
         relation(K2, NORTH, WEST),
     ]
 
-    [item] = built(stream)
+    [item] = built(stream, realignment_window_days=91)
 
     attributes = dict(item.attributes)
     assert (attributes["partner_count"], attributes["reversed_partners"]) == (3, (SOUTH,))
@@ -271,7 +271,7 @@ def test_a_realignment_dates_each_relation_change_by_its_closing_save() -> None:
         relation(K2, NORTH, WEST, "allies", "removed"),
     ]
 
-    [item] = built(stream)
+    [item] = built(stream, realignment_window_days=91)
 
     changes = item.attribute("relation_changes")
     assert isinstance(changes, tuple)
@@ -389,3 +389,62 @@ def test_only_new_co_membership_explains_an_alliance_and_the_loss_still_counts_n
     [national] = built(stream, history)
     assert set(national.constituents) == {stream[i].id for i in (0, 2, 3)}
     assert set(built(stream)[0].constituents) == {event.id for event in stream}
+
+
+def test_an_isolated_lead_in_cannot_cut_a_later_burst_in_two() -> None:
+    stream = [
+        relation(K1, NORTH, FAR),
+        relation(K2, NORTH, SOUTH),
+        relation(K3, NORTH, EAST),
+        relation(K3, NORTH, WEST),
+    ]
+    # K1 to K2 is 91 days, K2 to K3 about 320. Only the second window qualifies.
+    [item] = built(stream, realignment_window_days=330)
+    assert item.intervals == (K2, K3)
+    assert item.attribute("allies_gained") == (SOUTH, EAST, WEST)
+
+
+def test_overlapping_windows_sustain_activity_but_a_sparse_bridge_splits_it() -> None:
+    stream = [
+        relation(K1, NORTH, SOUTH),
+        relation(K1, NORTH, EAST),
+        relation(K2, NORTH, WEST),
+        relation(K3, NORTH, FAR),
+        relation(K4, NORTH, SOUTH, "allies", "removed"),
+        relation(K4, NORTH, EAST, "allies", "removed"),
+    ]
+    first, second = built(stream, realignment_window_days=330)
+    assert first.intervals == (K1, K2)
+    assert second.intervals == (K3, K4)
+    # A third partner in the middle joins both groups. The outer two alliances are undone.
+    shared = nation("25", "Middle")
+    [item] = built([*stream, relation(K2, NORTH, shared, "rivals")], realignment_window_days=330)
+    assert item.intervals == (K1, K2, K3, K4)
+    assert item.attribute("partner_count") == 3
+    assert item.attribute("allies_gained") == (WEST, FAR)
+    assert item.attribute("rivals_gained") == (shared,)
+    assert item.attribute("allies_lost") == ()
+    assert {ref for role, ref in item.roles if role is Role.TARGET} == {WEST, FAR, shared}
+    assert len(item.attribute("relation_changes")) == 7
+
+
+def test_a_standing_uses_only_the_net_changes_by_its_closing_save() -> None:
+    stream = [*three_partners(), relation(K2, NORTH, SOUTH, "allies", "removed"), relation(K2, NORTH, FAR)]
+    [item] = built(stream, realignment_window_days=91)
+    [standing] = item.standings
+    assert dict(standing.attributes)["allies_gained"] == (SOUTH, EAST)
+    assert len(dict(standing.attributes)["relation_changes"]) == 3
+    assert item.attribute("allies_gained") == (EAST, FAR)
+    assert item.attribute("partner_count") == 3
+    assert len(item.constituents) == 5
+
+
+def test_a_partial_or_complete_restoration_can_disqualify_the_whole_burst() -> None:
+    undo = [
+        relation(K2, NORTH, SOUTH, "allies", "removed"),
+        relation(K2, NORTH, EAST, "allies", "removed"),
+        relation(K2, NORTH, WEST, "rivals"),
+    ]
+    assert built([*three_partners(), undo[0]], realignment_window_days=91) == []
+    assert built([*three_partners(), *undo], realignment_window_days=91) == []
+    assert built([*three_partners(), *undo], realignment_window_days=90) != []

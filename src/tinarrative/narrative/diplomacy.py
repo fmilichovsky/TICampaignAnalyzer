@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
@@ -18,21 +18,24 @@ from .aggregation import AsOf, Join, NarrativeBuilder, Summary, days_between, in
 from .chronology import interval_of, interval_sort_key
 from .geopolitics import TAKEOVER
 from .rulekit import (
+    Run,
     bounded_shifts,
     by_type,
-    chained,
     chained_open,
     earliest,
     event_order,
+    gap_span,
     intervals_of,
     joins,
     latest,
     literal,
     metric_shifts,
+    numbered,
     overlaps,
     shifted,
     sorted_keys,
     unique_refs,
+    within_gap,
 )
 from .situation import SituationReport
 from .stream import EventStream
@@ -47,8 +50,7 @@ REMOVED = "removed"
 
 @dataclass(frozen=True)
 class DiplomaticRealignmentRule:
-    """``nation.diplomatic_realignment``: one nation gained or lost several partners as allies or rivals, each change
-    soon after the previous.
+    """Overlapping groups of changes that leave a nation's ties with several partners altered.
 
     A pair change is filed under both nations, so either side may realign.
     A takeover of the nation inside the window is cited as context: it precedes the effect, so it may date the
@@ -73,8 +75,8 @@ class DiplomaticRealignmentRule:
         built = []
         for nation_id in sorted_keys(by_nation):
             summarize = partial(self._realignment, stream, reports, nation_id)
-            for run in chained(by_nation[nation_id], days, stream):
-                partners = unique_refs(_partner(nation_id, event) for event in run)
+            for run in _bursts(nation_id, by_nation[nation_id], days, self.settings.realignment_min_partners, stream):
+                partners = unique_refs(_partner(nation_id, event) for event in _net(nation_id, run))
                 if len(partners) < self.settings.realignment_min_partners:
                     continue
                 if intervals_of(run)[-1] not in reports:
@@ -104,7 +106,8 @@ class DiplomaticRealignmentRule:
         as_of: AsOf,
     ) -> Summary:
         run = as_of.constituents
-        partners = unique_refs(_partner(nation_id, event) for event in run)
+        net = _net(nation_id, run)
+        partners = unique_refs(_partner(nation_id, event) for event in net)
         bounds = reports.get(intervals_of(run)[-1])
         report = bounds[1] if bounds is not None else None
         nation = next(ref for ref in run[0].entities[:2] if ref.entity_id == nation_id)
@@ -115,7 +118,7 @@ class DiplomaticRealignmentRule:
         return Summary(
             roles=roles,
             attributes=(
-                *_lists(nation_id, run),
+                *_lists(nation_id, net),
                 (
                     "relation_changes",
                     tuple(_relation_change(nation_id, event) for event in sorted(run, key=event_order)),
@@ -128,6 +131,41 @@ class DiplomaticRealignmentRule:
             ),
             open=chained_open(run, self.settings.realignment_window_days, stream, as_of.situations),
         )
+
+
+def _bursts(
+    nation_id: EntityId, changes: Sequence[Event], days: int, minimum: int, stream: EventStream
+) -> tuple[Run, ...]:
+    """Slide a half-open index range over the changes. Only overlapping qualifying windows can extend a burst."""
+    events = sorted(changes, key=event_order)
+    dates = [gap_span(event, stream)[0] for event in events]
+    partners = [_partner(nation_id, event).entity_id for event in events]
+    counts: Counter[EntityId] = Counter()
+    spans: list[tuple[int, int]] = []
+    right = 0
+    for left, date in enumerate(dates):
+        while right < len(events) and (right == left or within_gap(date, dates[right], days)):
+            counts[partners[right]] += 1
+            right += 1
+        if len(counts) >= minimum:
+            if spans and left < spans[-1][1]:
+                spans[-1] = (spans[-1][0], right)
+            else:
+                spans.append((left, right))
+        counts[partners[left]] -= 1
+        if not counts[partners[left]]:
+            del counts[partners[left]]
+    return numbered([events[start:end] for start, end in spans])
+
+
+def _net(nation_id: EntityId, run: Sequence[Event]) -> list[Event]:
+    """For each tie the first step establishes its prior state and the last its final state."""
+    ties: dict[tuple[EntityId, str], list[Event]] = defaultdict(list)
+    for event in run:
+        ties[_partner(nation_id, event).entity_id, str(event.attribute("relation"))].append(event)
+    return [
+        steps[-1] for steps in ties.values() if steps[0].attribute("transition") == steps[-1].attribute("transition")
+    ]
 
 
 def _partner(nation_id: EntityId, event: Event) -> EntityRef:

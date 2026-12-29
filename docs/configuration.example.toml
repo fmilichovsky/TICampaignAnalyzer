@@ -7,6 +7,12 @@ episode_gap_days = 270
 # Allow this many days of neutrality between rivalry and alliance in either direction, measured between interval
 # midpoints for save-dated changes. Raise it to recognise slower reversals independently of the episode gap.
 reversal_gap_days = 730
+# Look for a nation's alliance and rivalry changes within this many days of each change, using interval midpoints.
+# Groups that share a change form one burst. This window is independent of episode_gap_days.
+realignment_window_days = 90
+# Require this many distinct partners in each group and this many whose ties ended differently across the burst.
+# Raise it to focus on broader shifts. Alliances explained by federation accession do not count.
+realignment_min_partners = 3
 # Larger lists show more nations in rankings and economy summaries (1-20).
 top_nations = 10
 # Maximum earlier narrative events recalled by each chapter.

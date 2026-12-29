@@ -93,3 +93,18 @@ def test_w_space_is_an_events_setting_between_zero_and_one(tmp_path: Path) -> No
     for bad in ("1.5", "-0.1", "true"):
         with pytest.raises(ConfigError, match="events.w_space"):
             load_settings(write(tmp_path, f"[events]\nw_space={bad}\n"))
+
+
+def test_realignment_settings_are_independent_of_the_episode_gap(tmp_path: Path) -> None:
+    settings = load_settings(
+        write(tmp_path, "[events]\nepisode_gap_days=12\nrealignment_window_days=0\nrealignment_min_partners=5")
+    )
+    assert settings.narrative.geopolitics.realignment_window_days == 0
+    assert settings.narrative.geopolitics.realignment_min_partners == 5
+    for key, value in [
+        ("realignment_window_days", "-1"),
+        ("realignment_min_partners", "0"),
+        ("realignment_min_partners", "true"),
+    ]:
+        with pytest.raises(ConfigError, match=f"events[.]{key}"):
+            load_settings(write(tmp_path, f"[events]\n{key}={value}"))

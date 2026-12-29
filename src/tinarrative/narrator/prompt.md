@@ -194,11 +194,12 @@ How to read the fields:
   When `accession` names a federation and the nations that joined it,
   explain the new alliance in that context. Tell all such reversals
   together with the accession if the federation account is present.
-- A `nation.diplomatic_realignment` is a nation gaining or losing several
-  partner nations as allies or rivals within a period: `allies_gained`,
-  `allies_lost`, `rivals_gained` and `rivals_lost` name them, and
-  `reversed_partners` those that went from ally to rival or back;
-  `relation_changes` dates each change by the save that closed its interval.  An
+- A `nation.diplomatic_realignment` reports the net result of a burst of
+  changes. Distinguish improvements (`allies_gained`, `rivals_lost`) from
+  deteriorations (`allies_lost`, `rivals_gained`) in the same account.
+  `reversed_partners` went from ally to rival or back. Each partner counts
+  once. `relation_changes` dates the steps by their closing saves, including
+  temporary changes that were undone and do not count toward the net result. An
   alliance or rivalry is a standing relation between two governments, not a
   war fought or a treaty signed.  `executive` names the faction that took the
   nation's government inside the period, when one did: it says who held the

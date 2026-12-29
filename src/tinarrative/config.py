@@ -31,7 +31,15 @@ PROFILE_KEYS = (
 )
 """The ``narrator`` keys a profile may set; every other key is shared by all profiles."""
 SETTING_KEYS: Mapping[str, tuple[str, ...]] = {
-    "events": ("episode_gap_days", "reversal_gap_days", "top_nations", "recalled_narrative_events", "w_space"),
+    "events": (
+        "episode_gap_days",
+        "reversal_gap_days",
+        "realignment_window_days",
+        "realignment_min_partners",
+        "top_nations",
+        "recalled_narrative_events",
+        "w_space",
+    ),
     "llm": PROFILE_KEYS,
     "councilors": ("rivals_per_faction", "min_tenure_days", "article_words"),
     "processing": ("jobs",),
@@ -83,12 +91,10 @@ class GeopoliticsSettings:
     """A released or breakaway nation's own events this soon after its independence are attached."""
     reversal_gap_days: int = _int(730, 0)
     """Maximum neutrality between ending an alliance or rivalry and starting the opposite tie, in gap dates."""
-    realignment_window_days: int = _int(270, 0)
-    """Alliance and rivalry changes of one nation chain into one diplomatic realignment while each follows the
-    previous one this soon."""
+    realignment_window_days: int = _int(90, 0)
+    """Span of each local group of diplomatic changes, measured between gap dates."""
     realignment_min_partners: int = _int(3, 1)
-    """A diplomatic realignment needs the nation to gain or lose at least this many distinct partner nations as
-    allies or rivals within one chain."""
+    """Minimum distinct partners per group and distinct net partners per merged burst."""
     metric_shifts_max: int = _int(12, 0)
     """A narrative event keeps at most this many ``metric_shifts`` entries: its role nations' first, then nuclear
     weapons, then the largest relative change; the rest are counted as ``metric_shifts_omitted``."""
@@ -318,7 +324,13 @@ def load_settings(path: Path | None) -> Settings:
             raise ConfigError("'events.w_space' must be a number from 0 to 1")
         normalized["narrative"] = {
             "significance": {"w_space": weight},
-            "geopolitics": {"expansion_gap_days": gap, "realignment_window_days": gap, "reversal_gap_days": reversal},
+            "geopolitics": {
+                "expansion_gap_days": gap,
+                "reversal_gap_days": reversal,
+                **{
+                    key: events[key] for key in ("realignment_window_days", "realignment_min_partners") if key in events
+                },
+            },
             "space": {"operation_gap_days": gap},
             "nation_metrics": {
                 "space_assets_window_days": gap,
@@ -340,7 +352,11 @@ def load_settings(path: Path | None) -> Settings:
     except ConfigError as error:
         # These runtime objects retain their historical attribute names; errors
         # always speak in the public TOML vocabulary.
-        message = str(error).replace("narrator.recalled_narrative_events", "events.recalled_narrative_events")
+        message = (
+            str(error)
+            .replace("narrative.geopolitics.", "events.")
+            .replace("narrator.recalled_narrative_events", "events.recalled_narrative_events")
+        )
         raise ConfigError(message.replace("narrator", "llm")) from None
 
 
@@ -420,6 +436,8 @@ def _to_dict(settings: Any) -> dict[str, Any]:
             "events": {
                 "episode_gap_days": gap,
                 "reversal_gap_days": settings.narrative.geopolitics.reversal_gap_days,
+                "realignment_window_days": settings.narrative.geopolitics.realignment_window_days,
+                "realignment_min_partners": settings.narrative.geopolitics.realignment_min_partners,
                 "top_nations": settings.narrative.nation_metrics.ranking_top_n,
                 "recalled_narrative_events": narrator.recalled_narrative_events,
                 "w_space": settings.narrative.significance.w_space,
