@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
+import zipfile
 from pathlib import Path
 
 import pytest
 
+from scripts import check_game_mechanics as preflight
 from scripts.check_game_mechanics import main
 
 GAME = (
@@ -36,3 +39,47 @@ def test_preflight_checks_presence_without_executing_server(tmp_path: Path) -> N
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("raise AssertionError", encoding="utf-8")
     assert main([str(tmp_path)]) == 0
+
+
+def test_release_is_pinned_and_contains_both_halves() -> None:
+    assert hashlib.sha256(preflight.ARCHIVE.read_bytes()).hexdigest() == preflight.SHA256
+    with zipfile.ZipFile(preflight.ARCHIVE) as archive:
+        for path in (BRIDGE, SERVER):
+            assert archive.read(path.removeprefix("Mods/Enabled/"))
+        assert (
+            archive.read("TerraInvictaMCP/LICENSE").strip()
+            == preflight.ARCHIVE.with_name("LICENSE").read_bytes().strip()
+        )
+
+
+def test_preparation_fails_closed_and_never_activates(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in (*GAME, "TerraInvicta_Data/Managed/UnityModManager/UnityModManager.dll"):
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+    (tmp_path / "Mods/Enabled").mkdir(parents=True)
+    release = tmp_path / "release.zip"
+    with zipfile.ZipFile(release, "w") as archive:
+        for name in (BRIDGE, SERVER):
+            archive.writestr(name.removeprefix("Mods/Enabled/"), b"original")
+        archive.writestr("TerraInvictaMCP/TerraInvictaMCP.dll.game-sha256", hashlib.sha256(b"game").hexdigest())
+    monkeypatch.setattr(preflight, "ARCHIVE", release)
+    args = ["--prepare-disabled", str(tmp_path)]
+    assert main(args) != 0
+    monkeypatch.setattr(preflight, "SHA256", hashlib.sha256(release.read_bytes()).hexdigest())
+    assert main(args) != 0
+    assert not (tmp_path / "Mods/Disabled").exists()
+    (tmp_path / GAME[1]).write_bytes(b"game")
+    assert main(args) == 0
+    assert main(args) == 0
+    assert main([str(tmp_path)]) != 0
+    active = tmp_path / BRIDGE
+    active.parent.mkdir()
+    active.touch()
+    assert main(args) != 0
+    active.unlink()
+    active.parent.rmdir()
+    disabled = tmp_path / BRIDGE.replace("Enabled", "Disabled")
+    disabled.write_bytes(b"local edit")
+    assert main(args) != 0
+    assert disabled.read_bytes() == b"local edit"
