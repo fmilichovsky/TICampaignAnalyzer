@@ -73,6 +73,31 @@ Earlier observations, recorded in other notes:
 Also present: a `Quicksave.json`, created years before and last modified during the Protectorate campaign, so it is
 rewritten in place. When the quicksave is written was not observed.
 
+## Redirected directory trial
+
+On 2026-12-30 a controlled Windows trial used game 1.0.65 (Steam build 26435642), Unity Mod Manager
+0.34.2, Bonus Overview and TerraInvictaMCP 0.3.0. It used a disposable copy of a late-game benchmark
+save. These are experimental observations, excluded from campaign evidence.
+
+With the [isolation procedure](../agents/terra-invicta-mcp.md#controlled-experiment), the game created
+`PlayerOptions.TIProfile` under the override. A fresh profile selected compressed saves. The bridge
+listed an uncompressed marker that Load Game omitted. After restoration, a new scratch directory with
+compression off showed the marker in both listings.
+
+During play the manual save, four regular autosaves, two combat saves and the normal exit save all
+landed in scratch. The observer saw zero-length files before completed writes. Rotation moved file IDs
+through all three slots and displaced the oldest version on the fourth write. Both combat writes used
+the same file ID. The exit filename was `ExitSave.json`, with a capital S. Each completed version
+passed `save inspect`. The personal directory's file list and hashes matched after shutdown.
+
+After sync resumed, a final comparison found a change confined to the `Timestamp` line of the
+personal profile. The writer is unknown. All personal save bytes still matched. Both the aborted
+menu check and the gameplay run ended with the original configuration and no bridge listener.
+Only one gameplay run was completed, so repeatability remains unverified.
+
+The regular autosaves were 23, 23 and 21 game days apart. This run does not support a fixed monthly
+cycle late in the game. Capture should follow actual writes regardless of cadence or filename case.
+
 ## Witnesses across a reload
 
 The records that tell two lines of play apart are listed, with their contradiction rules, in the

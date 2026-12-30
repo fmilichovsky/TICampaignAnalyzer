@@ -19,6 +19,23 @@ during personal play. Limit context to the relevant
 [tool description](https://github.com/MeatBunny/TerraInvictaMCP/blob/v0.3.0/server/tools.py)
 and the smallest result that answers the question.
 
+## Disabled preparation
+
+The checkout includes the [upstream release](https://github.com/MeatBunny/TerraInvictaMCP/releases/tag/v0.3.0)
+and its [MIT notice](../../third_party/TerraInvictaMCP/LICENSE). The game and Unity Mod Manager must
+already be installed. Normal analyzer setup does nothing to the game.
+
+With installation approval and the game closed, run
+`python scripts/check_game_mechanics.py --prepare-disabled`, appending the game root for a non-default
+Steam library. It checks the archive digest and the game assembly against the release stamp, then stages
+the DLL and matching server together in `Mods/Disabled` or verifies the existing files. It does not run
+the upstream installer or register a client. Stop on a mismatch. Review the upstream archive, license,
+digest and compatibility together when upgrading.
+
+For an approved trial, confirm Unity Mod Manager scans only `Mods/Enabled`. After preparation, move
+only this verified mod directory there, refusing an existing destination. Run the normal preflight
+before launch. On restoration move it back with the game closed. Never replace another copy.
+
 ## Single lookup
 
 Use this procedure for an approved read in an already running game. A personal session requires explicit
@@ -96,6 +113,18 @@ counters and recovery state survive between calls.
 
 ### Verification gate
 
+**One successful gameplay trial, repeatability unverified.** Manual, rotating, combat and exit saves
+passed together on the [tested setup](../game-data-notes/save-directory.md#redirected-directory-trial).
+Keep unattended work blocked pending a second complete trial in fresh storage. A menu-only abort
+exercises restoration but cannot count as a second write test.
+
+Match the marker to the **scratch profile's compression setting**. On Windows game 1.0.65,
+`CreateSaveFileScrollList.PopulateList` selects only `*.gz` with compression on and only `*.json`
+with it off. The bridge enumerates both. For an uncompressed trial use a copy of a disposable
+`PlayerOptions.TIProfile` with `CompressSaves:False`. If needed, obtain that profile from a separate
+menu-only trial and restore before retrying. Never edit a personal profile. Treat a disagreement as
+a stop even when the analyzer reads the marker. See the [trial evidence](../game-data-notes/save-directory.md#redirected-directory-trial).
+
 On each launch, start at the menu. Verify the executable, listener owner, build and `observe` result.
 Check the game's Load Game screen for the scratch marker without loading it. Stop if the marker is
 absent or personal saves appear. The [live listing](https://github.com/MeatBunny/TerraInvictaMCP/blob/v0.3.0/src/Verbs.cs#L2101-L2148)
@@ -103,7 +132,11 @@ omits paths, so the marker alone cannot prove write isolation.
 
 - **Trial only.** Witness the approved writes in a disposable campaign. Check the manual save's returned
   path against the actual file. For rotating autosaves, combat and exit, check the actual files as each
-  mode fires. Use [observe_saves](../../scripts/observe_saves.md) if needed. Stop on any unexpected write.
+  mode fires. Start [observe_saves](../../scripts/observe_saves.md) before play to track file IDs and
+  hashes through four autosaves, including replacement of the oldest slot. The observer can queue a
+  zero-byte file while the game prepares the write. Wait for a nonempty stable version, run
+  `./tinarrative save inspect` on it and check that its hash did not change during inspection.
+  Stop on any unexpected write.
 - **Pass per mode.** Record a pass only after witnessing a completed write in scratch and verifying the
   personal save list and hashes stayed unchanged. Record failed and untested modes separately. Reverify
   after a build, path or setup change.
@@ -129,7 +162,8 @@ A failed response can follow a successful action. Record the resulting state bef
    End the dedicated client, undo any bridge enablement for this run and verify the listener is gone.
 2. With the game closed, restore a changed configuration only if it still matches the recorded temporary
    hash. Verify the original configuration and personal save list and hashes before restoring any sync
-   settings changed during the run.
+   settings changed during the run. Check again after sync settles. Distinguish changes to save bytes
+   from changes to the profile or sync metadata. Preserve both versions of any changed file.
 3. On an unexpected write, concurrent edit or sync conflict, preserve both versions, leave sync paused
    and ask the maintainer before overwriting anything. Report any incomplete restoration and what remains
    paused. Otherwise confirm restoration and return to

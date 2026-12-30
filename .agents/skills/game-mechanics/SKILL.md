@@ -26,6 +26,12 @@ with a control. Only that branch needs TerraInvictaMCP.
 
 ## 4. TerraInvictaMCP preflight
 
+For an explicitly approved controlled run that includes installation, start with the game's
+[disabled preparation](../../../docs/agents/terra-invicta-mcp.md#disabled-preparation). With the game
+closed, run `python scripts/check_game_mechanics.py --prepare-disabled` automatically for that run.
+Stop offline on failure. Enable only during the approved window after backup and sync checks.
+Skip preparation for a lookup.
+
 Before opening a profile or calling any TerraInvictaMCP tool, run `python scripts/check_game_mechanics.py`
 from the checkout. For a known non-default Steam library, pass the game root as the only argument.
 
