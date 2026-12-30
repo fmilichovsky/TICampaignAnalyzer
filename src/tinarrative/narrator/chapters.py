@@ -1,7 +1,6 @@
 """Chapters of a narrator package under a token budget. See ADR-0015 and ADR-0025.
 
-A chapter package selects entries of the package, or keys of one, and never rewrites one, so an ID means the same event
-in both. Continuity is built from the package, never from earlier prose, so a plan is deterministic.
+Continuity and shared diplomatic context come from the package, never from earlier prose.
 """
 
 from __future__ import annotations
@@ -552,10 +551,34 @@ class _Planner:
             continuity=self._continuity(chapter),
             top_economies=self.settings.top_economies,
         )
+        self._diplomatic_context([*carried["narrative"], *carried["continuity"]["continuing"]])
         glossary = carried["glossary"]
         # Entities that share a name both have an entry, so the entries' own refs are enough to date them by.
         carried["glossary"] = glossary_for(glossary, {entry["ref"] for entry in glossary}, covers[1])
         return carried
+
+    def _diplomatic_context(self, accounts: Sequence[dict[str, Any]]) -> None:
+        """Give each atomic change one telling among the selected chapter views (ADR-0041)."""
+
+        def priority(account: Mapping[str, Any]) -> tuple[bool, int, str]:
+            # A continuing view omits the score. Use the original even for a partial standing.
+            event = self.events[account["id"]]
+            return (event["event_type"] != "nation.diplomatic_reversal", -event["score"], event["id"])
+
+        dated = [account for account in accounts if (account.get("attributes") or {}).get("relation_changes")]
+        told: set[str] = set()
+        for account in sorted(dated, key=priority):
+            # The planner tries several chapter boundaries against the same nested package data.
+            attributes = account["attributes"]
+            steps = [dict(step) for step in attributes["relation_changes"]]
+            account["attributes"] = {**attributes, "relation_changes": steps}
+            for step in steps:
+                identifier = step.pop("event_id", None)
+                if identifier is None:  # Older packages lack the identity needed to match safely.
+                    continue
+                if identifier in told:
+                    step["context_only"] = True
+                told.add(identifier)
 
     def _narrative_events(self, chapter: Chapter) -> list[Mapping[str, Any]]:
         """The narrative events filed in the chapter: in full when their episode ends inside it, else as ``_view``.

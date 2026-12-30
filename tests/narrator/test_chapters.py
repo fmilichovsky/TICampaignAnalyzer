@@ -165,6 +165,89 @@ def _quarterly(padding: dict[int, int] | None = None) -> dict[str, Any]:
     return _package(QUARTERS, narrative)
 
 
+def _diplomacy(identifier: str, score: int, *steps: dict[str, Any]) -> dict[str, Any]:
+    dates = sorted({step["date"] for step in steps})
+    reversal = identifier == "reversal"
+    start = QUARTERS[QUARTERS.index(dates[-1] if reversal else dates[0]) - 1]
+    return {
+        **_narrative_event(identifier, start, dates[-1], intervals=tuple(dates)),
+        "event_type": "nation.diplomatic_reversal" if reversal else "nation.diplomatic_realignment",
+        "score": score,
+        "attributes": {"relation_changes": list(steps)},
+    }
+
+
+@pytest.mark.parametrize(
+    ("scores", "primary"),
+    [
+        ({"north": 61}, "north"),
+        ({"south": 62}, "south"),
+        ({"north": 61, "south": 62}, "south"),
+        ({"south": 61, "north": 61}, "north"),
+        ({"north": 61, "south": 61}, "north"),
+    ],
+)
+def test_only_the_strongest_selected_national_account_tells_a_shared_alliance(
+    scores: dict[str, int], primary: str
+) -> None:
+    shared = {"event_id": "atomic-alliance", "date": QUARTERS[1], "relation": "allies", "transition": "added"}
+    accounts = []
+    for name, score in scores.items():
+        partner = "south" if name == "north" else "north"
+        other = {**shared, "event_id": f"atomic-{name}", "nation": "east"}
+        account = _diplomacy(name, score, {**shared, "nation": partner}, other)
+        account["attributes"].update(partner_count=2, allies_gained=[partner, "east"])
+        accounts.append(account)
+    package = _package(QUARTERS, accounts)
+    original = copy.deepcopy(package)
+    chapter = _embedded(_plan(package, NarratorSettings()), 0)
+    assert package == original
+    assert "atomic-" not in json.dumps(chapter)
+    for account in chapter["narrative"]:
+        attributes = account["attributes"]
+        alliance, other = attributes["relation_changes"]
+        assert alliance.get("context_only") is (None if account["id"] == primary else True)
+        assert "context_only" not in other
+        assert attributes["partner_count"] == len(attributes["allies_gained"]) == 2
+        assert attributes["allies_gained"] == [alliance["nation"], other["nation"]]
+
+
+def test_reversal_takes_only_its_two_steps_from_both_national_accounts() -> None:
+    loss = {"event_id": "atomic-loss", "date": QUARTERS[1], "relation": "rivals", "transition": "removed"}
+    gain = {"event_id": "atomic-gain", "date": QUARTERS[2], "relation": "allies", "transition": "added"}
+    later = {**gain, "event_id": "atomic-later", "date": QUARTERS[4]}
+    undo = {**gain, "event_id": "atomic-undo", "date": QUARTERS[3], "transition": "removed"}
+    accounts = [
+        _diplomacy("north", 70, loss, gain, undo, later),
+        _diplomacy("south", 71, loss, gain),
+        _diplomacy("reversal", 51, loss, gain),
+    ]
+    chapter = _embedded(_plan(_package(QUARTERS, accounts), NarratorSettings()), 0)
+    assert "atomic-" not in json.dumps(chapter)
+    north, south, reversal = [event["attributes"]["relation_changes"] for event in chapter["narrative"]]
+    assert [step["date"] for step in reversal] == QUARTERS[1:3]
+    assert all("context_only" not in step for step in reversal + north[2:])
+    assert all(step["context_only"] for step in north[:2] + south)
+
+
+def test_a_future_reversal_cannot_silence_a_standing_but_takes_priority_over_a_continuation() -> None:
+    loss = {"event_id": "atomic-loss", "date": QUARTERS[1], "relation": "rivals", "transition": "removed"}
+    gain = {"event_id": "atomic-gain", "date": QUARTERS[2], "relation": "allies", "transition": "added"}
+    nation = _diplomacy("north", 70, loss, gain)
+    nation["standings"] = {QUARTERS[1]: {"attributes": {"relation_changes": [loss]}}}
+    package = _package(
+        QUARTERS[:3],
+        [nation, _diplomacy("reversal", 51, loss, gain), *_quarterly({0: 12000, 1: 12000})["narrative"][:2]],
+    )
+    plan = _plan(package, _budget(20000))
+    first, second = (_embedded(plan, index) for index in range(2))
+    assert "atomic-" not in json.dumps([first, second])
+    assert "context_only" not in json.dumps(first)
+    assert "context_only" not in json.dumps(second["narrative"])
+    [continuing] = second["continuity"]["continuing"]
+    assert all(step["context_only"] for step in continuing["attributes"]["relation_changes"])
+
+
 def test_a_small_package_is_one_whole_chapter() -> None:
     package = _quarterly()
 

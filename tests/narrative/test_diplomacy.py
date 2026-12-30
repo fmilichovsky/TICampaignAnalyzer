@@ -275,6 +275,7 @@ def test_a_realignment_dates_each_relation_change_by_its_closing_save() -> None:
 
     changes = item.attribute("relation_changes")
     assert isinstance(changes, tuple)
+    assert {dict(step.items)["event_id"] for step in changes if isinstance(step, FrozenMap)} == {e.id for e in stream}
     assert [
         tuple(dict(change.items)[key] for key in ("date", "nation", "relation", "transition"))  # type: ignore[union-attr]
         for change in changes
@@ -338,6 +339,7 @@ def test_the_gap_runs_between_midpoints_and_preserves_a_one_sided_step_as_backgr
     steps = item.attribute("relation_changes")
     assert isinstance(steps, tuple)
     old, new = (dict(step.items) for step in steps if isinstance(step, FrozenMap))
+    assert (old["event_id"], new["event_id"]) == (loss.id, gain.id)
     assert (old["not_before"], old["date"], old["listed_by"]) == (K0, K1, SOUTH)
     assert (new["not_before"], new["date"], new["reciprocal"]) == (K1, K2, True)
 
