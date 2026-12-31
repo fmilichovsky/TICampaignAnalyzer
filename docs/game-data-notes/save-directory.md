@@ -73,6 +73,42 @@ Earlier observations, recorded in other notes:
 Also present: a `Quicksave.json`, created years before and last modified during the Protectorate campaign, so it is
 rewritten in place. When the quicksave is written was not observed.
 
+## Redirected directory trial
+
+On 2026-12-30 a controlled Windows trial used game 1.0.65 (Steam build 26435642), Unity Mod Manager
+0.34.2, Bonus Overview and TerraInvictaMCP 0.3.0. It used a disposable copy of a late-game benchmark
+save. These are experimental observations, excluded from campaign evidence.
+
+With the [isolation procedure](../agents/terra-invicta-mcp.md#controlled-experiment), the game created
+`PlayerOptions.TIProfile` under the override. A fresh profile selected compressed saves. The bridge
+listed an uncompressed marker that Load Game omitted. After restoration, a new scratch directory with
+compression off showed the marker in both listings.
+
+During play the manual save, four regular autosaves, two combat saves and the normal exit save all
+landed in scratch. The observer saw zero-length files before completed writes. Rotation moved file IDs
+through all three slots and displaced the oldest version on the fourth write. Both combat writes used
+the same file ID. The exit filename was `ExitSave.json`, with a capital S. Each completed version
+passed `save inspect`. The personal directory's file list and hashes matched after shutdown.
+
+After sync resumed, a final comparison found a change confined to the `Timestamp` line of the
+personal profile. The writer is unknown. All personal save bytes still matched. Both the aborted
+menu check and the gameplay run ended with the original configuration and no bridge listener.
+
+On 2026-12-31 a second supervised run used the same build, mods and benchmark after restoration.
+A fresh directory held only a new marker and a disposable profile with compression off. Both listings
+showed only that marker. The returned load and manual save paths matched the files in scratch.
+Two observers initially competed for the manual save archive. Both stopped before play resumed.
+A single observer archived the same manual file by hash and tracked the rest of the run.
+
+Again, four autosaves rotated through three slots, two combat saves shared a file ID and normal quit
+wrote `ExitSave.json`. All eight distinct versions matched their archived hashes and passed
+`save inspect` with unchanged hashes. The game and listener stopped, the bridge was disabled and
+the original configuration matched byte for byte. All 157 personal files, including 154 campaign
+saves and the profile, matched the new backup both before and after Steam Cloud resumed.
+
+In both runs the regular autosaves were 23, 23 and 21 game days apart. This does not support a fixed monthly
+cycle late in the game. Capture should follow actual writes regardless of cadence or filename case.
+
 ## Witnesses across a reload
 
 The records that tell two lines of play apart are listed, with their contradiction rules, in the
