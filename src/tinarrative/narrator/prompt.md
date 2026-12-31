@@ -199,7 +199,11 @@ How to read the fields:
   deteriorations (`allies_lost`, `rivals_gained`) in the same account.
   `reversed_partners` went from ally to rival or back. Each partner counts
   once. `relation_changes` dates the steps by their closing saves, including
-  temporary changes that were undone and do not count toward the net result. An
+  temporary changes that were undone and do not count toward the net result.
+  Use a step marked `context_only: true` to understand the national shift,
+  but leave the telling of that step to the unmarked account. Do not repeat
+  it from a gained or lost list or from `reversed_partners`. Tell other
+  changes on their own dates, even for the same pair. An
   alliance or rivalry is a standing relation between two governments, not a
   war fought or a treaty signed.  `executive` names the faction that took the
   nation's government inside the period, when one did: it says who held the

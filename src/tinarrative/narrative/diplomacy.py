@@ -182,6 +182,7 @@ def _targets(takeover: Event, nation_id: EntityId) -> bool:
 
 def _relation_change(nation_id: EntityId, event: Event) -> FrozenMap:
     items: tuple[tuple[str, FieldValue], ...] = (
+        ("event_id", event.id),
         ("date", literal(event.date)),
         ("nation", _partner(nation_id, event)),
         ("relation", literal(event.attribute("relation"))),
@@ -278,6 +279,7 @@ def _reversals(
 def _step(event: Event) -> FrozenMap:
     return FrozenMap(
         (
+            ("event_id", event.id),
             ("not_before", literal(event.not_before)),
             ("date", literal(event.date)),
             ("date_basis", event.date_basis.value),
