@@ -93,9 +93,20 @@ passed `save inspect`. The personal directory's file list and hashes matched aft
 After sync resumed, a final comparison found a change confined to the `Timestamp` line of the
 personal profile. The writer is unknown. All personal save bytes still matched. Both the aborted
 menu check and the gameplay run ended with the original configuration and no bridge listener.
-Only one gameplay run was completed, so repeatability remains unverified.
 
-The regular autosaves were 23, 23 and 21 game days apart. This run does not support a fixed monthly
+On 2026-12-31 a second supervised run used the same build, mods and benchmark after restoration.
+A fresh directory held only a new marker and a disposable profile with compression off. Both listings
+showed only that marker. The returned load and manual save paths matched the files in scratch.
+Two observers initially competed for the manual save archive. Both stopped before play resumed.
+A single observer archived the same manual file by hash and tracked the rest of the run.
+
+Again, four autosaves rotated through three slots, two combat saves shared a file ID and normal quit
+wrote `ExitSave.json`. All eight distinct versions matched their archived hashes and passed
+`save inspect` with unchanged hashes. The game and listener stopped, the bridge was disabled and
+the original configuration matched byte for byte. All 157 personal files, including 154 campaign
+saves and the profile, matched the new backup both before and after Steam Cloud resumed.
+
+In both runs the regular autosaves were 23, 23 and 21 game days apart. This does not support a fixed monthly
 cycle late in the game. Capture should follow actual writes regardless of cadence or filename case.
 
 ## Witnesses across a reload

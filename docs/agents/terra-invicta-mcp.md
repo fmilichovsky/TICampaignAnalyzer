@@ -117,10 +117,11 @@ counters and recovery state survive between calls.
 
 ### Verification gate
 
-**One successful gameplay trial, repeatability unverified.** Manual, rotating, combat and exit saves
-passed together on the [tested setup](../game-data-notes/save-directory.md#redirected-directory-trial).
-Keep unattended work blocked pending a second complete trial in fresh storage. A menu-only abort
-exercises restoration but cannot count as a second write test.
+**Two supervised trials passed** for uncompressed manual, rotating, combat and exit saves on the
+[tested setup](../game-data-notes/save-directory.md#redirected-directory-trial). Both used the same
+disposable baseline and fresh directories, with restoration between runs. Quicksaves and compressed
+writes remain unverified. Keep a human responsible for sync, menu checks, play and normal quit.
+These trials do not establish unattended operation or client sandbox enforcement.
 
 Match the marker to the **scratch profile's compression setting**. On Windows game 1.0.65,
 `CreateSaveFileScrollList.PopulateList` selects only `*.gz` with compression on and only `*.json`
@@ -137,7 +138,8 @@ omits paths, so the marker alone cannot prove write isolation.
 - **Trial only.** Witness the approved writes in a disposable campaign. Check the manual save's returned
   path against the actual file. For rotating autosaves, combat and exit, check the actual files as each
   mode fires. Start [observe_saves](../../scripts/observe_saves.md) before play to track file IDs and
-  hashes through four autosaves, including replacement of the oldest slot. The observer can queue a
+  hashes through four autosaves, including replacement of the oldest slot. Use one observer per
+  archive. Concurrent observers can collide on the same temporary file. The observer can queue a
   zero-byte file while the game prepares the write. Wait for a nonempty stable version, run
   `./tinarrative save inspect` on it and check that its hash did not change during inspection.
   Stop on any unexpected write.
