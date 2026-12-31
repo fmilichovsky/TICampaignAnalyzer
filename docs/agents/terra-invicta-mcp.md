@@ -36,9 +36,20 @@ the upstream installer or register a client. A failed extraction can leave an in
 directory. Stop on a mismatch and keep it disabled. Review the upstream archive, license,
 digest and compatibility together when upgrading.
 
-For an approved trial, confirm Unity Mod Manager scans only `Mods/Enabled`. After preparation, move
-only this verified mod directory there, refusing an existing destination. Run the normal preflight
-before launch. On restoration move it back with the game closed. Never replace another copy.
+### Switching the bridge
+
+For an approved trial, confirm Unity Mod Manager scans only `Mods/Enabled` for `ModInfo.json`.
+After backup, sync checks and redirection, verify [idle state](terra-invicta-mcp-clients.md#host-listener-check).
+With the game closed, run `python scripts/check_game_mechanics.py --activate`, then run the
+normal preflight before launch. The switch commands move children between the two fixed
+`TerraInvictaMCP` directories. They cannot see host processes from an isolated sandbox.
+Do not start the game while a switch is in progress.
+
+Activation verifies the staged release and moves the manifest last. Deactivation moves it first.
+An empty destination is reusable. If a move stops partway, keep the game closed, check both
+directories and use `--deactivate` to return nonconflicting children to Disabled. On conflicting,
+unexpected or redirected entries, stop for operator review. Never overwrite another copy.
+Use Python `-B` for the server to avoid adding bytecode files to the release.
 
 ## Single lookup
 
@@ -46,13 +57,13 @@ Use this procedure for an approved read in an already running game. A personal s
 permission. If approval is missing, ask the maintainer under [asking questions](asking-questions.md)
 and continue offline while waiting.
 
-1. Verify the expected game process owns the listener on port 17470. Set `$gameRoot` to the verified
+1. Verify [listener ownership](terra-invicta-mcp-clients.md#host-listener-check). Set `$gameRoot` to the verified
    installation. Use the [one-call interface](https://github.com/MeatBunny/TerraInvictaMCP/blob/v0.3.0/server/__main__.py)
    in PowerShell. It exits after each call and keeps the catalog out of the conversation.
 
    ```powershell
    $server = Join-Path $gameRoot 'Mods/Enabled/TerraInvictaMCP/server'
-   python $server --tool observe
+   python -B $server --tool observe
    ```
 
 2. Proceed only when the bridge is up, the version and campaign match and loading has finished.
@@ -62,7 +73,7 @@ and continue offline while waiting.
    For example, to check a project name in the approved scenario, run
 
    ```powershell
-   python $server --tool template type=TIProjectTemplate contains=Antimatter limit=3
+   python -B $server --tool template type=TIProjectTemplate contains=Antimatter limit=3
    ```
 
    Exclude reflection getters, `raw`, `batch` and console commands because they can change state.
@@ -130,7 +141,8 @@ with it off. The bridge enumerates both. For an uncompressed trial use a copy of
 menu-only trial and restore before retrying. Never edit a personal profile. Treat a disagreement as
 a stop even when the analyzer reads the marker. See the [trial evidence](../game-data-notes/save-directory.md#redirected-directory-trial).
 
-On each launch, start at the menu. Verify the executable, listener owner, build and `observe` result.
+On each launch, start at the menu. Verify the executable and [listener owner](terra-invicta-mcp-clients.md#host-listener-check)
+before calling `observe`. Verify the build and response.
 Check the game's Load Game screen for the scratch marker without loading it. Stop if the marker is
 absent or personal saves appear. The [live listing](https://github.com/MeatBunny/TerraInvictaMCP/blob/v0.3.0/src/Verbs.cs#L2101-L2148)
 omits paths, so the marker alone cannot prove write isolation.
@@ -165,7 +177,10 @@ A failed response can follow a successful action. Record the resulting state bef
 
 1. Close only the experiment normally if it is running. Avoid `game_stop`, which on Windows
    [kills by executable name](https://github.com/MeatBunny/TerraInvictaMCP/blob/v0.3.0/server/compose.py#L1725-L1740).
-   End the dedicated client, undo any bridge enablement for this run and verify the listener is gone.
+   End the dedicated client and verify idle state. If this run enabled the bridge, run
+   `python scripts/check_game_mechanics.py --deactivate` with the game closed. Verify the enabled
+   directory is empty and the original disabled inventory and hashes match, accounting separately
+   for the mod manager cache and server log. Follow [switch recovery](#switching-the-bridge) on error.
 2. With the game closed, restore a changed configuration only if it still matches the recorded temporary
    hash. Verify the original configuration and personal save list and hashes before restoring any sync
    settings changed during the run. Check again after sync settles. Distinguish changes to save bytes
