@@ -126,14 +126,24 @@ listener on that port, owned by that process at `127.0.0.1`. Only exit code zero
 is a snapshot. Stop on failure or a session change. For other installations have the operator
 check the actual path and owner. Never authorize a general host shell or a mutable checkout script.
 
+On Windows game 1.0.65 with bridge 0.3.0, the host check verified idle state before launch,
+between two launches and after normal quit. On each launch it verified the live owner before
+the research sandbox called `observe` and listed saves. The bridge and Load Game each showed
+only the same disposable marker. Neither launch loaded a campaign.
+
 ### Desktop approvals
 
 In a separate desktop menu check, temporary Computer Use approval allowed repeated reads of the
 Steam settings window and interaction with the game through normal quit. Steam's launch entry
 did not expose the game window directly. Before retrying a launch, refresh the app list and look
 for the unique game process window. Stop if its identity is uncertain. Reading the same Steam
-window in a later turn of that chat needed no new prompt. This does not establish approval for
-a new chat, a relaunched game or changes to sync settings.
+window in a later turn of that chat needed no new prompt. After a full restart in the same chat,
+Computer Use could again dismiss the mod manager, inspect Load Game and quit normally without
+a fresh app prompt. This does not establish approval for a new chat or changes to sync settings.
+
+The rehearsal still required shell approvals when invoking the host check and starting research
+sandbox commands from an ordinary session. Start the task in the dedicated profile to avoid nested
+launches. Verify host command approvals separately before relying on unattended execution.
 
 Keep the operator present through startup. Use temporary [Computer Use](https://learn.chatgpt.com/docs/computer-use)
 approvals for Steam and the game in the current task. Do not select Always allow. If an approval
