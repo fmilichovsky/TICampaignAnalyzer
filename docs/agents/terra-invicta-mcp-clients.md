@@ -63,6 +63,10 @@ set or `:workspace` if you use the built-in workspace policy. Launch from the ch
 ```toml
 default_permissions = "ti-session"
 
+# On compatible Windows hosts, require native isolation in this profile.
+[windows]
+sandbox = "mxc"
+
 [features]
 computer_use = true
 
@@ -84,6 +88,35 @@ Check the effective permissions with `codex --profile ti-research debug prompt-i
 with `codex debug prompt-input` locally. Keep this output private. It describes the requested policy.
 Actual filesystem and network enforcement also depend on the host. This example inherits the base
 network rules. It grants no additional network or Windows administrator privileges.
+
+### Windows verification
+
+On a compatible machine, check [MXC startup](https://learn.chatgpt.com/docs/windows/windows-sandbox)
+from the checkout. The command should print `MXC_OK` and exit successfully. Keep the explicit
+sandbox selection in the private research overlay. A successful startup alone proves no path grants.
+
+```powershell
+codex sandbox --include-managed-config -p ti-research -P ti-session -- cmd.exe /d /c echo MXC_OK
+```
+
+With Codex CLI 0.167.0, explicit MXC selection resolved a package identity error on the test host.
+The research sandbox could edit and restore the single configuration file and connect to a test
+listener on host loopback. A disposable replica confirmed that ordinary sessions lacked research
+writes and that research commands could not write personal files, adjacent templates or sibling
+mods. Two checks still required a host operator.
+
+- MXC denied renaming the mod directory itself. Files and subdirectories moved between the two
+  approved roots in the replica. Keep using the operator for the whole-directory move.
+- `Get-NetTCPConnection` could not query the host listener owner from MXC. Verify ownership on
+  the host before connecting to the bridge. A successful TCP connection cannot identify the game.
+
+In a separate desktop menu check, temporary Computer Use approval allowed repeated reads of the
+Steam settings window and interaction with the game through normal quit. Steam's launch entry
+did not expose the game window directly. Before retrying a launch, refresh the app list and look
+for the unique game process window. Stop if its identity is uncertain. This check covered neither
+automatic approval in a new turn nor unattended changes to sync settings.
+
+### Server registration
 
 At [client setup](terra-invicta-mcp.md#client-setup), add the following block only for that run.
 Replace the example run directory and restrict `enabled_tools` to the approved plan. Remove the
