@@ -141,9 +141,12 @@ window in a later turn of that chat needed no new prompt. After a full restart i
 Computer Use could again dismiss the mod manager, inspect Load Game and quit normally without
 a fresh app prompt. This does not establish approval for a new chat or changes to sync settings.
 
-The rehearsal still required shell approvals when invoking the host check and starting research
-sandbox commands from an ordinary session. Start the task in the dedicated profile to avoid nested
-launches. Verify host command approvals separately before relying on unattended execution.
+Starting research sandbox commands from an ordinary session and invoking the host check both
+required shell approvals. In a fresh CLI session started with `codex exec --profile ti-research`,
+direct PowerShell verified the pinned helper digest and moved a disposable file between two
+test directories and back without elevation. The TCP table query still failed. Keep the
+[host check](#host-listener-check) separate. The noninteractive run did not test approval of
+host commands or Computer Use in a new chat.
 
 Keep the operator present through startup. Use temporary [Computer Use](https://learn.chatgpt.com/docs/computer-use)
 approvals for Steam and the game in the current task. Do not select Always allow. If an approval
