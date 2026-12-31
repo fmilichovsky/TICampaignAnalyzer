@@ -27,7 +27,7 @@ project permissions. Apply the additions only to the research session. Resolve t
 | Personal, including profile and sync metadata | Read only | Inventory, backup and compare hashes. Any repair needs separate approval. |
 | Game and other mods | Read and execute | Verify the build and dependencies. Launch only the approved executable. |
 | `Game/TerraInvicta_Data/StreamingAssets/Templates/TIGlobalConfig.json` | Read and write this file | Change only `savePath` and restore the original bytes after checking the temporary hash. |
-| `Game/Mods/Disabled/TerraInvictaMCP` and `Game/Mods/Enabled/TerraInvictaMCP` | Create, read, write and move these two trees | Stage, activate and deactivate the verified release. Leave sibling mods alone. |
+| `Game/Mods/Disabled/TerraInvictaMCP` and `Game/Mods/Enabled/TerraInvictaMCP` | Create these directories and move their contents | Stage, activate and deactivate the verified release. Leave sibling mods alone. |
 | Research | Read and write | Store private evidence and disposable game files. Set both `savePath` and the server's `TIBRIDGE_SAVES` to the same absolute per-run `Saves/` path. |
 | Local processes and TCP | Inspect process identity and listener owner. Python connects to `127.0.0.1:17470` | The in-game DLL listens on loopback. Keep the listener private and shut it down after the trial. |
 | Desktop | Session approval for the game and Steam only if needed | Verify Load Game, handle prompts, quit normally and manage per-game Cloud sync. A human can perform these steps. |
@@ -103,18 +103,41 @@ With Codex CLI 0.167.0, explicit MXC selection resolved a package identity error
 The research sandbox could edit and restore the single configuration file and connect to a test
 listener on host loopback. A disposable replica confirmed that ordinary sessions lacked research
 writes and that research commands could not write personal files, adjacent templates or sibling
-mods. Two checks still required a host operator.
+mods. MXC denied renaming the mod directory itself. A closed-game
+[switch](terra-invicta-mcp.md#switching-the-bridge) moved its children both ways under MXC on the
+real installation. All file hashes matched after restoration.
 
-- MXC denied renaming the mod directory itself. Files and subdirectories moved between the two
-  approved roots in the replica. Keep using the operator for the whole-directory move.
-- `Get-NetTCPConnection` could not query the host listener owner from MXC. Verify ownership on
-  the host before connecting to the bridge. A successful TCP connection cannot identify the game.
+### Host listener check
+
+MXC could connect to loopback but could not query the host TCP table. For the default Windows
+Steam installation, review [the read-only check](../../scripts/check_ti_listener.ps1) and keep
+a hash-verified copy outside every agent-writable tree, including the checkout and research
+directory. Verify its digest again after updates. Run that copy on the host with the required mode.
+
+```powershell
+powershell.exe -NoProfile -NonInteractive -File D:\PrivateTools\check_ti_listener.ps1 idle
+powershell.exe -NoProfile -NonInteractive -File D:\PrivateTools\check_ti_listener.ps1 listening
+```
+
+Use **idle** before switching or restoring. It requires no Terra Invicta process and no listener
+on port 17470. Use **listening** immediately before the first bridge call and again after any
+restart. It requires exactly one game process at the expected executable path and exactly one
+listener on that port, owned by that process at `127.0.0.1`. Only exit code zero passes. A check
+is a snapshot. Stop on failure or a session change. For other installations have the operator
+check the actual path and owner. Never authorize a general host shell or a mutable checkout script.
+
+### Desktop approvals
 
 In a separate desktop menu check, temporary Computer Use approval allowed repeated reads of the
 Steam settings window and interaction with the game through normal quit. Steam's launch entry
 did not expose the game window directly. Before retrying a launch, refresh the app list and look
-for the unique game process window. Stop if its identity is uncertain. This check covered neither
-automatic approval in a new turn nor unattended changes to sync settings.
+for the unique game process window. Stop if its identity is uncertain. Reading the same Steam
+window in a later turn of that chat needed no new prompt. This does not establish approval for
+a new chat, a relaunched game or changes to sync settings.
+
+Keep the operator present through startup. Use temporary [Computer Use](https://learn.chatgpt.com/docs/computer-use)
+approvals for Steam and the game in the current task. Do not select Always allow. If an approval
+expires or the desktop is unavailable, stop and involve the operator for restoration.
 
 ### Server registration
 
@@ -125,7 +148,7 @@ block after closing the client to avoid reusing stale paths.
 ```toml
 [mcp_servers.terra-invicta]
 command = "python"
-args = ["D:/Games/Terra Invicta/Mods/Enabled/TerraInvictaMCP/server"]
+args = ["-B", "D:/Games/Terra Invicta/Mods/Enabled/TerraInvictaMCP/server"]
 env = { TIBRIDGE_SAVES = "D:/Private/TI-trial/run-01/Saves/" }
 enabled_tools = ["observe", "query", "save_game"]
 ```
@@ -142,7 +165,7 @@ This selects the server. Restrict calls to the approved plan even if the client 
   "mcpServers": {
     "terra-invicta": {
       "command": "python",
-      "args": ["D:/Games/Terra Invicta/Mods/Enabled/TerraInvictaMCP/server"],
+      "args": ["-B", "D:/Games/Terra Invicta/Mods/Enabled/TerraInvictaMCP/server"],
       "env": { "TIBRIDGE_SAVES": "D:/Private/TI-trial/run-01/Saves/" }
     }
   }
