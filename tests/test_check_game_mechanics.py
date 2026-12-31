@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import zipfile
 from pathlib import Path
 
@@ -44,6 +45,8 @@ def test_preflight_checks_presence_without_executing_server(tmp_path: Path) -> N
 def test_release_is_pinned_and_contains_both_halves() -> None:
     assert hashlib.sha256(preflight.ARCHIVE.read_bytes()).hexdigest() == preflight.SHA256
     with zipfile.ZipFile(preflight.ARCHIVE) as archive:
+        for member in archive.namelist():
+            assert member.startswith("TerraInvictaMCP/") and ".." not in Path(member).parts
         for path in (BRIDGE, SERVER):
             assert archive.read(path.removeprefix("Mods/Enabled/"))
         assert (
@@ -70,7 +73,19 @@ def test_preparation_fails_closed_and_never_activates(tmp_path: Path, monkeypatc
     assert main(args) != 0
     assert not (tmp_path / "Mods/Disabled").exists()
     (tmp_path / GAME[1]).write_bytes(b"game")
-    assert main(args) == 0
+    disabled_root = tmp_path / "Mods/Disabled"
+    assert main(args) != 0
+    assert not disabled_root.exists()
+    disabled_root.mkdir()
+    mkdir = os.mkdir
+
+    def scoped_mkdir(path: str | Path, mode: int = 0o777, *, dir_fd: int | None = None) -> None:
+        assert Path(path).is_relative_to(disabled_root / "TerraInvictaMCP")
+        mkdir(path, mode, dir_fd=dir_fd)
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(os, "mkdir", scoped_mkdir)
+        assert main(args) == 0
     assert main(args) == 0
     assert main([str(tmp_path)]) != 0
     active = tmp_path / BRIDGE

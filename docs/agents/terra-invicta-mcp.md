@@ -21,6 +21,9 @@ and the smallest result that answers the question.
 
 ## Disabled preparation
 
+Set up the [session permissions](terra-invicta-mcp-clients.md#session-permissions) before staging.
+Use the same boundaries for a different client or a human-operated trial.
+
 The checkout includes the [upstream release](https://github.com/MeatBunny/TerraInvictaMCP/releases/tag/v0.3.0)
 and its [MIT notice](../../third_party/TerraInvictaMCP/LICENSE). The game and Unity Mod Manager must
 already be installed. Normal analyzer setup does nothing to the game.
@@ -29,7 +32,8 @@ With installation approval and the game closed, run
 `python scripts/check_game_mechanics.py --prepare-disabled`, appending the game root for a non-default
 Steam library. It checks the archive digest and the game assembly against the release stamp, then stages
 the DLL and matching server together in `Mods/Disabled` or verifies the existing files. It does not run
-the upstream installer or register a client. Stop on a mismatch. Review the upstream archive, license,
+the upstream installer or register a client. A failed extraction can leave an incomplete disabled
+directory. Stop on a mismatch and keep it disabled. Review the upstream archive, license,
 digest and compatibility together when upgrading.
 
 For an approved trial, confirm Unity Mod Manager scans only `Mods/Enabled`. After preparation, move

@@ -7,7 +7,6 @@ import hashlib
 import io
 import os
 import sys
-import tempfile
 import zipfile
 from pathlib import Path
 
@@ -42,10 +41,10 @@ def prepare_disabled(root: Path) -> None:
                 if path.resolve() != path or path.read_bytes() != archive.read(entry):
                     raise ValueError("Installed release differs from the archive")
             return
-        disabled.mkdir(exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=disabled) as staging:
-            archive.extractall(staging)
-            (Path(staging) / NAME).rename(target)
+        # A scoped client can create this mod but cannot stage a sibling under Mods/Disabled.
+        # Interrupted installs fail verification on the next run and never reach Mods/Enabled.
+        target.mkdir()
+        archive.extractall(disabled)
 
 
 def default_install() -> Path:
