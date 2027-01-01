@@ -40,6 +40,7 @@ from tinarrative.model.events import (
     DateBasis,
     Event,
     EventStatus,
+    Role,
     Significance,
     SignificanceBasis,
 )
@@ -622,6 +623,27 @@ def test_a_transfer_is_scaled_by_the_population_share_of_the_territory() -> None
         regions=REGIONS,
     )
     assert both.significance_basis is not None and both.significance_basis.share == 0.2005
+
+
+@pytest.mark.parametrize("absorbed", [(MICRO,), (MICRO, OTHER, MICRO)])
+def test_unification_and_merger_count_the_same_absorbed_power_once(absorbed: tuple[str, ...]) -> None:
+    gainer = nation_ref(BIG)
+    targets = tuple(nation_ref(key) for key in absorbed)
+    transfer = scaled_event("region.nation_changed", region_ref("40"))
+    union = scaled_event("nation.unification", gainer, *targets, unified=targets, constituents=(transfer.id,))
+    merger = replace(
+        scaled_event("nation.merger", gainer, *targets),
+        roles=((Role.ACTOR, gainer), *((Role.TARGET, target) for target in targets)),
+    )
+    shares = (saved(POWER, REGIONS), saved({BIG: 1.0}))
+    reading, telling = assign_significance(
+        [union, merger], snapshot(BEFORE), snapshot(AFTER), shares, evidence=(transfer,)
+    )
+    assert reading.significance_basis is not None
+    assert reading.significance_basis.measure == "power"
+    assert reading.significance_basis.share == pytest.approx(sum(POWER[key] for key in set(absorbed)))
+    assert reading.significance_basis == telling.significance_basis
+    assert reading.score == telling.score
 
 
 def test_an_independence_takes_its_territory_from_the_region_events_it_cites() -> None:

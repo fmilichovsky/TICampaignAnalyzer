@@ -56,6 +56,8 @@ class ShareOf(StrEnum):
     NATION = "nation"
     BELLIGERENTS = "belligerents"
     TERRITORY = "territory"
+    UNIFIED = "unified"
+    """The power share of the nations absorbed in a unification."""
     CONTROL_POINT = "control_point"
     ORGANIZATION = "organization"
     ACTOR = "actor"
