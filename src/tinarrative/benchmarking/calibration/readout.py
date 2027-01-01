@@ -33,7 +33,7 @@ from tinarrative.benchmarking.calibration.table import (
     ReasonEntry,
     Tables,
 )
-from tinarrative.model.kinds import ReasonStatus
+from tinarrative.model.kinds import ReasonStatus, Scaling
 
 TOP_MOVES: Final = 5
 """The What moves rows the shared paragraph names."""
@@ -143,13 +143,12 @@ def snippet(index: Index, result: Replay) -> str:
         was = f"rise {number_text(code['rise'])}" + (
             "" if code["drop"] is None else f", drop {number_text(code['drop'])}"
         )
-        key, note = (
-            (name.upper(), f"code: {was}") if name in index["scalings"] else (_constant(name), f"new; copies {was}")
-        )
+        key = _scaling_name(index, name)
+        note = f"code: {was}" if name in index["scalings"] else f"new; copies {was}"
         lines.append(f"Scaling.{key}: ScalingSpec(Measure.{code['measure'].upper()}, {shares}, ...),  # {note}")
     lines += [
-        f"# {event_type}: scaling=Scaling.{cast(str, index['kinds'][event_type]['scaling']).upper()} -> "
-        f"Scaling.{_constant(name) if name not in index['scalings'] else name.upper()}"
+        f"# {event_type}: scaling=Scaling.{Scaling(cast(str, index['kinds'][event_type]['scaling'])).name} -> "
+        f"Scaling.{_scaling_name(index, name)}"
         for event_type, name in state["scalings"].items()
     ]
     lines += [
@@ -201,7 +200,9 @@ def _cell_text(text: str) -> str:
     return text.replace("|", "\\|")
 
 
-def _constant(name: str) -> str:
+def _scaling_name(index: Index, name: str) -> str:
+    if name in index["scalings"]:
+        return Scaling(name).name
     return name.replace(".", "_").replace("-", "_").upper()
 
 
