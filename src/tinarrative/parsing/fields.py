@@ -214,7 +214,7 @@ ENTITY_FIELDS: dict[str, tuple[str, ...]] = {
     "TIRegionAlienFacilityState": COMMON_FIELDS + ("region", "built"),
     "TIRegionXenoformingState": COMMON_FIELDS + ("region", "xenoformingLevel"),
     "TIRegionAlienActivityState": COMMON_FIELDS + ("region",),
-    "TISpaceBodyState": COMMON_FIELDS + ("barycenter",),
+    "TISpaceBodyState": COMMON_FIELDS + ("barycenter", "habSites"),
     "TILagrangePointState": COMMON_FIELDS + ("barycenter", "secondaryObject"),
     "TIMissionControlFacilityState": COMMON_FIELDS + ("region", "spaceFacilityType"),
     "TILaunchFacilityState": COMMON_FIELDS + ("region", "spaceFacilityType"),
@@ -223,6 +223,7 @@ ENTITY_FIELDS: dict[str, tuple[str, ...]] = {
         "faction",
         "orbitState",
         "barycenter",
+        "habSite",
         "dockedFleets",
         "habType",
         "tier",
@@ -399,12 +400,13 @@ REFERENCE_FIELDS: dict[str, dict[str, tuple[ExpectedDomains, bool]]] = {
     "TISpaceShipState": {
         "fleet": (EntityDomain.FLEET, False),
     },
-    "TISpaceBodyState": {"barycenter": _SPACE_BODY},
+    "TISpaceBodyState": {"barycenter": _SPACE_BODY, "habSites": (EntityDomain.SPACE_OBJECT, True)},
     "TILagrangePointState": {"barycenter": _SPACE_BODY, "secondaryObject": _SPACE_BODY},
     "TIHabState": {
         "faction": _FACTION,
         "orbitState": _SPACE_OBJECT,
         "barycenter": _BARYCENTER,
+        "habSite": _SPACE_OBJECT,
         "dockedFleets": (EntityDomain.FLEET, True),
     },
 }
@@ -1156,7 +1158,7 @@ ACKNOWLEDGED_FIELDS: dict[str, dict[str, UnsupportedReason]] = {
         (UnsupportedReason.VECTOR, ("_rnd_rotationOffset_Deg", "epoch_DateTime", "globalPosition")),
         (
             UnsupportedReason.DERIVED_CACHE,
-            ("HohmannDates", "habSites", "maxHabTier", "nations", "orbits", "solarMirrorBonus"),
+            ("HohmannDates", "maxHabTier", "nations", "orbits", "solarMirrorBonus"),
         ),
         (UnsupportedReason.UI_CACHE, ("currentModelResource", "playerTag")),
     ),
@@ -1180,7 +1182,7 @@ ACKNOWLEDGED_FIELDS: dict[str, dict[str, UnsupportedReason]] = {
         ),
         (
             UnsupportedReason.RUNTIME_INTERNAL,
-            ("habSite", "coreDefended", "coreDefendExpiration", "firstBombardmentStrike"),
+            ("coreDefended", "coreDefendExpiration", "firstBombardmentStrike"),
         ),
         (
             UnsupportedReason.VECTOR,

@@ -6,6 +6,7 @@ could claim (ADR-0039).
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
@@ -18,7 +19,6 @@ from ..kinds import space as space_kinds
 from ..kinds.faction import TRANSACTION_RECORDED
 from ..kinds.space import (
     FACTION_COMBAT_RECORDED,
-    FACTION_FIRST_HAB_ON_BODY,
     FACTION_HAB_DESTRUCTION_RECORDED,
     FACTION_SPACE_LOSSES,
 )
@@ -72,7 +72,6 @@ SPACE_LOSSES = FACTION_SPACE_LOSSES.event_type
 HAB_DESTROYED = HAB_DESTROYED_KIND.event_type
 COMBAT_RECORDED = FACTION_COMBAT_RECORDED.event_type
 HAB_DESTRUCTION_RECORDED = FACTION_HAB_DESTRUCTION_RECORDED.event_type
-FIRST_HAB_ON_BODY = FACTION_FIRST_HAB_ON_BODY.event_type
 HAB_ESTABLISHED = HAB_ESTABLISHED_KIND.event_type
 GLOBAL_MILESTONE = campaign_kinds.GLOBAL_MILESTONE_RECORDED.event_type
 TRANSACTION = TRANSACTION_RECORDED.event_type
@@ -87,13 +86,6 @@ def _kind(event: Event, ref: EntityRef) -> str | None:
         value = dict(kinds.items).get(str(ref.entity_id))
         return value if isinstance(value, str) else None
     return None
-
-
-def _dedupe(events: Sequence[Event]) -> list[Event]:
-    seen: dict[str, Event] = {}
-    for event in events:
-        seen.setdefault(event.id, event)
-    return list(seen.values())
 
 
 def _ledger(stream: Sequence[Event], label: str, faction: EntityId, low: str | None, high: str | None) -> list[Event]:
@@ -503,75 +495,92 @@ def _total(events: Sequence[Event], name: str) -> int:
     )
 
 
-def _habs_told(run: Sequence[Event], established: Sequence[Event]) -> tuple[FrozenMap, ...]:
-    """One entry per hab the wave tells, in founding order, undated ones last. A hab is dated by the record date of
-    its establishment, else by that of its first-hab event when that names it alone."""
-    founded = {subject_id(event): event for event in established}
-    told: dict[EntityId, tuple[str | None, FrozenMap]] = {}
-    for event in run:
-        habs = refs_attribute(event, "habs")
-        for hab in habs:
-            source = founded.get(hab.entity_id)
-            body = (ref_attribute(source, "body") if source is not None else None) or ref_attribute(event, "body")
-            by = next((e for e in (source, event if len(habs) == 1 else None) if _recorded(e)), None)
-            on = by.date if by is not None and isinstance(by.date, str) else None
-            items: list[tuple[str, FieldValue]] = [("hab", hab), ("body", body)]
-            if on is not None:
-                items.append(("established_on", on))
-            told.setdefault(hab.entity_id, (on, FrozenMap(tuple(items))))
-    ordered = sorted(told.items(), key=lambda item: (item[1][0] is None, item[1][0] or "", item[0].sort_key))
-    return tuple(entry for _, (_, entry) in ordered)
+def _habs_told(run: Sequence[Event]) -> tuple[FrozenMap, ...]:
+    def dated(event: Event) -> str | None:
+        return event.date if event.date_basis is DateBasis.RECORD and isinstance(event.date, str) else None
 
-
-def _recorded(event: Event | None) -> bool:
-    return event is not None and event.date_basis is DateBasis.RECORD and isinstance(event.date, str)
+    told = []
+    for event in sorted(run, key=lambda e: (dated(e) is None, dated(e) or "", e.entities[0].entity_id.sort_key)):
+        items: list[tuple[str, FieldValue]] = [("hab", event.entities[0]), ("body", ref_attribute(event, "body"))]
+        if (on := dated(event)) is not None:
+            items.append(("established_on", on))
+        told.append(FrozenMap(tuple(items)))
+    return tuple(told)
 
 
 @dataclass(frozen=True)
 class ColonisationWaveRule:
-    """``faction.colonisation_wave``: a faction reached two or more new bodies close together."""
+    """One faction's regional expansion and the independent settlement of a body's last sites."""
 
     settings: SpaceSettings
     name: str = COLONISATION_WAVE
-    emitted_types: frozenset[str] = frozenset({COLONISATION_WAVE})
+    emitted_types: frozenset[str] = frozenset({COLONISATION_WAVE, space_kinds.SATURATION.event_type})
     reads: frozenset[str] = frozenset()
     explains: frozenset[str] = frozenset()
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
-        by_faction: dict[EntityId, list[Event]] = {}
-        for event in by_type(stream, FIRST_HAB_ON_BODY):
-            key = subject_id(event)
-            if key is not None:
-                by_faction.setdefault(key, []).append(event)
-        established = by_type(stream, HAB_ESTABLISHED)
-        days = self.settings.colonisation_window_days
+        groups: dict[tuple[EntityId, str], list[Event]] = {}
+        settled: dict[tuple[EntityId, str], list[Event]] = {}
+        for event in by_type(stream, HAB_ESTABLISHED):
+            body = ref_attribute(event, "body")
+            if body is None:
+                continue
+            if isinstance(event.attribute("saturated_sites"), int):
+                settled.setdefault((body.entity_id, interval_of(event.id)), []).append(event)
+            faction = ref_attribute(event, "faction")
+            region = event.attribute("surface_region")
+            if faction and isinstance(region, str):
+                groups.setdefault((faction.entity_id, region), []).append(event)
+
         built = []
-        for faction_id in sorted(by_faction, key=lambda item: item.sort_key):
-            for run in anchored(by_faction[faction_id], days, stream):
-                body_refs = [ref for ref in (ref_attribute(event, "body") for event in run) if ref is not None]
-                if len({ref.entity_id for ref in body_refs}) < 2:
+        for (body_id, _), events in settled.items():
+            body = ref_attribute(events[0], "body")
+            assert body is not None
+            # Settlement is complete only at the last founding. A missing date leaves the interval open to doubt.
+            completed = [e.date for e in events if e.date_basis is DateBasis.RECORD and isinstance(e.date, str)]
+            built.append(
+                build.event(
+                    space_kinds.SATURATION,
+                    starts_on=max(completed) if len(completed) == len(events) else None,
+                    id_parts=[body_id],
+                    constituents=events,
+                    roles=[(Role.BODY, body)],
+                    join=Join.ENTITY,
+                    attributes=(("site_count", events[0].attribute("saturated_sites")),),
+                )
+            )
+        days = self.settings.colonisation_window_days
+        for (faction_id, region), events in groups.items():
+            for run in anchored(events, days, stream):
+                bodies: dict[EntityId, EntityRef] = {}
+                counts: Counter[EntityId] = Counter()
+                new, first = set(), set()
+                for event in run:
+                    body = ref_attribute(event, "body")
+                    assert body is not None
+                    bodies.setdefault(body.entity_id, body)
+                    counts[body.entity_id] += 1
+                    if event.attribute("first_surface") is True:
+                        new.add(body.entity_id)
+                    if event.attribute("first_surface_overall") is True:
+                        first.add(body.entity_id)
+                if len(new) < 2 and max(counts.values()) < 3:
                     continue
-                habs = {ref.entity_id for event in run for ref in refs_attribute(event, "habs")}
-                keys = set(intervals_of(run))
-                attached = [
-                    event for event in established if subject_id(event) in habs and interval_of(event.id) in keys
-                ]
-                faction = run[0].entities[0]
+                faction = ref_attribute(run[0], "faction")
+                assert faction is not None
                 built.append(
                     build.event(
                         space_kinds.COLONISATION_WAVE,
-                        id_parts=[faction_id, *run.discriminator],
-                        constituents=_dedupe([*run, *attached]),
-                        roles=[(Role.ACTOR, faction), *((Role.BODY, ref) for ref in body_refs)],
+                        id_parts=[faction_id, region, *run.discriminator],
+                        constituents=run,
+                        roles=[(Role.ACTOR, faction), *((Role.BODY, ref) for ref in bodies.values())],
                         join=Join.ENTITY,
                         attributes=(
-                            ("bodies", tuple(body_refs)),
-                            ("hab_count", _total(run, "hab_count")),
-                            ("habs", _habs_told(run, attached)),
-                            (
-                                "first_of_any_faction",
-                                tuple(event.attribute("first_of_any_faction") is True for event in run),
-                            ),
+                            ("region", region),
+                            ("bodies", tuple(bodies.values())),
+                            ("hab_count", len(run)),
+                            ("habs", _habs_told(run)),
+                            ("first_of_any_faction", tuple(key in first for key in bodies)),
                         ),
                         open=anchored_open(run, days, stream, situations),
                     )

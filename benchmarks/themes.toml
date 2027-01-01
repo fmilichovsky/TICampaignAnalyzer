@@ -170,6 +170,7 @@ event_types = [
   "campaign.first_milestone",
   "campaign.global_milestone_recorded",
   "faction.colonisation_wave",
+  "body.colonisation_saturation",
   "faction.first_hab_on_body",
   "faction.fleet_buildup",
   "hab.appeared",

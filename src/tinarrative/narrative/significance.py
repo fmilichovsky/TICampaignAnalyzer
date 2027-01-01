@@ -421,8 +421,8 @@ def _listed_regions(event: Event, cited: Sequence[Event] = ()) -> tuple[EntityRe
 
 
 def _cited_habs(event: Event, cited: Sequence[Event] = ()) -> tuple[EntityRef, ...]:
-    """The habs of the cited first-presence events."""
-    return tuple(ref for item in cited for ref in _listed_refs(item.attribute("habs")))
+    """The working bases cited by a colonisation wave."""
+    return tuple(item.entities[0] for item in cited if item.entities)
 
 
 def _lost_assets(event: Event, cited: Sequence[Event] = ()) -> tuple[EntityRef, ...]:

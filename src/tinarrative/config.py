@@ -108,7 +108,7 @@ class SpaceSettings:
     """Space losses between one pair of factions in one theatre extend a space operation while each comes this soon
     after its latest one; a loss without a theatre and a sweep link reach no further either (ADR-0039)."""
     colonisation_window_days: int = _int(180, 0)
-    """First habs on new bodies of one faction this soon after the first form one colonisation wave."""
+    """Window from the first working surface base in a faction’s regional colonisation run."""
     buildup_min_ships: int = _int(5, 2)
     """A fleet buildup needs at least this many ships of one hull appearing for one faction in one interval."""
 

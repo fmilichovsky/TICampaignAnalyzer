@@ -709,6 +709,85 @@ def test_a_name_breaks_a_completion_tie_by_body_or_system(label: str, expected: 
         assert linked[0].attribute("theatre") == body("901")
 
 
+def test_surface_arrivals_follow_systems_even_with_an_earlier_station() -> None:
+    def save(name: str) -> SaveSnapshot:
+        systems = [
+            ("900", "Sol", None),
+            ("901", "Jupiter", "900"),
+            ("902", "Io", "901"),
+            ("903", "Europa", "901"),
+            ("904", "Saturn", "900"),
+            ("905", "Titan", "904"),
+            ("906", "Ceres", "900"),
+            ("907", "4Vesta", "900"),
+            ("908", "Pluto", "900"),
+            ("909", "2060Chiron", "900"),
+            ("910", "612243Centaur", "900"),
+            ("911", "Unknown", "900"),
+            ("912", "Unknown", "900"),
+        ]
+        bodies = [
+            state(
+                EntityDomain.SPACE_BODY, key, name, templateName=template, barycenter=body(parent) if parent else None
+            )
+            for key, template, parent in systems
+        ]
+        habs = [state(HAB, "50", name, faction=PLAYER, habType="Station", barycenter=body("902"), **WORKING)]
+        if name == AFTER:
+            habs.extend(
+                state(HAB, str(i), name, faction=PLAYER, habType="Base", barycenter=body(key), **WORKING)
+                for i, (key, _, _) in enumerate(systems[1:], 51)
+            )
+            habs.append(state(HAB, "80", name, faction=PLAYER, habType="Station", barycenter=body("903"), **WORKING))
+        return snapshot(name, state(FACTION, "15", name), *bodies, *habs)
+
+    _, inferred = run(pair(save(BEFORE), save(AFTER)))
+    arrivals = {e.entities[0].entity_id.key: e for e in by_type(inferred, HAB_ESTABLISHED)}
+    assert arrivals["52"].attribute("first_surface") is True
+    assert all(e.attribute("body") != arrivals["52"].attribute("body") for e in by_type(inferred, FIRST_HAB_ON_BODY))
+    regions = {k: e.attribute("surface_region") for k, e in arrivals.items()}
+    assert regions["51"] == regions["52"] == regions["53"] != regions["55"]
+    assert regions["56"] == regions["57"] == "Main asteroid belt"
+    assert regions["58"] == "Kuiper belt"
+    assert regions["59"] == "Centaurs"
+    assert regions["60"] == "Neptune Trojans"
+    assert regions["61"] != regions["62"]
+    assert not isinstance(regions["80"], str)
+
+
+@pytest.mark.parametrize("case", ["filled", "station", "duplicate", "missing", "small", "transfer", "unfinished"])
+def test_saturation_requires_the_last_distinct_working_site(case: str) -> None:
+    def save(name: str) -> SaveSnapshot:
+        sites = tuple(state(HAB, str(i), name, "TIHabSiteState").ref for i in range(70, 73))
+        inventory = sites[1:] if case == "small" else sites
+        planet = state(EntityDomain.SPACE_BODY, "900", name, habSites=None if case == "missing" else inventory)
+        habs = [
+            state(HAB, "50", name, faction=PLAYER, habType="Base", barycenter=body("900"), habSite=sites[0], **WORKING),
+            state(HAB, "51", name, faction=PLAYER, habType="Base", barycenter=body("900"), habSite=sites[1], **WORKING),
+            state(
+                HAB,
+                "52",
+                name,
+                faction=PLAYER if name == AFTER and case == "transfer" else ENEMY,
+                habType="Station" if case == "station" else "Base",
+                barycenter=body("900"),
+                habSite=sites[0] if case == "duplicate" else sites[2],
+                **(WORKING if case == "transfer" or (name == AFTER and case != "unfinished") else PENDING),
+            ),
+        ]
+        if case == "small":
+            habs = habs[1:]
+        return snapshot(name, state(FACTION, "15", name), state(FACTION, "16", name), planet, *habs)
+
+    _, inferred = run(pair(save(BEFORE), save(AFTER)))
+    counts = [
+        e.attribute("saturated_sites")
+        for e in by_type(inferred, HAB_ESTABLISHED)
+        if isinstance(e.attribute("saturated_sites"), int)
+    ]
+    assert counts == ([3] if case == "filled" else [])
+
+
 # --- hab.destroyed ----------------------------------------------------------------------------------------------
 
 
