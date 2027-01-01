@@ -416,7 +416,7 @@ HAB_ESTABLISHED = EventKind(
     "hab.established",
     _hab_established,
     frozenset({"faction", "body"}),
-    optional=frozenset({"theatre"}),
+    optional=frozenset({"theatre", "surface_region", "first_surface", "first_surface_overall", "saturated_sites"}),
     base=Significance.MAJOR,
     reason=UNEXAMINED,
 )
@@ -493,9 +493,13 @@ def _space_operation(event: Event) -> str:
 
 def _colonisation_wave(event: Event) -> str:
     return (
-        f"{role(event, Role.ACTOR)} reached {_refs(event, 'bodies')} in quick succession "
-        f"({_count(event.attribute('hab_count'), 'hab')})"
+        f"{role(event, Role.ACTOR)} established {_count(event.attribute('hab_count'), 'surface base')} "
+        f"on {_refs(event, 'bodies')}"
     )
+
+
+def _saturation(event: Event) -> str:
+    return f"All {event.attribute('site_count')} surface sites on {role(event, Role.BODY)} now have working bases"
 
 
 def _fleet_buildup(event: Event) -> str:
@@ -544,10 +548,20 @@ SPACE_OPERATION = EventKind(
     ),
     narrative=True,
 )
+SATURATION = EventKind(
+    "body.colonisation_saturation",
+    _saturation,
+    required=frozenset({"site_count"}),
+    base=Significance.MAJOR,
+    reason=Reason(
+        Principle.THE_ORDINARY_INSTANCE, "Working settlements occupy every available landing site on a world.", 1
+    ),
+    narrative=True,
+)
 COLONISATION_WAVE = EventKind(
     "faction.colonisation_wave",
     _colonisation_wave,
-    required=frozenset({"bodies", "hab_count", "habs", "first_of_any_faction"}),
+    required=frozenset({"region", "bodies", "hab_count", "habs", "first_of_any_faction"}),
     base=Significance.MAJOR,
     reason=UNEXAMINED,
     share=ShareOf.COLONY,
@@ -599,5 +613,6 @@ KINDS = (
     FACTION_SPACE_LOSSES,
     SPACE_OPERATION,
     COLONISATION_WAVE,
+    SATURATION,
     FLEET_BUILDUP,
 )

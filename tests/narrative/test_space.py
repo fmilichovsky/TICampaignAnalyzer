@@ -99,12 +99,33 @@ def combat(key: str, number: int, *sides: EntityRef, winner: EntityRef | None = 
     )
 
 
-def first_hab(key: str, body: EntityRef, owner: EntityRef = UNION, first: bool = False) -> Event:
+IO = ref(EntityDomain.SPACE_BODY, "101", "Io")
+EUROPA = ref(EntityDomain.SPACE_BODY, "102", "Europa")
+TITAN = ref(EntityDomain.SPACE_BODY, "103", "Titan")
+
+
+def base(
+    key: str,
+    body: EntityRef,
+    owner: EntityRef = UNION,
+    first: bool = False,
+    *,
+    number: str | None = None,
+    new: bool = True,
+    region: str = "Jupiter",
+) -> Event:
+    hab = ref(EntityDomain.SPACE_OBJECT, number or body.entity_id.key)
     return make(
-        f"faction.first_hab_on_body/{owner.entity_id}/{body.entity_id}",
+        f"hab.established/{hab.entity_id}",
         key,
-        [owner, body],
-        [("body", body), ("habs", ()), ("hab_count", 1), ("first_of_any_faction", first)],
+        [hab, owner, body],
+        [
+            ("body", body),
+            ("faction", owner),
+            ("surface_region", region),
+            ("first_surface", new),
+            ("first_surface_overall", first),
+        ],
     )
 
 
@@ -528,30 +549,21 @@ def test_each_loss_and_combat_entry_names_its_theatre_when_known() -> None:
 
 
 def test_two_bodies_within_the_window_are_a_wave() -> None:
-    stream = [first_hab(K1, LUNA, first=True), first_hab(K2, MARS)]
+    stream = [base(K1, IO, first=True), base(K2, EUROPA)]
 
     [wave] = of_type(built(stream), "faction.colonisation_wave")
 
-    assert wave.attribute("bodies") == (LUNA, MARS)
+    assert wave.attribute("bodies") == (IO, EUROPA)
     assert wave.attribute("hab_count") == 2
     assert wave.attribute("first_of_any_faction") == (True, False)
-    assert "Luna" in describe_event(wave) and "Mars" in describe_event(wave)
+    assert "Io" in describe_event(wave) and "Europa" in describe_event(wave)
 
 
 def test_a_wave_lists_its_habs_with_the_record_date_of_their_founding_in_date_order() -> None:
-    luna_hab, mars_hab = ref(EntityDomain.SPACE_OBJECT, "60"), ref(EntityDomain.SPACE_OBJECT, "61")
+    io_hab, europa_hab = ref(EntityDomain.SPACE_OBJECT, "60"), ref(EntityDomain.SPACE_OBJECT, "61")
     stream = [
-        replace(first_hab(K1, LUNA), attributes=(("body", LUNA), ("habs", (luna_hab,)), ("hab_count", 1))),
-        replace(first_hab(K2, MARS), attributes=(("body", MARS), ("habs", (mars_hab,)), ("hab_count", 1))),
-        make(
-            "hab.established/space object:60",
-            K1,
-            [luna_hab, UNION, LUNA],
-            [("body", LUNA)],
-            date="2032-03-01T00:00:00",
-            date_basis=DateBasis.RECORD,
-        ),
-        make("hab.established/space object:61", K2, [mars_hab, UNION, MARS], [("body", MARS)]),
+        replace(base(K1, IO, number="60"), date="2032-03-01T00:00:00", date_basis=DateBasis.RECORD),
+        base(K2, EUROPA, number="61"),
     ]
 
     [wave] = of_type(built(stream), "faction.colonisation_wave")
@@ -559,19 +571,17 @@ def test_a_wave_lists_its_habs_with_the_record_date_of_their_founding_in_date_or
     habs = wave.attribute("habs")
     assert isinstance(habs, tuple)
     assert [dict(item.items) for item in habs] == [  # type: ignore[union-attr]
-        {"hab": luna_hab, "body": LUNA, "established_on": "2032-03-01T00:00:00"},
-        {"hab": mars_hab, "body": MARS},
+        {"hab": io_hab, "body": IO, "established_on": "2032-03-01T00:00:00"},
+        {"hab": europa_hab, "body": EUROPA},
     ]
 
 
 def test_a_wave_attaches_the_establishment_of_its_habs_not_their_launch() -> None:
-    luna_hab, mars_hab = ref(EntityDomain.SPACE_OBJECT, "60"), ref(EntityDomain.SPACE_OBJECT, "61")
+    europa_hab = ref(EntityDomain.SPACE_OBJECT, "61")
     stream = [
-        replace(first_hab(K1, LUNA), attributes=(("body", LUNA), ("habs", (luna_hab,)), ("hab_count", 1))),
-        replace(first_hab(K2, MARS), attributes=(("body", MARS), ("habs", (mars_hab,)), ("hab_count", 1))),
-        make("hab.established/space object:60", K1, [luna_hab, UNION, LUNA]),
-        make("hab.established/space object:61", K2, [mars_hab, UNION, MARS]),
-        make("hab.appeared/space object:61", K1, [mars_hab, UNION], status=EventStatus.OBJECTIVE),
+        base(K1, IO, number="60"),
+        base(K2, EUROPA, number="61"),
+        make("hab.appeared/space object:61", K1, [europa_hab, UNION], status=EventStatus.OBJECTIVE),
     ]
 
     [wave] = of_type(built(stream), "faction.colonisation_wave")
@@ -588,7 +598,7 @@ def test_a_wave_is_open_while_the_window_from_its_first_midpoint_reaches_the_las
     days: int, is_open: bool
 ) -> None:
     # K1's habs stand at its interval's midpoint, 136.5 days before the last save at K2, though K1 is 91 before.
-    stream = [first_hab(K1, LUNA), first_hab(K1, MARS)]
+    stream = [base(K1, IO), base(K1, EUROPA)]
 
     [wave] = of_type(built(stream, plain(K0, K1, K2), colonisation_window_days=days), "faction.colonisation_wave")
 
@@ -596,35 +606,83 @@ def test_a_wave_is_open_while_the_window_from_its_first_midpoint_reaches_the_las
 
 
 def test_a_single_body_or_a_distant_second_is_no_wave() -> None:
-    assert of_type(built([first_hab(K1, LUNA)]), "faction.colonisation_wave") == []
-    assert of_type(built([first_hab(K1, LUNA), first_hab(K4, MARS)]), "faction.colonisation_wave") == []
+    assert of_type(built([base(K1, IO)]), "faction.colonisation_wave") == []
+    assert of_type(built([base(K1, IO), base(K4, EUROPA)]), "faction.colonisation_wave") == []
 
 
 def test_the_wave_window_is_configurable() -> None:
-    stream = [first_hab(K1, LUNA), first_hab(K4, MARS)]
+    stream = [base(K1, IO), base(K4, EUROPA)]
 
     assert len(of_type(built(stream, colonisation_window_days=2000), "faction.colonisation_wave")) == 1
 
 
 def test_two_waves_starting_in_one_long_interval_get_distinct_ids_and_the_first_keeps_its_own() -> None:
     def on(body: EntityRef, date: str) -> Event:
-        return replace(first_hab(K3, body), date=date, date_basis=DateBasis.RECORD)
+        return replace(base(K3, body), date=date, date_basis=DateBasis.RECORD)
 
-    venus = ref(EntityDomain.SPACE_BODY, "4", "Venus")
+    callisto = ref(EntityDomain.SPACE_BODY, "4", "Callisto")
+    ganymede = ref(EntityDomain.SPACE_BODY, "7", "Ganymede")
     stream = [
-        on(LUNA, "2032-08-01T00:00:00"),
-        on(MARS, "2032-09-01T00:00:00"),
-        on(CERES, "2034-03-01T00:00:00"),
-        on(venus, "2034-04-01T00:00:00"),
+        on(IO, "2032-08-01T00:00:00"),
+        on(EUROPA, "2032-09-01T00:00:00"),
+        on(ganymede, "2034-03-01T00:00:00"),
+        on(callisto, "2034-04-01T00:00:00"),
     ]
 
     waves = of_type(built(stream), "faction.colonisation_wave")
 
-    assert [wave.attribute("bodies") for wave in waves] == [(LUNA, MARS), (CERES, venus)]
+    assert [wave.attribute("bodies") for wave in waves] == [(IO, EUROPA), (ganymede, callisto)]
     assert [wave.id for wave in waves] == [
-        f"faction.colonisation_wave/{UNION.entity_id}@{K3}",
-        f"faction.colonisation_wave/{UNION.entity_id}/run2@{K3}",
+        f"faction.colonisation_wave/{UNION.entity_id}/Jupiter@{K3}",
+        f"faction.colonisation_wave/{UNION.entity_id}/Jupiter/run2@{K3}",
     ]
+
+
+def test_waves_separate_factions_and_systems_and_ignore_stations() -> None:
+    stream = [
+        base(K1, IO),
+        base(K1, TITAN, region="Saturn"),
+        base(K1, EUROPA, ACADEMY),
+        make("hab.established/space object:70", K1, [FLEET, UNION, EUROPA], [("faction", UNION), ("body", EUROPA)]),
+    ]
+    assert not of_type(built(stream), "faction.colonisation_wave")
+
+
+def test_three_bases_on_a_held_body_form_one_wave() -> None:
+    stream = [base(K1, IO, number=str(n), new=False) for n in range(3)]
+    assert not of_type(built(stream[:2]), "faction.colonisation_wave")
+    assert not of_type(built([*stream[:2], base(K1, EUROPA)]), "faction.colonisation_wave")
+    [wave] = of_type(built(stream), "faction.colonisation_wave")
+    assert wave.attribute("bodies") == (IO,)
+    assert wave.attribute("hab_count") == 3
+
+
+def test_a_wave_meeting_both_thresholds_counts_each_base_once() -> None:
+    stream = [
+        base(K1, IO),
+        base(K1, EUROPA),
+        base(K2, IO, number="70", new=False),
+        base(K2, IO, number="71", new=False),
+    ]
+    [wave] = of_type(built(stream), "faction.colonisation_wave")
+    assert wave.attribute("hab_count") == len(stream)
+    assert wave.attribute("bodies") == (IO, EUROPA)
+    assert set(wave.constituents) == {event.id for event in stream}
+
+
+def test_settlement_of_the_last_sites_is_public_across_owners() -> None:
+    stream = [
+        replace(e, attributes=(*e.attributes, ("saturated_sites", 3)), date=date, date_basis=DateBasis.RECORD)
+        for e, date in [
+            (base(K1, IO), "2032-03-01T00:00:00"),
+            (base(K1, IO, ACADEMY, number="74"), "2032-02-01T00:00:00"),
+        ]
+    ]
+    [event] = of_type(built(stream), "body.colonisation_saturation")
+    assert event.entities == (IO,)
+    assert event.attribute("site_count") == 3
+    assert event.start == event.end == stream[0].date
+    assert "Io" in describe_event(event)
 
 
 # --- campaign.first_milestone ------------------------------------------------------------------------------------
@@ -799,8 +857,8 @@ def test_results_do_not_depend_on_stream_order() -> None:
     stream = [
         losses(K1),
         losses(K2),
-        first_hab(K1, LUNA),
-        first_hab(K2, MARS),
+        base(K1, IO),
+        base(K2, EUROPA),
         *(ship(K1, number) for number in range(1, 6)),
         milestone(K1),
     ]
@@ -813,7 +871,7 @@ def test_results_do_not_depend_on_stream_order() -> None:
 
 
 def test_every_event_cites_only_stream_events() -> None:
-    stream = [losses(K1), first_hab(K1, LUNA), first_hab(K2, MARS), milestone(K1)]
+    stream = [losses(K1), base(K1, IO), base(K2, EUROPA), milestone(K1)]
     ids = {item.id for item in stream}
 
     for item in built(stream):

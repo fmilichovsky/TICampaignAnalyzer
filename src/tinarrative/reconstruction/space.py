@@ -28,10 +28,11 @@ from ..analyzers.common import EventBuilder, Lookup, Side
 from ..kinds import space
 from ..kinds.faction import TRANSACTION_RECORDED
 from ..model.changes import ChangeKind, RecordsDetail, StateChange, StateDiff
+from ..model.colonisation import REGION_BY_TEMPLATE
 from ..model.entities import EntityDomain, EntityId, EntityRef
 from ..model.events import Confidence, Event, EventSource, SourceRole
 from ..model.records import KeyedEntry
-from ..model.snapshot import SaveSnapshot, is_established
+from ..model.snapshot import CORE_COMPLETED, SaveSnapshot, is_established
 from ..model.theatres import Theatres
 from ..model.values import Observed
 from .common import ObjectiveIndex, Support, inferred
@@ -86,10 +87,16 @@ def space_events(events: Iterable[Event], before: SaveSnapshot, after: SaveSnaps
     context = SpaceContext(events, before, after, diff)
     foundings = _foundings(context)
     links = _first_bases(context, foundings)
+    surface = _surface_evidence(context, foundings)
     gained = _gained(context)
     destroyed = _destroyed_habs(context, gained)
     return [
-        *(_established(context, founding, links.get(founding.hab.entity_id, ())) for founding in foundings),
+        *(
+            _established(
+                context, founding, links.get(founding.hab.entity_id, ()), surface.get(founding.hab.entity_id, ())
+            )
+            for founding in foundings
+        ),
         *_first_habs(context, foundings),
         *destroyed,
         *_space_losses(context, destroyed, gained),
@@ -192,11 +199,100 @@ def _first_bases(context: SpaceContext, foundings: Sequence[_Founding]) -> dict[
     return links
 
 
-def _established(context: SpaceContext, founding: _Founding, milestones: Sequence[Event]) -> Event:
+@dataclass
+class _Surface:
+    owners: set[EntityId] = field(default_factory=set)
+    working: set[EntityId] = field(default_factory=set)
+    uncertain: bool = False
+
+
+def _surfaces(snapshot: SaveSnapshot) -> dict[EntityId, _Surface]:
+    surfaces: dict[EntityId, _Surface] = defaultdict(_Surface)
+    for hab in snapshot.habs:
+        body, owner, site = hab.get("barycenter"), hab.get("faction"), hab.get("habSite")
+        if not isinstance(body, EntityRef) or hab.get("habType") != "Base":
+            continue
+        surface = surfaces[body.entity_id]
+        if not is_established(hab):
+            if hab.get(CORE_COMPLETED) is not False:
+                surface.uncertain = True
+            continue
+        if isinstance(owner, EntityRef):
+            surface.owners.add(owner.entity_id)
+        if isinstance(site, EntityRef) and site.state_type == "TIHabSiteState":
+            surface.working.add(site.entity_id)
+        else:
+            surface.uncertain = True
+    return surfaces
+
+
+def _inventory(context: SpaceContext, place: EntityId, side: Side) -> set[EntityId]:
+    state = context.lookup.state(place, side)
+    sites = state.get("habSites") if state else None
+    if not isinstance(sites, tuple):
+        return set()
+    inventory = set()
+    for site in sites:
+        if not isinstance(site, EntityRef) or site.state_type != "TIHabSiteState":
+            return set()
+        inventory.add(site.entity_id)
+    return inventory
+
+
+def _surface_evidence(
+    context: SpaceContext, foundings: Sequence[_Founding]
+) -> dict[EntityId, list[tuple[str, Observed]]]:
+    """Mark the first working base per faction and body, and the establishments filling the last vacant sites."""
+    if not foundings:
+        return {}
+    before, after = _surfaces(context.before), _surfaces(context.after)
+    evidence: dict[EntityId, list[tuple[str, Observed]]] = {}
+    closing: dict[EntityId, dict[EntityId, EntityId]] = defaultdict(dict)
+    arrivals: set[tuple[EntityId, EntityId]] = set()
+    seen: set[EntityId] = set()
+    for founding in sorted(foundings, key=lambda item: (item.date or "", item.hab.entity_id.sort_key)):
+        key = founding.hab.entity_id
+        state = context.lookup.state(key, Side.AFTER)
+        if state is None or state.get("habType") != "Base":
+            continue
+        body = context.lookup.ref_field(key, "barycenter", Side.AFTER)
+        if body is None or body.entity_id.domain is not EntityDomain.SPACE_BODY:
+            continue
+        place = body.entity_id
+        system = context.theatres.of(body) or body
+        template = context.lookup.template_name(system.entity_id, Side.AFTER)
+        region = REGION_BY_TEMPLATE.get(template or "", str(system.entity_id))
+        prior = before[place]
+        attrs: list[tuple[str, Observed]] = [("surface_region", region)]
+        evidence[key] = attrs
+        owner_id = context.faction_of(key, Side.AFTER)
+        if owner_id is not None:
+            attrs.append(("first_surface", owner_id not in prior.owners and (owner_id, place) not in arrivals))
+            arrivals.add((owner_id, place))
+        attrs.append(("first_surface_overall", not prior.working and place not in seen and not prior.uncertain))
+        seen.add(place)
+        site = state.get("habSite")
+        if isinstance(site, EntityRef) and site.entity_id not in prior.working:
+            closing[place][site.entity_id] = key
+
+    for place, additions in closing.items():
+        inventory = _inventory(context, place, Side.AFTER)
+        if before[place].uncertain or len(inventory) < 3 or _inventory(context, place, Side.BEFORE) != inventory:
+            continue
+        vacant = inventory - before[place].working
+        if inventory <= after[place].working and vacant <= additions.keys():
+            for site_id in vacant:
+                evidence[additions[site_id]].append(("saturated_sites", len(inventory)))
+    return evidence
+
+
+def _established(
+    context: SpaceContext, founding: _Founding, milestones: Sequence[Event], surface: Sequence[tuple[str, Observed]]
+) -> Event:
     hab = founding.hab
     faction = context.lookup.ref_field(hab.entity_id, "faction", Side.AFTER)
     body = context.lookup.ref_field(hab.entity_id, "barycenter", Side.AFTER)
-    attributes: list[tuple[str, Observed]] = [("faction", faction), ("body", body)]
+    attributes: list[tuple[str, Observed]] = [("faction", faction), ("body", body), *surface]
     if milestones:
         attributes.append(("theatre", context.theatres.of(body)))
     return inferred(

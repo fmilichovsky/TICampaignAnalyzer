@@ -43,6 +43,7 @@ body:
         - army.region_changed
         - army.strength_changed
         - army.type_changed
+        - body.colonisation_saturation
         - campaign.first_milestone
         - campaign.global_milestone_changed
         - campaign.global_milestone_recorded
