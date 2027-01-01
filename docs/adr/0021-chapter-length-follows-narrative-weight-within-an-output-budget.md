@@ -1,4 +1,4 @@
-Superseded in part by [ADR-0035](0035-the-narrator-reads-only-narrative-events.md)
+Superseded in part by [ADR-0042](0042-continuing-developments-share-chapter-length.md) and [ADR-0035](0035-the-narrator-reads-only-narrative-events.md)
 
 # Chapter length follows narrative weight within an output budget
 

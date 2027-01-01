@@ -40,6 +40,9 @@ from [`events --narrative --format json`](events.md#narrator-package) instead; s
 `events --narrative --format json` prints. A request carries only its narrative events, never an atomic event, whatever
 the package holds ([ADR-0035](../adr/0035-the-narrator-reads-only-narrative-events.md)).
 
+The default word target grows when a chapter picks up new activity in an earlier development. With `--length`,
+that activity affects how the chapters share the requested total.
+
 ## Options
 
 <!-- generated: options narrate -->

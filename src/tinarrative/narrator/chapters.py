@@ -70,6 +70,12 @@ class Chapter:
 
 
 @dataclass(frozen=True)
+class _ChapterCost:
+    tokens: int
+    weight: float
+
+
+@dataclass(frozen=True)
 class PlannedChapter:
     chapter: Chapter
     index: int
@@ -329,7 +335,7 @@ class _Planner:
         self.options = dict(options)
         self.settings = settings
         self.weight = narrative_weight(package["narrative"])
-        self.length = length if length is not None else (self.weight * WORDS_PER_WEIGHT or None)
+        self.length = length
         self.prose_words = settings.max_output_tokens * PROSE_SHARE / TOKENS_PER_WORD
         self.intervals: list[dict[str, Any]] = package["intervals"]
         self.save_position = {save["key"]: position for position, save in enumerate(package["saves"])}
@@ -341,29 +347,61 @@ class _Planner:
             event["id"]: {interval_position[key] for key in event.get("intervals") or () if key in interval_position}
             for event in package["narrative"]
         }
-        self.estimates: dict[tuple[int, int], int] = {}
+        self.costs: dict[Chapter, _ChapterCost] = {}
 
     # Planning
 
     def plan(self) -> list[Chapter] | OverBudget:
-        """Every interval must fit alone; then the whole run is balanced."""
-        for position in range(len(self.intervals)):
-            over = self._over_budget(position)
-            if over is not None:
-                return over
-        return self._balanced(0, len(self.intervals) - 1)
+        """With a fixed length the denominator depends on the cuts. Check the rounded shares of each plan
+        and, on overflow, compare cuts by the total and peak weights they produce."""
+        singles = [Chapter(i, i) for i in range(len(self.intervals))]
+        for chapter in singles:
+            needed = self._cost(chapter).tokens
+            if needed > self.settings.max_input_tokens:
+                return OverBudget(self.intervals[chapter.first]["key"], needed, self.settings.max_input_tokens)
+        self.singleton_prefix = [0.0]
+        for chapter in singles:
+            self.singleton_prefix.append(self.singleton_prefix[-1] + self._cost(chapter).weight)
+        for chapter, words in zip(singles, self._shares(singles), strict=True):
+            if words and words > self.prose_words:
+                return self._overflow(chapter, words)
+        chapters = self._balanced(0, len(self.intervals) - 1)
+        if self._shares_fit(chapters):
+            return chapters
+        return self._rebalance(singles)
 
-    def _over_budget(self, position: int) -> OverBudget | None:
-        """What one interval as the smallest chapter holding it needs beyond a budget, or ``None`` when it fits."""
-        interval = self.intervals[position]["key"]
-        alone = Chapter(position, position)
-        if self._over_output(alone):
-            needed = math.ceil(math.ceil(self._words(alone)) * TOKENS_PER_WORD / PROSE_SHARE)
-            return OverBudget(interval, needed, self.settings.max_output_tokens, kind="output")
-        needed = self._cached_estimate(position, position)
-        if needed > self.settings.max_input_tokens:
-            return OverBudget(interval, needed, self.settings.max_input_tokens)
-        return None
+    def _shares_fit(self, chapters: Sequence[Chapter]) -> bool:
+        return all((words or 0) <= self.prose_words for words in self._shares(chapters))
+
+    def _rebalance(self, singles: list[Chapter]) -> list[Chapter]:
+        """A fixed total can require extra cuts elsewhere to make room for a heavy chapter.
+        Try increasing chapter counts, keeping the cheapest prefix for each end, total and peak weight."""
+        prefixes: dict[tuple[int, float, float], tuple[int, list[Chapter]]] = {(0, 0, 0): (0, [])}
+        while prefixes:
+            following: dict[tuple[int, float, float], tuple[int, list[Chapter]]] = {}
+            best: tuple[int, list[Chapter]] | None = None
+            for (start, total, peak), (cost, prefix) in prefixes.items():
+                for end in range(start, len(singles)):
+                    if not self._fits(start, end):
+                        break
+                    chapter = Chapter(start, end)
+                    measured = self._cost(chapter)
+                    price = cost + measured.tokens**2
+                    if end == len(singles) - 1:
+                        if (best is None or price < best[0]) and self._shares_fit([*prefix, chapter]):
+                            best = price, [*prefix, chapter]
+                        continue
+                    key = (end + 1, total + measured.weight, max(peak, measured.weight))
+                    if key not in following or price < following[key][0]:
+                        following[key] = price, [*prefix, chapter]
+            if best is not None:
+                return best[1]
+            prefixes = following
+        return singles
+
+    def _overflow(self, chapter: Chapter, words: int) -> OverBudget:
+        needed = math.ceil(words * TOKENS_PER_WORD / PROSE_SHARE)
+        return OverBudget(self.intervals[chapter.first]["key"], needed, self.settings.max_output_tokens, kind="output")
 
     def _balanced(self, first: int, last: int) -> list[Chapter]:
         """The intervals ``first`` to ``last``, each fitting alone, in the fewest chapters, then the smallest sum of
@@ -392,7 +430,7 @@ class _Planner:
                         continue
                     if not self._fits(start, following - 1):
                         break
-                    cost = self._cached_estimate(start, following - 1) ** 2 + best[following][0]
+                    cost = self._cost(Chapter(start, following - 1)).tokens ** 2 + best[following][0]
                     if start not in found or cost < found[start][0]:
                         found[start] = (cost, (following, *best[following][1]))
             best = found
@@ -420,41 +458,54 @@ class _Planner:
     def _fits(self, first: int, last: int) -> bool:
         """Whether the intervals ``first`` to ``last`` fit as one chapter."""
         chapter = Chapter(first, last)
-        return not self._over_output(chapter) and self._cached_estimate(first, last) <= self.settings.max_input_tokens
-
-    def _cached_estimate(self, first: int, last: int) -> int:
-        """``_estimate`` of the intervals ``first`` to ``last``, computed once."""
-        key = (first, last)
-        if key not in self.estimates:
-            self.estimates[key] = self._estimate(Chapter(first, last))
-        return self.estimates[key]
-
-    def _over_output(self, chapter: Chapter) -> bool:
-        return math.ceil(self._words(chapter)) > self.prose_words
-
-    def _words(self, chapter: Chapter) -> float:
-        """The chapter's share of the length before rounding, as ``_shares`` gives it."""
+        cost = self._cost(chapter)
+        if cost.tokens > self.settings.max_input_tokens:
+            return False
+        weight = cost.weight
         if self.length is None:
-            return 0.0
-        if self.weight:
-            return self.length * narrative_weight(self._narrative_events(chapter)) / self.weight
-        return self.length * (chapter.last - chapter.first + 1) / len(self.intervals)
+            return weight * WORDS_PER_WEIGHT <= self.prose_words
+        # The smallest share has every other interval split off. Rounding depends on
+        # the other chapters, so only reject a candidate whose floor already exceeds the budget.
+        outside = self.singleton_prefix[first] + self.singleton_prefix[-1] - self.singleton_prefix[last + 1]
+        return not weight or math.floor(self.length * weight / (outside + weight)) <= self.prose_words
 
-    def _estimate(self, chapter: Chapter) -> int:
-        """Values not known yet are taken at their largest, so a final request never exceeds its estimate."""
-        widest = len(self.intervals)
-        request = self._request(chapter, index=widest, count=widest, part="middle", length=self.length)
-        return estimate(request, self.settings.chars_per_token)
+    def _cost(self, chapter: Chapter) -> _ChapterCost:
+        """Measure both budgets from the same view, allowing for the widest chapter number and length."""
+        if chapter not in self.costs:
+            widest = len(self.intervals)
+            package = self.chapter_package(chapter, index=widest, count=widest, part="middle")
+            options = self._options(chapter, index=widest, count=widest, part="middle", length=self._estimate_length())
+            tokens = estimate(build_request(package, options), self.settings.chars_per_token)
+            self.costs[chapter] = _ChapterCost(tokens, self._weight(package, chapter))
+        return self.costs[chapter]
+
+    def _estimate_length(self) -> int | None:
+        # Even with continuations, each top-level event counts at most once in any one chapter.
+        return self.length or self.weight * WORDS_PER_WEIGHT or None
+
+    def _weight(self, package: Mapping[str, Any], chapter: Chapter) -> float:
+        if self.length is not None and not self.weight:
+            return chapter.last - chapter.first + 1
+        filed = package["narrative"]
+        continuing = package["continuity"]["continuing"]
+        told = {event["id"] for event in filed if MEMBER_OF not in event}
+        told.update(view["id"] for view in continuing if view.get("progress"))
+        while True:
+            before = len(told)
+            told.update(view["id"] for view in continuing if told.intersection(view.get("constituents", ())))
+            if len(told) == before:
+                break
+        return narrative_weight(filed) + narrative_weight(view for view in continuing if view["id"] in told) / 2
 
     def interval_costs(self) -> list[dict[str, Any]]:
-        """Each interval as a chapter of its own, as ``_estimate`` takes it."""
+        """Each interval as a chapter of its own, as ``_cost`` takes it."""
         widest = len(self.intervals)
         position_of = {interval["key"]: position for position, interval in enumerate(self.intervals)}
         costs = []
         for position, interval in enumerate(self.intervals):
             chapter = Chapter(position, position)
             package = self.chapter_package(chapter, index=widest, count=widest, part="middle")
-            options = self._options(chapter, index=widest, count=widest, part="middle", length=self.length)
+            options = self._options(chapter, index=widest, count=widest, part="middle", length=self._estimate_length())
             request = build_request(package, options)
             parts = cost_parts(
                 package,
@@ -502,18 +553,16 @@ class _Planner:
         return ChapterPlan(
             package_sha256=digest(self.package),
             options=self.options,
-            length=self.length,
+            length=sum(share or 0 for share in shares) or None,
             settings=self.settings,
             chapters=tuple(planned),
         )
 
     def _shares(self, chapters: Sequence[Chapter]) -> list[int | None]:
         """Rounded by largest remainder so the shares add up to ``length``."""
+        weights = [self._cost(chapter).weight for chapter in chapters]
         if self.length is None:
-            return [None] * len(chapters)
-        weights = [narrative_weight(self._narrative_events(chapter)) for chapter in chapters]
-        if not self.weight:
-            weights = [chapter.last - chapter.first + 1 for chapter in chapters]
+            return [int(weight * WORDS_PER_WEIGHT) or None for weight in weights]
         total = sum(weights)
         exact = [self.length * weight / total for weight in weights]
         shares = [math.floor(value) for value in exact]
@@ -552,10 +601,59 @@ class _Planner:
             top_economies=self.settings.top_economies,
         )
         self._diplomatic_context([*carried["narrative"], *carried["continuity"]["continuing"]])
+        for view in carried["continuity"]["continuing"]:
+            self._progress(view, chapter)
         glossary = carried["glossary"]
         # Entities that share a name both have an entry, so the entries' own refs are enough to date them by.
         carried["glossary"] = glossary_for(glossary, {entry["ref"] for entry in glossary}, covers[1])
         return carried
+
+    def _progress(self, view: dict[str, Any], chapter: Chapter) -> None:
+        """Compare cumulative figures with the latest standing before this chapter (ADR-0042)."""
+        event = self.events[view["id"]]
+        if not view.get("attributes"):
+            return
+        opening = self._standing(event, Chapter(0, chapter.first - 1)) if event.get("standings") else None
+        earlier = opening[1].get("attributes") if opening else None
+        progress: dict[str, Any] = {}
+        for key, value in view["attributes"].items():
+            if earlier is None:
+                # A development with no opening figures can still date its own evidence.
+                if isinstance(value, list):
+                    start, end = self._covers(chapter)
+                    here = [
+                        i
+                        for i, item in enumerate(value, 1)
+                        if isinstance(item, dict)
+                        and isinstance(item.get("date"), str)
+                        and start < item["date"] <= end
+                        and not item.get("context_only")
+                    ]
+                    if here:
+                        progress[key] = {"positions": here, "added": len(here)}
+                continue
+            old = earlier.get(key)
+            if key == "relation_changes":
+                old = [{k: v for k, v in step.items() if k != "event_id"} for step in old or ()]
+                value = [{k: v for k, v in step.items() if k != "context_only"} for step in value]
+            if value == old:
+                continue
+            if type(value) is int and type(old) is int:
+                progress[key] = {"delta": value - old}
+            elif isinstance(value, list) and isinstance(old, list) and all(isinstance(item, dict) for item in value):
+                remaining = list(old)
+                positions = []
+                for i, item in enumerate(value, 1):
+                    if item in remaining:
+                        remaining.remove(item)
+                    elif key != "relation_changes" or not view["attributes"][key][i - 1].get("context_only"):
+                        positions.append(i)
+                if positions or remaining:
+                    progress[key] = {"positions": positions, "added": len(positions), "removed": len(remaining)}
+            else:
+                progress[key] = {"changed": True}
+        if progress:
+            view["progress"] = progress
 
     def _diplomatic_context(self, accounts: Sequence[dict[str, Any]]) -> None:
         """Give each atomic change one telling among the selected chapter views (ADR-0041)."""

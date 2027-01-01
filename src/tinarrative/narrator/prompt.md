@@ -82,9 +82,13 @@ The user message may carry a request block.  Defaults in brackets.
 - `continuity` (chapters only): `continuing` holds developments that began
   in an earlier chapter and have something happen in this one; they were
   already told, so pick them up briefly without introducing them again.
-  Each carries only its part in this chapter: its `constituents` here, if
-  any, and its figures as of the chapter's close.  Tell
-  what happens to it here, not its whole course.  `earlier` is a short list
+  Its `attributes` are cumulative from the start. Tell only the new
+  `constituents` here and the changes marked in `progress`, even when
+  there are no listed constituents. For each attribute, `delta` is the net
+  change, `positions` picks out new entries in its list (count from one),
+  `added` and `removed` count entries, and `changed` flags a revised value.
+  Respect each entry's date and `context_only`. Treat repeated figures as
+  background. `earlier` is a short list
   of earlier chapters' developments, for referring back only; its `roles` name
   entities by `ref`, so take names from the `glossary`.  Both may be
   cited like any other ID.

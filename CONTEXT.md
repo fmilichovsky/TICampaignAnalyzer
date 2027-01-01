@@ -626,8 +626,9 @@ _Avoid_: section (a section is one stretch of the story inside a chapter, cut by
 
 **Narrative weight**:
 How much narrative a chapter is compelled to cover: its top-level narrative events, each counted by significance,
-with trivial ones counting nothing. Members and developments continuing from an earlier chapter add none. Every
-length a chapter is asked for scales with it.
+with trivial ones counting nothing. Each continuing development with new material earns half its usual weight once per chapter.
+Members, recalled digests and repeated standings add nothing. The default length grows with this weight.
+A specified length is shared in proportion to it.
 _Avoid_: event count, chapter size (size is the request's tokens)
 
 **Minimum interval cost**:
@@ -674,9 +675,9 @@ _Avoid_: snapshot (the parsed save), partial event, interim state
 **Continuing development**:
 A narrative event told in an earlier chapter with something the chapter tells happening inside this one: a
 development the chapter tells, or a part of its own with figures to tell there. The chapter carries it as already
-told: its standing at the chapter's closing save, with only its own constituents inside the chapter. An open
-development with nothing in the chapter, or only a development the chapter does not tell, is not continuing there;
-a chapter carries only what it is expected to tell.
+told, with its cumulative standing at the chapter's closing save, its constituents here and any identifiable
+progress since the opening save. An open development with nothing in the chapter, or only a development the
+chapter does not tell, is not continuing there.
 _Avoid_: carried-over event, running event, open event (open means still running at the last save)
 
 **Councilor article**:

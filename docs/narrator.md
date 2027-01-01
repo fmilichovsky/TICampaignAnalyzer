@@ -44,7 +44,9 @@ earlier developments
 development that runs past its chapter is its standing at the chapter's closing
 save: the package entry's `standings` hold one per interval but the last, and
 the view takes the attributes, roles, end and `open` of the latest one by then,
-with `as_of`, the date of its save. A digest in `continuity.earlier` takes its
+with `as_of`, the date of its save. A continuing view marks changes since the
+opening save in `progress`. New material earns half weight for that chapter
+([ADR-0042](adr/0042-continuing-developments-share-chapter-length.md)). A digest in `continuity.earlier` takes its
 end and roles from the same standing. A view keeps its entry's ID, so
 `continuity` IDs are citable. These rules keep chapters
 independent, because no chapter's prose is input to another: the model learns
