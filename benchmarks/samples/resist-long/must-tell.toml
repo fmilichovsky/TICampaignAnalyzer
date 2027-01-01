@@ -786,7 +786,7 @@ note = "Population close to 2.5 billion. See recollection/terra_invicta_narrativ
 [[entries]]
 title = "South Korea absorbs North Korea and its warhead"
 concerns = [{ name = "North Korea", role = "target" }, { name = "South Korea", role = "actor" }]
-types = ["nation.merger"]
+types = ["nation.merger", "nation.conquest"]
 period = [2040-02-16, 2040-02-16]
 floor = "major"
 source = "added"

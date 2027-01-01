@@ -126,6 +126,7 @@ body:
         - nation.claims_changed
         - nation.claims_declared
         - nation.cohesion_shift
+        - nation.conquest
         - nation.control_points_changed
         - nation.demobilization
         - nation.diplomatic_realignment
