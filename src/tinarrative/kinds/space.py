@@ -416,13 +416,14 @@ HAB_ESTABLISHED = EventKind(
     "hab.established",
     _hab_established,
     frozenset({"faction", "body"}),
+    optional=frozenset({"theatre"}),
     base=Significance.MAJOR,
     reason=UNEXAMINED,
 )
 FACTION_FIRST_HAB_ON_BODY = EventKind(
     "faction.first_hab_on_body",
     _first_hab_on_body,
-    frozenset({"body", "habs", "hab_count", "first_of_any_faction", "milestones"}),
+    frozenset({"body", "habs", "hab_count", "first_of_any_faction"}),
     share=ShareOf.HAB,
     scaling=Scaling.HAB,
     base=Significance.MAJOR,

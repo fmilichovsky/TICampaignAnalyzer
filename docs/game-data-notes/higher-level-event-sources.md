@@ -561,6 +561,12 @@ trade, transfers, `Effect.*`, org trades, rewards and hashed labels are counted 
     which the base's core completed, not the one in which it was launched (`FirstBaseOnMars`, Protectorate).
     `TIHabSiteState.pendingHab` stayed true after completion, so it marks no stage. `LogHabFounded`
     notifications (player faction only) carry the launch day, before the core's arrival.
+    Across Protectorate and Resist-long, all 11 first bases had a core completion the calendar day before
+    the faction's `Global Milestone` charge. Several bases can tie, even on different bodies (Mars and
+    Deimos). A campaign first therefore looks among the faction's surface bases completed in the interval,
+    first by that day when the ledger identifies one faction and date (ADR-0010), then by the body's
+    `templateName` or the theatre's for a system first. A lone candidate can place a regional first.
+    An earlier station or alien base does not rule out a human first.
   - *Staked site* (observed 2026-12-02, every save of the Protectorate (00087–00119) and Resist (00021–00083)
     benchmark samples, counts only; the reading behind the established hab of `CONTEXT.md`). A hab without a
     completed core is a staked site: the module is still in flight and nothing is established. Counted from launch, the snapshots listed habs on the body of 77 of 81 (Protectorate) and 159 of 179 (Resist)

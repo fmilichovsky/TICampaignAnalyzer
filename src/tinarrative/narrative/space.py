@@ -598,19 +598,37 @@ class FirstMilestoneRule:
                 same = stream.in_intervals(interval_of(anchor.id), TRANSACTION)
                 charges = _ledger(same, MILESTONE_LEDGER_LABEL, faction.entity_id, earliest(anchor), latest(anchor))
             roles = [(Role.ACTOR, faction)] if faction is not None else []
+            bases = [
+                hab
+                for hab in stream.in_intervals(interval_of(anchor.id), HAB_ESTABLISHED)
+                if anchor.id in hab.constituents
+            ]
+            if bases:
+                for role in (Role.BODY, Role.THEATRE):
+                    place = ref_attribute(bases[0], role.value)
+                    if place:
+                        roles.append((role, place))
             event = build.event(
                 campaign_kinds.FIRST_MILESTONE,
                 id_parts=[anchor.entities[0].entity_id if anchor.entities else "", anchor.attribute("milestone")],
-                constituents=[anchor, *charges],
+                constituents=[anchor, *charges, *bases],
                 roles=roles,
                 join=Join.ENTITY,
                 attributes=(("milestone", anchor.attribute("milestone")), ("faction", faction)),
                 open=False,
             )
-            dates = [charge.date for charge in charges if charge.date_basis is DateBasis.RECORD]
-            if dates and isinstance(dates[0], str) and len(set(dates)) == 1:
+            dates = {
+                charge.date
+                for charge in charges
+                if charge.date_basis is DateBasis.RECORD and isinstance(charge.date, str)
+            }
+            completions = [
+                base.date for base in bases if base.date_basis is DateBasis.RECORD and isinstance(base.date, str)
+            ]
+            recorded = next(iter(dates)) if len(dates) == 1 else min(completions, default=None)
+            if recorded:
                 event = replace(
-                    event, date=dates[0], date_basis=DateBasis.RECORD, end=dates[0], end_basis=DateBasis.RECORD
+                    event, date=recorded, date_basis=DateBasis.RECORD, end=recorded, end_basis=DateBasis.RECORD
                 )
             built.append(event)
         return built

@@ -5,8 +5,7 @@ evidence are in ``docs/game-data-notes/higher-level-event-sources.md`` (space jo
 
 - ``hab.established``: a hab's core completed (a hab appears at launch, long before); high, dated by the core's
   completion when that falls inside the interval.
-- ``faction.first_hab_on_body``: habs of a faction are established on a body where it had no working hab; high. A
-  ``First*Base*`` milestone is cited only when it is unambiguous (labels name places, not body IDs).
+- ``faction.first_hab_on_body``: habs of a faction are established on a body where it had no working hab; high.
 - ``hab.destroyed``: a vanished hab joined to destruction log entries by faction, hab type and body and tied to
   the one destroyer they name, or that alone gained its name in ``Kills``; else medium (``ambiguous``) or low. A
   ``LogHabDestroyed`` dated like an entry is only cited. A hab whose core never completed was never established
@@ -17,14 +16,17 @@ evidence are in ``docs/game-data-notes/higher-level-event-sources.md`` (space jo
 
 from __future__ import annotations
 
+import re
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 
 from ..analyzers.campaign.global_values import MILESTONE_RECORDED
 from ..analyzers.campaign.notifications import PREFIX as NOTIFICATION_PREFIX
 from ..analyzers.common import EventBuilder, Lookup, Side
 from ..kinds import space
+from ..kinds.faction import TRANSACTION_RECORDED
 from ..model.changes import ChangeKind, RecordsDetail, StateChange, StateDiff
 from ..model.entities import EntityDomain, EntityId, EntityRef
 from ..model.events import Confidence, Event, EventSource, SourceRole
@@ -49,9 +51,8 @@ KILLS_FIELD = "Kills"
 """``TIFactionState.Kills``: victim faction -> display names of destroyed assets (compared, never copied)."""
 SHIP_KILLS_FIELD = "kills"
 """``TISpaceShipState.kills``: the hull classes of the ships it destroyed."""
-MILESTONE_PREFIX = "First"
-MILESTONE_BASE = "Base"
-"""First-base milestone labels start with ``First`` and contain ``Base`` (``FirstBaseOnLuna``, ``FirstMercuryBase``)."""
+FIRST_BASE = re.compile(r"First(?:BaseOn(?P<on>.+)|(?P<place>.+?)(?P<system>System)?Base)")
+
 
 DestructionKey = tuple[EntityId, str, EntityId]
 """Owning faction, hab type and body: what a destruction log entry and a vanished hab share."""
@@ -67,6 +68,7 @@ class SpaceContext:
         self.build = EventBuilder(before, after, self.lookup)
         self.before = before
         self.after = after
+        self.theatres = Theatres(after)
 
     def of_type(self, event_type: str) -> tuple[Event, ...]:
         return self.objective.of_type(event_type)
@@ -83,10 +85,11 @@ def space_events(events: Iterable[Event], before: SaveSnapshot, after: SaveSnaps
     """Every space inference of one interval (unsorted)."""
     context = SpaceContext(events, before, after, diff)
     foundings = _foundings(context)
+    links = _first_bases(context, foundings)
     gained = _gained(context)
     destroyed = _destroyed_habs(context, gained)
     return [
-        *(_established(context, founding) for founding in foundings),
+        *(_established(context, founding, links.get(founding.hab.entity_id, ())) for founding in foundings),
         *_first_habs(context, foundings),
         *destroyed,
         *_space_losses(context, destroyed, gained),
@@ -126,18 +129,84 @@ def _foundings(context: SpaceContext) -> list[_Founding]:
     return [_Founding(event, _completion_date(context, _subject(event).entity_id)) for event in evidence]
 
 
-def _established(context: SpaceContext, founding: _Founding) -> Event:
+@dataclass(frozen=True)
+class _Base:
+    founding: _Founding
+    body: EntityRef
+    theatre: EntityRef | None
+
+
+def _matching_bases(context: SpaceContext, bases: list[_Base], label: re.Match[str], charge: str | None) -> list[_Base]:
+    """Narrow a tie by the named body or system. A region such as the Kuiper belt has no body template."""
+    if charge:
+        try:
+            previous = (date.fromisoformat(charge[:10]) - timedelta(days=1)).isoformat()
+        except (ValueError, OverflowError):
+            previous = None
+        dated = [base for base in bases if base.founding.date and base.founding.date[:10] == previous]
+        if dated:
+            bases = dated
+    if len({base.body.entity_id for base in bases}) > 1:
+        named = []
+        for base in bases:
+            place = base.theatre if label["system"] else base.body
+            state = context.lookup.state(place.entity_id, Side.AFTER) if place else None
+            if state and state.get("templateName") == (label["on"] or label["place"]):
+                named.append(base)
+        bases = named
+    return bases if len({base.body.entity_id for base in bases}) == 1 else []
+
+
+def _first_bases(context: SpaceContext, foundings: Sequence[_Founding]) -> dict[EntityId, list[Event]]:
+    """Link campaign firsts to surface bases, even where an earlier station already established presence."""
+    links: dict[EntityId, list[Event]] = defaultdict(list)
+    milestones = context.of_type(MILESTONE_RECORDED)
+    if not milestones:
+        return links
+    bases: dict[EntityId, list[_Base]] = defaultdict(list)
+    for founding in foundings:
+        key = founding.hab.entity_id
+        state = context.lookup.state(key, Side.AFTER)
+        if state is None or state.get("habType") != "Base":
+            continue
+        owner = context.faction_of(key, Side.AFTER)
+        body = context.lookup.ref_field(key, "barycenter", Side.AFTER)
+        if owner and body:
+            bases[owner].append(_Base(founding, body, context.theatres.of(body)))
+
+    # The analyzer already restricts transactions to this interval. Keep ADR-0010's single-faction bound.
+    charges = [
+        e for e in context.of_type(TRANSACTION_RECORDED.event_type) if e.attribute("label") == "Global Milestone"
+    ]
+    owners = {_subject(e).entity_id for e in charges}
+    dates = {e.date for e in charges if isinstance(e.date, str)}
+    for event in milestones:
+        label, faction = event.attribute("milestone"), event.attribute("faction")
+        if not isinstance(label, str) or not isinstance(faction, EntityRef):
+            continue
+        match = FIRST_BASE.fullmatch(label)
+        if match:
+            charge = next(iter(dates)) if owners == {faction.entity_id} and len(dates) == 1 else None
+            for base in _matching_bases(context, bases[faction.entity_id], match, charge):
+                links[base.founding.hab.entity_id].append(event)
+    return links
+
+
+def _established(context: SpaceContext, founding: _Founding, milestones: Sequence[Event]) -> Event:
     hab = founding.hab
     faction = context.lookup.ref_field(hab.entity_id, "faction", Side.AFTER)
     body = context.lookup.ref_field(hab.entity_id, "barycenter", Side.AFTER)
+    attributes: list[tuple[str, Observed]] = [("faction", faction), ("body", body)]
+    if milestones:
+        attributes.append(("theatre", context.theatres.of(body)))
     return inferred(
         context.build,
         space.HAB_ESTABLISHED,
         id_parts=(hab.entity_id,),
         primary=(founding.evidence,),
-        support=Support(),
+        support=Support(events=tuple(milestones)),
         entities=(hab, faction, body),
-        attributes=(("faction", faction), ("body", body)),
+        attributes=attributes,
         confidence=Confidence.HIGH,
         recorded_on=founding.date,
     )
@@ -188,23 +257,11 @@ def _first_habs(context: SpaceContext, foundings: Sequence[_Founding]) -> list[E
         groups[(faction, body.entity_id)].append(founding)
         bodies[body.entity_id] = body
 
-    firsts_overall: dict[EntityId, int] = defaultdict(int)
-    for faction, body_id in groups:
-        if body_id not in occupied:
-            firsts_overall[faction] += 1
-    milestones: dict[EntityId, list[Event]] = defaultdict(list)
-    for event in context.of_type(MILESTONE_RECORDED):
-        label, faction_ref = event.attribute("milestone"), event.attribute("faction")
-        if isinstance(label, str) and label.startswith(MILESTONE_PREFIX) and MILESTONE_BASE in label:
-            if isinstance(faction_ref, EntityRef):
-                milestones[faction_ref.entity_id].append(event)
-
     inferred_events: list[Event] = []
     for (faction, body_id), founded in sorted(
         groups.items(), key=lambda item: (item[0][0].sort_key, item[0][1].sort_key)
     ):
         overall = body_id not in occupied
-        cited = tuple(milestones[faction]) if overall and firsts_overall[faction] == 1 else ()
         habs = tuple(sorted((founding.hab for founding in founded), key=lambda ref: ref.entity_id.sort_key))
         dates = [founding.date for founding in founded if founding.date is not None]
         first = min(dates) if len(dates) == len(founded) else None  # one hab dated only by the interval: so is this
@@ -215,14 +272,13 @@ def _first_habs(context: SpaceContext, foundings: Sequence[_Founding]) -> list[E
                 space.FACTION_FIRST_HAB_ON_BODY,
                 id_parts=(faction, body_id),
                 primary=[founding.evidence for founding in founded],
-                support=Support(events=cited),
+                support=Support(),
                 entities=(context.ref(faction), body, *habs),
                 attributes=(
                     ("body", body),
                     ("habs", habs),
                     ("hab_count", len(habs)),
                     ("first_of_any_faction", overall),
-                    ("milestones", tuple(sorted(str(event.attribute("milestone")) for event in cited))),
                 ),
                 confidence=Confidence.HIGH,
                 recorded_on=first,
@@ -506,7 +562,7 @@ class _Battlefield:
 
     def __init__(self, context: SpaceContext) -> None:
         self.context = context
-        self.theatres = {Side.BEFORE: Theatres(context.before), Side.AFTER: Theatres(context.after)}
+        self.theatres = {Side.BEFORE: Theatres(context.before), Side.AFTER: context.theatres}
         self.gains: dict[EntityId, list[_HullGains]] = defaultdict(list)
         changes = {change.entity_id: change for change in context.index.fields(EntityDomain.SHIP, SHIP_KILLS_FIELD)}
         for ship in context.after.ships:
