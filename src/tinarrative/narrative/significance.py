@@ -356,6 +356,10 @@ def _listed_refs(value: Observed) -> tuple[EntityRef, ...]:
     return tuple(item for item in value if isinstance(item, EntityRef)) if isinstance(value, tuple) else ()
 
 
+def _unified(event: Event, cited: Sequence[Event] = ()) -> tuple[EntityRef, ...]:
+    return _listed_refs(event.attribute("unified"))
+
+
 def _actor(event: Event, cited: Sequence[Event] = ()) -> tuple[EntityRef, ...]:
     """The nation the event is about; the kinds with this share name one actor, so a second would be another nation's
     share."""
@@ -444,6 +448,7 @@ SHARE_IMPLEMENTATIONS: Mapping[ShareOf, ShareReading] = {
     ShareOf.NATION: ShareReading(Measure.POWER, _nation),
     ShareOf.BELLIGERENTS: ShareReading(Measure.POWER, _belligerents),
     ShareOf.TERRITORY: ShareReading(Measure.POPULATION, _moved_regions),
+    ShareOf.UNIFIED: ShareReading(Measure.POWER, _unified),
     ShareOf.CONTROL_POINT: ShareReading(Measure.POWER, _nation, ShareVariant.PER_POINT),
     ShareOf.ORGANIZATION: ShareReading(Measure.ORGANIZATION, _organization),
     ShareOf.HAB: ShareReading(Measure.HAB, _habs),

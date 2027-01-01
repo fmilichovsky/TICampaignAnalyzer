@@ -441,8 +441,8 @@ UNIFICATION = EventKind(
     _unification,
     required=frozenset({"unified", "unifying_faction", "bases", "executive_since"}),
     optional=frozenset({"signals"}) | AMBIGUITY,
-    share=ShareOf.TERRITORY,
-    scaling=Scaling.POPULATION,
+    share=ShareOf.UNIFIED,
+    scaling=Scaling.POWER,
     base=Significance.MAJOR,
     reason=UNEXAMINED,
 )

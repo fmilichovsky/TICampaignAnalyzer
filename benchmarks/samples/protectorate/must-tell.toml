@@ -580,12 +580,3 @@ period = [2037-04-10, 2037-09-16]
 floor = "major"
 source = "recalled"
 note = "India, the United States, Vietnam and their allies attack Laos and Cambodia, pulling in their guarantor, the Alien Administration; the coalition's naval strength keeps alien reinforcements out, the region falls to India, and the Administration makes peace. See recollection/protectorate_recollection.md#2037---new-wave-of-aggression: 'the entire subcontinent falls to the hands of India'."
-
-[[entries]]
-title = "Israel absorbs Palestine"
-concerns = [{ name = "Israel", role = "actor" }, { name = "Palestine", role = "target" }]
-types = ["nation.merger"]
-period = [2037-06-26, 2037-06-26]
-floor = "major"
-source = "added"
-note = "Israel unifies with Palestine under Humanity First."
