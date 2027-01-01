@@ -482,14 +482,14 @@ source = "recalled"
 note = "A quick Japan-EU military operation; Indonesia aligns with the bloc. See recollection/terra_invicta_narrative_transcript.md#3-caliphate-and-indonesia-2034: 'transfers control of Indonesia from Exodus'."
 
 [[entries]]
-title = "The Resistance settles every viable Mars site"
+title = "The Resistance gains control of every Mars surface site"
 concerns = ["Resistance"]
 where = ["Mars"]
-types = ["faction.colonisation_wave"]
-period = [2033-11-01, 2035-02-01]
+period = [2031-01-14, 2031-09-16]
 floor = "major"
 source = "recalled"
-note = "Mars becomes the Resistance's. Flavour: orbital mirrors, tens of thousands in research campuses and mission control; space out-researches nations but is net-negative until early 2035. See recollection/terra_invicta_narrative_transcript.md#4-space-assets-public-interpretation-and-alien-attacks: 'all viable Mars sites are settled'."
+known_gap = "https://github.com/fmilichovsky/TICampaignAnalyzer/issues/1117"
+note = "Mars becomes the Resistance's. On 14 January 2031 the Resistance held 10 of the 25 surface bases. By 16 September it held all 25. The same bases occupied the same sites throughout the observed change. Originally recalled for November 2033 to February 2035 with orbital mirrors, research campuses and mission control. See recollection/terra_invicta_narrative_transcript.md#4-space-assets-public-interpretation-and-alien-attacks: 'all viable Mars sites are settled'."
 
 [[entries]]
 title = "Mars sites are lost to alien bombardment"
