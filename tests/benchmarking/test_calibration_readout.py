@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable
+from copy import deepcopy
 from dataclasses import replace
 from typing import Any
 
@@ -26,7 +27,7 @@ from tinarrative.benchmarking.calibration.state import (
     with_scalings,
 )
 from tinarrative.benchmarking.calibration.table import reason_entry
-from tinarrative.model.kinds import UNEXAMINED
+from tinarrative.model.kinds import UNEXAMINED, Scaling
 
 READOUT = GOLDEN.parent / "readout"
 
@@ -125,6 +126,26 @@ def test_the_paragraph_and_the_snippet_are_ascii_and_name_only_changed_scalings(
     assert [line.split(":")[0] for line in lines] == ["Scaling.POWER", "Scaling.FACTION"]
     assert "every other scaling at the default" in shared_paragraph(index, result)
     assert "every scaling at the default" in shared_paragraph(index, replay(index, tables, default_state(index)))
+
+
+def test_snippet_uses_declared_scaling_names_and_generates_a_name_for_a_split(golden_table: CalibrationTable) -> None:
+    index = deepcopy(golden_table.index)
+    source = Scaling.DIPLOMATIC_REVERSAL
+    target = Scaling.FACTION_SPACE_OPERATION
+    for scaling in (source, target):
+        index["scalings"][scaling.value] = index["scalings"]["power"]
+    for kind in ("atomic.near", "atomic.far"):
+        index["kinds"][kind]["scaling"] = source.value
+
+    state = with_scalings(default_state(index), index, {"atomic.near": target.value, "atomic.far": "atomic.far"})
+    state = replace(state, rises={**state.rises, target.value: state.rises[target.value] / 2})
+    entry, split, far, near = snippet(index, replay(index, golden_table.rows, state)).splitlines()
+
+    assert entry.split(":")[0] == f"Scaling.{target.name}"
+    assert near.endswith(f"scaling=Scaling.{source.name} -> Scaling.{target.name}")
+    identifier = split.split(":")[0].removeprefix("Scaling.")
+    assert identifier.isidentifier()
+    assert far.endswith(f"scaling=Scaling.{source.name} -> Scaling.{identifier}")
 
 
 def test_the_paragraph_and_the_snippet_state_the_switched_base_levels(golden_table: CalibrationTable) -> None:
