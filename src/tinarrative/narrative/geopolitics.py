@@ -81,6 +81,7 @@ WAR_ARC = WAR_ARC_KIND.event_type
 FEDERATION_LIFECYCLE = FEDERATION_LIFECYCLE_KIND.event_type
 EXPANSION = nation_kinds.EXPANSION.event_type
 CESSION = nation_kinds.CESSION.event_type
+CONQUEST = nation_kinds.CONQUEST.event_type
 MERGER = nation_kinds.MERGER.event_type
 RELEASE = nation_kinds.RELEASE.event_type
 BREAKAWAY = nation_kinds.BREAKAWAY.event_type
@@ -211,13 +212,17 @@ class Absorptions:
             key = interval_of(event.id)
             for ref in refs_attribute(event, "unified"):
                 unified[(event.entities[0].entity_id, ref.entity_id, key)] = True
+        ceased = {(loser, key) for _, loser, key in unified}
         for event in by_type(stream, ANNEXATION):
             key, pair = interval_of(event.id), reports.get(interval_of(event.id))
             for ref in event.entities[1:2]:
                 row = pair[1].nation(ref.entity_id) if pair is not None else None
                 if ref.entity_id.domain is EntityDomain.NATION and row is not None and row.regions == 0:
-                    unified.setdefault((event.entities[0].entity_id, ref.entity_id, key), False)
-        return cls(unified, frozenset((absorbed, key) for _, absorbed, key in unified))
+                    ceased.add((ref.entity_id, key))
+        for (loser, key), readings in _complete_annexations(stream, reports).items():
+            if len(readings) == 1:
+                unified.setdefault((readings[0].entities[0].entity_id, loser, key), False)
+        return cls(unified, frozenset(ceased))
 
     def absorbed(self, nation: EntityId | None, key: str) -> bool:
         """Whether ``nation`` ceased to exist in interval ``key`` by being absorbed."""
@@ -244,6 +249,95 @@ class Absorptions:
             if row is not None and (by_unification or not unified_only):
                 total += number(holding(row)) or 0.0
         return total
+
+
+def _complete_annexations(
+    stream: Iterable[Event], reports: Mapping[str, tuple[SituationReport, SituationReport]]
+) -> dict[tuple[EntityId, str], list[Event]]:
+    """Only unopposed readings that account for the entire earlier holding can assign a conquest."""
+    groups: dict[tuple[EntityId, str], list[Event]] = defaultdict(list)
+    for event in by_type(stream, ANNEXATION):
+        if len(event.entities) >= 2 and event.attribute("ambiguous") is not True:
+            groups[event.entities[1].entity_id, interval_of(event.id)].append(event)
+    complete = {}
+    for (loser, key), readings in groups.items():
+        pair = reports.get(key)
+        if pair is None:
+            continue
+        before, after = pair[0].nation(loser), pair[1].nation(loser)
+        if before is None or after is None or after.regions != 0:
+            continue
+        regions = [region.entity_id for event in readings for region in refs_attribute(event, "regions")]
+        if not regions or len(set(regions)) != len(regions) or len(regions) != before.regions:
+            continue
+        if isinstance(before.region_refs, tuple) and set(regions) != _members(before.region_refs):
+            continue
+        complete[loser, key] = readings
+    return complete
+
+
+def _inheritance(
+    pair: tuple[SituationReport, SituationReport], readings: Sequence[Event]
+) -> tuple[tuple[str, FieldValue], ...]:
+    if len(readings) != 1:
+        return ()
+    recipient, loser = readings[0].entities[:2]
+    first, last = pair
+    old, new = first.nation(loser.entity_id), last.nation(loser.entity_id)
+    start, end = first.nation(recipient.entity_id), last.nation(recipient.entity_id)
+    if old is None or new is None or start is None or end is None:
+        return ()
+    held = number(old.nuclear_weapons)
+    before, after = number(start.nuclear_weapons), number(end.nuclear_weapons)
+    if held is None or held <= 0 or number(new.nuclear_weapons) != 0:
+        return ()
+    if before is None or after is None or after - before != held:
+        return ()
+    if not all(count.is_integer() for count in (held, before, after)):
+        return ()
+    return (("inherited_warheads", int(held)), ("arsenal_before", int(before)), ("arsenal_after", int(after)))
+
+
+@dataclass(frozen=True)
+class ConquestRule:
+    """One disappearance per loser, even when several nations took its last regions."""
+
+    name: str = CONQUEST
+    emitted_types: frozenset[str] = frozenset({CONQUEST})
+    reads: frozenset[str] = frozenset()
+    explains: frozenset[str] = frozenset()
+
+    def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
+        reports = interval_reports(situations)
+        built = []
+        for (loser, key), readings in _complete_annexations(stream, reports).items():
+            regions = unique_refs(region for event in readings for region in refs_attribute(event, "regions"))
+            acquisitions = tuple(
+                FrozenMap((("recipient", event.entities[0]), ("regions", refs_attribute(event, "regions"))))
+                for event in readings
+            )
+            built.append(
+                build.event(
+                    nation_kinds.CONQUEST,
+                    id_parts=[loser],
+                    constituents=readings,
+                    roles=[
+                        *((Role.ACTOR, event.entities[0]) for event in readings),
+                        (Role.TARGET, readings[0].entities[1]),
+                        *((Role.LOCATION, region) for region in regions),
+                    ],
+                    join=Join.ENTITY,
+                    attributes=(
+                        ("acquisitions", acquisitions),
+                        ("regions", regions),
+                        ("region_count", len(regions)),
+                        ("conquered_on", tuple(dict.fromkeys(_conquered_on(stream, readings)))),
+                        *_inheritance(reports[key], readings),
+                    ),
+                    open=False,
+                )
+            )
+        return built
 
 
 def _between_merged(territory: Event, nations: Collection[EntityId]) -> bool:
@@ -1286,7 +1380,7 @@ class ExpansionRule:
     settings: GeopoliticsSettings
     name: str = EXPANSION
     emitted_types: frozenset[str] = frozenset({EXPANSION})
-    reads: frozenset[str] = frozenset({CESSION, MERGER, FEDERATION_LIFECYCLE})
+    reads: frozenset[str] = frozenset({CESSION, MERGER, CONQUEST, FEDERATION_LIFECYCLE})
     explains: frozenset[str] = frozenset()
 
     def apply(self, stream: EventStream, situations: Sequence[SituationReport], build: NarrativeBuilder) -> list[Event]:
@@ -1294,10 +1388,13 @@ class ExpansionRule:
         nested = [event for event in by_type(stream, CESSION, MERGER) if stream.citable(event)]
         nested += [event for event in by_type(stream, FEDERATION_LIFECYCLE) if _mergers_told_by(stream, event)]
         gains: dict[EntityId, list[Event]] = defaultdict(list)
+        # A sole recipient can tell the conquest inside its expansion. A partition stays independent:
+        # each expansion reads its annexation and cites its own territory aggregate instead.
+        whole = {event.constituents[0]: event for event in by_type(stream, CONQUEST) if len(event.constituents) == 1}
         for event in by_type(stream, ANNEXATION):
             key = subject_id(event)
             if key is not None:
-                gains[key].append(event)
+                gains[key].append(whole.get(event.id, event))
         for event in nested:
             gains[_gainer(stream, event).entity_id].append(event)
         aggregates = by_subject(by_type(stream, TERRITORY_GAINED))
@@ -1340,28 +1437,30 @@ class ExpansionRule:
             and overlaps(event, start, end)
             and stream.citable(event)
         ]
-        constituents = [*run, *(event for event in territory if event not in run), *attached]
+        cited = [event for event in run if stream.citable(event)]
+        constituents = [*cited, *(event for event in territory if event not in run), *attached]
         return build.summarized(
             nation_kinds.EXPANSION,
-            partial(self._summary, stream, gainer, frozenset(event.id for event in run)),
+            partial(self._summary, stream, gainer, run),
             id_parts=[gainer.entity_id, *run.discriminator],
             constituents=constituents,
             join=Join.ENTITY,
         )
 
-    def _summary(self, stream: EventStream, gainer: EntityRef, gain_ids: frozenset[str], as_of: AsOf) -> Summary:
-        """``gain_ids`` are the run's gains; the other constituents are the territory and the nations they ended."""
+    def _summary(self, stream: EventStream, gainer: EntityRef, gains: Run, as_of: AsOf) -> Summary:
         constituents = as_of.constituents
+        keys = set(intervals_of(constituents))
+        gain_ids = {gain.id for gain in gains}
         run = [event for event in constituents if event.id in gain_ids]
-        territory = [
-            told
-            for event in constituents
-            if event.id in gain_ids or event.event_type == TERRITORY_GAINED
-            for told in _mergers_told_by(stream, event) or [event]
-        ]
+        run.extend(gain for gain in gains if not stream.citable(gain) and interval_of(gain.id) in keys)
+        aggregates = [item for item in constituents if item.event_type == TERRITORY_GAINED and item.id not in gain_ids]
+        territory = [told for event in [*run, *aggregates] for told in _mergers_told_by(stream, event) or [event]]
         losers = unique_refs(loser for gain in run for loser in _losers(stream, gain))
         regions = unique_refs(region for event in territory for region in refs_attribute(event, "regions"))
         kinds = {MERGER if _mergers_told_by(stream, gain) else gain.event_type for gain in run}
+        if CONQUEST in kinds:
+            kinds.remove(CONQUEST)
+            kinds.add(ANNEXATION)
         readings = kinds & {MERGER, ANNEXATION}
         mode = None
         if readings:
@@ -1379,7 +1478,7 @@ class ExpansionRule:
                 ("losers", losers),
                 ("regions", regions),
                 ("region_count", len(regions)),
-                ("conquered_on", _conquered_on(stream, (g for g in run if g.event_type == ANNEXATION))),
+                ("conquered_on", _conquered_on(stream, (g for g in run if g.event_type in (ANNEXATION, CONQUEST)))),
                 ("mode", mode),
                 *bounded_shifts(shifts, roles, self.settings.metric_shifts_max),
             ),
@@ -1414,7 +1513,7 @@ def _losers(stream: EventStream, gain: Event) -> tuple[EntityRef, ...]:
         )
     if gain.event_type == MERGER:
         return refs_attribute(gain, "absorbed")
-    if gain.event_type == ANNEXATION:
+    if gain.event_type in (ANNEXATION, CONQUEST):
         return tuple(ref for ref in gain.entities[1:2] if ref.entity_id.domain is EntityDomain.NATION)
     if gain.event_type == CESSION:
         return tuple(ref for role, ref in gain.roles if role is Role.ACTOR)
@@ -1607,6 +1706,11 @@ def _conquered_on(stream: EventStream, annexations: Iterable[Event]) -> tuple[Fi
     """The annexed nations whose conquest a notification dates, with its record date, in date order."""
     found = []
     for annexation in annexations:
+        if annexation.event_type == CONQUEST:
+            reading = stream.get(annexation.constituents[0])
+            if reading is None:
+                continue
+            annexation = reading
         dates = sorted(
             note.date
             for note_id in annexation.constituents
@@ -1664,6 +1768,7 @@ def geopolitical_rules(
     TakeoverWaveRule,
     FederationLifecycleRule,
     CessionRule,
+    ConquestRule,
     MergerRule,
     IndependenceRule,
     ClaimsDeclaredRule,
@@ -1675,6 +1780,7 @@ def geopolitical_rules(
         TakeoverWaveRule(settings),
         FederationLifecycleRule(settings),
         CessionRule(settings),
+        ConquestRule(),
         MergerRule(settings),
         IndependenceRule(settings),
         ClaimsDeclaredRule(settings),

@@ -212,6 +212,7 @@ def test_only_the_listed_kinds_own_their_constituents() -> None:
     assert owners == [
         "federation.lifecycle",
         "nation.cession",
+        "nation.conquest",
         "nation.expansion",
         "nation.merger",
         "region.alien_landing",
@@ -270,6 +271,7 @@ def test_the_kinds_declare_how_their_roles_with_several_holders_divide_into_stat
         "nation.diplomatic_realignment": (["target"], []),
         "faction.takeover_wave": (["target"], []),
         "nation.claims_declared": (["target"], []),
+        "nation.conquest": (["actor"], []),
         "nation.expansion": (["target"], []),
         "nation.breakaway": (["target"], []),
         "nation.merger": (["target"], []),

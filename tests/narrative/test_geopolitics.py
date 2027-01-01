@@ -1085,6 +1085,67 @@ def test_a_multilateral_war_outranks_a_two_state_war_of_the_same_leading_bellige
     assert many.significance_basis.entities == (NORTH, EAST, SOUTH, WEST)
 
 
+def test_a_disputed_reading_or_unknown_final_holding_does_not_establish_conquest() -> None:
+    reading, *rest = annexation(K1, NORTH, SOUTH, SOUTH_REGION)
+    earlier = situation(K0, nations=[nation_row(SOUTH, gdp=1, regions=1)])
+    later = situation(K1, nations=[nation_row(SOUTH, gdp=1, regions=0)])
+    ambiguous = replace(reading, attributes=(*reading.attributes, ("ambiguous", True)))
+    assert not of_type(built([ambiguous, *rest], [earlier, later]), "nation.conquest")
+    assert not of_type(built([reading, *rest], [earlier, situation(K1)]), "nation.conquest")
+
+
+def test_a_conquest_owns_its_reading_while_the_expansion_and_war_keep_the_gain() -> None:
+    sides = war_row(WAR, [NORTH], [SOUTH, EAST])
+    situations = [
+        situation(key, wars=[sides], nations=[nation_row(SOUTH, gdp=1, regions=int(key == K0))]) for key in (K0, K1, K2)
+    ]
+    first = annexation(K1, NORTH, SOUTH, SOUTH_REGION)
+    second = annexation(K2, NORTH, EAST, EAST_REGION)
+    appeared = war_event("war.appeared", K1, entities=[NORTH, SOUTH], started_on="2032-02-01T00:00:00")
+    events = built([appeared, *first, *second], situations)
+    conquest = only(events, "nation.conquest")
+    assert conquest.constituents == (first[0].id,)
+    assert conquest.confidence == first[0].confidence
+    expansion = only(events, "nation.expansion")
+    assert conquest.id in expansion.constituents
+    assert expansion.attribute("mode") == "annexation"
+    assert expansion.attribute("regions") == (EAST_REGION, SOUTH_REGION)
+    arc = only(events, "war.arc")
+    assert arc.constituents == (appeared.id,)
+    assert arc.attribute("regions_transferred") == (EAST_REGION, SOUTH_REGION)
+
+
+def test_two_expansions_keep_their_own_gains_and_leave_the_partition_together() -> None:
+    situations = [
+        situation(key, nations=[nation_row(SOUTH, gdp=1, regions=2 if key == K0 else 0)]) for key in (K0, K1, K2)
+    ]
+    north = annexation(K1, NORTH, SOUTH, SOUTH_REGION)
+    west = annexation(K1, WEST, SOUTH, EAST_REGION, confidence=Confidence.LOW)
+    other = ref(EntityDomain.REGION, "43")
+    events = built(
+        [
+            *north[:2],
+            *west[:2],
+            territory("nation.territory_lost", K1, SOUTH, [NORTH, WEST], [SOUTH_REGION, EAST_REGION]),
+            *annexation(K2, NORTH, EAST, NORTH_REGION),
+            *annexation(K2, WEST, NORTH, other),
+        ],
+        situations,
+    )
+    conquest = only(events, "nation.conquest")
+    assert set(conquest.constituents) == {north[0].id, west[0].id}
+    assert conquest.confidence == Confidence.LOW
+    expansions = of_type(events, "nation.expansion")
+    assert {event.entities[0]: set(refs_attribute(event, "regions")) for event in expansions} == {
+        NORTH: {SOUTH_REGION, NORTH_REGION},
+        WEST: {EAST_REGION, other},
+    }
+    for expansion in expansions:
+        assert conquest.id not in expansion.constituents
+        assert expansion.attribute("mode") == "annexation"
+        assert SOUTH in refs_attribute(expansion, "losers")
+
+
 def test_annexations_between_belligerents_join_the_arc_and_an_expansion_is_read_not_cited() -> None:
     sides = war_row(WAR, [NORTH], [SOUTH, EAST])
     situations = [situation(key, wars=[sides]) for key in (K0, K1, K2)]

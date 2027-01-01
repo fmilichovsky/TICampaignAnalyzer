@@ -10,7 +10,8 @@ from typing import Any
 
 from tinarrative.cli import EXIT_SUCCESS, main
 
-EVENT_COPIES = 96
+EVENT_COPIES = 64
+"""Keep the expanded politics sequence within one chapter’s output budget while measuring input costs."""
 MEASUREMENT_BUDGET = 1_000_000
 
 

@@ -208,6 +208,12 @@ How to read the fields:
   war fought or a treaty signed.  `executive` names the faction that took the
   nation's government inside the period, when one did: it says who held the
   nation, not why it realigned.
+- A `nation.conquest` ends the target's independent rule over its last
+  regions. Tell it once, even when a war or expansion covers the same gains.
+  Follow `acquisitions` for who took which regions. A partition alone says
+  nothing about coordination. Only `inherited_warheads` establishes an
+  arsenal transfer. Give the recipient's `arsenal_before` and `arsenal_after`
+  as counts around that transfer.
 - A `nation.merger` is a unification: the `absorbed` nations joined the
   actor whole, under `unifying_faction`, which controlled both
   governments.  It is neither a cession nor a conquest.  Its

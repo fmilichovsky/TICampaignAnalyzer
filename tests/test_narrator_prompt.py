@@ -66,6 +66,7 @@ def test_a_sample_keeps_what_overlaps_its_period(
         "faction.takeover",
         "faction.takeover",
         "nation.claims_declared",
+        "nation.conquest",
     ]
     assert [interval["key"] for interval in second["intervals"]] == ["2032-07-01T00:00:00"]
     assert "nation.cession" in [event["event_type"] for event in second["narrative"]]

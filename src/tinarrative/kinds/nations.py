@@ -10,7 +10,7 @@ from ..model.entities import EntityDomain, EntityRef
 from ..model.events import Event, Role, Significance
 from ..model.kinds import UNEXAMINED, EventKind, Reason, Rule, Scaling, ShareOf
 from ..model.principles import Principle
-from ..model.values import Unknown
+from ..model.values import FrozenMap, Unknown
 from .narrative import TRANSFERRED, count, has_role, role
 from .text import (
     TRANSITION,
@@ -473,6 +473,25 @@ def _cession(event: Event) -> str:
     return f"{role(event, Role.ACTOR)} ceded {regions(event)} to {role(event, Role.BENEFICIARY)}"
 
 
+def _conquest(event: Event) -> str:
+    gains = []
+    acquisitions = event.attribute("acquisitions")
+    for gain in acquisitions if isinstance(acquisitions, tuple) else ():
+        if not isinstance(gain, FrozenMap):
+            continue
+        fields = dict(gain.items)
+        recipient, taken = fields.get("recipient"), fields.get("regions")
+        if isinstance(recipient, EntityRef) and isinstance(taken, tuple):
+            places = ", ".join(name(region) for region in taken if isinstance(region, EntityRef))
+            gains.append(f"{name(recipient)} annexed {places}")
+    text = f"{role(event, Role.TARGET)} lost its last territory: " + "; ".join(gains)
+    weapons = event.attribute("inherited_warheads")
+    if isinstance(weapons, int):
+        text += f" and inherited {weapons} warhead{'s' if weapons != 1 else ''}"
+        text += f" ({event.attribute('arsenal_before')} to {event.attribute('arsenal_after')})"
+    return text
+
+
 def _merger(event: Event) -> str:
     text = f"{role(event, Role.ACTOR)} absorbed {role(event, Role.TARGET)} by unification"
     faction = event.attribute("unifying_faction")
@@ -630,6 +649,23 @@ CESSION = EventKind(
     share=ShareOf.REGION_WEIGHT,
     scaling=Scaling.NATION_CESSION,
     exclusive_constituents=True,
+    narrative=True,
+)
+CONQUEST = EventKind(
+    "nation.conquest",
+    _conquest,
+    required=frozenset({"acquisitions", "regions", "region_count", "conquered_on"}),
+    optional=frozenset({"inherited_warheads", "arsenal_before", "arsenal_after"}),
+    base=Significance.MAJOR,
+    reason=Reason(
+        Principle.THE_ORDINARY_INSTANCE,
+        "the conquest of a regional power removes an independent government and redraws its neighbours’ borders",
+        revision=1,
+    ),
+    share=ShareOf.TARGETS,
+    scaling=Scaling.POWER,
+    exclusive_constituents=True,
+    split_roles=frozenset({Role.ACTOR}),
     narrative=True,
 )
 MERGER = EventKind(
@@ -935,6 +971,7 @@ KINDS = (
     ANNEXATION,
     EXPANSION,
     CESSION,
+    CONQUEST,
     MERGER,
     RELEASE,
     BREAKAWAY,
