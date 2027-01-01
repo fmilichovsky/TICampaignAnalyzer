@@ -18,6 +18,7 @@ from tinarrative.narrator.chapters import (
     COST_PARTS,
     STANDING_KEYS,
     VIEW_KEYS,
+    WORDS_PER_WEIGHT,
     ChapterPlan,
     OverBudget,
     base_options,
@@ -624,12 +625,113 @@ def test_no_continuing_view_is_left_with_neither_constituents_nor_attributes() -
             assert view.get("constituents") or view.get("attributes"), (index, view["id"])
 
 
-def test_continuing_developments_add_no_narrative_weight() -> None:
-    plan = _plan(_standing_arcs(), _budget(30_000))
+def _continuation(significance: str = "major") -> dict[str, Any]:
+    dates = QUARTERS[:4]
+    event = _narrative_event(
+        "development",
+        dates[0],
+        dates[-1],
+        significance=significance,
+        intervals=tuple(dates[1:]),
+        constituents=("atomic",),
+    )
+    changes = [{"date": date} for date in dates[1:]]
+    event["standings"] = {
+        date: {"attributes": {"count": i, "changes": changes[:i]}} for i, date in enumerate(dates[1:-1], 1)
+    }
+    event["attributes"] = {"count": len(changes), "changes": changes}
+    # Padding the closing save as well forces an input split without adding weight.
+    pad = _narrative_event("pad", dates[0], dates[1], significance="trivial", padding=20_000)
+    return _package(dates, [event, pad], {2: [_atomic("atomic")]})
 
-    assert len({plan.chapters[position].continuing for position in range(1, 4)}) > 1
-    lengths = [_block(plan, position).rpartition("length: about ")[2] for position in range(1, 4)]
-    assert len(set(lengths)) == 1
+
+@pytest.mark.parametrize("level", ["campaign_defining", "major", "minor", "trivial"])
+def test_a_continuation_gets_half_weight_once_for_all_its_new_evidence(level: str) -> None:
+    package = _continuation(level)
+    plan = _plan(package, _budget(30_000, max_output_tokens=1000))
+    full = narrative_weight(package["narrative"]) * WORDS_PER_WEIGHT
+    assert plan.length == (full or None)  # all in one chapter
+    assert len(plan.chapters) == 1
+
+    package["saves"][-1]["situation"]["world"]["padding"] = "x" * 20_000
+    plan = _plan(package, _budget(30_000))
+    assert len(plan.chapters) == 2
+    assert plan.chapters[1].narrative_events == 0
+    assert plan.length == (full + full // 2 or None)
+    if full:
+        assert _block(plan, 0).endswith(f"about {full} words")
+        assert _block(plan, 1).endswith(f"about {full // 2} words")
+    view = _continuing(plan, 1)["development"]
+    assert "constituents" not in view
+    assert view["attributes"]["count"] == 3
+    assert view["progress"]["count"] == {"delta": 2}
+    assert view["progress"]["changes"]["positions"] == [2, 3]
+
+
+def test_an_unchanged_standing_adds_no_length_or_future_evidence() -> None:
+    package = _standing_arcs()
+    arc = package["narrative"][1]
+    arc["standings"][QUARTERS[3]]["attributes"] = arc["standings"][QUARTERS[1]]["attributes"]
+    plan = _plan(package, _budget(30_000))
+    view = _continuing(plan, 2)["arc"]
+    assert "progress" not in view
+    assert view["attributes"] == arc["standings"][QUARTERS[1]]["attributes"]
+    assert _block(plan, 2).endswith("about 18 words")  # filed event and running, no extra for arc
+
+
+def test_a_fixed_length_can_fit_only_by_sharing_with_a_continuation() -> None:
+    package = _continuation("minor")
+    settings = _budget(30_000, max_output_tokens=60)
+    plan = plan_chapters(package, {}, settings, length=30)
+    assert isinstance(plan, ChapterPlan)
+    assert plan.length == 30
+    assert _block(plan, 0).endswith("about 20 words")
+    assert _block(plan, 1).endswith("about 10 words")
+    assert all(chapter.estimate <= settings.max_input_tokens for chapter in plan.chapters)
+
+
+def test_a_fixed_length_splits_only_as_often_as_the_final_shares_require() -> None:
+    event = _narrative_event("development", QUARTERS[0], QUARTERS[-1], intervals=tuple(QUARTERS[1:]))
+    event["standings"] = {date: {"attributes": {"count": i}} for i, date in enumerate(QUARTERS[1:-1], 1)}
+    event["attributes"] = {"count": 4}
+    # Two chapters would ask for 27 and 13 words. A third gives the opening room.
+    plan = plan_chapters(_package(QUARTERS, [event]), {}, _budget(30_000, max_output_tokens=60), length=40)
+    assert isinstance(plan, ChapterPlan)
+    assert len(plan.chapters) == 3
+    for i, words in enumerate((20, 10, 10)):
+        assert _block(plan, i).endswith(f"about {words} words")
+
+
+def test_a_continuation_only_interval_can_exceed_either_budget() -> None:
+    events = []
+    for i, date in enumerate(QUARTERS[1:-1]):
+        event = _narrative_event(str(i), QUARTERS[i], QUARTERS[-1], intervals=(date, QUARTERS[-1]))
+        event["standings"] = {date: {"attributes": {"count": 1}}}
+        event["attributes"] = {"count": 2, "note": "x" * 10_000}
+        events.append(event)
+    package = _package(QUARTERS, events)
+    # Each opening needs 12 words. The three continuations together need 18.
+    assert plan_chapters(package, {}, _budget(50_000, max_output_tokens=36)) == OverBudget(
+        QUARTERS[-1], 54, 36, kind="output"
+    )
+    settings = _budget(25_000)
+    costs = minimum_interval_costs(package, {}, settings)
+    needed = costs["intervals"][-1]["total"]
+    assert plan_chapters(package, {}, settings) == OverBudget(QUARTERS[-1], needed, settings.max_input_tokens)
+
+
+def test_dated_changes_identify_new_activity_even_without_opening_figures() -> None:
+    package = _continuation()
+    del package["narrative"][0]["standings"]
+    package["saves"][-1]["situation"]["world"]["padding"] = "x" * 20_000
+    plan = _plan(package, _budget(30_000))
+    view = _continuing(plan, 1)["development"]
+    positions = [
+        i for i, change in enumerate(view["attributes"]["changes"], 1) if change["date"] > plan.chapters[1].covers[0]
+    ]
+    assert positions and 1 not in positions
+    assert view["progress"] == {"changes": {"positions": positions, "added": len(positions)}}
+    assert _block(plan, 1).endswith("about 6 words")
 
 
 def test_a_wave_member_is_neither_continuing_nor_recalled() -> None:
@@ -970,15 +1072,13 @@ def test_no_view_dates_past_its_chapter_or_names_a_role_its_standing_does_not() 
             assert NORTHLAND not in [role["entity"] for role in view["roles"]]
 
 
-def test_standings_change_neither_the_narrative_weight_nor_the_lengths_asked() -> None:
+def test_only_the_chapters_with_new_figures_gain_length_from_standings() -> None:
     package, plain = _standing_arcs(), _arcs()
     with_standings, without = _plan(package, _budget(30_000)), _plan(plain, _budget(30_000))
 
     assert narrative_weight(package["narrative"]) == narrative_weight(plain["narrative"])
     assert [planned.covers for planned in with_standings.chapters] == [planned.covers for planned in without.chapters]
-    assert [_block(with_standings, index).rpartition("length: ")[2] for index in range(4)] == [
-        _block(without, index).rpartition("length: ")[2] for index in range(4)
-    ]
+    assert with_standings.length == (without.length or 0) + 3 * WORDS_PER_WEIGHT
 
 
 def test_an_entry_told_in_full_leaves_its_standings_out() -> None:
