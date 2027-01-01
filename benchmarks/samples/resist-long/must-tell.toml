@@ -857,16 +857,6 @@ source = "recalled"
 note = "A peaceful transfer of non-core territory. See recollection/terra_invicta_narrative_transcript.md#13-eu--caliphate--russia-federation-and-african-union-2042: 'Siberia starts moving to the PAC'."
 
 [[entries]]
-title = "Russia cedes Central Asia to the Caliphate"
-concerns = ["Caliphate", { name = "Russia", role = "actor" }, { name = "Kazakhstan", role = "target" }]
-where = ["Almaty", "Astana", "Dushanbe"]
-types = ["nation.cession", "nation.merger"]
-period = [2043-03-16, 2043-03-16]
-floor = "major"
-source = "recalled"
-note = "Kazakhstan unifies with the Caliphate (Almaty, Astana) and Russia hands over Dushanbe, the region it took with Tajikistan in 2034. Kyrgyzstan, Azerbaijan, Turkmenistan and Uzbekistan had passed to the Caliphate directly in 2037-38. See recollection/terra_invicta_narrative_transcript.md#13-eu--caliphate--russia-federation-and-african-union-2042: 'Central Asian states'."
-
-[[entries]]
 title = "Ethiopia unifies with Tanzania"
 concerns = [{ name = "Ethiopia", role = "actor" }, { name = "Tanzania", role = "target" }]
 types = ["nation.merger"]
