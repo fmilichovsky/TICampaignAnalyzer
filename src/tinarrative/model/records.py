@@ -6,7 +6,7 @@ See ADR-0006.
 
 from __future__ import annotations
 
-from collections.abc import Hashable, Iterable
+from collections.abc import Iterable
 from dataclasses import dataclass
 from dataclasses import fields as dataclass_fields
 from enum import StrEnum
@@ -170,14 +170,16 @@ class CombatEntry:
 
 
 RecordEntry = LedgerEntry | DestructionEntry | KeyedEntry | ItemEntry | NotificationEntry | CombatEntry
+ContentKey = tuple[type[RecordEntry], *tuple[Observed, ...]]
+RecordDiffKey = ContentKey | tuple[Observed, Observed, Observed]
 
-_CONTENT_FIELDS: dict[type, tuple[str, ...]] = {
+_CONTENT_FIELDS: dict[type[RecordEntry], tuple[str, ...]] = {
     entry_type: tuple(item.name for item in dataclass_fields(entry_type) if item.name != "index")
     for entry_type in (LedgerEntry, DestructionEntry, KeyedEntry, ItemEntry, NotificationEntry, CombatEntry)
 }
 
 
-def diff_key(entry: RecordEntry) -> Hashable:
+def diff_key(entry: RecordEntry) -> RecordDiffKey:
     """What identifies a log entry across two saves, index aside.
 
     A notification is identified by template, date and summary only, because the game rewrites
@@ -188,7 +190,7 @@ def diff_key(entry: RecordEntry) -> Hashable:
     return content_key(entry)
 
 
-def content_key(entry: RecordEntry) -> tuple[Hashable, ...]:
+def content_key(entry: RecordEntry) -> ContentKey:
     """The entry's type and every field but ``index``: two entries with the same content are the same record.
 
     A plain tuple, because log diffs build one per entry and a copied frozen dataclass costs several times more.
