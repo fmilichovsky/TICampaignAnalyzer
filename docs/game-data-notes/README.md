@@ -50,6 +50,8 @@ series, the cumulative cause trackers), how the statistics move between saves
 (population, GDP, value-band crossings and what explains them), and the
 nuclear, space-support and military assets a nation holds.
 
+[Hab modules](hab-modules.md) follows construction, replacement, power and decommissioning in the same slot.
+
 [Space assets](space-assets.md) records how habs and ships divide between the
 alien faction and the human factions from the start of a campaign to its late
 game: the evidence behind the space shares of the entity-scaled significance
