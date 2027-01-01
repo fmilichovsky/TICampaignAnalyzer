@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 import logging
 from collections import Counter
-from collections.abc import Hashable
 from dataclasses import fields as dataclass_fields
 
 from ..log import fields as log_fields
@@ -25,6 +24,7 @@ from ..model.records import (
     ItemEntry,
     KeyedEntry,
     NotificationEntry,
+    RecordDiffKey,
     RecordEntry,
     RecordKind,
     RecordSet,
@@ -291,7 +291,7 @@ def _log_detail(before: tuple[RecordEntry, ...], after: tuple[RecordEntry, ...])
 
 
 def _surplus(
-    entries: tuple[RecordEntry, ...], keys: list[Hashable], extra: Counter[Hashable]
+    entries: tuple[RecordEntry, ...], keys: list[RecordDiffKey], extra: Counter[RecordDiffKey]
 ) -> tuple[tuple[int, RecordEntry], ...]:
     """(position, entry) accounting for ``extra``; among equal keys the later ones, since logs grow at the end."""
     remaining = Counter(extra)
@@ -305,14 +305,14 @@ def _surplus(
 
 
 def _kept(
-    entries: tuple[RecordEntry, ...], keys: list[Hashable], picked: tuple[tuple[int, RecordEntry], ...]
-) -> dict[Hashable, list[RecordEntry]]:
+    entries: tuple[RecordEntry, ...], keys: list[RecordDiffKey], picked: tuple[tuple[int, RecordEntry], ...]
+) -> dict[RecordDiffKey, list[RecordEntry]]:
     """The notifications not ``picked``, grouped by their ``keys`` in serialized order.
 
     Only a notification's key is narrower than its content, so no other kept pair can differ.
     """
     skip = {position for position, _ in picked}
-    groups: dict[Hashable, list[RecordEntry]] = {}
+    groups: dict[RecordDiffKey, list[RecordEntry]] = {}
     for position, entry in enumerate(entries):
         if isinstance(entry, NotificationEntry) and position not in skip:
             groups.setdefault(keys[position], []).append(entry)
