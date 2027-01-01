@@ -31,12 +31,13 @@ from tinarrative.model.records import (
     CombatEntry,
     DestructionEntry,
     KeyedEntry,
+    LedgerEntry,
     NotificationEntry,
     RecordEntry,
     RecordKind,
     RecordSet,
 )
-from tinarrative.model.snapshot import EntityState
+from tinarrative.model.snapshot import EntityState, SaveSnapshot
 from tinarrative.model.values import FrozenMap, Observed
 from tinarrative.reconstruction import FIRST_HAB_ON_BODY, HAB_DESTROYED, HAB_ESTABLISHED, SPACE_LOSSES
 
@@ -602,7 +603,6 @@ def test_habs_on_a_body_new_to_their_faction_are_one_high_first_presence() -> No
     assert ids(event.attribute("habs")) == ["space object:51", "space object:52"]
     assert event.attribute("hab_count") == 2
     assert event.attribute("first_of_any_faction") is False  # faction 16 was there before
-    assert event.attribute("milestones") == ()
     assert set(event.constituents) == {"hab.appeared/space object:51", "hab.appeared/space object:52"}
     assert event.date_basis is DateBasis.INTERVAL  # template-created cores carry no dates
     assert [str(ref.entity_id) for ref in event.entities[:2]] == ["faction:15", "space body:900"]
@@ -624,21 +624,89 @@ def test_a_hab_on_a_body_the_faction_already_held_is_no_first_presence() -> None
     assert by_type(list(objective), "hab.appeared") and by_type(inferred, FIRST_HAB_ON_BODY) == []
 
 
-def test_a_first_base_milestone_is_cited_for_the_factions_only_first_of_any_faction() -> None:
+def test_only_the_base_milestone_is_cited_by_the_established_base() -> None:
     _, inferred = run(first_of_any_faction())
-    event = only(inferred, FIRST_HAB_ON_BODY)
-    assert event.attribute("first_of_any_faction") is True
-    assert event.attribute("milestones") == ("FirstBaseOnMars",)  # ``FirstWarship`` names no base
+    event = only(inferred, HAB_ESTABLISHED)
     assert "campaign.global_milestone_recorded/global values:70/FirstBaseOnMars" in event.constituents
     corroborating = [source for source in event.sources if source.role is SourceRole.CORROBORATING]
     assert [source.change.field for source in corroborating] == ["globalMilestones"]
 
 
+def test_a_regional_first_ignores_stations_and_other_factions_bases() -> None:
+    scenario = space_pair(
+        {},
+        {"51": ("15", "Station", "902"), "52": ("16", "Base", "903"), "53": ("15", "Base", "904")},
+        records_before=(milestones(BEFORE),),
+        records_after=(milestones(AFTER, ("FirstAsteroidBase", PLAYER)),),
+    )
+    _, inferred = run(scenario)
+    linked = [
+        event
+        for event in by_type(inferred, HAB_ESTABLISHED)
+        if any("FirstAsteroidBase" in key for key in event.constituents)
+    ]
+    assert [event.attribute("body") for event in linked] == [body("904")]
+
+
 def test_a_milestone_is_not_attributed_when_the_faction_reached_two_new_bodies() -> None:
     _, inferred = run(first_of_any_faction(second_body=True))
-    events = by_type(inferred, FIRST_HAB_ON_BODY)
-    assert len(events) == 2
-    assert all(event.attribute("milestones") == () for event in events)
+    events = by_type(inferred, HAB_ESTABLISHED)
+    assert all(not any("FirstBaseOnMars" in key for key in event.constituents) for event in events)
+
+
+@pytest.mark.parametrize(
+    ("label", "expected"),
+    [("FirstBaseOnMars", {"51", "52"}), ("FirstJupiterSystemBase", {"53"}), ("FirstAsteroidBase", set())],
+)
+def test_a_name_breaks_a_completion_tie_by_body_or_system(label: str, expected: set[str]) -> None:
+    def save(name: str) -> SaveSnapshot:
+        bodies = [
+            replace(
+                state(
+                    EntityDomain.SPACE_BODY,
+                    key,
+                    name,
+                    templateName=template,
+                    barycenter=body(parent) if parent else None,
+                ),
+                ref=body(key),
+            )
+            for key, template, parent in [
+                ("900", "Sol", None),
+                ("901", "Jupiter", "900"),
+                ("902", "Mars", "900"),
+                ("903", "Callisto", "901"),
+            ]
+        ]
+        habs = [state(HAB, "50", name, faction=PLAYER, habType="Station", barycenter=body("902"), **WORKING)]
+        labels = []
+        charges = ()
+        if name == AFTER:
+            labels.append((label, PLAYER))
+            charges = (LedgerEntry(0, "Global Milestone", "Money", 1, "2031-04-11T00:00:00"),)
+            for key, place, completed in [
+                ("51", "902", IN_INTERVAL),
+                ("52", "902", IN_INTERVAL),
+                ("53", "903", IN_INTERVAL),
+                ("54", "902", LATER_IN_INTERVAL),
+            ]:
+                habs.append(
+                    state(HAB, key, name, faction=PLAYER, habType="Base", barycenter=body(place), **built(completed))
+                )
+        return snapshot(
+            name,
+            state(FACTION, "15", name),
+            state(EntityDomain.GLOBAL_VALUES, GLOBAL_KEY, name),
+            *bodies,
+            *habs,
+            records=(milestones(name, *labels), record_set(name, PLAYER, "Transactions", RecordKind.LEDGER, charges)),
+        )
+
+    _, inferred = run(pair(save(BEFORE), save(AFTER)))
+    linked = [event for event in by_type(inferred, HAB_ESTABLISHED) if any(label in key for key in event.constituents)]
+    assert {event.entities[0].entity_id.key for event in linked} == expected
+    if label == "FirstJupiterSystemBase":
+        assert linked[0].attribute("theatre") == body("901")
 
 
 # --- hab.destroyed ----------------------------------------------------------------------------------------------

@@ -630,15 +630,40 @@ def test_two_waves_starting_in_one_long_interval_get_distinct_ids_and_the_first_
 # --- campaign.first_milestone ------------------------------------------------------------------------------------
 
 
-def milestone(key: str, holder: EntityRef = UNION) -> Event:
+def milestone(key: str, holder: EntityRef = UNION, label: str = "FirstWarship") -> Event:
     return make(
-        "campaign.global_milestone_recorded/gv:1/FirstWarship",
+        f"campaign.global_milestone_recorded/gv:1/{label}",
         key,
         [ref(EntityDomain.GLOBAL_VALUES, "1"), holder],
-        [("milestone", "FirstWarship"), ("faction", holder)],
+        [("milestone", label), ("faction", holder)],
         EventStatus.OBJECTIVE,
         significance=Significance.CAMPAIGN_DEFINING,
     )
+
+
+@pytest.mark.parametrize("paid", [True, False])
+def test_first_base_cites_the_landings_and_prefers_the_charge_date(paid: bool) -> None:
+    anchor = milestone(K1, label="FirstBaseOnLuna")
+    earth = ref(EntityDomain.SPACE_BODY, "5", "Earth")
+    bases = [
+        replace(
+            make(
+                f"hab.established/space object:{key}",
+                K1,
+                [ref(EntityDomain.SPACE_OBJECT, key), UNION, LUNA],
+                [("body", LUNA), ("theatre", earth)],
+                date=day,
+                date_basis=DateBasis.RECORD,
+            ),
+            constituents=(anchor.id,),
+        )
+        for key, day in [("60", "2032-02-09T12:00:00"), ("61", "2032-02-09T08:00:00")]
+    ]
+    payment = charge(K1, UNION, "Global Milestone", "2032-02-10T00:00:00")
+    [first] = of_type(built([anchor, *bases] + ([payment] if paid else [])), "campaign.first_milestone")
+    assert (Role.BODY, LUNA) in first.roles and (Role.THEATRE, earth) in first.roles
+    assert all(base.id in first.constituents for base in bases)
+    assert first.date == first.end == (payment.date if paid else bases[1].date)
 
 
 def test_a_milestone_is_interval_dated_without_a_charge() -> None:
