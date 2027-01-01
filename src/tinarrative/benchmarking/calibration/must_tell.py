@@ -24,6 +24,7 @@ from tinarrative.benchmarking.calibration.concerns import (
     places_held,
     roles_given,
 )
+from tinarrative.benchmarking.calibration.counting import gain_owners
 from tinarrative.benchmarking.calibration.replay import CalibrationTable, CampaignResult, Replay
 from tinarrative.benchmarking.calibration.report_settings import REPORT_SETTINGS, ReportSettings
 from tinarrative.benchmarking.calibration.state import LEVELS
@@ -635,6 +636,7 @@ class _State:
     placed: Mapping[str, tuple[str, str]]
     scores: Mapping[str, int]
     reachers: Mapping[str, frozenset[str]]
+    owners: Mapping[str, str]
 
     @property
     def top(self) -> frozenset[str]:
@@ -659,6 +661,9 @@ def _state(
             pending.extend(cited.get(identifier, ()))
     return _State(
         placed=placed,
+        owners=gain_owners(
+            rows, {key for key, (_, tier) in placed.items() if tier in {"member", "top-level", "cited only"}}
+        ),
         scores={event["id"]: event["score"] for event in campaign["events"]},
         reachers={identifier: frozenset(found) for identifier, found in reachers.items()},
     )
@@ -776,6 +781,7 @@ def _campaign(
             ),
             key=lambda identifier: (-now.scores[identifier], identifier),
         )
+        shared = reading.fragments - {now.owners.get(key, key) for key in ids}
         entries.append(
             {
                 "title": entry.title,
@@ -819,13 +825,14 @@ def _campaign(
                 "fragmentation": {
                     "replay": len(reading.fragments),
                     "code": len(code.fragments),
-                    "shared": len(reading.fragments - set(ids)),
+                    "shared": len(shared),
                 },
                 "candidates": [_event(by_id, now, identifier, reading.marked) for identifier in reading.ranked],
                 "shared": [
                     _event(by_id, now, identifier, reading.fragments)
                     for identifier in sorted(
-                        reading.fragments - set(ids), key=lambda identifier: (-now.scores[identifier], identifier)
+                        shared,
+                        key=lambda identifier: (-now.scores[identifier], identifier),
                     )
                 ],
                 "crowd": [_event(by_id, now, identifier) for identifier in crowd],
@@ -1279,7 +1286,9 @@ class _Reading:
 
 
 def _verdict(state: _State, floor: str, identifier: str) -> str:
-    level, tier = state.placed[identifier]
+    # Match the step itself (including roles and chronology), but judge its explicit
+    # outcome at the level of the development that tells it.
+    level, tier = state.placed[state.owners.get(identifier, identifier)]
     if tier == "top-level":
         return "stated" if LEVELS.index(level) >= LEVELS.index(floor) else "low"
     return _TIER_CLASSES[tier]
@@ -1302,7 +1311,9 @@ def _read(state: _State, floor: str, candidates: Sequence[str], central: frozens
         ),
     )
     verdict = _verdict(state, floor, ranked[0]) if ranked else "missing"
-    top = {identifier for identifier in ranked if state.placed[identifier][1] == "top-level"}
+    top = {
+        identifier for identifier in ranked if state.placed[state.owners.get(identifier, identifier)][1] == "top-level"
+    }
     if top:
         marked = frozenset(top)
     elif verdict != "missing":
@@ -1315,7 +1326,8 @@ def _read(state: _State, floor: str, candidates: Sequence[str], central: frozens
         if identifier not in top and len(state.reachers.get(identifier, ())) > 1
         for reacher in state.reachers[identifier]
     }
-    return _Reading(verdict, tuple(ranked), marked, frozenset(top | shared), ranked[0] if ranked else None)
+    tellings = {state.owners.get(identifier, identifier) for identifier in top}
+    return _Reading(verdict, tuple(ranked), marked, frozenset(tellings | shared), ranked[0] if ranked else None)
 
 
 def _weakest(
@@ -1348,6 +1360,8 @@ def _event(
         "first": _shown(row)[0] if row["intervals"] else None,
         "at": (row_span(row) or ("", ""))[1] or None,
     }
+    if identifier in state.owners:
+        found["told_by"] = state.owners[identifier]
     if marked is not None:
         found["judge"] = identifier in marked
     return found
@@ -1750,9 +1764,9 @@ def _and(names: Sequence[str]) -> str:
 def _event_text(event: Mapping[str, Any]) -> str:
     mark = "*" if event.get("judge") else " "
     at = f" @{event['at']}" if event["at"] else ""
-    return (
-        f"  {mark} {event['label']}{at} - {event['type']} - {_level(event['level'])} {event['score']} - {event['tier']}"
-    )
+    owner = f" inside {event['told_by']}" if "told_by" in event else ""
+    detail = f"{_level(event['level'])} {event['score']} - {event['tier']}{owner}"
+    return f"  {mark} {event['label']}{at} - {event['type']} - {detail}"
 
 
 def _level(level: str) -> str:

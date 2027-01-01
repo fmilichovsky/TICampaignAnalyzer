@@ -214,6 +214,10 @@ How to read the fields:
   nothing about coordination. Only `inherited_warheads` establishes an
   arsenal transfer. Give the recipient's `arsenal_before` and `arsenal_after`
   as counts around that transfer.
+- Tell each nested `unifications` entry inside the development named by
+  `told_by`. State who absorbed whom, when and how, including mergers
+  inside a federation within an expansion. Use each step's own dates and
+  roles. Cite the enclosing development.
 - A `nation.merger` is a unification: the `absorbed` nations joined the
   actor whole, under `unifying_faction`, which controlled both
   governments.  It is neither a cession nor a conquest.  Its

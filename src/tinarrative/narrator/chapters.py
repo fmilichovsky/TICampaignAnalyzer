@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..config import NarratorSettings
-from ..rendering.trimming import MEMBER_OF, recalled_digest, trim_chapter
+from ..rendering.trimming import MEMBER_OF, TOLD_BY, recalled_digest, trim_chapter
 from .request import build_request, chapter_package, digest, prompt_version, render_request
 
 SIGNIFICANCE = ("trivial", "minor", "major", "campaign_defining")
@@ -43,6 +43,7 @@ COST_PARTS = (
 )
 """The parts of a minimum interval cost, in the order ``costs.json`` lists them."""
 VIEW_KEYS = (
+    TOLD_BY,
     "id",
     "event_type",
     "status",
@@ -132,7 +133,9 @@ class OverBudget:
 def narrative_weight(narrative_events: Iterable[Mapping[str, Any]]) -> int:
     """Members are told through the narrative event they belong to, so they add none."""
     return sum(
-        NARRATIVE_WEIGHTS.get(str(event.get("significance")), 1) for event in narrative_events if MEMBER_OF not in event
+        NARRATIVE_WEIGHTS.get(str(event.get("significance")), 1)
+        for event in narrative_events
+        if MEMBER_OF not in event and TOLD_BY not in event
     )
 
 
@@ -619,7 +622,9 @@ class _Planner:
         told = {event["id"] for event in continuing}
         floor = SIGNIFICANCE.index(RECALLED_FROM)
         candidates = [
-            (position, event) for position, event in before if event["id"] not in told and _rank(event) >= floor
+            (position, event)
+            for position, event in before
+            if TOLD_BY not in event and event["id"] not in told and _rank(event) >= floor
         ]
         # The most significant first, then the latest; the kept ones are listed in package order.
         ranked = sorted(

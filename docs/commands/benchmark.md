@@ -795,7 +795,7 @@ Each counted event sits in one of five **tiers**, the first that holds:
 | Tier | Events |
 | --- | --- |
 | top-level | Narrative events at major or above that are no group's member. |
-| member | The members a group in the package keeps. |
+| member | The members a group keeps, including explicit unification steps inside expansions and ended federations. |
 | cited only | Events a top-level event is built from, directly or further down. |
 | explained | Events a top-level event or member explains without citing them, such as a band crossing. |
 | below | Any other narrative event. |
@@ -1218,9 +1218,9 @@ those that center on every concern ahead of those that do not, then by score:
 
 | Verdict | The best candidate |
 | --- | --- |
-| `stated` | A top-level event at or above the entry's floor. |
+| `stated` | A top-level event at or above the entry's floor, including a unification it explicitly tells. |
 | `low` | A top-level event below the floor (a `campaign_defining` floor met at major). |
-| `member` | A member kept by a group in the package. |
+| `member` | A member kept as a digest by a group in the package. |
 | `buried` | An event the package reaches only as evidence: cited only, or explained. The narrator never reads it. |
 | `missing` | Below the package, or no candidate. The best one below still prints. |
 

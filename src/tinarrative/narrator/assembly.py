@@ -157,7 +157,12 @@ def citable(package: Mapping[str, Any]) -> set[str]:
         *(continuity.get("continuing") or ()),
         *(continuity.get("earlier") or ()),
     ]
-    found = {entry["id"] for entry in entries if isinstance(entry, dict) and isinstance(entry.get("id"), str)}
+    found: set[str] = set()
+    while entries:
+        entry = entries.pop()
+        if isinstance(entry, dict) and isinstance(entry.get("id"), str):
+            found.add(entry["id"])
+            entries.extend(entry.get("unifications") or ())
     found.update(
         f"situation {save['key']}"
         for save in package.get("saves") or ()

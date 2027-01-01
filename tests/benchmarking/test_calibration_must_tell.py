@@ -179,6 +179,37 @@ def entries(document: dict[str, Any]) -> dict[str, dict[str, Any]]:
 # --- The file -----------------------------------------------------------------------------------------------------
 
 
+def test_a_named_merger_matches_at_its_own_date_and_is_judged_once_through_its_federation() -> None:
+    actor = ("nation:1", "Germany", "actor")
+    target = ("nation:2", "France", "target")
+    rows = [
+        event("gain", "nation.merger", "major", 1, actor, target),
+        event("bloc", "federation.lifecycle", "minor", 1, actor, target, cited=("gain",)),
+        event("run", "nation.expansion", "campaign_defining", 2, actor, target, cited=("bloc",)),
+        event(
+            "reverse", "nation.merger", "major", 3, ("nation:2", "France", "actor"), ("nation:1", "Germany", "target")
+        ),
+    ]
+    text = """
+cutoff = 2030-10-01
+
+[[entries]]
+title = "Union"
+period = [2030-04-01, 2030-04-01]
+concerns = [{name = "Germany", role = "actor"}, {name = "France", role = "target"}]
+types = ["nation.merger"]
+floor = "campaign_defining"
+source = "recalled"
+note = "France joined Germany."
+"""
+    entry = entries(view(text, rows=rows))["Union"]
+    assert entry["best"]["id"] == "gain"
+    assert entry["best"]["told_by"] == "run"
+    assert entry["best"]["tier"] == "member"
+    assert entry["fragmentation"]["replay"] == 1
+    assert entry["verdict"] == "stated"
+
+
 def test_a_list_parses_with_its_defaults() -> None:
     found = parse_list(LIST, "c")
 
