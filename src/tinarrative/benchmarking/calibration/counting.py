@@ -24,6 +24,7 @@ from tinarrative.benchmarking.calibration.table import (
     ReplayError,
 )
 from tinarrative.narrator.chapters import filing_position
+from tinarrative.rendering.trimming import unification_parents
 
 TIERS: Final = ("top-level", "member", "cited only", "explained", "below")
 """How the narrator package tells an event, the first that holds; see ``row_tiers``."""
@@ -152,6 +153,12 @@ def campaign_periods(
     )
 
 
+def gain_owners(rows: Sequence[Mapping[str, Any]], listed: set[str]) -> dict[str, str]:
+    """The outer telling of each listed unification step, including through an ended federation."""
+    parents = unification_parents((row["id"], row["type"], row["cited"]) for row in rows if row["id"] in listed)
+    return {step: parents.get(parent, parent) for step, parent in parents.items()}
+
+
 def row_tiers(table: CalibrationTable, name: str, campaign: CampaignResult) -> list[tuple[str, str] | None]:
     """Each row's replayed level and tier, in table order, ``None`` for a row not counted. ``campaign`` is campaign
     ``name`` in a replay without a type filter.
@@ -187,6 +194,10 @@ def row_tiers(table: CalibrationTable, name: str, campaign: CampaignResult) -> l
             continue
         reached.add(identifier)
         pending.extend(cited.get(identifier, ()))
+    # Unlike a wave digest, a unification step carries its own constituents.
+    owners = gain_owners(rows, top | reached)
+    top.difference_update(owners)
+    members.update(owners)
     tiers: list[tuple[str, str] | None] = []
     for row in rows:
         identifier = row["id"]

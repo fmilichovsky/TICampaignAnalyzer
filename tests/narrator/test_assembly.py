@@ -235,6 +235,18 @@ def test_a_wave_member_is_citable_but_never_reported_uncited() -> None:
     assert assembly.manifest["audit"]["unmatched"] == [] and assembly.manifest["audit"]["uncited"] == []
 
 
+def test_a_nested_merger_can_be_cited_without_requiring_a_separate_footnote() -> None:
+    package = _package(["2030-01-01T00:00:00", "2030-07-01T00:00:00"], [("run", "major")])
+    package["narrative"][0]["unifications"] = [
+        {"id": "bloc", "unifications": [{"id": "gain", "significance": "major"}]}
+    ]
+    assert {"run", "bloc", "gain"} <= citable(package)
+    assembly = assemble(
+        [_chapter(1, package, "The union.[^1]\n\n[^1]: `run`\n")], PLAN, generated=GENERATED, version="0.1.0"
+    )
+    assert assembly.manifest["audit"]["uncited"] == []
+
+
 def test_without_footnotes_no_narrative_event_is_reported_uncited() -> None:
     plan = {**PLAN, "request": {"style": "chronicle", "citations": "none"}}
 

@@ -32,6 +32,7 @@ from tinarrative.narrator.chapters import (
 )
 from tinarrative.narrator.request import system_prompt
 from tinarrative.rendering.glossary import build_glossary
+from tinarrative.rendering.trimming import trim_package
 
 QUARTERS = ["2032-01-01T00:00:00", "2032-04-01T00:00:00", "2032-07-01T00:00:00", "2032-10-01T00:00:00"]
 QUARTERS.append("2033-01-01T00:00:00")
@@ -164,6 +165,62 @@ def _quarterly(padding: dict[int, int] | None = None) -> dict[str, Any]:
         for position in range(4)
     ]
     return _package(QUARTERS, narrative)
+
+
+def test_only_the_mergers_in_the_expansion_are_told_inside_it() -> None:
+    def gain(key: str, kind: str, actor: int, target: int, *children: str) -> dict[str, Any]:
+        roles = [
+            {"role": role, "entity": {"ref": f"nation:{number}"}}
+            for role, number in (("actor", actor), ("target", target))
+        ]
+        event = _narrative_event(
+            key, QUARTERS[0], QUARTERS[1], roles=roles, intervals=(QUARTERS[1],), constituents=children
+        )
+        return {**event, "event_type": kind, "attributes": {"method": kind}}
+
+    direct = gain("direct", "nation.merger", 1, 2)
+    via = gain("via", "nation.merger", 1, 3)
+    bloc = gain("bloc", "federation.lifecycle", 1, 3, "via")
+    run = gain("run", "nation.expansion", 1, 2, "direct", "bloc", "cession")
+    separate = [
+        gain("reverse", "nation.merger", 2, 1),
+        gain("later", "nation.merger", 1, 4),
+        gain("cession", "nation.cession", 1, 5),
+        gain("open", "federation.lifecycle", 1, 2),
+    ]
+    doc = {
+        "campaign": {},
+        "skipped": [],
+        "saves": [],
+        "intervals": [],
+        "narrative": [run, bloc, direct, via, *separate],
+    }
+    events = trim_package(doc, top_economies=0)["narrative"]
+    package = _package(QUARTERS, events)
+    chapter = _embedded(_plan(package, NarratorSettings()), 0)
+    roots = {item["id"]: item for item in chapter["narrative"]}
+    assert set(roots) == {"run", "reverse", "later", "cession", "open"}
+    assert narrative_weight(events) == narrative_weight(roots.values())
+    steps = {item["id"]: item for item in roots["run"]["unifications"]}
+    assert set(steps) == {"direct", "bloc"}
+    (nested,) = steps["bloc"]["unifications"]
+    for original, step in [(direct, steps["direct"]), (via, nested)]:
+        assert all(step[key] == original[key] for key in ("id", "roles", "end", "attributes"))
+
+
+def test_a_concluding_merger_appears_only_in_the_chapter_that_finishes_the_federation() -> None:
+    bloc = _narrative_event("bloc", QUARTERS[0], QUARTERS[2], intervals=tuple(QUARTERS[1:3]), constituents=("gain",))
+    bloc.update(event_type="federation.lifecycle", standings={QUARTERS[1]: {"attributes": {"formed": True}}})
+    merger = _narrative_event("gain", QUARTERS[1], QUARTERS[2], intervals=(QUARTERS[2],))
+    merger.update(event_type="nation.merger", told_by="bloc")
+    package = _package(QUARTERS[:3], [bloc, merger, *_quarterly({0: 12000, 1: 12000})["narrative"][:2]])
+    plan = _plan(package, _budget(20000))
+    first, second = (_embedded(plan, index) for index in range(2))
+    assert "nation.merger" not in json.dumps(first)
+    assert all(item["id"] != "gain" for item in second["narrative"])
+    (continuing,) = second["continuity"]["continuing"]
+    (step,) = continuing["unifications"]
+    assert step["id"] == "gain" and step["end"] == QUARTERS[2]
 
 
 def _diplomacy(identifier: str, score: int, *steps: dict[str, Any]) -> dict[str, Any]:

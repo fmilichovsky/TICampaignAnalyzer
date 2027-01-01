@@ -34,7 +34,9 @@ OTHER_BODIES = "other_bodies"
 """The narrator package's key for how many bodies ``habs_by_body`` leaves out, a faction holding one hab on each."""
 MEMBER_OF = "member_of"
 """A member digest's key for the ID of the group it is told inside."""
-CREATED_KEYS = (GDP_BN, OTHER_BODIES, MEMBER_OF)
+TOLD_BY = "told_by"
+"""The immediate account carrying a full unification step, which still has its own dates and standings."""
+CREATED_KEYS = (GDP_BN, OTHER_BODIES, MEMBER_OF, TOLD_BY, "unifications")
 """Every key trimming creates rather than keeps. The narrator prompt explains each by name."""
 MEMBER_DIGEST_KEYS = (
     "id",
@@ -65,6 +67,30 @@ IN_SAVE_ID = "in-save-id"
 """The identity confidence a state reference leaves unsaid, as almost every one has it."""
 
 
+def unification_parents(events: Iterable[tuple[str, str, Sequence[str]]]) -> dict[str, str]:
+    """Direct ownership among listed events. Only the gain edges established by ADR-0030 qualify."""
+    gains = {
+        key: (kind, cited)
+        for key, kind, cited in events
+        if kind in {"nation.expansion", "federation.lifecycle", "nation.merger"}
+    }
+    mergers = {key for key, (kind, _) in gains.items() if kind == "nation.merger"}
+    parents = {
+        child: key
+        for key, (kind, cited) in gains.items()
+        if kind == "federation.lifecycle"
+        for child in cited
+        if child in mergers
+    }
+    steps = mergers | set(parents.values())
+    for key, (kind, cited) in gains.items():
+        if kind == "nation.expansion":
+            for child in cited:
+                if child in steps:
+                    parents.setdefault(child, key)
+    return parents
+
+
 def trim_package(document: dict[str, Any], *, top_economies: int) -> dict[str, Any]:
     """The narrator package (ADR-0014): the report without provenance and paths, for a reader that cites IDs.
 
@@ -91,6 +117,12 @@ def trim_package(document: dict[str, Any], *, top_economies: int) -> dict[str, A
     _drop_duplicates(document["narrative"])
     _drop_interval_bases(document["narrative"])
     _trim_constituents(document["narrative"], {event["id"] for event in events})
+    parents = unification_parents(
+        (event["id"], event.get("event_type", ""), event.get("constituents", ())) for event in document["narrative"]
+    )
+    for event in document["narrative"]:
+        if event["id"] in parents:
+            event[TOLD_BY] = parents[event["id"]]
     _trim_nations(document["saves"], referenced(events))
     cast = referenced([event.get("roles") for event in document["narrative"]])
     trim_situations(document["saves"], top_economies=top_economies, cast=cast)
@@ -115,6 +147,15 @@ def trim_chapter(
     listed = {event["id"] for event in (*narrative, *continuity["continuing"], *continuity["earlier"])}
     carried = _carried(narrative, listed)
     continuing = _carried(continuity["continuing"], listed)
+    # Select standings first. A merger belongs only in the chapter where it happened,
+    # even when its federation or expansion started several chapters earlier.
+    accounts = {event["id"]: event for event in (*carried, *continuing)}
+    for group in (carried, continuing):
+        for event in group:
+            parent = accounts.get(event.get(TOLD_BY))
+            if parent is not None:
+                parent.setdefault("unifications", []).append(event)
+        group[:] = [event for event in group if event.get(TOLD_BY) not in accounts]
     carried_continuity = {**continuity, "continuing": continuing}
     named = referenced([carried, carried_continuity])
     told = referenced([carried, continuing])

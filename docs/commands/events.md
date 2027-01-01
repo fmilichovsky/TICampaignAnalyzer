@@ -96,6 +96,9 @@ and, with `--constituents all`, the events behind them, but no file paths or loc
 audit and drill-down: `narrate` never sends them to the model
 ([ADR-0035](../adr/0035-the-narrator-reads-only-narrative-events.md)).
 
+A unification step keeps its own dates, parties and evidence. Its `told_by` names the expansion or ended
+federation that tells it. Each chapter nests the steps it covers under `unifications` in that account.
+
 ## Exit codes
 
 <!-- generated: exit-codes events -->
